@@ -143,7 +143,7 @@
               # TypeScript comes from node_modules (tsc = native TS7), so no
               # nix-provided typescript here — same single-binary rule as Biome.
               pkgs.nodejs_26
-              # pkgs.pnpm
+              pkgs.pnpm
               pkgs.just
               # `just placeholders` encodes the blur-up WebP data URIs.
               # pkgs.ffmpeg-headless
