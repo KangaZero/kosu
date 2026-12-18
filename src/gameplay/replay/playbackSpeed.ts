@@ -1,3 +1,5 @@
+import { formatMultiplier } from "@/core/format";
+import { clamp, clamp01 } from "@/core/math";
 /**
  * lazer's ReplayPlayer playback speed (PlaybackSettings): the viewer's
  * speed multiplies the mods' rate on the track's tempo (pitch is kept), so
@@ -14,7 +16,7 @@ export const REPLAY_SPEED_DEFAULT = 1;
 /** A speed the slider can hold: within range and on its step. */
 export function clampReplaySpeed(speed: number): number {
     if (!Number.isFinite(speed)) return REPLAY_SPEED_DEFAULT;
-    const s = Math.min(REPLAY_SPEED_MAX, Math.max(REPLAY_SPEED_MIN, speed));
+    const s = clamp(speed, REPLAY_SPEED_MIN, REPLAY_SPEED_MAX);
     return Number((Math.round(s / REPLAY_SPEED_STEP) * REPLAY_SPEED_STEP).toFixed(6));
 }
 
@@ -26,17 +28,17 @@ export function replayTrackRate(modRate: number, speed: number): number {
 
 /** lazer shows the speed as "1.00x". */
 export function formatReplaySpeed(speed: number): string {
-    return `${clampReplaySpeed(speed).toFixed(2)}x`;
+    return formatMultiplier(clampReplaySpeed(speed));
 }
 
 /** Where `time` sits between `start` and `end` (0–1). */
 export function seekFraction(time: number, start: number, end: number): number {
     if (!(end > start)) return 0;
-    return Math.min(1, Math.max(0, (time - start) / (end - start)));
+    return clamp01((time - start) / (end - start));
 }
 
 /** The song time at `fraction` of the way from `start` to `end`. */
 export function seekTimeAt(fraction: number, start: number, end: number): number {
-    const f = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
+    const f = Number.isFinite(fraction) ? clamp01(fraction) : 0;
     return start + (end - start) * f;
 }

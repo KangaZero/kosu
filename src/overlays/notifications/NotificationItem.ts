@@ -1,5 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
-import { lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
+import { formatTimeAgo } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
 import { Box } from "@/ui/Box";
@@ -44,16 +45,6 @@ function notificationIcon(n: Notification): IconName {
         default:
             return n.icon;
     }
-}
-
-export function timeAgo(at: number, now = Date.now()): string {
-    const s = Math.max(0, Math.floor((now - at) / 1000));
-    if (s < 60) return "just now";
-    const m = Math.floor(s / 60);
-    if (m < 60) return `${m}m ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h}h ago`;
-    return `${Math.floor(h / 24)}d ago`;
 }
 
 /**
@@ -187,7 +178,7 @@ export class NotificationItem extends UIComponent {
 
     updateTime(): void {
         this.timeClock = 0;
-        this.time.text = timeAgo(this.n.createdAt);
+        this.time.text = formatTimeAgo(Date.now() - this.n.createdAt);
     }
 
     private dismiss(): void {

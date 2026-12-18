@@ -1,6 +1,8 @@
 import { type BitmapText, Container, Graphics } from "pixi.js";
 import type { PlayableBeatmap } from "@/beatmap/types";
-import { formatTime } from "@/core/math";
+import { formatTime } from "@/core/format";
+import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { counterText } from "@/ui/text";
 
 const COLUMNS = 100;
@@ -37,7 +39,7 @@ export class SongProgress extends Container {
         for (const h of beatmap.hitObjects) {
             const a = Math.floor(((h.time - this.start) / (this.end - this.start)) * COLUMNS);
             const b = Math.floor(((h.endTime - this.start) / (this.end - this.start)) * COLUMNS);
-            for (let c = Math.max(0, a); c <= Math.min(COLUMNS - 1, b); c++) counts[c]++;
+            for (let c = Math.max(0, a); c <= Math.min(COLUMNS - 1, b); c++) counts[c] = elementAt(counts, c) + 1;
         }
         const max = Math.max(1, ...counts);
         this.density = counts.map((c) => c / max);
@@ -79,7 +81,7 @@ export class SongProgress extends Container {
     }
 
     update(time: number, rate: number): void {
-        const p = Math.max(0, Math.min(1, (time - this.start) / (this.end - this.start)));
+        const p = clamp01((time - this.start) / (this.end - this.start));
         const col = Math.floor(p * COLUMNS);
         if (col !== this.drawnColumn && this._showGraph) {
             this.drawnColumn = col;
@@ -87,7 +89,7 @@ export class SongProgress extends Container {
             g.clear();
             const cw = this.w / COLUMNS;
             for (let i = 0; i < COLUMNS; i++) {
-                const hgt = Math.max(1, this.density[i] * GRAPH_H);
+                const hgt = Math.max(1, elementAt(this.density, i) * GRAPH_H);
                 g.rect(i * cw + 0.5, -BAR_H - hgt, Math.max(1, cw - 1), hgt).fill({
                     color: i < col ? 0x99eeff : 0xffffff,
                     alpha: i < col ? 0.5 : 0.15,

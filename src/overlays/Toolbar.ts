@@ -1,8 +1,9 @@
 import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
-import { formatTime } from "@/core/math";
+import { formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import { Avatar } from "@/ui/Avatar";
 import { type IconName, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
@@ -256,7 +257,7 @@ export class Toolbar extends UIComponent {
         }
         let rx = w;
         for (let i = this.rightButtons.length - 1; i >= 0; i--) {
-            const b = this.rightButtons[i];
+            const b = elementAt(this.rightButtons, i);
             rx -= b.w;
             b.x = rx;
         }

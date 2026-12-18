@@ -1,7 +1,7 @@
 import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game, Selection } from "@/app/Game";
-import { formatAccuracy } from "@/core/format";
-import { clamp01, formatNumber } from "@/core/math";
+import { formatAccuracy, formatNumber } from "@/core/format";
+import { clamp01 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
@@ -11,6 +11,7 @@ import { AccuracyCircle } from "@/screens/results/AccuracyCircle";
 import { ModPill } from "@/screens/results/ModPill";
 import { easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { Avatar } from "@/ui/Avatar";
 import { icon } from "@/ui/icons";
 import { counterText, fitText, label } from "@/ui/text";
@@ -239,7 +240,7 @@ export class ScorePanel extends UIComponent {
         const avatar = new Avatar(22, game.profile.avatar, { radius: 5 });
         avatar.position.set(PAD, 7);
         const player = label("", { size: 12, weight: "600", color: Colors.grayB });
-        fitText(player, CONTENT_W - date.width - 16 - 28, `played by ${r.player || "Guest"}`);
+        fitText(player, CONTENT_W - date.width - 16 - 28, `played by ${r.player || DEFAULT_PLAYER_NAME}`);
         player.position.set(PAD + 28, 11);
         footer.addChild(
             new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.08 }),

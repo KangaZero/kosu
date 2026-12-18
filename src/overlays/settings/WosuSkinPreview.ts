@@ -1,5 +1,7 @@
 import { Container, Graphics, Sprite } from "pixi.js";
 import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
+import { scaleColor } from "@/core/color";
+import { clamp } from "@/core/math";
 import { comboNumber } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { SkinChain } from "@/skin/SkinChain";
@@ -42,7 +44,7 @@ export class WosuSkinPreview extends UIComponent {
         const chain = new SkinChain([{ skin }]);
         const tex = (name: string): SkinTexture | null => skin.texture(name);
         const colours = skin.config.comboColours ?? [0xffffff];
-        const colour = (i: number) => colours[i % colours.length];
+        const colour = (index: number): number => colours[index % colours.length] ?? 0xffffff;
         const extras = skin.extras?.slider;
         const sprite = (t: SkinTexture | null, x: number, y: number, scale = UNIT, tint = 0xffffff): Sprite | null => {
             if (!t) return null;
@@ -67,7 +69,7 @@ export class WosuSkinPreview extends UIComponent {
         // Lay the scene out across the row's width.
         const w = this._w,
             cy = HEIGHT / 2;
-        const k = Math.min(1.3, Math.max(0.8, w / 380));
+        const k = clamp(w / 380, 0.8, 1.3);
 
         // The slider: border, then the track (wosu!'s body profile), ticks, ball, reverse arrow.
         const sx0 = 18 + R,
@@ -76,8 +78,7 @@ export class WosuSkinPreview extends UIComponent {
         const border = extras?.comboBorder ? colour(0) : (skin.config.sliderBorder ?? 0xffffff);
         const track = skin.config.sliderTrackOverride ?? colour(0);
         const shade = 1 - (extras?.shade ?? 0);
-        const shaded =
-            ((((track >> 16) & 255) * shade) << 16) | ((((track >> 8) & 255) * shade) << 8) | ((track & 255) * shade);
+        const shaded = scaleColor(track, shade);
         const inner = R * (1 - (extras?.borderWidth ?? 0.128));
         const body = new Graphics()
             .moveTo(sx0, sy)
@@ -90,7 +91,7 @@ export class WosuSkinPreview extends UIComponent {
             .lineTo(sx1, sy)
             .stroke({
                 width: inner * 2,
-                color: Math.round(shaded),
+                color: shaded,
                 cap: "round",
                 alpha: ((extras?.edgeOpacity ?? 0.8) + (extras?.centreOpacity ?? 0.3)) / 2,
             });

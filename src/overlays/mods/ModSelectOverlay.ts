@@ -1,7 +1,9 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
+import { formatMultiplier } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import {
     extendedModInfo,
     MODS,
@@ -19,9 +21,9 @@ import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "@/overlays/mod
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { ModPanel, modColors } from "@/overlays/mods/ModPanel";
 import { BackButton } from "@/ui/Button";
-import { drawSheared, SHEAR, ShearedButton } from "@/ui/ShearedButton";
+import { drawSheared, ShearedButton } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { Metrics } from "@/ui/theme";
+import { Metrics, SHEAR } from "@/ui/theme";
 import { tweenTint } from "@/ui/UIComponent";
 
 const HEADER = 78;
@@ -199,7 +201,7 @@ export class ModSelectOverlay extends Overlay {
         // The lean (and so the width) depends on the extension, which is
         // fixed in screen px: settle the scale in two passes.
         const wideWidth = (s: number) => n * MOD_COLUMN_SPAN + (n - 1) * COLUMN_GAP + (colH + behind / s) * SHEAR;
-        const stackWidth = (s: number) => MOD_COLUMN_SPAN + (heights[n - 1] + behind / s) * SHEAR;
+        const stackWidth = (s: number) => MOD_COLUMN_SPAN + (elementAt(heights, n - 1) + behind / s) * SHEAR;
         const fit = (width: (s: number) => number, contentH: number) => {
             let sc = Math.min(1, availH / contentH);
             for (let k = 0; k < 2; k++) sc = Math.max(0.3, Math.min(1, (w - 32) / width(sc), availH / contentH));
@@ -237,7 +239,7 @@ export class ModSelectOverlay extends Overlay {
             );
         }
         this.columns.forEach((c, i) => {
-            if (!tweener.isTweening(c, "y")) c.y = this.columnY[i];
+            if (!tweener.isTweening(c, "y")) c.y = elementAt(this.columnY, i);
         });
 
         this.footerBg
@@ -262,9 +264,9 @@ export class ModSelectOverlay extends Overlay {
         tween(this.footerLayer, { y: 0 }, { duration: 400, ease: "OutQuint" });
         this.columnLayer.alpha = 1;
         this.columns.forEach((c, i) => {
-            c.y = this.columnY[i] + 120;
+            c.y = elementAt(this.columnY, i) + 120;
             c.alpha = 0;
-            tween(c, { y: this.columnY[i], alpha: 1 }, { duration: 500, delay: i * 40, ease: "OutQuint" });
+            tween(c, { y: elementAt(this.columnY, i), alpha: 1 }, { duration: 500, delay: i * 40, ease: "OutQuint" });
         });
     }
 
@@ -274,7 +276,7 @@ export class ModSelectOverlay extends Overlay {
         this.customisation.state = "collapsed";
         tween(this.customisation, { alpha: 0 }, { duration: 300, ease: "OutQuint" });
         this.columns.forEach((c, i) => {
-            tween(c, { y: this.columnY[i] + 120 }, { duration: 300, ease: "OutQuint" });
+            tween(c, { y: elementAt(this.columnY, i) + 120 }, { duration: 300, ease: "OutQuint" });
         });
         await tween(this.columnLayer, { alpha: 0 }, { duration: 250, ease: "OutQuint" }).finished;
     }
@@ -330,7 +332,7 @@ class MultiplierDisplay extends Container {
     }
 
     setValue(m: number): void {
-        this.value.text = `${m.toFixed(2)}x`;
+        this.value.text = formatMultiplier(m);
         const color = m > 1.0001 ? modCategoryColor("increase") : m < 0.9999 ? modCategoryColor("reduction") : 0xffffff;
         tweenTint(this.value, color, 200);
     }

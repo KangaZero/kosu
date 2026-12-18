@@ -1,4 +1,5 @@
 import { Graphics, type Text } from "pixi.js";
+import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { Icons, icon } from "@/ui/icons";
 import { Colors } from "@/ui/theme";
@@ -85,14 +86,14 @@ export class PreviewButton extends UIComponent {
         if (this.spinner.alpha > 0) this.drawSpinner(dt);
         if (this.state !== "playing") return;
         if (!Number.isFinite(progress)) return;
-        const p = Math.max(0, Math.min(1, progress));
+        const p = clamp01(progress);
         if (Number.isFinite(durationMs) && durationMs > 0) {
             this.shown += dt / durationMs;
             if (Math.abs(p - this.shown) > 0.03 || p >= 1) this.shown = p;
         } else {
             this.shown = p;
         }
-        this.shown = Math.max(0, Math.min(1, this.shown));
+        this.shown = clamp01(this.shown);
         this.drawRing(this.shown);
     }
 

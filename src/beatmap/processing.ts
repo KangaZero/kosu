@@ -10,6 +10,7 @@
 
 import { buildControlPointTimeline } from "@/beatmap/controlPoints";
 import { createSliderPath, offsetSliderPath } from "@/beatmap/curves";
+import { fadeInForPreempt, hitWindowsForOd, preemptForAr } from "@/beatmap/difficultyFormulas";
 import type {
     BeatmapData,
     ControlPoint,
@@ -28,6 +29,14 @@ import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
 export const PLAYFIELD_WIDTH = 512;
 export const PLAYFIELD_HEIGHT = 384;
+
+/** The highest combo a playable beatmap allows: one per circle and spinner, one per slider event (head, ticks, repeats, tail). */
+export function maxComboOf(beatmap: Pick<PlayableBeatmap, "hitObjects">): number {
+    return beatmap.hitObjects.reduce(
+        (combo, object) => combo + (object.kind === "slider" ? object.events.length : 1),
+        0
+    );
+}
 
 /** Legacy tail judgement happens this long before the slider's true end. */
 export const LEGACY_LAST_TICK_OFFSET = 36;
@@ -51,12 +60,9 @@ export const DEFAULT_COMBO_COLORS: readonly number[] = [
     (139 << 16) | (191 << 8) | 222,
 ];
 
-export function preemptFor(ar: number): number {
-    return ar < 5 ? 1200 + (600 * (5 - ar)) / 5 : 1200 - (750 * (ar - 5)) / 5;
-}
-
 export function difficultyAttributes(d: { cs: number; ar: number; od: number; hp: number }): DifficultyAttributes {
-    const preempt = preemptFor(d.ar);
+    const preempt = preemptForAr(d.ar);
+    const windows = hitWindowsForOd(d.od);
     const scale = (1 - (0.7 * (d.cs - 5)) / 5) / 2;
     return {
         cs: d.cs,
@@ -65,10 +71,10 @@ export function difficultyAttributes(d: { cs: number; ar: number; od: number; hp
         hp: d.hp,
         circleRadius: 54.4 - 4.48 * d.cs,
         preempt,
-        fadeIn: 400 * Math.min(1, preempt / 450),
-        window300: 80 - 6 * d.od,
-        window100: 140 - 8 * d.od,
-        window50: 200 - 10 * d.od,
+        fadeIn: fadeInForPreempt(preempt),
+        window300: windows.w300,
+        window100: windows.w100,
+        window50: windows.w50,
         stackOffset: -6.4 * scale,
     };
 }

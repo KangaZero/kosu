@@ -2,8 +2,10 @@ import { Container, Graphics } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { type OnlineSet, type ProviderId, resolveProviders } from "@/online/providers";
+import { RankStatus } from "@/online/rankStatus";
 import { CardGrid } from "@/overlays/listing/CardGrid";
 import { DetailsPanel } from "@/overlays/listing/DetailsPanel";
 import { ListingController } from "@/overlays/listing/ListingController";
@@ -262,7 +264,7 @@ export class BeatmapListingOverlay extends Overlay {
             title: lib?.title ?? `beatmap set #${sid}`,
             artist: lib?.artist ?? "unknown artist",
             creator: lib?.creator ?? "",
-            approved: -3,
+            approved: RankStatus.Unknown,
             modes: 1,
             video: lib?.hasVideo ?? false,
             playCount: 0,
@@ -283,7 +285,7 @@ export class BeatmapListingOverlay extends Overlay {
         this.panelBg.clear().rect(0, 0, w, ph).fill(this.colors.background4);
         this.scroll.resize(w, ph);
         for (const [i, wave] of this.waves.entries()) {
-            const angle = [0.12, -0.08, 0.05, -0.025][i];
+            const angle = elementAt([0.12, -0.08, 0.05, -0.025], i);
             wave.clear()
                 .rect(-w * 0.8, 0, w * 1.6, h * 1.6)
                 .fill(0xffffff);

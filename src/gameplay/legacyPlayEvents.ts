@@ -1,4 +1,6 @@
+import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
 import type { BreakPeriod } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 
 /**
  * Timing of osu!stable's play-screen events that lazer doesn't have: the
@@ -52,7 +54,7 @@ export function countdownSchedule(
     offset = 0
 ): CountdownSchedule | null {
     if (!(countdown >= 1 && countdown <= 3)) return null;
-    let beat = Number.isFinite(beatLength) && beatLength > 0 ? beatLength : 500;
+    let beat = Number.isFinite(beatLength) && beatLength > 0 ? beatLength : DEFAULT_BEAT_LENGTH;
     if (countdown === 2) beat *= 2;
     else if (countdown === 3) beat /= 2;
     const shift = Math.max(0, Math.trunc(offset) || 0);
@@ -61,8 +63,8 @@ export function countdownSchedule(
         time: firstObjectTime - (beats + shift) * beat,
         samples,
     }));
-    const go = steps[steps.length - 1].time;
-    return { beat, steps, start: steps[0].time, end: go + 2 * beat };
+    const go = elementAt(steps, steps.length - 1).time;
+    return { beat, steps, start: elementAt(steps, 0).time, end: go + 2 * beat };
 }
 
 export interface CountdownFrame {
@@ -78,7 +80,11 @@ export interface CountdownFrame {
 export function countdownFrame(s: CountdownSchedule, time: number, stacked: boolean): CountdownFrame[] {
     if (time < s.start || time >= s.end) return [];
     const b = s.beat;
-    const at = (e: CountdownElement) => s.steps.find((x) => x.element === e)!.time;
+    const at = (element: CountdownElement): number => {
+        const step = s.steps.find((candidate) => candidate.element === element);
+        if (!step) throw new RangeError(`countdown schedule has no "${element}" step`);
+        return step.time;
+    };
     const ready = at("ready"),
         c3 = at("count3"),
         c2 = at("count2"),

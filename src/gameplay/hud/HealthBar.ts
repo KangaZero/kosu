@@ -1,6 +1,8 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { lerpColor } from "@/core/color";
 import { Easing } from "@/core/easing";
-import { lerpColor } from "@/core/math";
+import { clamp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { layerVersion } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
@@ -87,18 +89,18 @@ export class HealthBar extends Container {
         super();
         this.eventMode = "none";
         // lazer: source.FindProvider(s => getTexture(s, "bg") != null), then every part from that skin.
-        const layers = chain.layers.filter((l) => l.skin && l.textures !== false);
-        let start = layers.findIndex((l) => l.skin!.texture("scorebar-bg"));
+        const skins = chain.layers.flatMap((layer) => (layer.skin && layer.textures !== false ? [layer.skin] : []));
+        let start = skins.findIndex((skin) => skin.texture("scorebar-bg"));
         if (start < 0) start = 0;
-        const from = layers.slice(start);
+        const from = skins.slice(start);
         const tex = (name: string): SkinTexture | null => {
-            for (const l of from) {
-                const t = l.skin!.texture(name);
+            for (const skin of from) {
+                const t = skin.texture(name);
                 if (t) return t;
             }
             return null;
         };
-        const provider = from[0]?.skin ?? null;
+        const provider = from[0] ?? null;
         // osu!: no skin.ini at all means "latest"; a skin.ini without Version means 1.0.
         this.newStyle = layerVersion(provider?.config ?? {}) >= 2;
 
@@ -109,15 +111,15 @@ export class HealthBar extends Container {
         }
 
         let frames: SkinTexture[] = [];
-        for (const l of from) {
-            frames = l.skin!.frames("scorebar-colour");
+        for (const skin of from) {
+            frames = skin.frames("scorebar-colour");
             if (frames.length) break;
         }
         for (const f of frames) this.fillFrames.push(croppable(f.texture));
         this.fillScale = frames[0]?.scale ?? 1;
         this.frameDuration = chain.frameDuration(frames.length);
-        this.maxFillWidth = frames.length ? frames[0].texture.width * this.fillScale : 0;
-        this.fillHeight = frames.length ? frames[0].texture.height * this.fillScale : 0;
+        this.maxFillWidth = frames.length ? elementAt(frames, 0).texture.width * this.fillScale : 0;
+        this.fillHeight = frames.length ? elementAt(frames, 0).texture.height * this.fillScale : 0;
         this.fillPos = this.newStyle ? { x: 7.5 * MAGIC, y: 7.8 * MAGIC } : { x: 3 * MAGIC, y: 10 * MAGIC };
         this.fill.position.set(this.fillPos.x, this.fillPos.y);
         this.fill.scale.set(this.fillScale);
@@ -216,7 +218,7 @@ export class HealthBar extends Container {
         }
 
         // Fill: width eases toward health (Interpolation.ValueAt over 200 ms, OutQuint).
-        const k = Easing.OutQuint(Math.min(200, Math.max(0, dt)) / 200);
+        const k = Easing.OutQuint(clamp(dt, 0, 200) / 200);
         this.fillWidth += (this.current * this.maxFillWidth - this.fillWidth) * k;
         this.updateFill(now);
 
@@ -248,7 +250,7 @@ export class HealthBar extends Container {
         const n = this.fillFrames.length;
         if (!n) return;
         const frame = n > 1 ? Math.floor(now / this.frameDuration) % n : 0;
-        const tex = this.fillFrames[frame];
+        const tex = elementAt(this.fillFrames, frame);
         const width = Math.min(this.fillWidth, this.maxFillWidth) / this.fillScale;
         this.fill.visible = width > 0.01;
         if (!this.fill.visible) return;

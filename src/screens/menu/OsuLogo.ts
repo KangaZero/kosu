@@ -1,7 +1,8 @@
 import { Container, FillGradient, Graphics, Sprite, type Text, type Texture } from "pixi.js";
 import type { BeatState } from "@/app/MusicController";
 import type { AudioLevels } from "@/audio/AudioEngine";
-import { damp } from "@/core/math";
+import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
+import { clamp, damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { LogoVisualiser } from "@/screens/menu/LogoVisualiser";
 import { Triangles } from "@/ui/Triangles";
@@ -229,12 +230,12 @@ export class OsuLogo extends UIComponent {
         }
         if (isBeat) {
             this.sinceBeat = 0;
-            const amp = Math.max(0.4, Math.min(1, levels.overall * 1.4));
+            const amp = clamp(levels.overall * 1.4, 0.4, 1);
             this.beatContainer.scale.set(1 - 0.02 * amp);
             tween(
                 this.beatContainer,
                 { scale: 1 },
-                { duration: Math.max(200, (beat.beatLength || 500) * 2), ease: "OutQuint" }
+                { duration: Math.max(200, (beat.beatLength || DEFAULT_BEAT_LENGTH) * 2), ease: "OutQuint" }
             );
             this.flash.alpha = (kiai ? 0.18 : 0.07) * amp;
             tween(this.flash, { alpha: 0 }, { duration: beat.beatLength || 400, ease: "OutQuint" });

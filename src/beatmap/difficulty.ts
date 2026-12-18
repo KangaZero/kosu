@@ -8,7 +8,11 @@
  * win when available; this fills in local and offline imports, and is
  * close enough (usually within a few tenths) to rank difficulties.
  */
+import { arForPreempt, hiddenFadeOut, odForGreatWindow } from "@/beatmap/difficultyFormulas";
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from "@/beatmap/types";
+import { clamp01 } from "@/core/math";
+import { partitionPoint } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 
 const DIFFICULTY_MULTIPLIER = 0.0675;
 const SECTION_LENGTH = 400;
@@ -277,11 +281,9 @@ const FL_MIN_ANGLE_MULTIPLIER = 0.2;
 function opacityAt(obj: PlayableHitObject, time: number, hidden: boolean, preempt: number, fadeIn: number): number {
     if (time > obj.time) return 0;
     const fadeInStart = obj.time - preempt;
-    const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
     const fadedIn = clamp01((time - fadeInStart) / fadeIn);
     if (!hidden) return fadedIn;
-    const fadeOutStart = obj.time - preempt + fadeIn;
-    return Math.min(fadedIn, 1 - clamp01((time - fadeOutStart) / (preempt * 0.3)));
+    return Math.min(fadedIn, hiddenFadeOut(time, obj.time, preempt, fadeIn));
 }
 
 const endOf = (h: PlayableHitObject): Vec => (h.kind === "slider" ? { x: h.endX, y: h.endY } : { x: h.x, y: h.y });
@@ -332,15 +334,12 @@ function flashlightStrain(
 }
 
 /** Insert into a descending array. */
-function insertDescending(a: number[], v: number): void {
-    let lo = 0,
-        hi = a.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (a[mid] >= v) lo = mid + 1;
-        else hi = mid;
-    }
-    a.splice(lo, 0, v);
+function insertDescending(values: number[], value: number): void {
+    values.splice(
+        partitionPoint(values.length, (index) => elementAt(values, index) >= value),
+        0,
+        value
+    );
 }
 
 const logistic = (x: number) => 1 / (1 + Math.exp(-x));
@@ -453,8 +452,8 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
     const great = d.window300 / rate;
     const preempt = d.preempt / rate;
     const base = {
-        approachRate: preempt > 1200 ? (1800 - preempt) / 120 : (1200 - preempt) / 150 + 5,
-        overallDifficulty: (80 - great) / 6,
+        approachRate: arForPreempt(preempt),
+        overallDifficulty: odForGreatWindow(great),
         drainRate: d.hp,
         greatHitWindow: great,
         okHitWindow: d.window100 / rate,

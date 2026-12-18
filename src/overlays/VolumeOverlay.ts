@@ -1,7 +1,8 @@
 import { type BitmapText, Container, type FederatedWheelEvent, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { BindableNumber } from "@/core/Bindable";
-import { damp, lerpColor, scaleColor } from "@/core/math";
+import { lerpColor, scaleColor } from "@/core/color";
+import { damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { IconButton } from "@/ui/Button";
 import { counterText, label } from "@/ui/text";

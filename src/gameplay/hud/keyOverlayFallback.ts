@@ -1,4 +1,4 @@
-import { Texture } from "pixi.js";
+import { canvasTexture } from "@/graphics/canvasTexture";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /**
@@ -14,7 +14,7 @@ let background: SkinTexture | null = null;
 
 export function fallbackKeyTexture(): SkinTexture {
     key ??= {
-        texture: draw(86, 92, (g, w, h) => {
+        texture: canvasTexture(86, 92, (g, w, h) => {
             const grad = g.createLinearGradient(0, 0, 0, h);
             grad.addColorStop(0, "#ffffff");
             grad.addColorStop(1, "#d9d9e0");
@@ -37,7 +37,7 @@ export function fallbackKeyTexture(): SkinTexture {
 export function fallbackBackgroundTexture(): SkinTexture {
     // Drawn unrotated: x runs down the screen, y = 0 is the screen's right edge.
     background ??= {
-        texture: draw(386, 110, (g, w, h) => {
+        texture: canvasTexture(386, 110, (g, w, h) => {
             g.beginPath();
             g.moveTo(0, 0);
             g.lineTo(w, 0);
@@ -63,16 +63,4 @@ export function fallbackBackgroundTexture(): SkinTexture {
 function rounded(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
     g.beginPath();
     g.roundRect(x, y, w, h, r);
-}
-
-function draw(w: number, h: number, paint: (g: CanvasRenderingContext2D, w: number, h: number) => void): Texture {
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const g = canvas.getContext("2d");
-    if (!g) return Texture.WHITE;
-    paint(g, w, h);
-    const tex = Texture.from(canvas);
-    tex.source.autoGenerateMipmaps = false;
-    return tex;
 }

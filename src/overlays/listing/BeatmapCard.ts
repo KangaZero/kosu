@@ -8,9 +8,11 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
+import { cssRgba } from "@/core/color";
+import { formatCompactNumber } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
-import { drawDifficultySpectrum, formatCount, Statistic, StatusPill } from "@/overlays/listing/drawing";
+import { drawDifficultySpectrum, Statistic, StatusPill } from "@/overlays/listing/drawing";
 import type { DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
 import { PreviewButton } from "@/overlays/listing/PreviewButton";
 import { IconButton } from "@/ui/Button";
@@ -39,20 +41,19 @@ export interface CardContext {
 }
 
 const fades = new Map<number, FillGradient>();
+const COVER_FADE_START_ALPHA = 0.35;
+const COVER_FADE_END_ALPHA = 0.92;
 /** Cover fades into the card colour toward the right (lazer's content background). */
 function fadeGradient(color: number): FillGradient {
     let g = fades.get(color);
     if (!g) {
-        const r = (color >> 16) & 255,
-            gr = (color >> 8) & 255,
-            b = color & 255;
         g = new FillGradient({
             type: "linear",
             start: { x: 0, y: 0 },
             end: { x: 1, y: 0 },
             colorStops: [
-                { offset: 0, color: `rgba(${r},${gr},${b},0.35)` },
-                { offset: 1, color: `rgba(${r},${gr},${b},0.92)` },
+                { offset: 0, color: cssRgba(color, COVER_FADE_START_ALPHA) },
+                { offset: 1, color: cssRgba(color, COVER_FADE_END_ALPHA) },
             ],
             textureSpace: "local",
         });
@@ -186,12 +187,12 @@ export class BeatmapCard extends UIComponent {
         this.diffs = this.ctx.controller.difficulties(set);
         this.statusPill.setStatus(set.approved);
         this.videoPill.visible = set.video || this.ctx.game.knownVideos.has(set.sid);
-        this.playStat.set(formatCount(set.playCount));
+        this.playStat.set(formatCompactNumber(set.playCount));
         this.playStat.visible = set.playCount > 0;
         this.favStat.visible = set.favouriteCount !== undefined;
         this.drawThumb();
         this.drawContent();
-        this.layoutText();
+        this.layoutText(set);
         this.drawSpectrum();
         this.refreshState();
         if (fresh) {
@@ -259,7 +260,7 @@ export class BeatmapCard extends UIComponent {
         this.favButton.active = fav;
         this.favButton.tooltip = fav ? "unfavourite" : "favourite";
         const favCount = (set.favouriteCount ?? 0) + (fav ? 1 : 0);
-        this.favStat.set(formatCount(favCount), "heart", fav ? Colors.pink : 0xffffff);
+        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? Colors.pink : 0xffffff);
 
         const preview = ctl.previewState(set.sid);
         this.previewButton.setState(preview);
@@ -279,7 +280,7 @@ export class BeatmapCard extends UIComponent {
         const sw = this.statsWidth();
         if (sw !== this.lastStatsWidth) {
             this.lastStatsWidth = sw;
-            this.layoutText();
+            this.layoutText(set);
         }
         this.layoutStats();
         this.drawProgress();
@@ -325,7 +326,7 @@ export class BeatmapCard extends UIComponent {
         this.dlButton.y = h / 2;
         this.dlSpinner.position.set(BUTTONS_W / 2 - 7, h * 0.75 - 7);
         this.drawContent();
-        if (this.set) this.layoutText();
+        if (this.set) this.layoutText(this.set);
     }
 
     private get contentWidth(): number {
@@ -353,8 +354,7 @@ export class BeatmapCard extends UIComponent {
         this.drawProgress();
     }
 
-    private layoutText(): void {
-        const set = this.set!;
+    private layoutText(set: OnlineSet): void {
         const textW = this._w - TEXT_X - PAD - BUTTONS_W;
         fitText(this.title, textW - this.statsWidth() - 8, set.title || set.titleUnicode || "unknown title");
         fitText(this.artist, textW, `by ${set.artist || set.artistUnicode || "unknown artist"}`);

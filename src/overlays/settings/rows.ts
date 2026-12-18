@@ -318,7 +318,3 @@ export function noticeRow(
 ): SettingsRow {
     return new SettingsRow(new NoticeBox(content, color, iconName, opts.action), content, null, opts);
 }
-
-export const pct = (v: number): string => `${Math.round(v * 100)}%`;
-export const mult = (v: number): string => `${v.toFixed(2)}x`;
-export const ms = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v)}ms`;

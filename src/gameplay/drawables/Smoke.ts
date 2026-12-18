@@ -1,5 +1,5 @@
 import { Particle, ParticleContainer, Rectangle, Texture } from "pixi.js";
-import { PLAYFIELD_H, PLAYFIELD_W } from "@/gameplay/drawables/Playfield";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, type SmokeQuad, SmokeTrail } from "@/gameplay/SmokeSegment";
 import type { SkinChain } from "@/skin/SkinChain";
 
@@ -32,7 +32,7 @@ export class SmokeLayer extends ParticleContainer {
         this.sy = (2 * hh) / this.tex.height;
         this.trail = new SmokeTrail(hw, hh);
         // Smoke can be drawn anywhere the cursor goes; bounds are only for culling.
-        this.boundsArea = new Rectangle(-PLAYFIELD_W, -PLAYFIELD_H, PLAYFIELD_W * 3, PLAYFIELD_H * 3);
+        this.boundsArea = new Rectangle(-PLAYFIELD_WIDTH, -PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH * 3, PLAYFIELD_HEIGHT * 3);
     }
 
     /**

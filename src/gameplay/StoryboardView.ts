@@ -11,7 +11,9 @@ import {
     type StoryboardLayer,
     type StoryboardSprite,
 } from "@/beatmap/storyboard";
-import { clamp } from "@/core/math";
+import { packColor } from "@/core/color";
+import { firstIndexAtOrAfter } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
 
 /** osu!'s storyboard space. */
@@ -51,7 +53,14 @@ interface Entry {
 export class StoryboardView {
     readonly back = new Container();
     readonly front = new Container();
-    private readonly layers = new Map<StoryboardLayer, Container>();
+    /** One container per layer; a Record so every layer provably exists. */
+    private readonly layers: Readonly<Record<StoryboardLayer, Container>> = {
+        Background: new Container(),
+        Fail: new Container(),
+        Pass: new Container(),
+        Foreground: new Container(),
+        Overlay: new Container(),
+    };
     private readonly entries: Entry[];
     private readonly active: Entry[] = [];
     private next = 0;
@@ -80,12 +89,11 @@ export class StoryboardView {
         this.back.eventMode = this.front.eventMode = "none";
         this.back.addChild(this.stage);
         for (const name of STORYBOARD_LAYERS) {
-            const layer = new Container();
-            this.layers.set(name, layer);
+            const layer = this.layers[name];
             if (name === "Overlay") this.front.addChild(layer);
             else this.stage.addChild(layer);
         }
-        this.layers.get("Fail")!.visible = false;
+        this.layers.Fail.visible = false;
         this.entries = storyboard.sprites.map((def) => this.makeEntry(def)).sort((a, b) => a.def.start - b.def.start);
         if (!widescreen) {
             // 4:3 storyboards are cropped to their area, like osu!.
@@ -130,7 +138,11 @@ export class StoryboardView {
         // A few at a time: decoding everything at once stalls the loader.
         const queue = [...paths];
         const workers = Array.from({ length: 6 }, async () => {
-            while (queue.length && !this.disposed) await loadImage(queue.shift()!);
+            while (!this.disposed) {
+                const path = queue.shift();
+                if (path === undefined) return;
+                await loadImage(path);
+            }
         });
         const samplePaths = new Set(this.storyboard.samples.map((s) => s.path));
         const sampleLoads = [...samplePaths].map(async (path) => {
@@ -181,7 +193,7 @@ export class StoryboardView {
         this.size = { w, h };
         const scale = h / SB_H;
         const x = (w - SB_W * scale) / 2;
-        for (const layer of this.layers.values()) {
+        for (const layer of Object.values(this.layers)) {
             layer.scale.set(scale);
             layer.position.set(x, 0);
         }
@@ -209,8 +221,8 @@ export class StoryboardView {
     /** osu! swaps the Pass layer for the Fail layer once the player fails. */
     setFailed(failed: boolean): void {
         this.failed = failed;
-        this.layers.get("Pass")!.visible = !failed;
-        this.layers.get("Fail")!.visible = failed;
+        this.layers.Pass.visible = !failed;
+        this.layers.Fail.visible = failed;
     }
 
     /**
@@ -265,7 +277,7 @@ export class StoryboardView {
         sprite.anchor.set(def.origin.x, def.origin.y);
         sprite.visible = false;
         sprite.eventMode = "none";
-        this.layers.get(def.layer)!.addChild(sprite);
+        this.layers[def.layer].addChild(sprite);
         const of = (t: StoryboardCommand["type"]) => def.commands.filter((c) => c.type === t);
         const component = (c: StoryboardCommand, i: number): StoryboardCommand => ({
             ...c,
@@ -335,8 +347,7 @@ export class StoryboardView {
         s.scale.set(sx * img.scale * (flipH ? -1 : 1), sy * img.scale * (flipV ? -1 : 1));
         s.rotation = e.rotation.valueAt(time, v) ? v[0] : 0;
         if (e.colour.valueAt(time, v)) {
-            const c =
-                (Math.round(clamp255(v[0])) << 16) | (Math.round(clamp255(v[1])) << 8) | Math.round(clamp255(v[2]));
+            const c = packColor(elementAt(v, 0), elementAt(v, 1), elementAt(v, 2));
             if (s.tint !== c) s.tint = c;
         }
         const blend = additive ? "add" : "normal";
@@ -411,20 +422,8 @@ export class StoryboardView {
         }
         this.active.length = 0;
         this.next = 0;
-        let lo = 0,
-            hi = this.storyboard.samples.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >> 1;
-            if (this.storyboard.samples[mid].time < time) lo = mid + 1;
-            else hi = mid;
-        }
-        this.nextSample = lo;
+        this.nextSample = firstIndexAtOrAfter(this.storyboard.samples, time);
     }
-}
-
-/** A colour channel (0–255). */
-function clamp255(v: number): number {
-    return clamp(v, 0, 255);
 }
 
 async function decodeImage(blob: Blob): Promise<LoadedImage | null> {

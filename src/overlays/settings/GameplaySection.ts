@@ -1,6 +1,7 @@
 import type { Game } from "@/app/Game";
+import { formatMultiplier, formatPercent } from "@/core/format";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
-import { buttonRow, checkboxRow, dropdownRow, mult, pct, sliderRow } from "@/overlays/settings/rows";
+import { buttonRow, checkboxRow, dropdownRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import type { HudVisibility, KeyOverlayStyle } from "@/settings/Settings";
 
@@ -14,8 +15,8 @@ export function gameplaySection(game: Game): SectionDef {
             {
                 title: "Background",
                 rows: [
-                    sliderRow("Background dim", s.backgroundDim, pct, { keywords: "dark" }),
-                    sliderRow("Background blur", s.backgroundBlur, pct),
+                    sliderRow("Background dim", s.backgroundDim, formatPercent, { keywords: "dark" }),
+                    sliderRow("Background blur", s.backgroundBlur, formatPercent),
                 ],
             },
             {
@@ -65,7 +66,7 @@ export function gameplaySection(game: Game): SectionDef {
                             keywords: "interface overlay show hide hud",
                         }
                     ),
-                    sliderRow("HUD scale", s.hudScale, mult, { keywords: "interface size" }),
+                    sliderRow("HUD scale", s.hudScale, formatMultiplier, { keywords: "interface size" }),
                     buttonRow("Open skin layout editor", () => game.openSkinEditor(), {
                         icon: "brush",
                         description:

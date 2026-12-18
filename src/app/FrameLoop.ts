@@ -8,6 +8,7 @@ import {
     refreshFromIntervals,
     UNCAPPED_RAF_HZ,
 } from "@/app/frameLimit";
+import { clamp } from "@/core/math";
 
 export interface FrameHooks {
     /** Advance the game by `dt` ms. */
@@ -253,7 +254,7 @@ export class FrameLoop {
         if (!update && !draw) return;
         const start = performance.now();
         if (update) {
-            const dt = Math.min(MAX_STEP_MS, Math.max(0, now - this.lastUpdate));
+            const dt = clamp(now - this.lastUpdate, 0, MAX_STEP_MS);
             this.lastUpdate = now;
             this.updates++;
             this.hooks.update(dt);

@@ -3,17 +3,10 @@ import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { formatBytes, formatTimeAgo } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
-import {
-    coverFill,
-    formatBpm,
-    formatLength,
-    formatStars,
-    relativeDate,
-    setThumbnail,
-    shadeGradient,
-} from "@/screens/select/visuals";
+import { coverFill, formatBpm, formatLength, formatStars, setThumbnail, shadeGradient } from "@/screens/select/visuals";
 import { IconButton } from "@/ui/Button";
 import { fitText, label } from "@/ui/text";
 import { Colors, starColor } from "@/ui/theme";
@@ -21,11 +14,6 @@ import { Colors, starColor } from "@/ui/theme";
 const WIDTH = 460;
 const COVER_H = 120;
 const ROW_H = 22;
-
-function formatSize(bytes: number): string {
-    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 /**
  * Beatmap info for sets without an online page (lazer's context menu
@@ -97,10 +85,9 @@ export class BeatmapDetailsDialog extends Overlay {
         if (set.tags) row("Tags", set.tags);
         row("Added", new Date(set.addedAt).toLocaleDateString());
         if (set.lastPlayedAt) {
-            const r = relativeDate(set.lastPlayedAt);
-            row("Last played", r === "now" ? "just now" : `${r} ago`);
+            row("Last played", formatTimeAgo(Date.now() - set.lastPlayedAt));
         }
-        row("Size", formatSize(set.sizeBytes));
+        row("Size", formatBytes(set.sizeBytes));
         if (set.hidden?.length)
             row(
                 "Deleted",

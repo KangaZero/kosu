@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import { mulberry32 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { GameplayRules } from "@/gameplay/GameplayRules";
 import { AutoPlayer } from "@/gameplay/input/AutoPlayer";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
@@ -57,18 +59,6 @@ function setup(mods: ModSet, mechanics: GameplayMechanics) {
     return { beatmap, score, health, rules, driver, log };
 }
 
-/** Deterministic PRNG (mulberry32). */
-function rng(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
 /**
  * A sloppy human play as the Player sees it: uneven frame times (with
  * hitches), a shaky cursor that drifts off sliders, presses early/late or
@@ -77,7 +67,7 @@ function rng(seed: number): () => number {
  */
 function livePlay(mods: ModSet, mechanics: GameplayMechanics, seed: number) {
     const s = setup(mods, mechanics);
-    const rand = rng(seed);
+    const rand = mulberry32(seed);
     const path = new AutoPlayer(s.beatmap);
     const rec = new ReplayRecorder();
     const presses = path.presses
@@ -92,8 +82,8 @@ function livePlay(mods: ModSet, mechanics: GameplayMechanics, seed: number) {
     const shake = () => (rand() - 0.5) * 30;
     for (let t = s.beatmap.startTime - 2000; t <= end; ) {
         // Presses arrive between frames with their own timestamps.
-        while (pi < presses.length && presses[pi].time <= t) {
-            const p = presses[pi++];
+        while (pi < presses.length && elementAt(presses, pi).time <= t) {
+            const p = elementAt(presses, pi++);
             if (p.skip) continue;
             button = button === "K1" ? "K2" : "K1";
             const e = rec.press(p.time, p.x + shake(), p.y + shake(), button);
@@ -119,7 +109,7 @@ function livePlay(mods: ModSet, mechanics: GameplayMechanics, seed: number) {
 function watch(events: readonly ReplayEvent[], mods: ModSet, mechanics: GameplayMechanics, seed: number) {
     const s = setup(mods, mechanics);
     const playback = new ReplayPlayback(events);
-    const rand = rng(seed);
+    const rand = mulberry32(seed);
     for (let t = s.beatmap.startTime - 2500; !playback.done; t += 1 + rand() * 40)
         playback.advance(t, (e) => s.driver.apply(e));
     return { ...s, playback };
@@ -240,11 +230,11 @@ describe("replay playback speed", () => {
     ) {
         const s = setup(mods, mechanics);
         const playback = new ReplayPlayback(events);
-        const rand = rng(seed);
+        const rand = mulberry32(seed);
         let t = s.beatmap.startTime - 2500;
         let frame = 0;
         while (!playback.done) {
-            const speed = speeds[Math.floor(frame / 200) % speeds.length];
+            const speed = elementAt(speeds, Math.floor(frame / 200) % speeds.length);
             const paused = frame % 500 > 480;
             if (!paused) t += (10 + rand() * 15) * replayTrackRate(1, speed);
             playback.advance(t, (e) => s.driver.apply(e));

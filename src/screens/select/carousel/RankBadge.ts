@@ -1,11 +1,11 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { lerpColor, scaleColor } from "@/core/math";
+import { lerpColor, scaleColor } from "@/core/color";
+import { isSilverGrade, isSsGrade } from "@/gameplay/scoring/grades";
 import { rankingGradeElements } from "@/screens/results/rankingLayout";
 import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
 import type { Grade } from "@/storage/ScoreStore";
-import { SHEAR } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { gradeColor, gradeLabel } from "@/ui/theme";
+import { gradeColor, gradeLabel, SHEAR } from "@/ui/theme";
 
 export const RANK_BADGE_W = 38;
 export const RANK_BADGE_H = 17;
@@ -70,8 +70,8 @@ export class RankBadge extends Container {
         const w = RANK_BADGE_W,
             h = RANK_BADGE_H;
         const s = h * SHEAR;
-        const silver = grade === "XH" || grade === "SH";
-        const ss = grade === "X" || grade === "XH";
+        const silver = isSilverGrade(grade);
+        const ss = isSsGrade(grade);
         const color = gradeColor(grade);
         const light = lerpColor(color, 0xffffff, 0.45);
         // Parallelogram leaning like the rest of wosu!'s sheared chrome.

@@ -1,6 +1,8 @@
 import type { HitsoundName, LoopHandle, SampleBank, SampleName, ScheduledSample } from "@/audio/SampleBank";
 import { sampleSetName } from "@/audio/SampleBank";
+import { PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from "@/beatmap/types";
+import { HitSoundFlag } from "@/beatmap/types";
 import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
 import type { LegacySkin } from "@/skin/LegacySkin";
 
@@ -124,14 +126,14 @@ export class HitsoundPlayer {
             if (f !== undefined) return group([f ? this.samples.playBuffer(f, volume, { pan, when }) : null]);
         }
         const out = [this.playOne(normal, "hitnormal", index, volume, pan, when)];
-        if (bits & 2) out.push(this.playOne(addition, "hitwhistle", index, volume, pan, when));
-        if (bits & 4) out.push(this.playOne(addition, "hitfinish", index, volume, pan, when));
-        if (bits & 8) out.push(this.playOne(addition, "hitclap", index, volume, pan, when));
+        if (bits & HitSoundFlag.Whistle) out.push(this.playOne(addition, "hitwhistle", index, volume, pan, when));
+        if (bits & HitSoundFlag.Finish) out.push(this.playOne(addition, "hitfinish", index, volume, pan, when));
+        if (bits & HitSoundFlag.Clap) out.push(this.playOne(addition, "hitclap", index, volume, pan, when));
         return group(out);
     }
 
     private pan(x: number): number {
-        return (x / 512 - 0.5) * PAN_AMOUNT;
+        return (x / PLAYFIELD_WIDTH - 0.5) * PAN_AMOUNT;
     }
 
     private sets(
@@ -212,17 +214,18 @@ export class HitsoundPlayer {
     /** Slider slide loop (and whistle loop when the slider whistles) while tracking. */
     setSliding(h: PlayableSlider, on: boolean): void {
         const active = this.slides.get(h.index);
-        if (on === !!active) return;
         if (!on) {
-            for (const l of active!) l.stop();
+            if (!active) return;
+            for (const loop of active) loop.stop();
             this.slides.delete(h.index);
             return;
         }
+        if (active) return;
         const s = this.sets(h.time, h.hitSample.normalSet, h.hitSample.additionSet);
         const vol = this.volumeFor(h, s.volume) * 0.6;
         const index = this.indexAt(h.time, h.hitSample.index);
         const loops = [this.loop(s.normal, "sliderslide", index, vol)];
-        if (h.hitSound & 2) loops.push(this.loop(s.addition, "sliderwhistle", index, vol));
+        if (h.hitSound & HitSoundFlag.Whistle) loops.push(this.loop(s.addition, "sliderwhistle", index, vol));
         this.slides.set(h.index, loops);
     }
 

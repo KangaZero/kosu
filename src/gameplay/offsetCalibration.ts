@@ -1,3 +1,6 @@
+import { formatOffsetMs } from "@/core/format";
+import { clamp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 /**
  * lazer's BeatmapOffsetControl maths: per-beatmap offsets and the
  * "Calibrate using last play" suggestion from a play's hit errors.
@@ -35,7 +38,7 @@ export interface OffsetSuggestion {
 
 export function clampBeatmapOffset(v: number): number {
     if (!Number.isFinite(v)) return 0;
-    const c = Math.min(BEATMAP_OFFSET_MAX, Math.max(BEATMAP_OFFSET_MIN, v));
+    const c = clamp(v, BEATMAP_OFFSET_MIN, BEATMAP_OFFSET_MAX);
     return Number((Math.round(c / BEATMAP_OFFSET_PRECISION) * BEATMAP_OFFSET_PRECISION).toFixed(1));
 }
 
@@ -62,9 +65,8 @@ export function describeAverage(average: number): string {
 }
 
 /** "+3.5 ms" / "0 ms" / "-2.0 ms". */
-export function formatBeatmapOffset(v: number): string {
-    if (Math.abs(v) < 0.05) return "0 ms";
-    return `${v > 0 ? "+" : ""}${v.toFixed(1)} ms`;
+export function formatBeatmapOffset(offsetMs: number): string {
+    return formatOffsetMs(offsetMs, 1);
 }
 
 /**
@@ -89,7 +91,7 @@ export function errorHistogram(errors: readonly number[], range: number, bins: n
         if (!Number.isFinite(e)) continue;
         const t = (e + range) / (2 * range);
         const i = Math.min(bins - 1, Math.max(0, Math.floor(t * bins)));
-        out[i]++;
+        out[i] = elementAt(out, i) + 1;
     }
     const max = Math.max(...out);
     return max > 0 ? out.map((v) => v / max) : out;

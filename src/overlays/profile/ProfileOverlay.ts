@@ -2,7 +2,7 @@ import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { decodeImageFile, pickImageFile } from "@/app/Profile";
-import { lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";

@@ -5,9 +5,12 @@
  * Note: osu! never pitch-shifts hitsounds for rate mods (DT/NC/HT/DC);
  * the `rate` option exists for special effects only.
  */
+
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam, resolveAssetUrl, setParam } from "@/audio/base";
 import { playOneShot, SILENT_SOUND, type SoundHandle } from "@/audio/SoundHandle";
+import { SampleSetIndex } from "@/beatmap/types";
+import { clamp, clamp01 } from "@/core/math";
 
 export type SampleSetName = (typeof SETS)[number];
 export type HitsoundName =
@@ -53,7 +56,7 @@ export function sampleManifest(): SampleSpec[] {
 
 /** Map a beatmap sample set index (1 normal, 2 soft, 3 drum) to a name. */
 export function sampleSetName(set: number): SampleSetName {
-    return set === 2 ? "soft" : set === 3 ? "drum" : "normal";
+    return set === SampleSetIndex.Soft ? "soft" : set === SampleSetIndex.Drum ? "drum" : "normal";
 }
 
 export interface PlayOptions {
@@ -208,7 +211,7 @@ export class SampleBank {
         src.loop = true;
         if (opts.rate && opts.rate !== 1) src.playbackRate.value = opts.rate;
         const gain = ctx.createGain();
-        gain.gain.value = Math.max(0, Math.min(1, volume));
+        gain.gain.value = clamp01(volume);
         src.connect(gain);
         const out = this.panned(gain, opts.pan);
         out.connect(this.engine.effectsBus);
@@ -217,7 +220,7 @@ export class SampleBank {
         let rate = src.playbackRate.value;
         return {
             setVolume: (v: number) => {
-                if (!stopped) setParam(gain.gain, Math.max(0, Math.min(1, v)), ctx.currentTime, 0.01);
+                if (!stopped) setParam(gain.gain, clamp01(v), ctx.currentTime, 0.01);
             },
             setRate: (r: number) => {
                 if (stopped || !(r > 0) || Math.abs(rate - r) < 1e-4) return;
@@ -266,7 +269,7 @@ export class SampleBank {
         const ctx = this.engine.context;
         if (typeof ctx.createStereoPanner !== "function") return node;
         const p = ctx.createStereoPanner();
-        p.pan.value = Math.max(-1, Math.min(1, pan));
+        p.pan.value = clamp(pan, -1, 1);
         node.connect(p);
         return p;
     }

@@ -11,7 +11,8 @@ import {
 import type { Game } from "@/app/Game";
 import type { NowPlaying } from "@/app/MusicController";
 import { Overlay } from "@/app/Overlay";
-import { clamp, formatTime } from "@/core/math";
+import { formatTime } from "@/core/format";
+import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { textureFromBlob } from "@/graphics/textures";
 import { coverUrl } from "@/online/providers";

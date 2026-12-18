@@ -1,18 +1,43 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { damp } from "@/core/math";
+import { clamp01, damp } from "@/core/math";
+import { scaleToReferenceHeight } from "@/core/referenceScreen";
+import { elementAt } from "@/core/typeHelpers";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
 import { UIComponent } from "@/ui/UIComponent";
 
-const W = 220;
-const H = 64;
+const BUTTON_WIDTH = 220;
+const BUTTON_HEIGHT = 64;
+/** Unskinned button's gap from the bottom-right corner. */
+const FALLBACK_RIGHT_MARGIN = 24;
+const FALLBACK_BOTTOM_MARGIN = 130;
 
 /** A skin's play-skip (play-skip-N frames) and how fast they animate. */
 export interface SkinSkip {
     frames: SkinTexture[];
     frameDuration: number;
+}
+
+/** A skin's play-skip, its two sprites, and the union of its frames' visible pixels (texture units). */
+interface SkinnedSkip {
+    skip: SkinSkip;
+    sprite: Sprite;
+    hover: Sprite;
+    bounds: PixelRect;
+}
+
+/** The smallest rectangle holding both. */
+function unionRect(first: PixelRect, second: PixelRect): PixelRect {
+    const x = Math.min(first.x, second.x);
+    const y = Math.min(first.y, second.y);
+    return {
+        x,
+        y,
+        width: Math.max(first.x + first.width, second.x + second.width) - x,
+        height: Math.max(first.y + first.height, second.y + second.height) - y,
+    };
 }
 
 /**
@@ -32,10 +57,7 @@ export class SkipButton extends UIComponent {
     private readonly content = new Container();
     private readonly caption: Text;
     private readonly chevrons: Text[] = [];
-    private readonly skinSprite: Sprite | null = null;
-    private readonly skinHover: Sprite | null = null;
-    /** Union of the frames' visible pixels (texture units). */
-    private readonly skinBounds: PixelRect | null = null;
+    private readonly skinned: SkinnedSkip | null = null;
     private shownAlpha = 0;
     private hoverGlow = 0;
     private clock = 0;
@@ -46,29 +68,19 @@ export class SkipButton extends UIComponent {
     /** 0..1 of the skippable stretch remaining. */
     remaining = 1;
 
-    constructor(private readonly skin: SkinSkip | null) {
+    constructor(skin: SkinSkip | null) {
         super();
         this.caption = label("Skip", { size: 22, weight: "700" });
         this.caption.anchor.set(0, 0.5);
         if (skin?.frames.length) {
-            const first = skin.frames[0];
-            this.skinSprite = new Sprite(first.texture);
-            this.skinHover = new Sprite(first.texture);
-            this.skinHover.blendMode = "add";
-            this.skinHover.alpha = 0;
-            this.skinBounds = skin.frames
-                .map((f) => opaqueBounds(f.texture))
-                .reduce((a, b) => {
-                    const x = Math.min(a.x, b.x),
-                        y = Math.min(a.y, b.y);
-                    return {
-                        x,
-                        y,
-                        width: Math.max(a.x + a.width, b.x + b.width) - x,
-                        height: Math.max(a.y + a.height, b.y + b.height) - y,
-                    };
-                });
-            this.addChild(this.skinSprite, this.skinHover);
+            const first = elementAt(skin.frames, 0);
+            const sprite = new Sprite(first.texture);
+            const hover = new Sprite(first.texture);
+            hover.blendMode = "add";
+            hover.alpha = 0;
+            const bounds = skin.frames.map((frame) => opaqueBounds(frame.texture)).reduce(unionRect);
+            this.skinned = { skip: skin, sprite, hover, bounds };
+            this.addChild(sprite, hover);
         } else {
             this.content.addChild(this.caption);
             for (let i = 0; i < 3; i++) {
@@ -79,34 +91,36 @@ export class SkipButton extends UIComponent {
             this.addChild(this.bg, this.content, this.bar);
         }
         this.makeInteractive({ sounds: "button" });
-        this.resize(W, H);
+        this.resize(BUTTON_WIDTH, BUTTON_HEIGHT);
         this.alpha = 0;
         this.visible = false;
     }
 
     /** Place the button on a w×h screen. */
-    layout(w: number, h: number): void {
-        const sprite = this.skinSprite,
-            b = this.skinBounds;
-        if (!sprite || !b || !this.skin) {
-            this.position.set(w - W - 24, h - H - 130);
+    layout(screenWidth: number, screenHeight: number): void {
+        if (!this.skinned) {
+            this.position.set(
+                screenWidth - BUTTON_WIDTH - FALLBACK_RIGHT_MARGIN,
+                screenHeight - BUTTON_HEIGHT - FALLBACK_BOTTOM_MARGIN
+            );
             return;
         }
         // Bottom-right origin at the screen's corner; this component spans the visible part.
-        const tex = this.skin.frames[0];
-        const s = (h / 768) * tex.scale;
-        const left = w - tex.texture.width * s,
-            top = h - tex.texture.height * s;
-        this.position.set(left + b.x * s, top + b.y * s);
-        for (const sp of [sprite, this.skinHover!]) {
-            sp.scale.set(s);
-            sp.position.set(-b.x * s, -b.y * s);
+        const { skip, sprite, hover, bounds } = this.skinned;
+        const firstFrame = elementAt(skip.frames, 0);
+        const scale = scaleToReferenceHeight(screenHeight) * firstFrame.scale;
+        const left = screenWidth - firstFrame.texture.width * scale;
+        const top = screenHeight - firstFrame.texture.height * scale;
+        this.position.set(left + bounds.x * scale, top + bounds.y * scale);
+        for (const layer of [sprite, hover]) {
+            layer.scale.set(scale);
+            layer.position.set(-bounds.x * scale, -bounds.y * scale);
         }
-        this.resize(b.width * s, b.height * s);
+        this.resize(bounds.width * scale, bounds.height * scale);
     }
 
     protected override onResize(w: number, h: number): void {
-        if (this.skinSprite) return;
+        if (this.skinned) return;
         this.bg
             .clear()
             .roundRect(0, 0, w, h, 10)
@@ -125,12 +139,12 @@ export class SkipButton extends UIComponent {
         this.alpha = this.shownAlpha;
         this.visible = this.shownAlpha > 0.01;
         this.eventMode = this.available ? "static" : "none";
-        if (this.skinSprite && this.skin) {
-            const { frames, frameDuration } = this.skin;
-            const tex = frames[Math.floor(this.clock / frameDuration) % frames.length].texture;
-            this.skinSprite.texture = this.skinHover!.texture = tex;
+        if (this.skinned) {
+            const { skip, sprite, hover } = this.skinned;
+            const frameIndex = Math.floor(this.clock / skip.frameDuration) % skip.frames.length;
+            sprite.texture = hover.texture = elementAt(skip.frames, frameIndex).texture;
             this.hoverGlow = damp(this.hoverGlow, this.hovered ? 0.3 : 0, 60, dt);
-            this.skinHover!.alpha = this.hoverGlow;
+            hover.alpha = this.hoverGlow;
             return;
         }
         // Chevrons ripple left to right; brighter while hovered.
@@ -142,7 +156,7 @@ export class SkipButton extends UIComponent {
         const w = this._w,
             h = this._h;
         // Redraw the countdown bar only when its width moves by a visible amount (each rebuild allocates geometry).
-        const barW = Math.round((w - 20) * Math.max(0, Math.min(1, this.remaining)) * 4) / 4;
+        const barW = Math.round((w - 20) * clamp01(this.remaining) * 4) / 4;
         if (barW === this.drawnBarW && h === this.drawnBarH) return;
         this.drawnBarW = barW;
         this.drawnBarH = h;
@@ -153,6 +167,6 @@ export class SkipButton extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.skinSprite) this.content.scale.set(hovered ? 1.05 : 1);
+        if (!this.skinned) this.content.scale.set(hovered ? 1.05 : 1);
     }
 }

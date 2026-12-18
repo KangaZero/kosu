@@ -6,6 +6,7 @@ import { clamp01 } from "@/core/math";
 import { delay } from "@/core/Tweener";
 import type { ReplayInfo } from "@/gameplay/replay/Replay";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
+import { isSOrBetter, isSsGrade } from "@/gameplay/scoring/grades";
 import type { Action } from "@/input/bindings";
 import { LEGACY_T_END, LEGACY_T_GRADE, LegacyRanking } from "@/screens/results/LegacyRanking";
 import { importedSkinElement, legacyRankingSource, rankingGradeElements } from "@/screens/results/rankingLayout";
@@ -46,6 +47,25 @@ export interface ResultsOptions {
     skin?: SkinChain;
 }
 
+type ApplauseLetter = "s" | "a" | "b" | "c" | "d";
+
+/** Which applause a grade earns (S and SS share one); none for a fail. */
+function applauseLetter(grade: Grade): ApplauseLetter | null {
+    if (isSOrBetter(grade)) return "s";
+    switch (grade) {
+        case "A":
+            return "a";
+        case "B":
+            return "b";
+        case "C":
+            return "c";
+        case "D":
+            return "d";
+        default:
+            return null;
+    }
+}
+
 /**
  * The applause a skin brings for a passed score of `grade`: lazer's
  * applause-{s,a,b,c,d} when the skin has one, else osu!stable's single
@@ -57,18 +77,7 @@ export function skinApplause(
     skins: readonly (LegacySkin | null | undefined)[],
     grade: Grade
 ): AudioBuffer | null | undefined {
-    const letter =
-        grade === "X" || grade === "XH" || grade === "S" || grade === "SH"
-            ? "s"
-            : grade === "A"
-              ? "a"
-              : grade === "B"
-                ? "b"
-                : grade === "C"
-                  ? "c"
-                  : grade === "D"
-                    ? "d"
-                    : null;
+    const letter = applauseLetter(grade);
     if (!letter) return undefined;
     for (const skin of skins) {
         if (!skin) continue;
@@ -271,28 +280,17 @@ export class ResultsScreen extends Screen {
     private playRankSounds(): void {
         const s = this.game.uiSounds;
         const grade = this.result.passed ? this.result.grade : "F";
-        const impact =
-            grade === "X" || grade === "XH"
-                ? "Results/rank-impact-pass-ss"
-                : grade === "S" || grade === "SH" || grade === "A"
-                  ? "Results/rank-impact-pass"
-                  : grade === "B" || grade === "C"
-                    ? "Results/rank-impact-fail"
-                    : "Results/rank-impact-fail-d";
+        const impact = isSsGrade(grade)
+            ? "Results/rank-impact-pass-ss"
+            : isSOrBetter(grade) || grade === "A"
+              ? "Results/rank-impact-pass"
+              : grade === "B" || grade === "C"
+                ? "Results/rank-impact-fail"
+                : "Results/rank-impact-fail-d";
         // osu!stable's ranking screen has no rank impact, just the applause.
         if (!this.legacy) s.play(impact);
-        const applause =
-            grade === "X" || grade === "XH" || grade === "S" || grade === "SH"
-                ? "Results/applause-s"
-                : grade === "A"
-                  ? "Results/applause-a"
-                  : grade === "B"
-                    ? "Results/applause-b"
-                    : grade === "C"
-                      ? "Results/applause-c"
-                      : grade === "D"
-                        ? "Results/applause-d"
-                        : null;
+        const letter = applauseLetter(grade);
+        const applause = letter ? (`Results/applause-${letter}` as const) : null;
         const own = this.options.applause;
         if (own !== undefined) {
             if (own && grade !== "F")

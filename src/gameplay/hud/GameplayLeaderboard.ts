@@ -1,15 +1,16 @@
-import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, Texture } from "pixi.js";
+import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, type Texture } from "pixi.js";
+import { colorChannels } from "@/core/color";
 import { Easing, type EasingFn } from "@/core/easing";
-import { formatAccuracy } from "@/core/format";
-import { damp, formatNumber } from "@/core/math";
+import { formatAccuracy, formatNumber } from "@/core/format";
+import { damp } from "@/core/math";
 import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import { canvasTexture } from "@/graphics/canvasTexture";
 import { fillCover } from "@/ui/coverFill";
 import { counterText, fitText, label } from "@/ui/text";
+import { SHEAR } from "@/ui/theme";
 
 // lazer's DrawableGameplayLeaderboardScore metrics (lazer units).
 const PANEL_HEIGHT = 38;
-/** OsuGame.SHEAR: panels lean right by 0.2 of their height. */
-const SHEAR = 0.2;
 const SHEAR_WIDTH = PANEL_HEIGHT * SHEAR;
 const ELASTIC_WIDTH_LENIENCE = 10;
 const AVATAR_SIZE = PANEL_HEIGHT;
@@ -87,15 +88,16 @@ function verticalGradient(color: number, top: number, bottom: number): FillGradi
     const key = `${color}|${top}|${bottom}`;
     let g = gradients.get(key);
     if (!g) {
-        const rgb = (a: number) => ({ r: (color >> 16) & 255, g: (color >> 8) & 255, b: color & 255, a });
+        const [red, green, blue] = colorChannels(color);
+        const withAlpha = (alpha: number) => ({ r: red, g: green, b: blue, a: alpha });
         g = new FillGradient({
             type: "linear",
             start: { x: 0, y: 0 },
             end: { x: 0, y: 1 },
             textureSpace: "local",
             colorStops: [
-                { offset: 0, color: rgb(top) },
-                { offset: 1, color: rgb(bottom) },
+                { offset: 0, color: withAlpha(top) },
+                { offset: 1, color: withAlpha(bottom) },
             ],
         });
         gradients.set(key, g);
@@ -112,24 +114,20 @@ const fadeMasks = new Map<string, Texture>();
  */
 function fadeMask(top: boolean, bottom: boolean): Texture {
     const key = `${top}|${bottom}`;
-    let t = fadeMasks.get(key);
-    if (!t) {
-        const canvas = document.createElement("canvas");
-        canvas.width = 1;
-        canvas.height = LEADERBOARD_HEIGHT;
-        const ctx = canvas.getContext("2d")!;
-        const g = ctx.createLinearGradient(0, 0, 0, LEADERBOARD_HEIGHT);
-        const edge = PANEL_HEIGHT / LEADERBOARD_HEIGHT;
-        g.addColorStop(0, `rgba(255,255,255,${top ? 0 : 1})`);
-        g.addColorStop(edge, "rgba(255,255,255,1)");
-        g.addColorStop(1 - edge, "rgba(255,255,255,1)");
-        g.addColorStop(1, `rgba(255,255,255,${bottom ? 0 : 1})`);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 1, LEADERBOARD_HEIGHT);
-        t = Texture.from(canvas);
-        fadeMasks.set(key, t);
-    }
-    return t;
+    const cached = fadeMasks.get(key);
+    if (cached) return cached;
+    const mask = canvasTexture(1, LEADERBOARD_HEIGHT, (context, width, height) => {
+        const gradient = context.createLinearGradient(0, 0, 0, height);
+        const edge = PANEL_HEIGHT / height;
+        gradient.addColorStop(0, `rgba(255,255,255,${top ? 0 : 1})`);
+        gradient.addColorStop(edge, "rgba(255,255,255,1)");
+        gradient.addColorStop(1 - edge, "rgba(255,255,255,1)");
+        gradient.addColorStop(1, `rgba(255,255,255,${bottom ? 0 : 1})`);
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+    });
+    fadeMasks.set(key, mask);
+    return mask;
 }
 
 /** A rectangle with only its left or right corners rounded. */

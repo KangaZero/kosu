@@ -7,6 +7,8 @@
  * (tools/default-skin writes it out as PNGs), pixel for pixel.
  */
 
+import { clamp01 } from "@/core/math";
+
 /** Signed distance in pixels from a point to a shape's edge; negative inside. */
 export type Sdf = (x: number, y: number) => number;
 /** A colour (0xRRGGBB), or one per pixel (gradients). */
@@ -131,8 +133,7 @@ export function rgb(c: number): [number, number, number] {
 
 /** Mix two colours (t = 0 → a, 1 → b). */
 export function mix(a: number, b: number, t: number): number {
-    // Inline clamp on purpose: per-pixel hot path, where an imported clamp01 measured slower.
-    const k = t < 0 ? 0 : t > 1 ? 1 : t;
+    const k = clamp01(t);
     const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
     return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
@@ -163,8 +164,7 @@ export function segmentDistance(x: number, y: number, ax: number, ay: number, bx
     const dx = bx - ax,
         dy = by - ay;
     const l2 = dx * dx + dy * dy;
-    let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t; // inline clamp: per-pixel hot path (see mix)
+    const t = clamp01(l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0);
     return len(x - (ax + dx * t), y - (ay + dy * t));
 }
 

@@ -4,6 +4,8 @@
  * All records are mirrored in memory after `init()`: even thousands of
  * scores are tiny, and song select queries them on every selection.
  */
+
+import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import {
     type ModAcronym,
@@ -16,6 +18,7 @@ import {
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
 export type Grade = (typeof GRADES)[number];
@@ -46,6 +49,8 @@ export interface ScoreRecord {
     countKatu?: number | undefined;
     grade: Grade;
     passed: boolean;
+    /** A full combo, judged against the played beatmap when it was set (absent on older scores). */
+    perfect?: boolean;
     date: number;
     player: string;
     /** Imported from the old site's history (no hit counts). */
@@ -113,7 +118,7 @@ export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
         creator: "",
         mods: legacyMods(h.mods),
         score: Math.max(0, Math.round(num(h.score))),
-        accuracy: Math.min(1, Math.max(0, acc)),
+        accuracy: clamp01(acc),
         maxCombo: Math.max(0, Math.round(num(h.combo))),
         count300: 0,
         count100: 0,
@@ -122,7 +127,7 @@ export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
         grade,
         passed: grade !== "F",
         date: num(h.time, 0) || 0,
-        player: "Guest",
+        player: DEFAULT_PLAYER_NAME,
         legacy: true,
     };
 }

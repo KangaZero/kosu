@@ -1,15 +1,11 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import type { Selection } from "@/app/Game";
-import { clamp01, formatNumber, formatTime } from "@/core/math";
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
+import { formatNumber, formatOffsetMs, formatTime } from "@/core/format";
+import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
-import {
-    easeOutQuint,
-    errorStats,
-    formatSigned,
-    type HitWindows,
-    hitWindowsFor,
-    timingHistogram,
-} from "@/screens/results/resultsMath";
+import { easeOutQuint, errorStats, formatSigned, hitWindowsFor, timingHistogram } from "@/screens/results/resultsMath";
 import { PANEL_H } from "@/screens/results/ScorePanel";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
@@ -94,7 +90,7 @@ export class StatisticsPanel extends UIComponent {
         zero.position.set(STATS_W / 2, baseY + 8);
         const minus = label(`-${Math.round(this.range)}ms`, { size: 11, weight: "600", color: Colors.gray7 });
         minus.position.set(PAD + 44, baseY + 9);
-        const plus = label(`+${Math.round(this.range)}ms`, { size: 11, weight: "600", color: Colors.gray7 });
+        const plus = label(formatOffsetMs(this.range), { size: 11, weight: "600", color: Colors.gray7 });
         plus.anchor.set(1, 0);
         plus.position.set(STATS_W - PAD - 36, baseY + 9);
         this.addChild(early, late, zero, minus, plus);
@@ -186,7 +182,7 @@ export class StatisticsPanel extends UIComponent {
         for (let i = 0; i < n; i++) {
             const center = -this.range + this.binWidth * (i + 0.5);
             const x = PAD + slot * i + (slot - bw) / 2;
-            const c = this.counts[i];
+            const c = elementAt(this.counts, i);
             if (c === 0) {
                 // lazer draws empty bins as faint dots so the scale stays readable.
                 g.roundRect(x, baseY - 3, bw, 3, Math.min(1.5, bw / 2)).fill({
@@ -205,22 +201,22 @@ export class StatisticsPanel extends UIComponent {
         const g = new Graphics();
         this.graphLayer.addChild(g);
         if (pts.length < 2) return;
-        const t0 = pts[0][0],
-            t1 = pts[pts.length - 1][0];
+        const t0 = elementAt(pts, 0)[0],
+            t1 = elementAt(pts, pts.length - 1)[0];
         const span = Math.max(1, t1 - t0);
         const x = (t: number) => PAD + ((t - t0) / span) * this.histW;
-        const y = (hp: number) => GRAPH_TOP + GRAPH_H - 4 - Math.max(0, Math.min(1, hp)) * (GRAPH_H - 8);
+        const y = (hp: number) => GRAPH_TOP + GRAPH_H - 4 - clamp01(hp) * (GRAPH_H - 8);
         const base = GRAPH_TOP + GRAPH_H;
         // Filled area per segment, green above half HP and red below (stable's ranking graph).
         for (let i = 1; i < pts.length; i++) {
-            const [ta, ha] = pts[i - 1];
-            const [tb, hb] = pts[i];
+            const [ta, ha] = elementAt(pts, i - 1);
+            const [tb, hb] = elementAt(pts, i);
             const col = (ha + hb) / 2 >= 0.5 ? Colors.lime : Colors.red;
             g.poly([x(ta), y(ha), x(tb), y(hb), x(tb), base, x(ta), base]).fill({ color: col, alpha: 0.12 });
         }
         for (let i = 1; i < pts.length; i++) {
-            const [ta, ha] = pts[i - 1];
-            const [tb, hb] = pts[i];
+            const [ta, ha] = elementAt(pts, i - 1);
+            const [tb, hb] = elementAt(pts, i);
             const col = (ha + hb) / 2 >= 0.5 ? Colors.lime : Colors.red;
             g.moveTo(x(ta), y(ha)).lineTo(x(tb), y(hb)).stroke({ width: 2, color: col, cap: "round", join: "round" });
         }

@@ -1,5 +1,7 @@
 import { Container, Sprite, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
+import { REFERENCE_WIDTH, scaleToReferenceHeight } from "@/core/referenceScreen";
+import { elementAt } from "@/core/typeHelpers";
 import { legacyVersion } from "@/gameplay/drawables/context";
 import {
     COUNTDOWN_ELEMENTS,
@@ -129,10 +131,10 @@ export class StablePlayOverlay extends Container {
 
     layout(w: number, h: number): void {
         this.w = w;
-        const u = h / 768;
+        const u = scaleToReferenceHeight(h);
         this.unit = u;
         // Version 1 counts sit in the 4:3 area osu! was drawn for.
-        const side = Math.max(0, (w - 1024 * u) / 2);
+        const side = Math.max(0, (w - REFERENCE_WIDTH * u) / 2);
         for (const [e, p] of this.countdown) {
             if (p.tex) {
                 p.view.scale.set(u * p.tex.scale);
@@ -148,8 +150,9 @@ export class StablePlayOverlay extends Container {
         if (this.arrowTex) {
             const s = u * this.arrowTex.scale;
             if (this.arrowFullFrame) {
-                this.arrows[0].scale.set(s);
-                this.arrows[0].position.set(w / 2, h / 2);
+                const arrow = elementAt(this.arrows, 0);
+                arrow.scale.set(s);
+                arrow.position.set(w / 2, h / 2);
             } else {
                 // Two on each side of the (≤16:9) play area, the right pair mirrored to point inwards.
                 const area = Math.min(w, (h * 16) / 9);
@@ -182,7 +185,8 @@ export class StablePlayOverlay extends Container {
         if (!s) return;
         for (const p of this.countdown.values()) p.view.visible = false;
         for (const f of countdownFrame(s, time, this.stacked)) {
-            const p = this.countdown.get(f.element)!;
+            const p = this.countdown.get(f.element);
+            if (!p) continue;
             p.view.visible = f.alpha > 0;
             p.view.alpha = f.alpha;
         }

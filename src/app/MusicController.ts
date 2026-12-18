@@ -1,11 +1,13 @@
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { MusicTrack } from "@/audio/MusicTrack";
 import type { PreviewPlayer } from "@/audio/PreviewPlayer";
-import { buildControlPointTimeline } from "@/beatmap/controlPoints";
+import { buildControlPointTimeline, DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
 import type { BeatmapLibrary, LibrarySet } from "@/beatmap/Library";
 import type { ControlPointTimeline } from "@/beatmap/types";
 import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 import { coverUrl, type OnlineSet, previewUrl } from "@/online/providers";
 
 export type NowPlaying =
@@ -167,7 +169,7 @@ export class MusicController {
     async next(): Promise<void> {
         if (this.historyPos < this.history.length - 1) {
             this.historyPos++;
-            const set = this.library.get(this.history[this.historyPos]);
+            const set = this.library.get(elementAt(this.history, this.historyPos));
             if (set) return this.playSet(set, { restart: true });
         }
         return this.playRandom();
@@ -181,7 +183,7 @@ export class MusicController {
         }
         if (this.historyPos > 0) {
             this.historyPos--;
-            const set = this.library.get(this.history[this.historyPos]);
+            const set = this.library.get(elementAt(this.history, this.historyPos));
             if (set) {
                 this.historyPos--; // playSet pushes it back
                 return this.playSet(set, { restart: true });
@@ -194,8 +196,9 @@ export class MusicController {
         const sets = this.library.sets;
         if (sets.length > 0) {
             const currentKey = this.current.value?.kind === "library" ? this.current.value.set.key : null;
-            let pick = sets[Math.floor(Math.random() * sets.length)];
-            if (sets.length > 1 && pick.key === currentKey) pick = sets[(sets.indexOf(pick) + 1) % sets.length];
+            let pick = elementAt(sets, Math.floor(Math.random() * sets.length));
+            if (sets.length > 1 && pick.key === currentKey)
+                pick = elementAt(sets, (sets.indexOf(pick) + 1) % sets.length);
             return this.playSet(pick, { restart: true });
         }
         // Empty library: stay silent (the first-launch download starts music).
@@ -260,7 +263,7 @@ export class MusicController {
         const cp = this.timeline.at(time);
         const uninheritedStart = findTimingStart(this.timeline, time);
         const since = time - uninheritedStart;
-        const beatLength = cp.beatLength > 0 ? cp.beatLength : 500;
+        const beatLength = cp.beatLength > 0 ? cp.beatLength : DEFAULT_BEAT_LENGTH;
         const idx = Math.floor(since / beatLength);
         return { beatLength, phase: (since - idx * beatLength) / beatLength, beatIndex: idx, kiai: cp.kiai };
     }
@@ -333,20 +336,9 @@ export class MusicController {
 function findTimingStart(timeline: ControlPointTimeline, time: number): number {
     // Start of the governing tempo section: walk back while beat length is
     // unchanged (inherited points keep the parent's beat length).
-    const pts = timeline.points;
-    let lo = 0,
-        hi = pts.length - 1,
-        idx = 0;
-    while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time <= time) {
-            idx = mid;
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    const bl = pts[idx]?.beatLength;
-    while (idx > 0 && pts[idx - 1].beatLength === bl) idx--;
-    return pts[idx]?.time ?? 0;
+    const points = timeline.points;
+    let index = Math.max(0, lastIndexAtOrBefore(points, time));
+    const beatLength = points[index]?.beatLength;
+    while (index > 0 && elementAt(points, index - 1).beatLength === beatLength) index--;
+    return points[index]?.time ?? 0;
 }

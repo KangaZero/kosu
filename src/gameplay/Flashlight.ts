@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { clamp01 } from "@/core/math";
 import { FLASHLIGHT_SMOOTHNESS, type FlashlightFrame, FlashlightState } from "@/gameplay/FlashlightState";
 import type { FlashlightSettings } from "@/gameplay/mods";
 
@@ -25,7 +26,7 @@ function flashlightTexture(): Texture {
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
             const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
-            const t = Math.min(1, Math.max(0, (d - inner) / (TEX_OUTER - inner)));
+            const t = clamp01((d - inner) / (TEX_OUTER - inner));
             img.data[(y * size + x) * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
         }
     }

@@ -1,9 +1,11 @@
+import { colorChannels } from "@/core/color";
 import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
 import { generateWosuSkin } from "@/skin/wosu/elements";
 import type { WosuSkinOptions } from "@/skin/wosu/options";
 import { encodePng } from "@/skin/wosu/png";
 
-const rgb = (c: number): string => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
+/** skin.ini's "r,g,b" colour text. */
+const skinIniRgb = (color: number): string => colorChannels(color).join(",");
 const flag = (enabled: boolean): string => (enabled ? "1" : "0");
 
 /**
@@ -27,10 +29,10 @@ export function skinIniText(config: SkinConfig): string {
         `HitCircleOverlayAboveNumber: ${flag(resolved.hitCircleOverlayAboveNumber)}`,
         "",
         "[Colours]",
-        ...resolved.comboColours.map((colour, index) => `Combo${index + 1}: ${rgb(colour)}`),
-        ...(resolved.sliderBorder !== undefined ? [`SliderBorder: ${rgb(resolved.sliderBorder)}`] : []),
+        ...resolved.comboColours.map((colour, index) => `Combo${index + 1}: ${skinIniRgb(colour)}`),
+        ...(resolved.sliderBorder !== undefined ? [`SliderBorder: ${skinIniRgb(resolved.sliderBorder)}`] : []),
         ...(resolved.sliderTrackOverride !== undefined
-            ? [`SliderTrackOverride: ${rgb(resolved.sliderTrackOverride)}`]
+            ? [`SliderTrackOverride: ${skinIniRgb(resolved.sliderTrackOverride)}`]
             : []),
         "",
         "[Fonts]",

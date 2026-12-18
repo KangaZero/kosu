@@ -3,14 +3,14 @@ import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import type { ReadonlyBindable } from "@/core/Bindable";
-import { formatAccuracy } from "@/core/format";
-import { formatNumber } from "@/core/math";
+import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
+import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { sanitizeMods } from "@/gameplay/mods";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { smallGradeTexture } from "@/screens/select/carousel/RankBadge";
-import { relativeDate } from "@/screens/select/visuals";
 import type { LegacySkin } from "@/skin/LegacySkin";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf, type ScoreRecord } from "@/storage/ScoreStore";
 import { Avatar } from "@/ui/Avatar";
 import { ContextMenu, MENU_SPACER, type MenuEntry } from "@/ui/ContextMenu";
@@ -118,10 +118,10 @@ class ScoreRow extends UIComponent {
         this.record = r;
         this.position_.text = String(rank);
         this.grade.text = gradeLabel(r.grade);
-        this.player.text = r.player || "Guest";
+        this.player.text = r.player || DEFAULT_PLAYER_NAME;
         this.score.text = formatNumber(r.score);
         this.stats.text = `${formatAccuracy(r.accuracy)}  ·  ${formatNumber(r.maxCombo)}x${r.passed ? "" : "  ·  failed"}`;
-        this.date.text = r.date ? relativeDate(r.date) : "";
+        this.date.text = r.date ? formatAge(Date.now() - r.date) : "";
         this.mods.setMods(r.mods, r.modSettings);
         this.replayGlyph.visible = !!r.hasReplay;
         this.relayout();
@@ -159,7 +159,7 @@ class ScoreRow extends UIComponent {
         this.mods.position.set(w - 12 - this.mods.rowWidth, h - 24);
         const rightW = Math.max(this.score.width, this.mods.rowWidth) + 24;
         const glyphW = r.hasReplay ? 18 : 0;
-        fitText(this.player, Math.max(40, w - textX - rightW - glyphW), r.player || "Guest");
+        fitText(this.player, Math.max(40, w - textX - rightW - glyphW), r.player || DEFAULT_PLAYER_NAME);
         this.player.position.set(textX, 8);
         this.replayGlyph.position.set(textX + this.player.width + 6, 8 + this.player.height / 2);
         this.stats.position.set(textX, 33);
@@ -354,7 +354,7 @@ export class LocalLeaderboard extends UIComponent {
         const top = TAB_HEIGHT + 8;
         this.scroll.position.set(0, top);
         this.scroll.resize(w, Math.max(0, h - top));
-        this.empty.position.set(w / 2, top + Math.min(70, Math.max(10, (h - top) / 2 - 50)));
+        this.empty.position.set(w / 2, top + clamp((h - top) / 2 - 50, 10, 70));
         this.spinner.position.set(w / 2 - 14, top + 20);
         this.layoutRows();
     }

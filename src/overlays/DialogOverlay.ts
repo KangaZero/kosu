@@ -1,7 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
-import { lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { Box } from "@/ui/Box";

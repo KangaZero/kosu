@@ -24,6 +24,7 @@ import { UnstableRateTracker } from "@/gameplay/hud/unstableRate";
 import { NO_MODS } from "@/gameplay/mods";
 import type { GameSettings } from "@/settings/Settings";
 import type { SkinChain } from "@/skin/SkinChain";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 
 /** What every HUD component may draw from. */
 export interface HudEnv {
@@ -336,7 +337,7 @@ export function createHudElement(id: string, type: HudComponentType, env: HudEnv
             );
         }
         case "leaderboard": {
-            const lb = new GameplayLeaderboard(opts.playerName ?? "Guest");
+            const lb = new GameplayLeaderboard(opts.playerName ?? DEFAULT_PLAYER_NAME);
             lb.setScores(env.leaderboardScores);
             return new LeaderboardElement(id, type, lb, env);
         }

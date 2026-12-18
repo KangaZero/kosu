@@ -1,4 +1,5 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { packColor } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { ease, sprite } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
@@ -84,7 +85,6 @@ export class SpinnerApproachCircle extends Sprite {
 }
 
 const GLOW_COLOUR = { r: 3, g: 151, b: 255 };
-const rgb = (r: number, g: number, b: number): number => (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
 
 /**
  * lazer's LegacyNewStyleSpinner: glow (additive, blue, opacity = progress),
@@ -108,7 +108,7 @@ export class LegacyNewStyleSpinner extends Container implements SpinnerBody {
         this.eventMode = "none";
         this.glow = skinSprite(chain.texture("spinner-glow"));
         this.glow.blendMode = "add";
-        this.glow.tint = rgb(GLOW_COLOUR.r, GLOW_COLOUR.g, GLOW_COLOUR.b);
+        this.glow.tint = packColor(GLOW_COLOUR.r, GLOW_COLOUR.g, GLOW_COLOUR.b);
         this.bottom = skinSprite(chain.texture("spinner-bottom"));
         this.top = skinSprite(chain.texture("spinner-top"));
         const middle2 = chain.texture("spinner-middle2");
@@ -134,12 +134,12 @@ export class LegacyNewStyleSpinner extends Container implements SpinnerBody {
         const c = GLOW_COLOUR;
         this.glow.tint =
             f.time >= f.bonusAt && flash > 0
-                ? rgb(c.r + (255 - c.r) * flash, c.g + (255 - c.g) * flash, c.b + (255 - c.b) * flash)
-                : rgb(c.r, c.g, c.b);
+                ? packColor(c.r + (255 - c.r) * flash, c.g + (255 - c.g) * flash, c.b + (255 - c.b) * flash)
+                : packColor(c.r, c.g, c.b);
 
         // Fixed middle: white until the start, then white → red over the duration.
         const red = f.time < f.start ? 0 : clamp01((f.time - f.start) / Math.max(1, f.end - f.start));
-        this.middle.tint = rgb(255, 255 * (1 - red), 255 * (1 - red));
+        this.middle.tint = packColor(255, 255 * (1 - red), 255 * (1 - red));
 
         this.scaleContainer.scale.set(SPRITE_SCALE * (0.8 + ease.Out(f.progress) * 0.2));
     }
@@ -182,7 +182,7 @@ export class LegacyOldStyleSpinner extends Container implements SpinnerBody {
         this.eventMode = "none";
         this.blink = !chain.config("spinnerNoBlink");
         const background = skinSprite(chain.texture("spinner-background"), SPRITE_SCALE);
-        background.tint = chain.config("spinnerBackground") ?? rgb(100, 100, 100);
+        background.tint = chain.config("spinnerBackground") ?? packColor(100, 100, 100);
         this.disc = skinSprite(chain.texture("spinner-circle"), SPRITE_SCALE);
         this.metreTexture = chain.texture("spinner-metre");
         this.metre = sprite(Texture.EMPTY, SPRITE_SCALE * (this.metreTexture?.scale ?? 1), 0);

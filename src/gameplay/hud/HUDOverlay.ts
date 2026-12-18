@@ -1,6 +1,9 @@
 import { Container, type Texture } from "pixi.js";
 import type { PlayableBeatmap } from "@/beatmap/types";
+import { clamp } from "@/core/math";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import { BreakOverlay } from "@/gameplay/hud/BreakOverlay";
 import { LEADERBOARD_HEIGHT } from "@/gameplay/hud/GameplayLeaderboard";
 import { createHudElement, type HudElement, type HudEnv, LeaderboardElement } from "@/gameplay/hud/HudElements";
@@ -240,7 +243,10 @@ export class HUDOverlay extends Container {
             wasCustom &&
             this.custom &&
             wanted.length === this.elements.length &&
-            wanted.every((w, i) => this.elements[i].id === w.id && this.elements[i].type === w.type)
+            wanted.every((w, i) => {
+                const existingElement = elementAt(this.elements, i);
+                return existingElement.id === w.id && existingElement.type === w.type;
+            })
         ) {
             this.applySettings();
             return;
@@ -426,9 +432,9 @@ export class HUDOverlay extends Container {
         const w = this.legacy ? Math.min(fullWidth, (h * 16) / 9) : fullWidth;
         this.areaW = w;
         this.content.x = (fullWidth - w) / 2;
-        const base = Math.max(0.6, Math.min(1.6, h / 720));
+        const base = clamp(h / 720, 0.6, 1.6);
         this.unit = base * this.settings.hudScale.value;
-        this.legacyUnit = Math.min(w / 1024, h / 768) * this.settings.hudScale.value;
+        this.legacyUnit = scaleToReferenceScreen(w, h) * this.settings.hudScale.value;
         if (this.custom) this.placeCustom();
         else this.placeBuiltIn();
     }

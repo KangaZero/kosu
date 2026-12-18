@@ -1,9 +1,11 @@
 import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, type Texture } from "pixi.js";
 import { Screen } from "@/app/Screen";
 import { parseOsu } from "@/beatmap/parser";
-import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import { buildPlayableBeatmap, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH, playableOptions } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { formatMultiplier } from "@/core/format";
+import { clamp } from "@/core/math";
 import { HUDOverlay } from "@/gameplay/hud/HUDOverlay";
 import {
     ANCHORS,
@@ -36,6 +38,7 @@ import {
 import { hudLayouts } from "@/gameplay/hud/layout/HudLayoutStore";
 import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
 import { NO_MODS, playbackRate, sortedMods } from "@/gameplay/mods";
+import { playfieldFrame } from "@/gameplay/playfieldFrame";
 import { textureFromBlob } from "@/graphics/textures";
 import { type Action, actionLabel } from "@/input/bindings";
 import { PreviewSimulation } from "@/screens/edit/previewSimulation";
@@ -50,6 +53,8 @@ import { ColorProvider, Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
+/** Corner radius of the faint playfield outline, in osu! pixels. */
+const PLAYFIELD_OUTLINE_RADIUS = 6;
 const LEFT_W = 260;
 const RIGHT_W = 290;
 const PAD = 14;
@@ -431,7 +436,7 @@ export class SkinEditorScreen extends Screen {
         const hud = new HUDOverlay(g.skins.chain(), beatmap, g.settings, {
             canFail: true,
             legacyLayout: g.skins.current.value !== null,
-            playerName: g.settings.playerName.value || "Guest",
+            playerName: g.profile.name.value,
             introStart: beatmap.startTime - 1500,
             layout: saved,
             mods,
@@ -838,7 +843,7 @@ export class SkinEditorScreen extends Screen {
             const diag = { x: h0.x - f.x, y: h0.y - f.y };
             const len2 = diag.x * diag.x + diag.y * diag.y;
             const ratio = len2 > 0 ? ((p.x - f.x) * diag.x + (p.y - f.y) * diag.y) / len2 : 1;
-            const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(d.start.scale * ratio * 100) / 100));
+            const scale = clamp(Math.round(d.start.scale * ratio * 100) / 100, MIN_SCALE, MAX_SCALE);
             next = scaledAbout(d.start, scale, d.fixed, box, g.area, g.unit);
         }
         next = withClosestAnchor(next, box, g.area, g.unit);
@@ -1049,7 +1054,7 @@ export class SkinEditorScreen extends Screen {
         );
         add(new Slider("X", this.xB, { format: (v) => v.toFixed(1), keyStep: 1 }), 48);
         add(new Slider("Y", this.yB, { format: (v) => v.toFixed(1), keyStep: 1 }), 48);
-        add(new Slider("Scale", this.scaleB, { format: (v) => `${v.toFixed(2)}x`, keyStep: 0.01 }), 48);
+        add(new Slider("Scale", this.scaleB, { format: formatMultiplier, keyStep: 0.01 }), 48);
         add(new Slider("Rotation", this.rotationB, { format: (v) => `${v.toFixed(0)}°`, keyStep: 1 }), 48);
         add(new Checkbox("Visible", this.visibleB), 32);
         const half = (w - 8) / 2;
@@ -1112,10 +1117,16 @@ export class SkinEditorScreen extends Screen {
             .rect(0, 0, w, h)
             .fill({ color: 0x000000, alpha: this.game ? this.game.settings.backgroundDim.value : 0.7 });
         // osu!'s 512×384 playfield in its 640×480 frame (as in gameplay), faintly.
-        const ps = Math.min(w / 640, h / 480);
+        const frame = playfieldFrame(w, h);
         this.playfieldOutline
             .clear()
-            .roundRect((w - 512 * ps) / 2, (h - 384 * ps) / 2 + 8 * ps, 512 * ps, 384 * ps, 6 * ps)
+            .roundRect(
+                frame.x,
+                frame.y,
+                PLAYFIELD_WIDTH * frame.scale,
+                PLAYFIELD_HEIGHT * frame.scale,
+                PLAYFIELD_OUTLINE_RADIUS * frame.scale
+            )
             .stroke({ width: 2 / k, color: 0xffffff, alpha: 0.12 });
         this.hitLayer
             .clear()

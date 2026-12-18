@@ -15,6 +15,8 @@
  */
 
 import { clamp01 } from "@/core/math";
+import { firstIndexAfter, firstIndexAtOrAfter } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 
 // fade anim values
 const INITIAL_FADE_OUT_DURATION = 4000;
@@ -129,7 +131,7 @@ export class SmokeSegment {
                 py = this.lastY + uy * along;
             this.totalDistance %= interval;
             const pts = this.points;
-            if (pts.length === 0 || pts[pts.length - 1].time <= time) {
+            if (pts.length === 0 || elementAt(pts, pts.length - 1).time <= time) {
                 for (let i = 0; i < count; i++) {
                     pts.push({ x: px, y: py, time, angle: this.random() * 2 * Math.PI });
                     px += ux * interval;
@@ -171,11 +173,11 @@ export class SmokeSegment {
         const reFadeInTime = now - trunc - firstAfterEnd * (1 - 1 / RE_FADE_IN_SPEED);
         const finalFadeOutTime = now - trunc - firstAfterEnd * (1 - 1 / FINAL_FADE_OUT_SPEED);
         const firstVisibleTime = Math.min(end, now) - trunc;
-        const first = lowerBound(pts, firstVisibleTime);
-        const future = upperBound(pts, now);
+        const first = firstIndexAtOrAfter(pts, firstVisibleTime);
+        const future = firstIndexAfter(pts, now);
         const q: SmokeQuad = { x: 0, y: 0, alpha: 0, scale: 0, angle: 0 };
         for (let i = first; i < future; i++) {
-            const p = pts[i];
+            const p = elementAt(pts, i);
             // PointColour
             let alpha = 1;
             const finalFade = finalFadeOutTime - p.time / FINAL_FADE_OUT_SPEED;
@@ -209,30 +211,6 @@ export class SmokeSegment {
     }
 }
 
-/** First index with time >= t (SmokePoint.LowerBoundComparer). */
-function lowerBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0,
-        hi = pts.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time < t) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
-}
-
-/** First index with time > t (SmokePoint.UpperBoundComparer). */
-function upperBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0,
-        hi = pts.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time <= t) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
-}
-
 /**
  * lazer's SmokeContainer for one player: a new segment each time the smoke
  * key goes down, finished when it comes up, dropped once fully faded.
@@ -253,13 +231,15 @@ export class SmokeTrail {
 
     /** The smoke key's state at `time`. Returns true on a press (a new segment). */
     setDrawing(on: boolean, time: number): boolean {
-        if (on === !!this.current) return false;
+        const drawing = this.current;
         if (on) {
+            if (drawing) return false;
             this.current = new SmokeSegment(time, this.halfWidth, this.halfHeight, this.random);
             this.segments.push(this.current);
             return true;
         }
-        this.current!.finish(time);
+        if (!drawing) return false;
+        drawing.finish(time);
         this.current = null;
         return false;
     }
@@ -272,7 +252,7 @@ export class SmokeTrail {
     draw(now: number, out: (q: SmokeQuad) => void): void {
         const segs = this.segments;
         for (let i = segs.length - 1; i >= 0; i--) {
-            if (now > segs[i].lifetimeEnd) segs.splice(i, 1);
+            if (now > elementAt(segs, i).lifetimeEnd) segs.splice(i, 1);
         }
         for (const s of segs) {
             if (now >= s.startTime) s.draw(now, out);

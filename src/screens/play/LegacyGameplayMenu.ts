@@ -1,6 +1,8 @@
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { damp } from "@/core/math";
+import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import type { GameplayMenuContent, MenuElement } from "@/screens/play/GameplayMenu";
 import type { SkinTexture } from "@/skin/LegacySkin";
@@ -55,12 +57,13 @@ export class LegacyGameplayMenu extends UIComponent {
     ) {
         super();
         const pauseArrow = chain.texture("arrow-pause");
-        this.arrowTex = pauseArrow ?? chain.texture("play-warningarrow");
+        const arrowTexture = pauseArrow ?? chain.texture("play-warningarrow");
+        this.arrowTex = arrowTexture;
         this.dim.alpha = DIM;
         this.addChild(this.dim, this.overlay, this.buttonLayer);
-        if (this.arrowTex) {
+        if (arrowTexture) {
             const make = () => {
-                const a = new Sprite(this.arrowTex!.texture);
+                const a = new Sprite(arrowTexture.texture);
                 a.anchor.set(0.5);
                 // play-warningarrow is tinted blue on the pause screen; arrow-pause is drawn as is.
                 if (!pauseArrow) a.tint = 0x3399ff;
@@ -130,7 +133,7 @@ export class LegacyGameplayMenu extends UIComponent {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
         this.dim.clear().rect(0, 0, w, h).fill(0x000000);
-        const u = h / 768;
+        const u = scaleToReferenceHeight(h);
         const o = this.overlayTex;
         if (o) {
             this.overlay.anchor.set(0.5);
@@ -166,7 +169,7 @@ export class LegacyGameplayMenu extends UIComponent {
         if (!this.arrows || !this.arrowTex) return;
         for (const a of this.arrows) a.visible = !!sel;
         if (!sel) return;
-        const u = this._h / 768;
+        const u = scaleToReferenceHeight(this._h);
         const s = u * this.arrowTex.scale;
         const aw = this.arrowTex.texture.width * s;
         const bob = Math.sin(this.clock / 150) * 6 * u;
@@ -190,7 +193,7 @@ export class LegacyGameplayMenu extends UIComponent {
                 this.select(this.selected < 0 ? 0 : (this.selected + 1) % n);
                 return true;
             case "select":
-                if (this.selected >= 0) this.buttons[this.selected].activate();
+                if (this.selected >= 0) elementAt(this.buttons, this.selected).activate();
                 return true;
             case "back":
                 this.buttons[this.back === "first" ? 0 : n - 1]?.activate();

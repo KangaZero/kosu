@@ -1,7 +1,8 @@
 import { BlurFilter, Container, Graphics, type Renderer, Sprite, Texture } from "pixi.js";
 import type { Screen } from "@/app/Screen";
-import { damp } from "@/core/math";
+import { clamp, clamp01, damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 
 /** Blur levels pre-rendered on demand; intermediate values crossfade. */
 const BLUR_LEVELS = [0, 0.25, 0.5, 0.75, 1];
@@ -38,13 +39,12 @@ class BackgroundLayer extends Container {
         // Blur is specified in screen terms: a small source (900×250 cover)
         // is magnified more on screen, so it needs a smaller texel radius.
         const sourceH = this.texture.height * scale;
-        const strength = (4 + 26 * level) * Math.min(1, Math.max(0.2, sourceH / 540));
+        const strength = (4 + 26 * level) * clamp(sourceH / 540, 0.2, 1);
         const blur = new BlurFilter({ strength, quality: 4 });
         blur.repeatEdgePixels = true;
         src.filters = [blur];
         t = this.renderer.generateTexture({
             target: src,
-            frame: undefined,
             resolution: 1,
             antialias: false,
         });
@@ -61,10 +61,10 @@ class BackgroundLayer extends Container {
             return;
         }
         let i = 0;
-        while (i < BLUR_LEVELS.length - 2 && BLUR_LEVELS[i + 1] < amount) i++;
-        const a = BLUR_LEVELS[i],
-            b = BLUR_LEVELS[i + 1];
-        const t = Math.min(1, Math.max(0, (amount - a) / (b - a)));
+        while (i < BLUR_LEVELS.length - 2 && elementAt(BLUR_LEVELS, i + 1) < amount) i++;
+        const a = elementAt(BLUR_LEVELS, i),
+            b = elementAt(BLUR_LEVELS, i + 1);
+        const t = clamp01((amount - a) / (b - a));
         this.sharp.visible = a === 0;
         this.sharp.alpha = 1;
         this.lo.visible = a !== 0;
@@ -208,7 +208,7 @@ export class BackgroundManager {
     setBlur(amount: number, duration: number): void {
         tween(
             this.blur,
-            { v: Math.max(0, Math.min(1, amount)) },
+            { v: clamp01(amount) },
             {
                 duration,
                 ease: "OutQuint",
@@ -220,7 +220,7 @@ export class BackgroundManager {
     }
 
     setDim(amount: number, duration: number): void {
-        tween(this.dim, { v: Math.max(0, Math.min(1, amount)) }, { duration, ease: "OutQuint" });
+        tween(this.dim, { v: clamp01(amount) }, { duration, ease: "OutQuint" });
     }
 
     get dimLevel(): number {

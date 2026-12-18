@@ -1,7 +1,8 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { menuButtonSounds, type StableMenuButton } from "@/audio/stableUISounds";
 import type { UISampleName } from "@/audio/UISounds";
-import { clamp01, lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
+import { clamp01 } from "@/core/math";
 import { type Tween, tween } from "@/core/Tweener";
 import { type IconName, icon } from "@/ui/icons";
 import { label } from "@/ui/text";

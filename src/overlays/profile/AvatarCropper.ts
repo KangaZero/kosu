@@ -1,5 +1,7 @@
 import { type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Matrix, type Text, Texture } from "pixi.js";
 import { BindableNumber } from "@/core/Bindable";
+import { formatMultiplier } from "@/core/format";
+import { elementAt } from "@/core/typeHelpers";
 import { CROP_ZOOM_MAX, CROP_ZOOM_MIN, type CropRect, cropRect, panCrop } from "@/storage/profile";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
@@ -32,7 +34,7 @@ export class AvatarCropper extends UIComponent {
         super();
         this.texture = Texture.from(image);
         this.centre = { x: image.width / 2, y: image.height / 2 };
-        this.slider = new Slider("Zoom", this.zoom, { format: (v) => `${v.toFixed(2)}x` });
+        this.slider = new Slider("Zoom", this.zoom, { format: formatMultiplier });
         this.hint = label("Drag to move the picture, scroll or use the slider to zoom.", {
             size: 12,
             weight: "500",
@@ -45,7 +47,7 @@ export class AvatarCropper extends UIComponent {
         this.addChild(this.frame, this.outline, ...this.previews, this.slider, this.hint);
         this.eventMode = "passive";
         this.disposer.add(this.zoom.bind(() => this.draw()));
-        this.resize(frameSize + 24 + PREVIEW_SIZES[0], frameSize + 80);
+        this.resize(frameSize + 24 + elementAt(PREVIEW_SIZES, 0), frameSize + 80);
     }
 
     /** The chosen square, in image pixels. */
@@ -58,8 +60,8 @@ export class AvatarCropper extends UIComponent {
         let y = 0;
         const px = f + 24;
         for (let i = 0; i < this.previews.length; i++) {
-            this.previews[i].position.set(px, y);
-            y += PREVIEW_SIZES[i] + 14;
+            elementAt(this.previews, i).position.set(px, y);
+            y += elementAt(PREVIEW_SIZES, i) + 14;
         }
         this.slider.resize(w, 52);
         this.slider.position.set(0, f + 8);
@@ -85,7 +87,8 @@ export class AvatarCropper extends UIComponent {
         this.fill(this.frame, f, 8);
         this.outline.clear().roundRect(0, 0, f, f, 8).stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
         this.previews.forEach((g, i) => {
-            this.fill(g, PREVIEW_SIZES[i], Math.round(PREVIEW_SIZES[i] * 0.2));
+            const previewSize = elementAt(PREVIEW_SIZES, i);
+            this.fill(g, previewSize, Math.round(previewSize * 0.2));
         });
     }
 

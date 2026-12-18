@@ -1,30 +1,16 @@
+import { hslColor, lerpColor } from "@/core/color";
+import { elementAt } from "@/core/typeHelpers";
+import { RankStatus } from "@/online/rankStatus";
 import type { Grade } from "@/storage/ScoreStore";
+
+/** lazer's global shear (OsuGame.SHEAR): a top edge leans right by 0.2 × the height. */
+export const SHEAR = 0.2;
 
 /**
  * Visual language, modelled on osu!lazer's OsuColour + OverlayColourProvider.
  * Every component pulls colours/sizes from here so the look can be tuned
  * in one place.
  */
-
-/** HSL (h in degrees, s/l in 0..1) to 0xRRGGBB. */
-export function hsl(hue: number, s: number, l: number): number {
-    const h = (((hue % 360) + 360) % 360) / 360;
-    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    const p = 2 * l - q;
-    const conv = (raw: number) => {
-        let t = raw;
-        if (t < 0) t += 1;
-        if (t > 1) t -= 1;
-        if (t < 1 / 6) return p + (q - p) * 6 * t;
-        if (t < 1 / 2) return q;
-        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-        return p;
-    };
-    const r = Math.round(conv(h + 1 / 3) * 255);
-    const g = Math.round(conv(h) * 255);
-    const b = Math.round(conv(h - 1 / 3) * 255);
-    return (r << 16) | (g << 8) | b;
-}
 
 export const Colors = {
     white: 0xffffff,
@@ -113,7 +99,7 @@ export class ColorProvider {
         this.hue = SCHEME_HUE[scheme];
     }
     private c(s: number, l: number): number {
-        return hsl(this.hue, s, l);
+        return hslColor(this.hue, s, l);
     }
     get highlight1() {
         return this.c(1, 0.7);
@@ -215,15 +201,12 @@ const STAR_STOPS: [number, number][] = [
 export function starColor(stars: number | null): number {
     if (stars === null || !Number.isFinite(stars)) return 0x999999;
     if (stars < 0.1) return 0xaaaaaa;
-    for (let i = 1; i < STAR_STOPS.length; i++) {
-        const [s1, c1] = STAR_STOPS[i - 1];
-        const [s2, c2] = STAR_STOPS[i];
-        if (stars <= s2) {
-            const t = s2 === s1 ? 1 : (stars - s1) / (s2 - s1);
-            const r = Math.round(((c1 >> 16) & 255) + (((c2 >> 16) & 255) - ((c1 >> 16) & 255)) * t);
-            const g = Math.round(((c1 >> 8) & 255) + (((c2 >> 8) & 255) - ((c1 >> 8) & 255)) * t);
-            const b = Math.round((c1 & 255) + ((c2 & 255) - (c1 & 255)) * t);
-            return (r << 16) | (g << 8) | b;
+    for (let index = 1; index < STAR_STOPS.length; index++) {
+        const [fromStars, fromColor] = elementAt(STAR_STOPS, index - 1);
+        const [toStars, toColor] = elementAt(STAR_STOPS, index);
+        if (stars <= toStars) {
+            const progress = toStars === fromStars ? 1 : (stars - fromStars) / (toStars - fromStars);
+            return lerpColor(fromColor, toColor, progress);
         }
     }
     return 0x000000;
@@ -238,19 +221,19 @@ export function starTextColor(stars: number | null): number {
 /** Ranked-status pill colours (osu! web). */
 export function statusInfo(approved: number): { label: string; color: number; text: number } {
     switch (approved) {
-        case 4:
+        case RankStatus.Loved:
             return { label: "LOVED", color: 0xff66ab, text: 0x000000 };
-        case 3:
+        case RankStatus.Qualified:
             return { label: "QUALIFIED", color: 0x66ccff, text: 0x000000 };
-        case 2:
+        case RankStatus.Approved:
             return { label: "APPROVED", color: 0xb3ff66, text: 0x000000 };
-        case 1:
+        case RankStatus.Ranked:
             return { label: "RANKED", color: 0xb3ff66, text: 0x000000 };
-        case 0:
+        case RankStatus.Pending:
             return { label: "PENDING", color: 0xffd966, text: 0x000000 };
-        case -1:
+        case RankStatus.Wip:
             return { label: "WIP", color: 0xff9966, text: 0x000000 };
-        case -2:
+        case RankStatus.Graveyard:
             return { label: "GRAVEYARD", color: 0x000000, text: 0x888888 };
         default:
             return { label: "UNKNOWN", color: 0x444444, text: 0xcccccc };

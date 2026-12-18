@@ -1,4 +1,5 @@
 import { Container, type Sprite, Texture } from "pixi.js";
+import { hiddenFadeOut } from "@/beatmap/difficultyFormulas";
 import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
 import { clamp01 } from "@/core/math";
 import {
@@ -342,9 +343,7 @@ export class DrawableSlider extends Container implements Drawable {
         const pathEnd = h.path.pointAt(1);
         const tailDir = h.path.directionAt(snakeT);
         const headDir = h.path.directionAt(0);
-        const hiddenFade = this.hiddenOn
-            ? 1 - clamp01((time - (h.time - ctx.preempt + ctx.fadeIn)) / (ctx.preempt * 0.3))
-            : 1;
+        const hiddenFade = this.hiddenOn ? hiddenFadeOut(time, h.time, ctx.preempt, ctx.fadeIn) : 1;
         const anim = Math.min(300, h.spanDuration);
         for (const e of this.ends) {
             const result = s.eventHit[e.eventIndex];
@@ -473,7 +472,8 @@ export class DrawableSlider extends Container implements Drawable {
         const h = this.h;
         if (s.tracking) {
             const at = Math.max(s.trackingChangedAt, h.time);
-            if (!this.presses.length || this.presses[this.presses.length - 1] < at) this.presses.push(at);
+            const lastPress = this.presses.at(-1);
+            if (lastPress === undefined || lastPress < at) this.presses.push(at);
         }
         if (time < h.time) {
             this.ball.visible = false;

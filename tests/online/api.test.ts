@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { BeatmapApi, isAbortError, LruCache, standardDifficulties } from "@/online/BeatmapApi";
+import { LruCache } from "@/core/LruCache";
+import { elementAt } from "@/core/typeHelpers";
+import { BeatmapApi, isAbortError, standardDifficulties } from "@/online/BeatmapApi";
 import { resolveProviders } from "@/online/providers";
 
 type Route = (url: string) => unknown;
@@ -76,8 +78,8 @@ describe("BeatmapApi.list", () => {
         const api = new BeatmapApi(() => resolveProviders("mino", "mino"), fn);
         await api.list("search", { keyword: "x" });
         const diffs = await api.difficulties(9);
-        expect(diffs[0].bid).toBe(91);
-        expect((await api.setInfo(9))!.sid).toBe(9);
+        expect(elementAt(diffs, 0).bid).toBe(91);
+        expect((await api.setInfo(9))?.sid).toBe(9);
         expect(calls).toHaveLength(1);
     });
 });
@@ -97,7 +99,7 @@ describe("BeatmapApi info caching and sharing", () => {
         await api.setInfo(1);
         expect(calls).toHaveLength(1);
         // difficulties come from the cached set info
-        expect((await api.difficulties(1))[0].bid).toBe(10);
+        expect(elementAt(await api.difficulties(1), 0).bid).toBe(10);
         expect(calls).toHaveLength(1);
         api.clearCache();
         await api.setInfo(1);
@@ -120,7 +122,7 @@ describe("BeatmapApi info caching and sharing", () => {
         const p2 = api.setInfo(3, new AbortController().signal);
         ctl.abort();
         await expect(p1).rejects.toSatisfy(isAbortError);
-        expect((await p2)!.sid).toBe(3);
+        expect((await p2)?.sid).toBe(3);
         expect(calls).toHaveLength(1);
     });
 

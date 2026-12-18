@@ -8,6 +8,7 @@
  */
 
 import { Easing } from "@/core/easing";
+import { clamp } from "@/core/math";
 
 export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
 export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
@@ -180,7 +181,7 @@ function parseSource(text: string, sprites: StoryboardSprite[], samples: Storybo
                         time,
                         layer,
                         path: unquote(f[3]),
-                        volume: Number.isFinite(vol) ? Math.max(0, Math.min(100, vol)) / 100 : 1,
+                        volume: Number.isFinite(vol) ? clamp(vol, 0, 100) / 100 : 1,
                     });
                 }
             }

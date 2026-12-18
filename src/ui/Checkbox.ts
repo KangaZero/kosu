@@ -1,5 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
 import type { Bindable } from "@/core/Bindable";
+import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
@@ -76,7 +77,7 @@ export class Checkbox extends UIComponent {
                 duration: 400,
                 ease: "OutElastic",
                 onUpdate: () => {
-                    this.fillProgress = Math.max(0, Math.min(1.15, proxy.p));
+                    this.fillProgress = clamp(proxy.p, 0, 1.15);
                     this.drawNub();
                 },
             }

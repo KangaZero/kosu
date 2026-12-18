@@ -1,15 +1,15 @@
 import { Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
-import { formatNumber } from "@/core/math";
+import { formatNumber } from "@/core/format";
+import { clamp } from "@/core/math";
 import { EDGE_HIDE, WEDGE_RADIUS } from "@/screens/select/visuals";
 import type { SongSort } from "@/settings/Settings";
 import { collections } from "@/storage/Collections";
 import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
-import { SHEAR } from "@/ui/ShearedButton";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, SHEAR } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const FILTER_HEIGHT = 96;
@@ -157,7 +157,7 @@ export class FilterControl extends UIComponent {
         const rowY = 12 + 40 + 10 + 13;
         this.sortCaption.position.set(left + 2, rowY);
         this.sort.position.set(left + this.sortCaption.width + 10, rowY - 13);
-        this.sort.resize(Math.min(180, Math.max(110, w * 0.27)), 26);
+        this.sort.resize(clamp(w * 0.27, 110, 180), 26);
         // Collection dropdown fills what the count leaves (lazer puts it beside sort/group).
         const colX = this.sort.x + this.sort.w + 10;
         let colW = Math.min(220, w - right - Math.max(90, this.count.width) - 12 - colX);

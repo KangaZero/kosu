@@ -1,4 +1,5 @@
 import { type BitmapFont, BitmapFontManager, CanvasTextMetrics, TextStyle } from "pixi.js";
+import { clamp } from "@/core/math";
 import { Fonts } from "@/ui/theme";
 
 /**
@@ -63,7 +64,7 @@ let counterFonts: { font: BitmapFont; style: TextStyle }[] = [];
  * cheap; warmBitmapFonts draws the rest before gameplay needs them.
  */
 export function installBitmapFonts(resolution: number): void {
-    const res = Math.min(3, Math.max(1, resolution));
+    const res = clamp(resolution, 1, 3);
     // Pixi needs at least one character up front.
     const common = { chars: [" "], resolution: res, padding: 4 };
     counterFonts = (

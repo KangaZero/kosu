@@ -1,4 +1,5 @@
 import { Container, Graphics, type Renderer } from "pixi.js";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import {
     cappedFrames,
@@ -39,10 +40,6 @@ export interface PlayfieldOptions {
     instafadeCircles: boolean;
     instafadeSliders: boolean;
 }
-
-/** osu!'s playfield size in osu! pixels. */
-export const PLAYFIELD_W = 512;
-export const PLAYFIELD_H = 384;
 
 /**
  * The 512×384 osu! playfield. Objects are created shortly before they
@@ -125,7 +122,9 @@ export class Playfield extends Container {
         this.judgements = new Judgements(o.skin, d.circleRadius);
         this.fadeForSpinners = o.skin.config("spinnerFadePlayfield");
         // Far past any screen edge in playfield units.
-        this.spinnerFade.rect(-PLAYFIELD_W * 8, -PLAYFIELD_H * 8, PLAYFIELD_W * 17, PLAYFIELD_H * 17).fill(0x000000);
+        this.spinnerFade
+            .rect(-PLAYFIELD_WIDTH * 8, -PLAYFIELD_HEIGHT * 8, PLAYFIELD_WIDTH * 17, PLAYFIELD_HEIGHT * 17)
+            .fill(0x000000);
         this.spinnerFade.eventMode = "none";
         this.spinnerFade.visible = false;
         if (this.followPoints) {

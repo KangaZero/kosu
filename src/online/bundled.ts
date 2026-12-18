@@ -6,6 +6,9 @@
  * rest is a weekly-seeded pick, so new players in the same week get the
  * same selection (lazer does the same).
  */
+import { mulberry32 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
+
 export interface BundledSet {
     sid: number;
     artist: string;
@@ -43,18 +46,7 @@ export function bundledSelection(now: Date = new Date(), count = BUNDLED_COUNT):
     const pool = [...POOL];
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
+        [pool[i], pool[j]] = [elementAt(pool, j), elementAt(pool, i)];
     }
     return [...ALWAYS_BUNDLED, ...pool.slice(0, Math.max(0, count - ALWAYS_BUNDLED.length))];
-}
-
-function mulberry32(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
 }

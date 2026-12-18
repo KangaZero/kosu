@@ -1,7 +1,11 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { hiddenFadeOut } from "@/beatmap/difficultyFormulas";
 import type { PlayableBeatmap, PlayableHitObject } from "@/beatmap/types";
+import { colorChannels, packColor } from "@/core/color";
 import { Easing } from "@/core/easing";
 import { clamp01 } from "@/core/math";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 import type { GameplayRules } from "@/gameplay/GameplayRules";
 import type { SliderResources } from "@/graphics/slider/SliderRenderer";
 import type { SkinTexture } from "@/skin/LegacySkin";
@@ -89,14 +93,8 @@ export function makeBeatLookup(
         .sort((a, b) => a.time - b.time);
     return (time: number) => {
         if (!reds.length) return null;
-        let lo = 0,
-            hi = reds.length - 1;
-        while (lo < hi) {
-            const mid = (lo + hi + 1) >> 1;
-            if (reds[mid].time <= time) lo = mid;
-            else hi = mid - 1;
-        }
-        const red = reds[lo];
+        // The red line in effect at `time`, else the first one.
+        const red = elementAt(reds, Math.max(0, lastIndexAtOrBefore(reds, time)));
         let beatLength = red.beatLength;
         while (beatLength < MIN_BEAT_LENGTH) beatLength *= 2;
         return { beat: red.time + Math.floor((time - red.time) / beatLength) * beatLength, beatLength };
@@ -144,16 +142,17 @@ export function makeLegacyKiaiFlash(beatmap: PlayableBeatmap): (time: number) =>
     };
 }
 
+const KIAI_TINT_MIN_BOOST = 25;
+const KIAI_TINT_BOOST_TOTAL = 300;
+
 /**
  * LegacyMainCirclePiece's kiai glow colour: the combo colour with
  * max(25, 300 − r − g − b) added to each channel (dark colours brighten more).
  */
 export function legacyKiaiTint(color: number): number {
-    const r = (color >> 16) & 0xff,
-        g = (color >> 8) & 0xff,
-        b = color & 0xff;
-    const add = Math.max(25, 300 - r - g - b);
-    return (Math.min(255, r + add) << 16) | (Math.min(255, g + add) << 8) | Math.min(255, b + add);
+    const [red, green, blue] = colorChannels(color);
+    const boost = Math.max(KIAI_TINT_MIN_BOOST, KIAI_TINT_BOOST_TOTAL - red - green - blue);
+    return packColor(red + boost, green + boost, blue + boost);
 }
 
 /** osu! skin scale: at 1x a 128px hit circle spans one diameter (@2x textures carry 0.5). */
@@ -206,7 +205,7 @@ export const cappedFrames = (frames: SkinTexture[], maxW: number, maxH = maxW): 
  */
 export function providerOf(chain: SkinChain, name: string, animatable = false): number {
     for (let i = 0; i < chain.layers.length; i++) {
-        const l = chain.layers[i];
+        const l = elementAt(chain.layers, i);
         if (!l.skin || l.textures === false) continue;
         if (animatable ? l.skin.frames(name).length : l.skin.texture(name)) return i;
     }
@@ -243,9 +242,9 @@ export const layerVersion = (cfg: SkinConfig): number => cfg.version ?? (Object.
 /** The frame of an animation `elapsed` ms in, `frameLength` ms per frame; looping, or holding the last frame. */
 export function frameAt<T>(frames: T[], elapsed: number, frameLength: number, loop: boolean): T {
     const n = frames.length;
-    if (n <= 1) return frames[0];
+    if (n <= 1) return elementAt(frames, 0);
     const i = Math.floor(Math.max(0, elapsed) / frameLength);
-    return frames[loop ? i % n : Math.min(n - 1, i)];
+    return elementAt(frames, loop ? i % n : Math.min(n - 1, i));
 }
 
 export const ease = Easing;
@@ -264,8 +263,7 @@ export function approachAlpha(ctx: DrawableContext, time: number, start: number,
     const appear = start - ctx.preempt;
     const a = clamp01((time - appear) / ctx.fadeIn);
     if (!hiddenApplies) return a;
-    const fadeOutStart = appear + ctx.fadeIn;
-    return Math.min(a, 1 - clamp01((time - fadeOutStart) / (ctx.preempt * 0.3)));
+    return Math.min(a, hiddenFadeOut(time, start, ctx.preempt, ctx.fadeIn));
 }
 
 export function sprite(tex: Texture, scale = 1, anchor = 0.5): Sprite {
@@ -320,7 +318,7 @@ export function resolveCircle(
 } {
     const base = "hitcircle";
     const providerIndex = providerOf(chain, base);
-    const provider = providerIndex >= 0 ? chain.layers[providerIndex].skin : null;
+    const provider = providerIndex >= 0 ? elementAt(chain.layers, providerIndex).skin : null;
     const hasPrefix = prefix !== null && !!(provider ? provider.texture(prefix) : chain.texture(prefix));
     const name = hasPrefix ? (prefix as string) : base;
     const body = capped(chain.texture(name), CIRCLE_MAX);

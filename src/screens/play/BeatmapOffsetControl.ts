@@ -1,5 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
 import { BindableNumber } from "@/core/Bindable";
+import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import {
     BEATMAP_OFFSET_MAX,
@@ -152,7 +153,7 @@ export class BeatmapOffsetControl extends UIComponent {
             g.roundRect(i * bw + 1, y + GRAPH_H - 3 - bh, Math.max(1, bw - 2), bh, 1).fill({ color, alpha: 0.9 });
         });
         g.rect(w / 2 - 0.5, y + 2, 1, GRAPH_H - 4).fill({ color: 0xffffff, alpha: 0.5 });
-        const mx = w / 2 + Math.max(-1, Math.min(1, this.suggestion.average / GRAPH_RANGE)) * (w / 2);
+        const mx = w / 2 + clamp(this.suggestion.average / GRAPH_RANGE, -1, 1) * (w / 2);
         g.poly([mx - 4, y - 1, mx + 4, y - 1, mx, y + 5]).fill(Colors.yellow);
     }
 }

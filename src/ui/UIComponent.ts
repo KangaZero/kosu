@@ -1,10 +1,10 @@
 import { Container, type DestroyOptions, type FederatedPointerEvent, Rectangle } from "pixi.js";
-import type { UISampleName } from "@/audio/UISounds";
+import type { UISampleName, UISampleSet } from "@/audio/UISounds";
+import { lerpColor } from "@/core/color";
 import { frame, scene } from "@/core/frame";
-import { lerpColor } from "@/core/math";
 import { Disposer } from "@/core/Signal";
 import { type Tween, type TweenOptions, tweener } from "@/core/Tweener";
-import { gesture, type UISampleSet, ui, uiSounds } from "@/ui/UIContext";
+import { gesture, ui, uiSounds } from "@/ui/UIContext";
 
 export interface InteractiveOptions {
     /** Play hover/click UI sounds (default true), or which lazer sample set to use. */

@@ -1,10 +1,11 @@
 import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
 import { formatAccuracy } from "@/core/format";
 import { tween } from "@/core/Tweener";
+import { canvasTexture } from "@/graphics/canvasTexture";
 import type { Action } from "@/input/bindings";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, SHEAR } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -196,23 +197,18 @@ const IDLE_WIDTH = 0.8;
 const HOVER_WIDTH = 0.9;
 const HOVER_DURATION = 400;
 const CLICK_DURATION = 200;
-/** OsuGame.SHEAR. */
-const SHEAR = 0.2;
 
+const GLOW_RAMP_WIDTH = 128;
 let glowRamp: Texture | null = null;
 /** Horizontal 0→1 alpha ramp, tinted per button for the glow's soft ends. */
 function rampTexture(): Texture {
-    if (glowRamp) return glowRamp;
-    const c = document.createElement("canvas");
-    c.width = 128;
-    c.height = 1;
-    const g = c.getContext("2d")!;
-    const grad = g.createLinearGradient(0, 0, 128, 0);
-    grad.addColorStop(0, "rgba(255,255,255,0)");
-    grad.addColorStop(1, "rgba(255,255,255,1)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 1);
-    glowRamp = Texture.from(c);
+    glowRamp ??= canvasTexture(GLOW_RAMP_WIDTH, 1, (context, width, height) => {
+        const gradient = context.createLinearGradient(0, 0, width, 0);
+        gradient.addColorStop(0, "rgba(255,255,255,0)");
+        gradient.addColorStop(1, "rgba(255,255,255,1)");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+    });
     return glowRamp;
 }
 

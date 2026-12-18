@@ -20,7 +20,10 @@ import type {
     SampleSet,
     TimingPoint,
 } from "@/beatmap/types";
+import { SampleSetIndex } from "@/beatmap/types";
+import { parseRgbTriplet } from "@/core/color";
 import { clamp, type Vec2 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 
 const LATEST_FORMAT = 14;
 
@@ -133,12 +136,15 @@ function num(v: string | undefined, fallback: number): number {
 }
 
 function toSampleSet(n: number): SampleSet {
-    return n >= 0 && n <= 3 ? (Math.trunc(n) as SampleSet) : 0;
+    return n >= SampleSetIndex.Inherit && n <= SampleSetIndex.Drum
+        ? (Math.trunc(n) as SampleSet)
+        : SampleSetIndex.Inherit;
 }
 
 function parseGeneral(g: Record<string, string>): BeatmapGeneral {
     const set = (g.SampleSet ?? "").toLowerCase();
-    const sampleSet: SampleSet = set === "soft" ? 2 : set === "drum" ? 3 : 1;
+    const sampleSet: SampleSet =
+        set === "soft" ? SampleSetIndex.Soft : set === "drum" ? SampleSetIndex.Drum : SampleSetIndex.Normal;
     const leniency = num(g.StackLeniency, 0.7);
     return {
         audioFilename: g.AudioFilename ?? "",
@@ -219,12 +225,12 @@ function parseEvents(rows: string[]): BeatmapEvents {
     const breaks: BreakPeriod[] = [];
     for (const row of rows) {
         const f = splitCsv(row);
-        const type = f[0].trim();
+        const type = elementAt(f, 0).trim();
         if ((type === "0" || type === "Background") && backgroundFile === null && f.length >= 3) {
-            const file = unquote(f[2]);
+            const file = unquote(elementAt(f, 2));
             if (file) backgroundFile = file;
         } else if ((type === "1" || type === "Video") && video === null && f.length >= 3) {
-            const file = unquote(f[2]);
+            const file = unquote(elementAt(f, 2));
             if (file) video = { filename: file, offset: num(f[1], 0) };
         } else if ((type === "2" || type === "Break") && f.length >= 3) {
             const start = Number(f[1]);
@@ -238,13 +244,6 @@ function parseEvents(rows: string[]): BeatmapEvents {
     return { backgroundFile, video, breaks };
 }
 
-function parseColour(v: string): number | null {
-    const p = v.split(",").map((s) => Number(s.trim()));
-    if (p.length < 3 || p.slice(0, 3).some((n) => !Number.isFinite(n))) return null;
-    const c = (i: number) => clamp(Math.round(p[i]), 0, 255);
-    return (c(0) << 16) | (c(1) << 8) | c(2);
-}
-
 function parseColours(rows: [string, string][]): {
     combo: number[];
     trackOverride: number | null;
@@ -254,7 +253,7 @@ function parseColours(rows: [string, string][]): {
     let trackOverride: number | null = null;
     let border: number | null = null;
     for (const [key, value] of rows) {
-        const color = parseColour(value);
+        const color = parseRgbTriplet(value);
         if (color === null) continue;
         if (key === "SliderTrackOverride") trackOverride = color;
         else if (key === "SliderBorder") border = color;
@@ -274,7 +273,7 @@ function parseTimingPoint(row: string): TimingPoint | null {
     let beatLength = Number(p[1]);
     // Column 7 decides; old two-column maps are always uninherited. A
     // negative beat length can only mean an inherited (SV) point.
-    let uninherited = p.length >= 7 ? p[6].trim() !== "0" : true;
+    let uninherited = p.length >= 7 ? elementAt(p, 6).trim() !== "0" : true;
     // lazer: a NaN inherited point keeps SV 1 but turns slider ticks off
     // (a mapping trick); a NaN red line is rejected.
     const noTicks = Number.isNaN(beatLength) && !uninherited;
@@ -350,7 +349,7 @@ function parseHitObject(row: string): HitObjectData | null {
         let curveType: CurveType = "B";
         const controlPoints: Vec2[] = [];
         for (let i = 0; i < pathParts.length; i++) {
-            const part = pathParts[i].trim();
+            const part = elementAt(pathParts, i).trim();
             if (!part) continue;
             if (i === 0 && /^[BLPC]$/i.test(part)) {
                 curveType = part.toUpperCase() as CurveType;
@@ -390,7 +389,7 @@ function parseHitObject(row: string): HitObjectData | null {
         const setParts = p[9] ? p[9].split("|") : [];
         for (let i = 0; i < nodes; i++) {
             if (i < setParts.length) {
-                const s = setParts[i].split(":");
+                const s = elementAt(setParts, i).split(":");
                 edgeSets.push({ normalSet: toSampleSet(num(s[0], 0)), additionSet: toSampleSet(num(s[1], 0)) });
             } else {
                 edgeSets.push({ normalSet: hitSample.normalSet, additionSet: hitSample.additionSet });
@@ -424,6 +423,6 @@ function parseHitObject(row: string): HitObjectData | null {
 }
 
 function isSortedByTime(list: HitObjectData[]): boolean {
-    for (let i = 1; i < list.length; i++) if (list[i].time < list[i - 1].time) return false;
+    for (let i = 1; i < list.length; i++) if (elementAt(list, i).time < elementAt(list, i - 1).time) return false;
     return true;
 }

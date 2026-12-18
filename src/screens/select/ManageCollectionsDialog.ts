@@ -2,6 +2,7 @@ import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import type { BeatmapCollection } from "@/beatmap/collections";
+import { scaleColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { collections } from "@/storage/Collections";
@@ -16,6 +17,8 @@ import { tweenTint, UIComponent } from "@/ui/UIComponent";
 // lazer's OsuColour.GreySeaFoam* (ManageCollectionsDialog / DrawableCollectionListItem).
 const SEAFOAM_DARK = 0x2c3532;
 const SEAFOAM_DARKER = 0x1e2422;
+/** osu-framework's Darken(0.5) on a named collection's box: every channel ÷ (1 + 0.5). */
+const COLLECTION_BOX_DARKEN = 0.5;
 const ITEM_H = 45;
 const BUTTON_W = ITEM_H * 0.75;
 const GAP = 6;
@@ -62,7 +65,7 @@ class CollectionRow extends UIComponent {
         super();
         this.box = new TextBox({
             placeholder: collection ? "" : "Create a new collection",
-            color: collection ? lerpDark(SEAFOAM_DARKER) : SEAFOAM_DARKER,
+            color: collection ? scaleColor(SEAFOAM_DARKER, 1 / (1 + COLLECTION_BOX_DARKEN)) : SEAFOAM_DARKER,
             alpha: 1,
             fontSize: 16,
             maxLength: 100,
@@ -93,14 +96,6 @@ class CollectionRow extends UIComponent {
         this.countText.position.set(boxW - 14, h / 2);
         this.remove?.position.set(w - BUTTON_W, 0);
     }
-}
-
-function lerpDark(c: number): number {
-    // GreySeaFoamDarker.Darken(0.5): every channel ÷ 1.5.
-    const r = (c >> 16) & 0xff,
-        g = (c >> 8) & 0xff,
-        b = c & 0xff;
-    return (Math.round(r / 1.5) << 16) | (Math.round(g / 1.5) << 8) | Math.round(b / 1.5);
 }
 
 /**
@@ -168,7 +163,8 @@ export class ManageCollectionsDialog extends Overlay {
     /** Rebuild rows to match the store (keeps rows, and their focus, where it can). */
     private sync(): void {
         const list = collections().all;
-        const keep = new Map(this.rows.map((r) => [r.collection!.id, r]));
+        const keep = new Map<BeatmapCollection["id"], CollectionRow>();
+        for (const row of this.rows) if (row.collection) keep.set(row.collection.id, row);
         const next: CollectionRow[] = [];
         for (const c of list) {
             let row = keep.get(c.id);

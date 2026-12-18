@@ -1,5 +1,7 @@
+import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import type { ComboEndVariant } from "@/gameplay/scoring/comboEnd";
+import { lazerGrade, stableGrade } from "@/gameplay/scoring/grades";
 import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import type { Grade } from "@/storage/ScoreStore";
 
@@ -179,42 +181,11 @@ export class ScoreProcessor {
     grade(silver: boolean, failed = false): Grade {
         if (failed) return "F";
         if (this.mechanics === "lazer") return lazerGrade(this.accuracy, this.countMiss, silver);
-        const total = this.judgedCount;
-        if (total === 0) return silver ? "XH" : "X";
-        const r300 = this.count300 / total;
-        const r50 = this.count50 / total;
-        const noMiss = this.countMiss === 0;
-        if (r300 === 1) return silver ? "XH" : "X";
-        if (r300 > 0.9 && r50 < 0.01 && noMiss) return silver ? "SH" : "S";
-        if ((r300 > 0.8 && noMiss) || r300 > 0.9) return "A";
-        if ((r300 > 0.7 && noMiss) || r300 > 0.8) return "B";
-        if (r300 > 0.6) return "C";
-        return "D";
+        return stableGrade(
+            { count300: this.count300, count50: this.count50, countMiss: this.countMiss, judged: this.judgedCount },
+            silver
+        );
     }
-}
-
-/**
- * lazer's rank (ScoreProcessor.RankFromScore + OsuScoreProcessor): SS at
- * 100%, S from 95%, A from 90%, B from 80%, C from 70%, else D; an S or
- * SS with any miss is an A. HD/FL make S and SS silver (ModHidden.AdjustRank).
- */
-export function lazerGrade(accuracy: number, misses: number, silver: boolean): Grade {
-    let rank: Grade =
-        accuracy >= 1
-            ? "X"
-            : accuracy >= 0.95
-              ? "S"
-              : accuracy >= 0.9
-                ? "A"
-                : accuracy >= 0.8
-                  ? "B"
-                  : accuracy >= 0.7
-                    ? "C"
-                    : "D";
-    if ((rank === "X" || rank === "S") && misses > 0) rank = "A";
-    if (silver && rank === "X") return "XH";
-    if (silver && rank === "S") return "SH";
-    return rank;
 }
 
 /**
@@ -228,7 +199,7 @@ export function difficultyMultiplier(
     drainMs: number
 ): number {
     const drainSeconds = Math.max(1, drainMs / 1000);
-    const density = Math.min(16, Math.max(0, (objectCount / drainSeconds) * 8));
+    const density = clamp((objectCount / drainSeconds) * 8, 0, 16);
     return Math.round(((d.hp + d.cs + d.od + density) / 38) * 5);
 }
 

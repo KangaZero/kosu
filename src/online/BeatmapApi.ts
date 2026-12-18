@@ -6,6 +6,7 @@
  * same sets repeatedly as the user scrolls and switches tabs).
  */
 
+import { LruCache } from "@/core/LruCache";
 import {
     isStandardSet,
     type ListKind,
@@ -43,39 +44,6 @@ const RANDOM_OFFSET_RANGE = 20000;
 
 /** Pages fetched (and ranked) per search request. */
 const SEARCH_BATCH_PAGES = 5;
-
-export class LruCache<K, V> {
-    private readonly map = new Map<K, V>();
-
-    constructor(private readonly capacity: number) {}
-
-    get(key: K): V | undefined {
-        const v = this.map.get(key);
-        if (v !== undefined) {
-            this.map.delete(key);
-            this.map.set(key, v);
-        }
-        return v;
-    }
-
-    set(key: K, value: V): void {
-        this.map.delete(key);
-        this.map.set(key, value);
-        while (this.map.size > this.capacity) this.map.delete(this.map.keys().next().value as K);
-    }
-
-    has(key: K): boolean {
-        return this.map.has(key);
-    }
-
-    clear(): void {
-        this.map.clear();
-    }
-
-    get size(): number {
-        return this.map.size;
-    }
-}
 
 export function abortError(): Error {
     const e = new Error("The operation was aborted");

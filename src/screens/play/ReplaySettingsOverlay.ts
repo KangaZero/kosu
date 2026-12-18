@@ -1,6 +1,7 @@
 import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Rectangle, type Text } from "pixi.js";
 import { Bindable, BindableNumber } from "@/core/Bindable";
-import { clamp, damp, formatTime } from "@/core/math";
+import { formatTime } from "@/core/format";
+import { clamp, damp } from "@/core/math";
 import {
     formatReplaySpeed,
     REPLAY_SPEED_DEFAULT,
