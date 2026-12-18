@@ -95,6 +95,7 @@ export function skinId(meta: SkinMetadata): string {
 export function exportFilename(meta: SkinMetadata): string {
     const safe =
         meta.name
+            // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what file systems reject
             .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
             .replace(/\s+/g, " ")
             .trim() || "skin";

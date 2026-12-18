@@ -54,6 +54,7 @@ export function flashlightToPerformance(difficulty: number): number {
     return 25 * difficulty ** 2;
 }
 
+// biome-ignore-start lint/correctness/noPrecisionLoss: published Cody/Giles coefficients kept digit-for-digit as in the reference; the engine rounds them to the same doubles either way.
 /** The error function (W. J. Cody's rational approximations, ~1e-15 relative). */
 export function erf(x: number): number {
     if (Number.isNaN(x)) return NaN;
@@ -173,6 +174,7 @@ export function erfInv(y: number): number {
     }
     return x;
 }
+// biome-ignore-end lint/correctness/noPrecisionLoss: end of the coefficient tables
 
 const reverseLerp = (x: number, start: number, end: number) => Math.max(0, Math.min(1, (x - start) / (end - start)));
 

@@ -155,7 +155,9 @@ export class GameplayMenu extends UIComponent {
     private select(i: number, sound: boolean): void {
         if (i === this.selected) return;
         this.selected = i;
-        this.buttons.forEach((b, j) => b.setSelected(j === i));
+        this.buttons.forEach((b, j) => {
+            b.setSelected(j === i);
+        });
         if (sound) uiSounds()?.hover();
     }
 

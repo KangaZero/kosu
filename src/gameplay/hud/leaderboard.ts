@@ -55,7 +55,7 @@ export class GameplayLeaderboardModel {
     constructor(scores: readonly LeaderboardSource[], playerName: string, limit = Infinity) {
         const shown = scores.slice(0, limit);
         this.partial = shown.length < scores.length;
-        shown.forEach((s, i) =>
+        shown.forEach((s, i) => {
             this.entries.push({
                 name: s.player || "Guest",
                 score: s.score,
@@ -66,8 +66,8 @@ export class GameplayLeaderboardModel {
                 initialPosition: i + 1,
                 position: i + 1,
                 displayOrder: i + 1,
-            })
-        );
+            });
+        });
         this.tracked = {
             name: playerName || "Guest",
             score: 0,

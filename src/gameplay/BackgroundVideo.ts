@@ -57,7 +57,7 @@ export class BackgroundVideo {
 
     cover(w: number, h: number): void {
         const v = this.video;
-        if (!v || !v.videoWidth) return;
+        if (!v?.videoWidth) return;
         const s = Math.max(w / v.videoWidth, h / v.videoHeight);
         this.sprite.scale.set(s);
         this.sprite.position.set(w / 2, h / 2);

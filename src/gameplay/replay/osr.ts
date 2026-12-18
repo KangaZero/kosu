@@ -78,7 +78,7 @@ export function legacyFrames(events: readonly ReplayEvent[]): string {
     }
     // The RNG seed frame stable writes last.
     parts.push("-12345|0|0|0");
-    return parts.join(",") + ",";
+    return `${parts.join(",")},`;
 }
 
 export interface OsrScore {

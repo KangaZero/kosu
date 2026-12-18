@@ -144,7 +144,9 @@ export class LegacyGameplayMenu extends UIComponent {
     private select(i: number, sound = true): void {
         if (i === this.selected) return;
         this.selected = i;
-        this.buttons.forEach((b, j) => (b.selected = j === i));
+        this.buttons.forEach((b, j) => {
+            b.selected = j === i;
+        });
         if (!sound) return;
         const el = this.buttons[i]?.element;
         if (el && !this.playSample([`${TEXTURE[el]}-hover`, "pause-hover"])) uiSounds()?.hover("button");

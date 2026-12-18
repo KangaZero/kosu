@@ -210,7 +210,9 @@ export class SettingsOverlay extends Overlay {
             s.shown = sectionShown;
             s.header.visible = sectionShown;
             if (!sectionShown) {
-                s.subheaders.forEach((t) => (t.visible = false));
+                s.subheaders.forEach((t) => {
+                    t.visible = false;
+                });
                 for (const sub of s.def.subsections) for (const row of sub.rows) row.visible = false;
                 continue;
             }

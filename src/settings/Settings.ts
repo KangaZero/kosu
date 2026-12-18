@@ -331,9 +331,9 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
 /** Legacy keyCode → KeyboardEvent.code for the keys people bind. */
 export function keyCodeToCode(keyCode: number | undefined): string | null {
     if (keyCode === undefined) return null;
-    if (keyCode >= 65 && keyCode <= 90) return "Key" + String.fromCharCode(keyCode);
-    if (keyCode >= 48 && keyCode <= 57) return "Digit" + String.fromCharCode(keyCode);
-    if (keyCode >= 96 && keyCode <= 105) return "Numpad" + (keyCode - 96);
+    if (keyCode >= 65 && keyCode <= 90) return `Key${String.fromCharCode(keyCode)}`;
+    if (keyCode >= 48 && keyCode <= 57) return `Digit${String.fromCharCode(keyCode)}`;
+    if (keyCode >= 96 && keyCode <= 105) return `Numpad${keyCode - 96}`;
     const special: Record<number, string> = {
         32: "Space",
         16: "ShiftLeft",

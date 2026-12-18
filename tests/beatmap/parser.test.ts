@@ -150,8 +150,7 @@ describe("parseOsu", () => {
     });
 
     it("fixes spinner end before start and ignores mania holds", () => {
-        const text =
-            MAP_BASIC.replace("256,192,3000,12,0,3500", "256,192,3000,12,0,2000") + "64,192,4000,128,0,4500:0:0:0:0:\n";
+        const text = `${MAP_BASIC.replace("256,192,3000,12,0,3500", "256,192,3000,12,0,2000")}64,192,4000,128,0,4500:0:0:0:0:\n`;
         const map = parseOsu(text);
         expect(map.hitObjects).toHaveLength(3);
         expect(map.hitObjects[2].endTime).toBe(3001);

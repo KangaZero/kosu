@@ -5,7 +5,7 @@
  * task holds the queue until it settles, so downloads queued here also
  * go one at a time.
  */
-type Task = () => void | Promise<unknown>;
+type Task = () => unknown;
 
 const queue: Task[] = [];
 let running = false;

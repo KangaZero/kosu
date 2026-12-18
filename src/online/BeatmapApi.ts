@@ -186,7 +186,7 @@ export class BeatmapApi {
         const browse = this.getProviders().browse;
         const key = `${browse.id}:${sid}`;
         const hit = this.setCache.get(key);
-        if (hit && hit.difficulties) return hit;
+        if (hit?.difficulties) return hit;
         const url = browse.setInfoUrl(sid);
         const set = await this.shared(
             `set:${url}`,

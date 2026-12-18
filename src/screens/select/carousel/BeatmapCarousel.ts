@@ -144,7 +144,9 @@ export class BeatmapCarousel extends UIComponent {
         const prevIndex = this.selIndex;
         this.entries = entries;
         this.indexByKey.clear();
-        entries.forEach((e, i) => this.indexByKey.set(e.set.key, i));
+        entries.forEach((e, i) => {
+            this.indexByKey.set(e.set.key, i);
+        });
         this.expansions = this.expansions
             .map((x) => ({ ...x, index: this.indexByKey.get(x.key) ?? -1 }))
             .filter((x) => x.index >= 0)

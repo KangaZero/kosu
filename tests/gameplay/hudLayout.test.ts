@@ -108,10 +108,14 @@ describe("capturing and re-anchoring", () => {
         for (const anchor of ANCHORS) {
             const b = withAnchor(a, anchor, area, unit);
             expect(b.anchor).toBe(anchor);
-            elementCorners(b, box, area, unit).forEach((p, i) => close(p, before[i]));
+            elementCorners(b, box, area, unit).forEach((p, i) => {
+                close(p, before[i]);
+            });
             const c = withOrigin(b, "BottomLeft", box, area, unit);
             expect(c.origin).toBe("BottomLeft");
-            elementCorners(c, box, area, unit).forEach((p, i) => close(p, before[i]));
+            elementCorners(c, box, area, unit).forEach((p, i) => {
+                close(p, before[i]);
+            });
         }
     });
 
@@ -120,7 +124,9 @@ describe("capturing and re-anchoring", () => {
         const closest = withClosestAnchor(moved, box, area, unit);
         expect(closest.anchor).toBe("BottomLeft");
         expect(closest.origin).toBe("BottomLeft");
-        elementCorners(closest, box, area, unit).forEach((p, i) => close(p, elementCorners(moved, box, area, unit)[i]));
+        elementCorners(closest, box, area, unit).forEach((p, i) => {
+            close(p, elementCorners(moved, box, area, unit)[i]);
+        });
         expect(withClosestAnchor({ ...moved, fixedAnchor: true }, box, area, unit).anchor).toBe("TopRight");
     });
 

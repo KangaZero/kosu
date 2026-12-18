@@ -218,7 +218,7 @@ export const MP3_DECODER_DELAY = 529;
  */
 export function osuStartTrim(tags: readonly Mp3Tag[]): number {
     const xing = tags.find((t): t is Extract<Mp3Tag, { type: "Xing" }> => t.type === "Xing");
-    if (!xing || !xing.lameVersion || xing.lameVersion.charCodeAt(0) === 0) return 0;
+    if (!xing?.lameVersion || xing.lameVersion.charCodeAt(0) === 0) return 0;
     if (xing.encDelay < 0 || xing.encPadding < 0) return 0;
     if (xing.encDelay === 0 && xing.encPadding === 0) return 0;
     return xing.encDelay + MP3_DECODER_DELAY;

@@ -98,7 +98,7 @@ export function drawDifficultySpectrum(
     drawRulesetIcon(g, x + 6, cy, 12, 0xffffff, 0.9);
     let cx = x + 16;
     countText.visible = false;
-    if (!diffs || !diffs.length) return cx - x;
+    if (!diffs?.length) return cx - x;
     if (diffs.length > MAX_DOTS) {
         countText.visible = true;
         countText.text = String(diffs.length);

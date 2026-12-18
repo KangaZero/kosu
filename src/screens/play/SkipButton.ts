@@ -114,7 +114,9 @@ export class SkipButton extends UIComponent {
             .roundRect(0, 0, w, h, 10)
             .stroke({ width: 2, color: 0xffffff, alpha: 0.25 });
         this.caption.position.set(w / 2 - 50, h / 2 - 2);
-        this.chevrons.forEach((c, i) => c.position.set(w / 2 + 22 + i * 13, h / 2 - 2));
+        this.chevrons.forEach((c, i) => {
+            c.position.set(w / 2 + 22 + i * 13, h / 2 - 2);
+        });
     }
 
     update(dt: number): void {

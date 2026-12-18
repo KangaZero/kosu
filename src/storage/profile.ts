@@ -33,6 +33,7 @@ export function validatePlayerName(raw: string): NameCheck {
     if (length === 0) return { ok: false, name, error: "Your name cannot be empty." };
     if (length > PLAYER_NAME_MAX)
         return { ok: false, name, error: `Your name can be at most ${PLAYER_NAME_MAX} characters.` };
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting C0/C1 control characters in names is the point
     if (/[\u0000-\u001f\u007f-\u009f]/.test(name))
         return { ok: false, name, error: "Your name contains characters that cannot be shown." };
     return { ok: true, name };

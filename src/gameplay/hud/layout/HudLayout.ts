@@ -65,7 +65,7 @@ export function anchorFromFactors(fx: number, fy: number): Anchor {
 
 /** lazer's Anchor names, spaced ("Top left"). */
 export function anchorLabel(a: Anchor): string {
-    return a.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])/g, (_m, c: string) => " " + c.toLowerCase());
+    return a.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])/g, (_m, c: string) => ` ${c.toLowerCase()}`);
 }
 
 /** Built-in layouts: wosu!'s own (default skin) and lazer's legacy one (imported skins). */
