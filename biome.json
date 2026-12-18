@@ -58,6 +58,7 @@
             },
             "preset": "recommended",
             "style": {
+                "noMagicNumbers": "warn",
                 "noNonNullAssertion": "error",
                 "noParameterAssign": "error",
                 "useConst": "error",
@@ -104,6 +105,21 @@
             }
         },
         {
+            "includes": [
+                "src/audio/mp3Info.ts",
+                "src/gameplay/performance.ts",
+                "src/skin/wosu/elements.ts",
+                "src/skin/wosu/font.ts"
+            ],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "off"
+                    }
+                }
+            }
+        },
+        {
             "includes": ["tests/**"],
             "linter": {
                 "domains": {
@@ -111,6 +127,7 @@
                 },
                 "rules": {
                     "style": {
+                        "noMagicNumbers": "off",
                         "noNonNullAssertion": "off",
                         "noRestrictedImports": {
                             "level": "error",

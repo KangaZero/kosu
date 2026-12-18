@@ -5,7 +5,11 @@ import { elementAt } from "@/core/typeHelpers";
 const INDEX_CHANGE = 5;
 /** Max bar length in lazer's logo space (where the visualiser is 0.94 × 512 = 481.28 wide). */
 const BAR_LENGTH = 600;
-const LAZER_VISUALISER_SIZE = 512 * 0.94;
+/** lazer's logo sprite is 512 units across; its disc is 0.94 of that (SCALE_ADJUST). */
+export const LOGO_SPRITE = 512;
+export const LOGO_DISC_SCALE = 0.94;
+/** The visualiser's diameter in lazer's logo space: the disc, 481.28 units. */
+const LAZER_VISUALISER_SIZE = LOGO_SPRITE * LOGO_DISC_SCALE;
 /** Bars in one rotation. */
 const BARS = 200;
 /** Times the bars are repeated around the circumference, overlapping each other. */
@@ -16,21 +20,39 @@ const UPDATE_INTERVAL = 50;
 const DEAD_ZONE = 1 / BAR_LENGTH;
 /** Per-bar alpha (lazer's `transparent_white`); the five rounds add up on top of each other. */
 const BAR_ALPHA = 0.2;
+/** Amplitude multiplier outside kiai: the refreshed bars are halved. */
+const OUTSIDE_KIAI_MULTIPLIER = 0.5;
+/** Extra amplitude (fraction of a full bar) added to what decays, so bars near zero still drop quickly. */
+const DECAY_AMPLITUDE_BIAS = 0.03;
+/** Rim radius (px) until the owner calls setRadius. */
+const INITIAL_RADIUS = 100;
+/** Degrees in a full turn, and in the half turn that equals π radians. */
+const DEGREES_PER_TURN = 360;
+const DEGREES_PER_HALF_TURN = 180;
 
 /**
  * BASS's 512-sample FFT (what lazer reads) has 256 linear-magnitude bins of
- * ~86 Hz. The Web Audio analyser gives dB values over finer bins, so each
- * lazer bin takes the loudest of its analyser bins converted back to
- * linear magnitude. Web Audio scales magnitudes by 1/N with a Blackman
- * window, so it reads several times quieter than BASS; GAIN maps it back.
+ * ~86 Hz (a 44100 Hz sample rate over the 512-sample FFT length). The Web
+ * Audio analyser gives dB values over finer bins, so each lazer bin takes
+ * the loudest of its analyser bins converted back to linear magnitude. Web
+ * Audio scales magnitudes by 1/N with a Blackman window, so it reads several
+ * times quieter than BASS; GAIN maps it back.
  */
-const LAZER_BIN_HZ = 44100 / 512;
+const BASS_SAMPLE_RATE = 44100;
+const BASS_FFT_SIZE = 512;
+const LAZER_BIN_HZ = BASS_SAMPLE_RATE / BASS_FFT_SIZE;
 const GAIN = 5;
+/** Smallest music gain (0–1) divided back out, so a near-muted track can't blow the bars up. */
+const MIN_INPUT_GAIN = 0.1;
+/** Amplitude decibels per factor of ten: linear magnitude = 10 ** (dB / 20). */
+const DECIBELS_PER_DECADE = 20;
 /** Byte data range (AnalyserNode min/maxDecibels defaults), for the byte fallback. */
 const BYTE_MIN_DB = -100;
 const BYTE_MAX_DB = -30;
 /** The byte spectrum's top value, which stands for BYTE_MAX_DB. */
 const BYTE_FULL_SCALE = 255;
+/** Analyser sample rate (Hz) assumed until setSampleRate reports the real one. */
+export const DEFAULT_SAMPLE_RATE = 44100;
 
 /** A byte-spectrum bin back in dB (−Infinity for a silent bin). */
 function byteBinDb(byte: number): number {
@@ -68,7 +90,7 @@ export class LogoVisualiser extends Container {
     private sinceUpdate = 0;
     /** Bar length in px for a full (1.0) amplitude at the current radius. */
     private barLength = 600;
-    private sampleRate = 44100;
+    private sampleRate = DEFAULT_SAMPLE_RATE;
     kiai = false;
 
     constructor(
@@ -92,7 +114,7 @@ export class LogoVisualiser extends Container {
             }
         }
         this.eventMode = "none";
-        this.setRadius(100);
+        this.setRadius(INITIAL_RADIUS);
     }
 
     /** Analyser sample rate, so frequency → bin mapping matches lazer's. */
@@ -109,7 +131,9 @@ export class LogoVisualiser extends Container {
         for (let r = 0; r < ROUNDS; r++) {
             for (let i = 0; i < BARS; i++) {
                 const bar = elementAt(this.bars, r * BARS + i);
-                const angle = ((i / BARS) * 360 + (r * 360) / ROUNDS) * (Math.PI / 180);
+                const angle =
+                    ((i / BARS) * DEGREES_PER_TURN + (r * DEGREES_PER_TURN) / ROUNDS) *
+                    (Math.PI / DEGREES_PER_HALF_TURN);
                 bar.rotation = angle;
                 bar.x = Math.cos(angle) * radius;
                 bar.y = Math.sin(angle) * radius;
@@ -129,7 +153,7 @@ export class LogoVisualiser extends Container {
         else src.fft(this.fft);
         const n = this.fft.length;
         const analyserBinHz = this.sampleRate / 2 / n;
-        const gain = GAIN / Math.max(0.1, src.inputGain?.() ?? 1);
+        const gain = GAIN / Math.max(MIN_INPUT_GAIN, src.inputGain?.() ?? 1);
         for (let k = 0; k < BARS; k++) {
             const lo = Math.floor((k * LAZER_BIN_HZ) / analyserBinHz);
             const hi = Math.max(lo + 1, Math.floor(((k + 1) * LAZER_BIN_HZ) / analyserBinHz));
@@ -138,7 +162,7 @@ export class LogoVisualiser extends Container {
                 const binDb = useDb ? elementAt(this.fftDb, b) : byteBinDb(elementAt(this.fft, b));
                 if (binDb > db) db = binDb;
             }
-            this.targets[k] = db === -Infinity ? 0 : gain * 10 ** (db / 20);
+            this.targets[k] = db === -Infinity ? 0 : gain * 10 ** (db / DECIBELS_PER_DECADE);
         }
     }
 
@@ -147,7 +171,7 @@ export class LogoVisualiser extends Container {
         if (this.sinceUpdate >= UPDATE_INTERVAL) {
             this.sinceUpdate %= UPDATE_INTERVAL;
             this.sampleTargets();
-            const kiaiMultiplier = this.kiai ? 1 : 0.5;
+            const kiaiMultiplier = this.kiai ? 1 : OUTSIDE_KIAI_MULTIPLIER;
             for (let i = 0; i < BARS; i++) {
                 const target = elementAt(this.targets, (i + this.indexOffset) % BARS) * kiaiMultiplier;
                 if (target > elementAt(this.amplitudes, i)) this.amplitudes[i] = target;
@@ -158,7 +182,7 @@ export class LogoVisualiser extends Container {
         for (let i = 0; i < BARS; i++) {
             // 3% extra so bars near zero still drop quickly.
             const amplitude = elementAt(this.amplitudes, i);
-            const decayed = amplitude - decay * (amplitude + 0.03);
+            const decayed = amplitude - decay * (amplitude + DECAY_AMPLITUDE_BIAS);
             this.amplitudes[i] = decayed < 0 ? 0 : decayed;
         }
         const scale = this.barLength / elementAt(this.bars, 0).texture.width;

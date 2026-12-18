@@ -41,9 +41,10 @@ import { LayoutHistory, type LayoutSnapshot, snapshotKey } from "@/gameplay/hud/
 import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
 import { NO_MODS, playbackRate, sortedMods } from "@/gameplay/mods";
 import { playfieldFrame } from "@/gameplay/playfieldFrame";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textureFromBlob } from "@/graphics/textures";
 import { type Action, actionLabel } from "@/input/bindings";
-import { PreviewSimulation } from "@/screens/edit/previewSimulation";
+import { PREVIEW_LEAD_IN_MS, PreviewSimulation } from "@/screens/edit/previewSimulation";
 import { Button, IconButton } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dropdown } from "@/ui/Dropdown";
@@ -51,7 +52,7 @@ import { type IconName, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors } from "@/ui/theme";
+import { ColorProvider, Colors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
@@ -68,6 +69,80 @@ const HANDLE = 9;
 /** Property edits (sliders, nudges) become one undo step after this long without changes. */
 const COMMIT_DELAY = 400;
 const HISTORY_LIMIT = 100;
+/** Background dim (0–1) while the editor is open… */
+const EDITOR_BACKGROUND_DIM = 0.85;
+/** …and how long the dim takes to fade in and back out (ms). */
+const DIM_FADE_DURATION = 300;
+/** Smallest scale the preview shrinks to on a cramped screen. */
+const MIN_PREVIEW_SCALE = 0.1;
+/** Gap between the bottom of the preview and the hint text under it (px). */
+const HINT_GAP = 6;
+
+/** Top bar: the title's and the subtitle's top (px). */
+const TITLE_TOP = 8;
+const SUBTITLE_TOP = 32;
+/** Height of the top bar's buttons (px); the undo/redo icon buttons are this size square. */
+const TOOLBAR_BUTTON_SIZE = 34;
+/** Gap between the top bar's buttons (px). */
+const TOOLBAR_BUTTON_GAP = 8;
+/** Widths of the top bar's text buttons (px). */
+const TOOLBAR_BUTTON_WIDTHS = { close: 80, save: 90, revert: 90, reset: 140 };
+/** Opacity (0–1) of the undo/redo buttons while there is nothing to undo/redo. */
+const DISABLED_ALPHA = 0.4;
+/** Text inset from the panel padding (px): the top bar's title and subtitle, the list's headings and empty note. */
+const TEXT_INSET = 4;
+
+/** List rows: width before the panel sizes them, leading icon size and centre x, caption x after an icon (px). */
+const ROW_DEFAULT_WIDTH = 200;
+const ROW_ICON_SIZE = 11;
+const ROW_ICON_CENTRE_X = 14;
+const ROW_TEXT_X_AFTER_ICON = 28;
+/** Space right of a row's buttons, and between its caption and its buttons (px). */
+const ROW_RIGHT_PADDING = 4;
+const CAPTION_BUTTON_GAP = 4;
+/** Background opacity (0–1) of a hovered row that isn't selected. */
+const ROW_HOVER_ALPHA = 0.8;
+/** Components list: a heading's top and the height it takes, the "no components" note's top and height (px). */
+const LIST_HEADING_TOP = 6;
+const LIST_HEADING_HEIGHT = 28;
+const EMPTY_NOTE_TOP = 4;
+const EMPTY_NOTE_HEIGHT = 28;
+
+/** Settings panel: the help text's top, then the heights of the heading, component name and captions (px). */
+const HELP_TEXT_TOP = 26;
+const PROPS_HEADING_HEIGHT = 22;
+const COMPONENT_NAME_HEIGHT = 26;
+const CAPTION_HEIGHT = 20;
+/** Gap between stacked settings, and between the two order buttons side by side (px). */
+const PROPS_GAP = 8;
+/** Heights of the settings controls (px). */
+const DROPDOWN_HEIGHT = 34;
+const SLIDER_HEIGHT = 48;
+const CHECKBOX_HEIGHT = 32;
+const ORDER_BUTTON_HEIGHT = 32;
+const REMOVE_BUTTON_HEIGHT = 34;
+/** The X and Y settings' range either side of the anchor (layout units), and their step. */
+const POSITION_LIMIT = 1500;
+const POSITION_STEP = 0.5;
+/** The Scale setting's maximum (corner drags can go past it, up to MAX_SCALE) and its step. */
+const SCALE_SETTING_MAX = 5;
+const SCALE_STEP = 0.01;
+/** Corner drags round the scale to hundredths: rounding steps per 1×. */
+const SCALE_ROUNDING = 100;
+/** The Rotation setting's range either side of upright (degrees). */
+const ROTATION_LIMIT = 180;
+
+/** Screen pixels a press must travel before it starts a drag. */
+const DRAG_THRESHOLD_PX = 3;
+/** Box corner indices, clockwise from the top left (the order elementCorners returns them in). */
+const TOP_LEFT_CORNER = 0;
+const TOP_RIGHT_CORNER = 1;
+const BOTTOM_RIGHT_CORNER = 2;
+const BOTTOM_LEFT_CORNER = 3;
+const CORNER_COUNT = 4;
+/** Selection overlay: radii of the origin dot and the anchor ring (screen px). */
+const ORIGIN_DOT_RADIUS = 3.5;
+const ANCHOR_RING_RADIUS = 5;
 
 const colours = new ColorProvider("pink");
 
@@ -92,15 +167,32 @@ const SAMPLE_SCORES: LeaderboardSource[] = [
     { player: "Player C", score: 940_000, accuracy: 0.941, maxCombo: 377, date: 0 },
 ];
 
+/** The stand-in beatmap: how many objects, the first one's time (ms), one per beat of this length (ms). */
+const SAMPLE_OBJECT_COUNT = 150;
+const SAMPLE_FIRST_OBJECT_TIME = 2000;
+const SAMPLE_BEAT_LENGTH = 400;
+/** Its objects step round an ellipse about the playfield centre: radii (osu! px) and step (radians). */
+const SAMPLE_PATH_RADIUS_X = 150;
+const SAMPLE_PATH_RADIUS_Y = 110;
+const SAMPLE_ANGLE_STEP = 0.7;
+/** The last of every this many objects is a slider… */
+const SAMPLE_SLIDER_INTERVAL = 8;
+/** …this long (osu! px), ending no further right than this x (osu! px). */
+const SAMPLE_SLIDER_LENGTH = 90;
+const SAMPLE_SLIDER_MAX_END_X = 500;
+
 /** A stand-in beatmap when nothing is selected: a minute of circles and sliders. */
 function sampleBeatmap(): PlayableBeatmap {
     const objects: string[] = [];
-    for (let i = 0; i < 150; i++) {
-        const t = 2000 + i * 400;
-        const x = Math.round(256 + 150 * Math.cos(i * 0.7));
-        const y = Math.round(192 + 110 * Math.sin(i * 0.7));
+    for (let i = 0; i < SAMPLE_OBJECT_COUNT; i++) {
+        const t = SAMPLE_FIRST_OBJECT_TIME + i * SAMPLE_BEAT_LENGTH;
+        const x = Math.round(PLAYFIELD_WIDTH / 2 + SAMPLE_PATH_RADIUS_X * Math.cos(i * SAMPLE_ANGLE_STEP));
+        const y = Math.round(PLAYFIELD_HEIGHT / 2 + SAMPLE_PATH_RADIUS_Y * Math.sin(i * SAMPLE_ANGLE_STEP));
+        const sliderEndX = Math.min(SAMPLE_SLIDER_MAX_END_X, x + SAMPLE_SLIDER_LENGTH);
         objects.push(
-            i % 8 === 7 ? `${x},${y},${t},2,0,L|${Math.min(500, x + 90)}:${y},1,90` : `${x},${y},${t},1,0,0:0:0:0:`
+            i % SAMPLE_SLIDER_INTERVAL === SAMPLE_SLIDER_INTERVAL - 1
+                ? `${x},${y},${t},2,0,L|${sliderEndX}:${y},1,${SAMPLE_SLIDER_LENGTH}`
+                : `${x},${y},${t},1,0,0:0:0:0:`
         );
     }
     const text = [
@@ -151,16 +243,16 @@ class ListRow extends UIComponent {
         this.text = label(caption, {
             size: 14,
             weight: opts.selected ? "700" : "500",
-            color: opts.dim ? Colors.gray8 : 0xffffff,
+            color: opts.dim ? Colors.gray8 : Colors.white,
         });
-        this.text.anchor.set(0, 0.5);
+        this.text.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.bg, this.text);
         if (opts.leading) {
-            const lead = icon(opts.leading, 11, colours.light1);
-            lead.anchor.set(0.5);
-            lead.position.set(14, ROW_H / 2);
+            const lead = icon(opts.leading, ROW_ICON_SIZE, colours.light1);
+            lead.anchor.set(ANCHOR_CENTRE);
+            lead.position.set(ROW_ICON_CENTRE_X, ROW_H / 2);
             this.addChild(lead);
-            this.text.x = 28;
+            this.text.x = ROW_TEXT_X_AFTER_ICON;
         } else this.text.x = 10;
         for (const ic of opts.icons ?? []) {
             const b = new IconButton(ic.name, { size: 26, iconSize: 12 });
@@ -174,7 +266,7 @@ class ListRow extends UIComponent {
         this.tooltip = opts.tooltip ?? null;
         this.makeInteractive();
         this.selected = !!opts.selected;
-        this.resize(200, ROW_H);
+        this.resize(ROW_DEFAULT_WIDTH, ROW_H);
     }
 
     private selected = false;
@@ -182,19 +274,19 @@ class ListRow extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.bg
             .clear()
-            .roundRect(0, 0, w, h, 5)
+            .roundRect(0, 0, w, h, Metrics.cornerRadius)
             .fill({ color: this.selected ? colours.dark2 : colours.background3 });
         this.text.y = h / 2;
-        let x = w - 4;
+        let x = w - ROW_RIGHT_PADDING;
         for (const button of this.buttons.toReversed()) {
             x -= button.w;
             button.position.set(x, (h - button.h) / 2);
         }
-        fitText(this.text, x - this.text.x - 4, this.caption);
+        fitText(this.text, x - this.text.x - CAPTION_BUTTON_GAP, this.caption);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.selected) this.bg.alpha = hovered ? 0.8 : 0;
+        if (!this.selected) this.bg.alpha = hovered ? ROW_HOVER_ALPHA : 0;
     }
 }
 
@@ -222,7 +314,7 @@ type DragState =
       });
 
 /** Box corners run clockwise from the top left, so the opposite one is two steps on. */
-const oppositeCorner = (i: number): number => (i + 2) % 4;
+const oppositeCorner = (i: number): number => (i + 2) % CORNER_COUNT;
 
 /**
  * lazer's skin editor (SkinEditor / SkinEditorOverlay, Ctrl+Shift+S) for
@@ -257,8 +349,8 @@ export class SkinEditorScreen extends Screen {
     private readonly rightBg = new Graphics();
     private readonly list = new ScrollContainer();
     private readonly props = new Container();
-    private readonly undoButton = new IconButton("undo", { size: 34, iconSize: 14 });
-    private readonly redoButton = new IconButton("redo", { size: 34, iconSize: 14 });
+    private readonly undoButton = new IconButton("undo", { size: TOOLBAR_BUTTON_SIZE, iconSize: 14 });
+    private readonly redoButton = new IconButton("redo", { size: TOOLBAR_BUTTON_SIZE, iconSize: 14 });
     private readonly resetButton = new Button("Reset to default", { color: colours.dark2, fontSize: 13 });
     private readonly revertButton = new Button("Revert", { color: colours.dark2, fontSize: 13 });
     private readonly saveButton = new Button("Save", { color: Colors.green, fontSize: 13, weight: "700" });
@@ -291,10 +383,10 @@ export class SkinEditorScreen extends Screen {
     private syncing = false;
     private readonly anchorB = new Bindable<Anchor | "closest">("closest");
     private readonly originB = new Bindable<Anchor>("Centre");
-    private readonly xB = new BindableNumber(0, -1500, 1500, 0.5);
-    private readonly yB = new BindableNumber(0, -1500, 1500, 0.5);
-    private readonly scaleB = new BindableNumber(1, MIN_SCALE, 5, 0.01);
-    private readonly rotationB = new BindableNumber(0, -180, 180, 1);
+    private readonly xB = new BindableNumber(0, -POSITION_LIMIT, POSITION_LIMIT, POSITION_STEP);
+    private readonly yB = new BindableNumber(0, -POSITION_LIMIT, POSITION_LIMIT, POSITION_STEP);
+    private readonly scaleB = new BindableNumber(1, MIN_SCALE, SCALE_SETTING_MAX, SCALE_STEP);
+    private readonly rotationB = new BindableNumber(0, -ROTATION_LIMIT, ROTATION_LIMIT, 1);
     private readonly visibleB = new Bindable(true);
 
     constructor() {
@@ -302,9 +394,9 @@ export class SkinEditorScreen extends Screen {
         this.title = label("Skin layout editor", { size: 18, weight: "700" });
         this.subtitle = label("", { size: 13, weight: "500", color: Colors.grayA });
         this.hint = label("", { size: 12, weight: "500", color: Colors.gray9 });
-        this.hint.anchor.set(0.5, 0);
+        this.hint.anchor.set(ANCHOR_CENTRE, 0);
         this.loadingText = label("Loading preview…", { size: 16, weight: "600", color: Colors.grayC });
-        this.loadingText.anchor.set(0.5);
+        this.loadingText.anchor.set(ANCHOR_CENTRE);
     }
 
     override load(): void {
@@ -414,11 +506,11 @@ export class SkinEditorScreen extends Screen {
     override onEntering(previous: Screen | null): void {
         super.onEntering(previous);
         this.previousDim = this.game.background.dimLevel;
-        this.game.background.setDim(0.85, 300);
+        this.game.background.setDim(EDITOR_BACKGROUND_DIM, DIM_FADE_DURATION);
     }
 
     override onExiting(next: Screen | null): number | false {
-        this.game.background.setDim(this.previousDim, 300);
+        this.game.background.setDim(this.previousDim, DIM_FADE_DURATION);
         return super.onExiting(next);
     }
 
@@ -473,7 +565,7 @@ export class SkinEditorScreen extends Screen {
             canFail: true,
             legacyLayout: g.skins.current.value !== null,
             playerName: g.profile.name.value,
-            introStart: beatmap.startTime - 1500,
+            introStart: beatmap.startTime - PREVIEW_LEAD_IN_MS,
             layout: saved,
             mods,
             mechanics: g.settings.gameplayMechanics.value,
@@ -794,7 +886,7 @@ export class SkinEditorScreen extends Screen {
             // A picked handle always has a box and four corners: this only narrows the types.
             if (!box || !fixedArea || !handleArea) return;
             const corner = (i: number): Point => ({
-                x: i === 0 || i === 3 ? box.x : box.x + box.w,
+                x: i === TOP_LEFT_CORNER || i === BOTTOM_LEFT_CORNER ? box.x : box.x + box.w,
                 y: i < 2 ? box.y : box.y + box.h,
             });
             this.drag = {
@@ -830,9 +922,9 @@ export class SkinEditorScreen extends Screen {
             const handle = inside ? this.pickHandle(screen) : -1;
             this.hoverId = inside ? this.pick(p) : null;
             this.hitLayer.cursor =
-                handle === 0 || handle === 2
+                handle === TOP_LEFT_CORNER || handle === BOTTOM_RIGHT_CORNER
                     ? "nwse-resize"
-                    : handle === 1 || handle === 3
+                    : handle === TOP_RIGHT_CORNER || handle === BOTTOM_LEFT_CORNER
                       ? "nesw-resize"
                       : this.hoverId
                         ? "move"
@@ -843,7 +935,7 @@ export class SkinEditorScreen extends Screen {
         if (!g || !box) return;
         const dx = p.x - d.pointer.x,
             dy = p.y - d.pointer.y;
-        if (!d.moved && Math.hypot(dx, dy) * this.view.k < 3) return;
+        if (!d.moved && Math.hypot(dx, dy) * this.view.k < DRAG_THRESHOLD_PX) return;
         d.moved = true;
         let next: HudElementLayout;
         this.guides = { x: [], y: [] };
@@ -860,7 +952,11 @@ export class SkinEditorScreen extends Screen {
             const diag = { x: h0.x - f.x, y: h0.y - f.y };
             const len2 = diag.x * diag.x + diag.y * diag.y;
             const ratio = len2 > 0 ? ((p.x - f.x) * diag.x + (p.y - f.y) * diag.y) / len2 : 1;
-            const scale = clamp(Math.round(d.start.scale * ratio * 100) / 100, MIN_SCALE, MAX_SCALE);
+            const scale = clamp(
+                Math.round(d.start.scale * ratio * SCALE_ROUNDING) / SCALE_ROUNDING,
+                MIN_SCALE,
+                MAX_SCALE
+            );
             next = scaledAbout(d.start, scale, d.fixed, box, g.area, g.unit);
         }
         next = withClosestAnchor(next, box, g.area, g.unit);
@@ -936,8 +1032,8 @@ export class SkinEditorScreen extends Screen {
         this.subtitle.text = `${this.skinName} · ${this.builtIn ? "built-in layout" : "custom layout"}${dirty ? " · unsaved changes" : ""}`;
         this.undoButton.enabled = this.history.canUndo;
         this.redoButton.enabled = this.history.canRedo;
-        this.undoButton.alpha = this.undoButton.enabled ? 1 : 0.4;
-        this.redoButton.alpha = this.redoButton.enabled ? 1 : 0.4;
+        this.undoButton.alpha = this.undoButton.enabled ? 1 : DISABLED_ALPHA;
+        this.redoButton.alpha = this.redoButton.enabled ? 1 : DISABLED_ALPHA;
         this.saveButton.enabled = dirty;
         this.revertButton.enabled = dirty;
         this.resetButton.enabled = !this.builtIn;
@@ -950,9 +1046,9 @@ export class SkinEditorScreen extends Screen {
         let y = 0;
         const head = (text: string) => {
             const t = heading(text);
-            t.position.set(4, y + 6);
+            t.position.set(TEXT_INSET, y + LIST_HEADING_TOP);
             c.addChild(t);
-            y += 28;
+            y += LIST_HEADING_HEIGHT;
         };
         head("Components");
         const elements = this.working?.elements ?? [];
@@ -981,9 +1077,9 @@ export class SkinEditorScreen extends Screen {
         }
         if (!elements.length) {
             const empty = label("No components. Add some below.", { size: 13, color: Colors.gray9 });
-            empty.position.set(4, y + 4);
+            empty.position.set(TEXT_INSET, y + EMPTY_NOTE_TOP);
             c.addChild(empty);
-            y += 28;
+            y += EMPTY_NOTE_HEIGHT;
         }
         y += 10;
         head("Add component");
@@ -1011,22 +1107,22 @@ export class SkinEditorScreen extends Screen {
                 'Click a component in the preview (or the list) to select it.\n\nDrag to move it; it snaps to the screen edges and centre (hold Shift to move freely). Drag a corner to resize it.\n\nLayouts are saved per skin. "Reset to default" goes back to the skin\'s built-in layout.',
                 { size: 13, weight: "500", color: Colors.grayB, wrap: w, lineHeight: 18 }
             );
-            help.y = 26;
+            help.y = HELP_TEXT_TOP;
             this.props.addChild(help);
             return;
         }
         const info = componentInfo(el.type);
         const head = heading("Selected component");
         this.props.addChild(head);
-        y += 22;
+        y += PROPS_HEADING_HEIGHT;
         const name = label(info.name, { size: 17, weight: "700" });
         name.y = y;
         this.props.addChild(name);
-        y += 26;
+        y += COMPONENT_NAME_HEIGHT;
         const desc = label(info.description, { size: 12, weight: "500", color: Colors.grayA, wrap: w, lineHeight: 16 });
         desc.y = y;
         this.props.addChild(desc);
-        y += desc.height + 8;
+        y += desc.height + PROPS_GAP;
         const comp = this.hud?.components.find((x) => x.id === el.id);
         if (comp && !comp.allowed()) {
             const note = label("Hidden by the HUD settings (Settings → Gameplay → HUD).", {
@@ -1037,19 +1133,19 @@ export class SkinEditorScreen extends Screen {
             });
             note.y = y;
             this.props.addChild(note);
-            y += note.height + 8;
+            y += note.height + PROPS_GAP;
         }
         const add = (c: UIComponent, h: number, caption?: string) => {
             if (caption) {
                 const t = label(caption, { size: 13, weight: "600", color: Colors.grayC });
                 t.y = y;
                 this.props.addChild(t);
-                y += 20;
+                y += CAPTION_HEIGHT;
             }
             c.resize(w, h);
             c.y = y;
             this.props.addChild(c);
-            y += h + 8;
+            y += h + PROPS_GAP;
         };
         add(
             new Dropdown<Anchor | "closest">(
@@ -1057,7 +1153,7 @@ export class SkinEditorScreen extends Screen {
                 this.anchorB,
                 ACCENT
             ),
-            34,
+            DROPDOWN_HEIGHT,
             "Anchor"
         );
         add(
@@ -1066,26 +1162,26 @@ export class SkinEditorScreen extends Screen {
                 this.originB,
                 ACCENT
             ),
-            34,
+            DROPDOWN_HEIGHT,
             "Origin"
         );
-        add(new Slider("X", this.xB, { format: (v) => v.toFixed(1), keyStep: 1 }), 48);
-        add(new Slider("Y", this.yB, { format: (v) => v.toFixed(1), keyStep: 1 }), 48);
-        add(new Slider("Scale", this.scaleB, { format: formatMultiplier, keyStep: 0.01 }), 48);
-        add(new Slider("Rotation", this.rotationB, { format: (v) => `${v.toFixed(0)}°`, keyStep: 1 }), 48);
-        add(new Checkbox("Visible", this.visibleB), 32);
-        const half = (w - 8) / 2;
+        add(new Slider("X", this.xB, { format: (v) => v.toFixed(1), keyStep: 1 }), SLIDER_HEIGHT);
+        add(new Slider("Y", this.yB, { format: (v) => v.toFixed(1), keyStep: 1 }), SLIDER_HEIGHT);
+        add(new Slider("Scale", this.scaleB, { format: formatMultiplier, keyStep: SCALE_STEP }), SLIDER_HEIGHT);
+        add(new Slider("Rotation", this.rotationB, { format: (v) => `${v.toFixed(0)}°`, keyStep: 1 }), SLIDER_HEIGHT);
+        add(new Checkbox("Visible", this.visibleB), CHECKBOX_HEIGHT);
+        const half = (w - PROPS_GAP) / 2;
         const front = new Button("Bring to front", { color: colours.dark2, fontSize: 12 });
         front.onActivate = () => this.reorder(el.id, true);
-        front.resize(half, 32).position.set(0, y);
+        front.resize(half, ORDER_BUTTON_HEIGHT).position.set(0, y);
         const back = new Button("Send to back", { color: colours.dark2, fontSize: 12 });
         back.onActivate = () => this.reorder(el.id, false);
-        back.resize(half, 32).position.set(half + 8, y);
+        back.resize(half, ORDER_BUTTON_HEIGHT).position.set(half + PROPS_GAP, y);
         this.props.addChild(front, back);
-        y += 40;
+        y += ORDER_BUTTON_HEIGHT + PROPS_GAP;
         const remove = new Button("Remove component", { color: 0xc23a5a, fontSize: 13, icon: "trash" });
         remove.onActivate = () => this.removeComponent(el.id);
-        remove.resize(w, 34).position.set(0, y);
+        remove.resize(w, REMOVE_BUTTON_HEIGHT).position.set(0, y);
         this.props.addChild(remove);
         this.refreshProps();
     }
@@ -1115,14 +1211,14 @@ export class SkinEditorScreen extends Screen {
     protected override onResize(w: number, h: number): void {
         const aw = w - LEFT_W - RIGHT_W - PAD * 2;
         const ah = h - TOP - PAD * 2 - HINT_H;
-        const k = Math.max(0.1, Math.min(aw / w, ah / h));
+        const k = Math.max(MIN_PREVIEW_SCALE, Math.min(aw / w, ah / h));
         const x = LEFT_W + PAD + (aw - w * k) / 2;
         const y = TOP + PAD + (ah - h * k) / 2;
         this.view = { x, y, k };
         this.previewRoot.position.set(x, y);
         this.previewRoot.scale.set(k);
-        this.frame.clear().rect(0, 0, w, h).fill(0x000000);
-        this.frameMask.clear().rect(0, 0, w, h).fill(0xffffff);
+        this.frame.clear().rect(0, 0, w, h).fill(Colors.black);
+        this.frameMask.clear().rect(0, 0, w, h).fill(Colors.white);
         const texture = this.bgSprite.texture;
         if (texture.width > 1) {
             const coverScale = Math.max(w / texture.width, h / texture.height);
@@ -1148,7 +1244,7 @@ export class SkinEditorScreen extends Screen {
             .fill({ color: 0x000000, alpha: 0.001 });
         this.hitLayer.hitArea = null;
         this.loadingText.position.set(x + (w * k) / 2, y + (h * k) / 2);
-        this.hint.position.set(x + (w * k) / 2, y + h * k + 6);
+        this.hint.position.set(x + (w * k) / 2, y + h * k + HINT_GAP);
         // Top bar.
         this.topBg
             .clear()
@@ -1156,21 +1252,21 @@ export class SkinEditorScreen extends Screen {
             .fill(colours.background5)
             .rect(0, TOP - 1, w, 1)
             .fill({ color: 0xffffff, alpha: 0.06 });
-        this.title.position.set(PAD + 4, 8);
-        this.subtitle.position.set(PAD + 4, 32);
+        this.title.position.set(PAD + TEXT_INSET, TITLE_TOP);
+        this.subtitle.position.set(PAD + TEXT_INSET, SUBTITLE_TOP);
         let bx = w - PAD;
         const place = (c: UIComponent, bw: number) => {
-            c.resize(bw, 34);
+            c.resize(bw, TOOLBAR_BUTTON_SIZE);
             bx -= bw;
-            c.position.set(bx, (TOP - 34) / 2);
-            bx -= 8;
+            c.position.set(bx, (TOP - TOOLBAR_BUTTON_SIZE) / 2);
+            bx -= TOOLBAR_BUTTON_GAP;
         };
-        place(this.closeButton, 80);
-        place(this.saveButton, 90);
-        place(this.revertButton, 90);
-        place(this.resetButton, 140);
-        place(this.redoButton, 34);
-        place(this.undoButton, 34);
+        place(this.closeButton, TOOLBAR_BUTTON_WIDTHS.close);
+        place(this.saveButton, TOOLBAR_BUTTON_WIDTHS.save);
+        place(this.revertButton, TOOLBAR_BUTTON_WIDTHS.revert);
+        place(this.resetButton, TOOLBAR_BUTTON_WIDTHS.reset);
+        place(this.redoButton, TOOLBAR_BUTTON_SIZE);
+        place(this.undoButton, TOOLBAR_BUTTON_SIZE);
         // Side panels.
         this.leftBg
             .clear()
@@ -1223,7 +1319,7 @@ export class SkinEditorScreen extends Screen {
                 for (const p of q) {
                     const s = this.areaToScreen(p);
                     g.rect(s.x - HANDLE / 2, s.y - HANDLE / 2, HANDLE, HANDLE)
-                        .fill(0xffffff)
+                        .fill(Colors.white)
                         .stroke({ width: 1.5, color: ACCENT });
                 }
                 // The anchor point, and a line to the origin.
@@ -1234,8 +1330,8 @@ export class SkinEditorScreen extends Screen {
                     y: sel.y * geo.unit + geo.area.h * f.y,
                 });
                 g.moveTo(a.x, a.y).lineTo(o.x, o.y).stroke({ width: 1, color: Colors.yellow, alpha: 0.7 });
-                g.circle(o.x, o.y, 3.5).fill(Colors.yellow);
-                g.circle(a.x, a.y, 5).stroke({ width: 2, color: Colors.yellow });
+                g.circle(o.x, o.y, ORIGIN_DOT_RADIUS).fill(Colors.yellow);
+                g.circle(a.x, a.y, ANCHOR_RING_RADIUS).stroke({ width: 2, color: Colors.yellow });
             }
         }
         const top = this.areaToScreen({ x: 0, y: 0 });

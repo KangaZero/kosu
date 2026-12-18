@@ -36,6 +36,8 @@ const PEAK_RESIDENT_LINE = /^VmHWM:\s+(\d+) kB$/m;
 
 /** Every glyph the score and combo fonts draw: the text case is strokes and nothing else. */
 const BENCH_TEXT = "0123456789x%.,";
+/** White glyphs with a half-transparent black outline, like the score font. */
+const TEXT_FILL = 0xffffff;
 /** Big enough for BENCH_TEXT at the size below. */
 const TEXT_RASTER_WIDTH = 1024;
 const TEXT_RASTER_HEIGHT = 128;
@@ -94,7 +96,7 @@ const CASES: Record<CaseName, BenchCase> = {
         callsPerSample: 5,
         prepare: () => () => {
             const raster = new Raster(TEXT_RASTER_WIDTH, TEXT_RASTER_HEIGHT);
-            drawText(raster, BENCH_TEXT, 0, 0, { size: 96, weight: 12 }, 0xffffff, 1, {
+            drawText(raster, BENCH_TEXT, 0, 0, { size: 96, weight: 12 }, TEXT_FILL, 1, {
                 width: 4,
                 colour: 0,
                 alpha: 0.5,

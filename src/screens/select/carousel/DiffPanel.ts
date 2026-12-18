@@ -2,7 +2,9 @@ import { FillGradient, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { DifficultySummary } from "@/beatmap/types";
 import { lerpColor, scaleColor } from "@/core/color";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
+import { SELECTION_STEPS } from "@/screens/select/carousel/SetPanel";
 import type { FilterEntry } from "@/screens/select/filter";
 import { scoreKeyFor } from "@/screens/select/Leaderboard";
 import { drawStarRow, formatStars } from "@/screens/select/visuals";
@@ -15,6 +17,59 @@ import { UIComponent } from "@/ui/UIComponent";
 
 export const DIFF_HEIGHT = 56;
 const RADIUS = 8;
+/** Panel width (px) until the carousel's first resize. */
+const INITIAL_WIDTH = 460;
+/** Difficulty icon: centre x, soft core radius, star-colour ring radius and centre dot radius (px). */
+const ICON_CENTRE_X = 28;
+const ICON_CORE_RADIUS = 14;
+const ICON_RING_RADIUS = 12;
+const ICON_DOT_RADIUS = 4;
+/** Left edge of the text column (version, mapper, grade badge, star pill), px. */
+const TEXT_LEFT = 54;
+/** Horizontal gap between neighbouring items on a line (version → mapper, badge → pill → star row), px. */
+const INLINE_GAP = 8;
+/** Top of the version name, px. */
+const VERSION_TOP = 8;
+/** Panel width not available to the version name, px. */
+const VERSION_RESERVED_WIDTH = 220;
+/** Top of the mapper name, px. */
+const MAPPER_TOP = 11;
+/** Panel width kept clear right of the mapper name, and the narrowest the mapper name gets, px. */
+const MAPPER_RESERVED_WIDTH = 120;
+const MAPPER_MIN_WIDTH = 20;
+/** Top of the best local grade badge, px. */
+const RANK_TOP = 31;
+/** Star rating pill: top, height and the width it adds around its text (both sides together), px. */
+const PILL_TOP = 32;
+const PILL_HEIGHT = 16;
+const PILL_HORIZONTAL_PADDING = 14;
+/** Vertical centre of the star pill, which the star row shares, px. */
+const PILL_CENTRE_Y = PILL_TOP + PILL_HEIGHT / 2;
+/** Star pill (and its text) alpha while the mod-adjusted rating is still computing, 0–1. */
+const PENDING_PILL_ALPHA = 0.55;
+/** Star row: outer radius of a fully lit star, px. */
+const STAR_SIZE = 5;
+/** Unselected background colour; selected, the star colour scaled to this brightness (0–1). */
+const IDLE_BACKGROUND = 0x30303e;
+const SELECTED_BACKGROUND_SHADE = 0.6;
+/** Background alpha when unselected, and how much full selection adds to it, 0–1. */
+const BACKGROUND_IDLE_ALPHA = 0.78;
+const BACKGROUND_SELECTED_ALPHA_GAIN = 0.17;
+/** How much of the star-colour wash's alpha full selection takes away, 0–1. */
+const WASH_SELECTED_FADE = 0.5;
+/** Border width full selection adds to the 1 px idle border, px. */
+const BORDER_SELECTED_WIDTH_GAIN = 1.5;
+/** Selection progress (0–1) past which the border turns white. */
+const BORDER_WHITE_THRESHOLD = 0.5;
+/** Border alpha when unselected (0–1); it rises to fully opaque at full selection. */
+const BORDER_IDLE_ALPHA = 0.25;
+/** Selection progress (0–1) above which the triangles show. */
+const TRIANGLES_VISIBLE_THRESHOLD = 0.05;
+/** Triangle colours: the star colour scaled to these brightnesses, 0–1. */
+const TRIANGLE_LIGHT_SHADE = 0.65;
+const TRIANGLE_DARK_SHADE = 0.4;
+/** White hover wash alpha while hovered, 0–1. */
+const HOVER_WASH_ALPHA = 0.07;
 
 /** White → clear, tinted with the star colour per panel (one shared texture). */
 let washGradient: FillGradient | null = null;
@@ -72,7 +127,7 @@ export class DiffPanel extends UIComponent {
         this.mapper = label("", { size: 12, weight: "500", color: Colors.grayB });
         // White + tint: label styles are shared, so never mutate style.fill.
         this.starText = label("", { size: 12, weight: "800", color: 0xffffff });
-        this.starText.anchor.set(0.5);
+        this.starText.anchor.set(ANCHOR_CENTRE);
         this.hoverWash.alpha = 0;
         this.addChild(
             this.bg,
@@ -87,7 +142,7 @@ export class DiffPanel extends UIComponent {
         );
         // osu!stable skins: menuclick when hovering beatmaps (instead of click-short).
         this.makeInteractive({ skinSounds: { hover: ["menuclick"] } });
-        this.resize(460, DIFF_HEIGHT);
+        this.resize(INITIAL_WIDTH, DIFF_HEIGHT);
     }
 
     assign(entry: FilterEntry, diff: DifficultySummary): void {
@@ -130,7 +185,7 @@ export class DiffPanel extends UIComponent {
     }
 
     protected override onResize(): void {
-        this.hoverWash.clear().roundRect(0, 0, this._w, this._h, RADIUS).fill(0xffffff);
+        this.hoverWash.clear().roundRect(0, 0, this._w, this._h, RADIUS).fill(Colors.white);
         this.drawnSelect = -1;
         this.redraw();
     }
@@ -144,37 +199,37 @@ export class DiffPanel extends UIComponent {
         const g = this.decor;
         g.clear();
         // Difficulty icon: ring in the star colour around a soft core.
-        g.circle(28, h / 2, 14).fill({ color: 0x000000, alpha: 0.35 });
-        g.circle(28, h / 2, 12).stroke({ width: 4, color });
-        g.circle(28, h / 2, 4).fill(color);
-        fitText(this.version, this._w - 220, d.version);
-        this.version.position.set(54, 8);
+        g.circle(ICON_CENTRE_X, h / 2, ICON_CORE_RADIUS).fill({ color: 0x000000, alpha: 0.35 });
+        g.circle(ICON_CENTRE_X, h / 2, ICON_RING_RADIUS).stroke({ width: 4, color });
+        g.circle(ICON_CENTRE_X, h / 2, ICON_DOT_RADIUS).fill(color);
+        fitText(this.version, this._w - VERSION_RESERVED_WIDTH, d.version);
+        this.version.position.set(TEXT_LEFT, VERSION_TOP);
         fitText(
             this.mapper,
-            Math.max(20, this._w - 120 - this.version.width - 54),
+            Math.max(MAPPER_MIN_WIDTH, this._w - MAPPER_RESERVED_WIDTH - this.version.width - TEXT_LEFT),
             `mapped by ${this.entry?.set.creator ?? ""}`
         );
-        this.mapper.position.set(54 + this.version.width + 8, 11);
+        this.mapper.position.set(TEXT_LEFT + this.version.width + INLINE_GAP, MAPPER_TOP);
         // Best local grade, then the star pill + ten-star row on the second line.
         this.rank.setGrade(this.grade, this.gradeSkin);
-        this.rank.position.set(54, 31);
-        const pillX = this.grade ? 54 + RANK_BADGE_W + 8 : 54;
+        this.rank.position.set(TEXT_LEFT, RANK_TOP);
+        const pillX = this.grade ? TEXT_LEFT + RANK_BADGE_W + INLINE_GAP : TEXT_LEFT;
         this.starText.text = `★ ${formatStars(stars)}`;
         this.starText.tint = starTextColor(stars);
-        const pillW = this.starText.width + 14;
+        const pillW = this.starText.width + PILL_HORIZONTAL_PADDING;
         // Still computing the mod-adjusted rating: the base one, dimmed.
-        const pillAlpha = this.starsPending ? 0.55 : 1;
-        g.roundRect(pillX, 32, pillW, 16, 8).fill({ color, alpha: pillAlpha });
+        const pillAlpha = this.starsPending ? PENDING_PILL_ALPHA : 1;
+        g.roundRect(pillX, PILL_TOP, pillW, PILL_HEIGHT, PILL_HEIGHT / 2).fill({ color, alpha: pillAlpha });
         this.starText.alpha = pillAlpha;
-        this.starText.position.set(pillX + pillW / 2, 40);
-        drawStarRow(g, pillX + pillW + 8, 40, stars, 5, 0xffffff);
+        this.starText.position.set(pillX + pillW / 2, PILL_CENTRE_Y);
+        drawStarRow(g, pillX + pillW + INLINE_GAP, PILL_CENTRE_Y, stars, STAR_SIZE, Colors.white);
         this.drawSelection();
     }
 
     drawSelection(): void {
         const d = this.diff;
         if (!d) return;
-        const p = Math.round(this.selectProgress * 20) / 20;
+        const p = Math.round(this.selectProgress * SELECTION_STEPS) / SELECTION_STEPS;
         if (p === this.drawnSelect) return;
         this.drawnSelect = p;
         const w = this._w,
@@ -183,20 +238,24 @@ export class DiffPanel extends UIComponent {
         this.bg
             .clear()
             .roundRect(0, 0, w, h, RADIUS)
-            .fill(lerpColor(0x30303e, scaleColor(color, 0.6), p));
-        this.bg.alpha = 0.78 + 0.17 * p;
+            .fill(lerpColor(IDLE_BACKGROUND, scaleColor(color, SELECTED_BACKGROUND_SHADE), p));
+        this.bg.alpha = BACKGROUND_IDLE_ALPHA + BACKGROUND_SELECTED_ALPHA_GAIN * p;
         this.wash.clear().roundRect(0, 0, w, h, RADIUS).fill(starWash());
         this.wash.tint = color;
-        this.wash.alpha = 1 - 0.5 * p;
+        this.wash.alpha = 1 - WASH_SELECTED_FADE * p;
         this.border
             .clear()
             .roundRect(1, 1, w - 2, h - 2, RADIUS)
-            .stroke({ width: 1 + 1.5 * p, color: p > 0.5 ? 0xffffff : color, alpha: 0.25 + 0.75 * p });
-        if (p > 0.05) {
+            .stroke({
+                width: 1 + BORDER_SELECTED_WIDTH_GAIN * p,
+                color: p > BORDER_WHITE_THRESHOLD ? Colors.white : color,
+                alpha: BORDER_IDLE_ALPHA + (1 - BORDER_IDLE_ALPHA) * p,
+            });
+        if (p > TRIANGLES_VISIBLE_THRESHOLD) {
             if (!this.triangles) {
                 this.triangles = new Triangles(this.game.skin.tex("triangle"), {
-                    colorLight: scaleColor(color, 0.65),
-                    colorDark: scaleColor(color, 0.4),
+                    colorLight: scaleColor(color, TRIANGLE_LIGHT_SHADE),
+                    colorDark: scaleColor(color, TRIANGLE_DARK_SHADE),
                     maskRadius: RADIUS,
                     density: 1.2,
                     velocity: 0.5,
@@ -204,7 +263,7 @@ export class DiffPanel extends UIComponent {
                 });
                 this.addChildAt(this.triangles, 1);
             }
-            this.triangles.setColors(scaleColor(color, 0.65), scaleColor(color, 0.4));
+            this.triangles.setColors(scaleColor(color, TRIANGLE_LIGHT_SHADE), scaleColor(color, TRIANGLE_DARK_SHADE));
             this.triangles.resize(w, h);
             this.triangles.visible = true;
             this.triangles.alpha = p;
@@ -214,7 +273,7 @@ export class DiffPanel extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        this.hoverWash.alpha = hovered ? 0.07 : 0;
+        this.hoverWash.alpha = hovered ? HOVER_WASH_ALPHA : 0;
     }
 
     protected override onClick(): void {

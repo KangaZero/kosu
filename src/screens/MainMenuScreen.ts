@@ -6,6 +6,7 @@ import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
+import { LOGO_DISC_SCALE, LOGO_SPRITE } from "@/screens/menu/LogoVisualiser";
 import { MENU_BUTTON_HEIGHT, MENU_WEDGE, MenuButton, type MenuButtonState } from "@/screens/menu/MenuButton";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { menuSkin } from "@/skin/MenuSkin";
@@ -24,13 +25,64 @@ const ONLINE_COVER_BLUR = 0.35;
 /** Ordering for lazer's visible-state ranges (ButtonSystemState). */
 const STATE_ORDER: Record<MenuState, number> = { exit: 0, initial: 1, top: 2, play: 3 };
 
-/** lazer's logo sprite is 512 units; the disc is 0.94 of it (SCALE_ADJUST). */
-const LOGO_SPRITE = 512;
-const LOGO_DISC = LOGO_SPRITE * 0.94;
+/** The logo disc's diameter in lazer's 512-unit logo sprite space. */
+const LOGO_DISC = LOGO_SPRITE * LOGO_DISC_SCALE;
 /** Logo scale in the button states (lazer ScaleTo(0.5)). */
 const LOGO_TOP_SCALE = 0.5;
 /** The flow's logo facade is drawn at 0.74 of the logo's size. */
 const FACADE_SCALE = 0.74;
+/** Menu button colours that aren't palette entries. */
+const IMPORT_BUTTON_COLOR = 0xee9900;
+const BROWSE_BUTTON_COLOR = 0xa5cc00;
+const EXIT_BUTTON_COLOR = 0xee3399;
+const BACK_BUTTON_COLOR = 0x333a5e;
+/** Button band: fill colour, and how far (px) it runs past each screen edge. */
+const BAND_COLOR = 0x323232;
+const BAND_OVERHANG = 20;
+/** Logo visualiser and side-flash colour when the skin sets no MenuGlow. */
+const DEFAULT_MENU_GLOW = 0xffffff;
+/** Version text alpha, and its baseline's distance (px) above the screen bottom. */
+const VERSION_TEXT_ALPHA = 0.4;
+const VERSION_BOTTOM_MARGIN = 8;
+/** Now-playing ticker: how far (px) it slides in from the right, and the artist line's offset (px) below the title. */
+const TICKER_SLIDE_DISTANCE = 30;
+const TICKER_ARTIST_OFFSET_Y = 28;
+/**
+ * lazer delays the button area by 150 ms when leaving the lone logo, so the
+ * logo has started shrinking into place first.
+ */
+const BUTTONS_ENTER_DELAY_MS = 150;
+/** Longest wait before the logo heads back to the centre, scaled by how visible the button area still is. */
+const LOGO_RETURN_DELAY_MS = 150;
+/** The logo shrinking from big into the button bar; it thumps on arrival only if it was above the impact scale. */
+const LOGO_SHRINK_MS = 200;
+const IMPACT_MIN_LOGO_SCALE = 0.6;
+/** Side flashes: widest they get (px), and their share of the screen width otherwise. */
+const SIDE_FLASH_MAX_WIDTH = 300;
+const SIDE_FLASH_WIDTH_SHARE = 0.2;
+/** Background dim (0–1) on the main menu, and how long it takes to settle on entering and resuming. */
+const BACKGROUND_DIM = 0.15;
+const ENTER_DIM_MS = 1000;
+const RESUME_DIM_MS = 600;
+/** Entering: screen fade-in, and the logo's starting scale before it springs to full size. */
+const ENTER_FADE_MS = 600;
+const ENTER_LOGO_SCALE = 0.85;
+/** Exiting the screen: fade-out (also how long the transition waits). */
+const EXIT_FADE_MS = 400;
+/** Exit button: the logo shrinks by this factor as it fades, and the screen exits after the delay. */
+const EXIT_LOGO_SHRINK = 0.8;
+const EXIT_DELAY_MS = 300;
+/** Bass-onset detection without timing info: the bass level (0–1) a beat must exceed, and the shortest gap. */
+const ONSET_MIN_BASS = 0.45;
+const ONSET_MIN_INTERVAL_MS = 400;
+/** A beat's strength: overall loudness plus this base, capped at 1. */
+const BEAT_BASE_STRENGTH = 0.4;
+/** Side flash alpha at full strength, in kiai and outside it. */
+const KIAI_SIDE_FLASH_ALPHA = 0.35;
+const SIDE_FLASH_ALPHA = 0.15;
+/** Side flash fade: this many beats long, but never shorter than the minimum. */
+const SIDE_FLASH_FADE_BEATS = 1.5;
+const SIDE_FLASH_MIN_FADE_MS = 300;
 
 interface FlowButton {
     button: MenuButton;
@@ -98,44 +150,60 @@ export class MainMenuScreen extends Screen {
         const solo = new MenuButton(
             "solo",
             "user",
-            0x6644cc,
+            Colors.purpleDark,
             ["KeyS", "KeyP"],
             { left: MENU_WEDGE },
             undefined,
             "freeplay"
         );
         solo.onActivate = () => this.game.openSongSelect();
-        const imp = new MenuButton("import", "fileImport", 0xee9900, ["KeyI"]);
+        const imp = new MenuButton("import", "fileImport", IMPORT_BUTTON_COLOR, ["KeyI"]);
         imp.onActivate = () => this.game.pickFiles();
         this.playButtons = [solo, imp];
 
         const play = new MenuButton(
             "play",
             "play",
-            0x6644cc,
+            Colors.purpleDark,
             ["KeyP"],
             { left: MENU_WEDGE },
             "Menu/button-play-select",
             "play"
         );
         play.onActivate = () => this.setState("play");
-        const browse = new MenuButton("browse", "download", 0xa5cc00, ["KeyB", "KeyD"], {}, undefined, "direct");
+        const browse = new MenuButton(
+            "browse",
+            "download",
+            BROWSE_BUTTON_COLOR,
+            ["KeyB", "KeyD"],
+            {},
+            undefined,
+            "direct"
+        );
         browse.onActivate = () => this.game.listing.show();
-        const exit = new MenuButton("exit", "signOut", 0xee3399, ["KeyQ", "KeyX"], {}, undefined, "exit");
+        const exit = new MenuButton("exit", "signOut", EXIT_BUTTON_COLOR, ["KeyQ", "KeyX"], {}, undefined, "exit");
         exit.onActivate = () => this.doExit();
         this.topButtons = [play, browse, exit];
 
         this.settingsButton = new MenuButton(
             "settings",
             "gear",
-            0x555555,
+            Colors.gray5,
             ["KeyO"],
             { right: MENU_WEDGE },
             undefined,
             "options"
         );
         this.settingsButton.onActivate = () => this.game.settingsOverlay.toggle();
-        this.backButton = new MenuButton("back", "chevronLeft", 0x333a5e, [], { right: MENU_WEDGE }, undefined, "back");
+        this.backButton = new MenuButton(
+            "back",
+            "chevronLeft",
+            BACK_BUTTON_COLOR,
+            [],
+            { right: MENU_WEDGE },
+            undefined,
+            "back"
+        );
         this.backButton.onActivate = () => this.setState("top");
 
         // lazer's flow order: settings, back, [logo], play-submenu, top level.
@@ -173,7 +241,7 @@ export class MainMenuScreen extends Screen {
         this.ticker.alpha = 0;
 
         this.versionText = label(`wosu! · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: 0xffffff });
-        this.versionText.alpha = 0.4;
+        this.versionText.alpha = VERSION_TEXT_ALPHA;
         this.versionText.anchor.set(1, 1);
 
         // The logo renders above the button area, so the buttons come out from under it.
@@ -184,7 +252,7 @@ export class MainMenuScreen extends Screen {
         // skin.ini MenuGlow: lazer's logo visualiser and side flash colour.
         this.disposer.add(
             menuSkin.bind((skin) => {
-                const glow = skin?.config.menuGlow ?? 0xffffff;
+                const glow = skin?.config.menuGlow ?? DEFAULT_MENU_GLOW;
                 this.logo.visualiser.tint = glow;
                 this.leftFlash.tint = this.rightFlash.tint = glow;
             }, true)
@@ -200,10 +268,10 @@ export class MainMenuScreen extends Screen {
         this.showBackground(n);
         this.tickerTitle.text = n.title;
         this.tickerArtist.text = n.artist;
-        fitText(this.tickerTitle, this._w * 0.5, n.title);
-        fitText(this.tickerArtist, this._w * 0.5, n.artist);
+        fitText(this.tickerTitle, this._w / 2, n.title);
+        fitText(this.tickerArtist, this._w / 2, n.artist);
         this.ticker.alpha = 0;
-        this.ticker.x = this._w - 10 + 30;
+        this.ticker.x = this._w - 10 + TICKER_SLIDE_DISTANCE;
         tween(this.ticker, { alpha: 1, x: this._w - 10 }, { duration: 1000, ease: "OutQuint" });
         tween(this.ticker, { alpha: 0 }, { duration: 1000, delay: 5000 });
     }
@@ -243,9 +311,7 @@ export class MainMenuScreen extends Screen {
         this.state = s;
         this.idle = 0;
         const buttonsOn = s === "top" || s === "play";
-        // lazer delays the button area by 150ms when leaving the lone logo,
-        // so the logo has started shrinking into place first.
-        const delay = prev === "initial" ? 150 : 0;
+        const delay = prev === "initial" ? BUTTONS_ENTER_DELAY_MS : 0;
         // lazer's ButtonSystem state sounds.
         if (s === "initial" && prev !== "exit") uiSounds()?.play("Menu/back-to-logo");
         else if (s === "top" && prev === "play") uiSounds()?.play("Menu/back-to-top");
@@ -265,7 +331,7 @@ export class MainMenuScreen extends Screen {
     }
 
     private get bigLogoDiameter(): number {
-        return Math.min(LOGO_DISC * this.menuScale, this._w * 0.5);
+        return Math.min(LOGO_DISC * this.menuScale, this._w / 2);
     }
 
     /**
@@ -294,7 +360,7 @@ export class MainMenuScreen extends Screen {
         }
         if (centred) {
             delay(
-                this.area.alpha * 150,
+                this.area.alpha * LOGO_RETURN_DELAY_MS,
                 () => {
                     if (this.state !== "initial" && this.state !== "exit") return;
                     // Exiting runs its own shrink-and-fade on the scale.
@@ -306,10 +372,10 @@ export class MainMenuScreen extends Screen {
                 this.logo
             );
         } else if (prev === "initial") {
-            const impact = this.logo.scale.x > 0.6;
-            tween(this.logo, { x, y: cy, scale }, { duration: 200, ease: "In" });
+            const impact = this.logo.scale.x > IMPACT_MIN_LOGO_SCALE;
+            tween(this.logo, { x, y: cy, scale }, { duration: LOGO_SHRINK_MS, ease: "In" });
             delay(
-                200,
+                LOGO_SHRINK_MS,
                 () => {
                     if (impact && (this.state === "top" || this.state === "play")) this.logo.impact(2);
                 },
@@ -337,10 +403,10 @@ export class MainMenuScreen extends Screen {
         const bandH = MENU_BUTTON_HEIGHT * this.menuScale;
         this.band
             .clear()
-            .rect(-20, -bandH / 2, w + 40, bandH)
-            .fill(0x323232);
+            .rect(-BAND_OVERHANG, -bandH / 2, w + 2 * BAND_OVERHANG, bandH)
+            .fill(BAND_COLOR);
         this.band.position.set(0, h / 2);
-        const flashW = Math.min(300, w * 0.2);
+        const flashW = Math.min(SIDE_FLASH_MAX_WIDTH, w * SIDE_FLASH_WIDTH_SHARE);
         this.leftFlash.position.set(0, 0);
         this.leftFlash.width = flashW;
         this.leftFlash.height = h;
@@ -348,8 +414,8 @@ export class MainMenuScreen extends Screen {
         this.rightFlash.width = -flashW;
         this.rightFlash.height = h;
         this.ticker.position.set(w - 10, this.game.toolbarOffset + 10);
-        this.tickerArtist.position.set(0, 28);
-        this.versionText.position.set(w - 10, h - 8);
+        this.tickerArtist.position.set(0, TICKER_ARTIST_OFFSET_Y);
+        this.versionText.position.set(w - 10, h - VERSION_BOTTOM_MARGIN);
         this.layoutFlow();
     }
 
@@ -361,7 +427,7 @@ export class MainMenuScreen extends Screen {
     private layoutFlow(): void {
         const k = this.menuScale;
         this.buttonLayer.position.set(this.logo.x, this.logo.y);
-        const logoSize = ((this.logo.diameter / 0.94) * this.logo.scale.x) / k;
+        const logoSize = ((this.logo.diameter / LOGO_DISC_SCALE) * this.logo.scale.x) / k;
         const facadeHalf = (logoSize * FACADE_SCALE * this.logo.flowScale) / 2;
         const top = -MENU_BUTTON_HEIGHT / 2;
         let x = facadeHalf - MENU_WEDGE;
@@ -385,11 +451,11 @@ export class MainMenuScreen extends Screen {
     // ------------------------------------------------------------------
 
     override onEntering(): void {
-        this.game.background.setDim(0.15, 1000);
+        this.game.background.setDim(BACKGROUND_DIM, ENTER_DIM_MS);
         this.alpha = 0;
-        this.fadeIn(600);
+        this.fadeIn(ENTER_FADE_MS);
         this.layout();
-        this.logo.scale.set(0.85);
+        this.logo.scale.set(ENTER_LOGO_SCALE);
         tween(this.logo, { scale: 1 }, { duration: 1500, ease: "OutElastic" });
         this.game.music.loopFromPreview = false;
         if (!this.game.music.current.value) {
@@ -408,7 +474,7 @@ export class MainMenuScreen extends Screen {
     override onResuming(): void {
         this.visible = true;
         tween(this, { alpha: 1 }, { duration: 500 });
-        this.game.background.setDim(0.15, 600);
+        this.game.background.setDim(BACKGROUND_DIM, RESUME_DIM_MS);
         this.game.music.loopFromPreview = false;
         const now = this.game.music.current.value;
         if (now) this.onTrack(now);
@@ -420,16 +486,16 @@ export class MainMenuScreen extends Screen {
     }
 
     override onExiting(): number {
-        tween(this, { alpha: 0 }, { duration: 400 });
-        return 400;
+        tween(this, { alpha: 0 }, { duration: EXIT_FADE_MS });
+        return EXIT_FADE_MS;
     }
 
     private doExit(): void {
         this.state = "exit";
         this.setState("initial");
         this.state = "exit";
-        tween(this.logo, { scale: this.logo.scale.x * 0.8, alpha: 0 }, { duration: 600, ease: "InQuad" });
-        delay(300, () => this.exit(), this);
+        tween(this.logo, { scale: this.logo.scale.x * EXIT_LOGO_SHRINK, alpha: 0 }, { duration: 600, ease: "InQuad" });
+        delay(EXIT_DELAY_MS, () => this.exit(), this);
     }
 
     override update(dt: number): void {
@@ -441,14 +507,14 @@ export class MainMenuScreen extends Screen {
             isBeat = true;
         } else if (beat.beatLength === 0) {
             const lv = this.game.audio.getLevels();
-            if (lv.bass > 0.45 && this.sinceBeatFlash > 400) isBeat = true;
+            if (lv.bass > ONSET_MIN_BASS && this.sinceBeatFlash > ONSET_MIN_INTERVAL_MS) isBeat = true;
         }
         if (isBeat) {
             this.sinceBeatFlash = 0;
             const lv = this.game.audio.getLevels();
-            const amp = Math.min(1, 0.4 + lv.overall);
+            const amp = Math.min(1, BEAT_BASE_STRENGTH + lv.overall);
             // Side flashes: alternate sides each beat, both in kiai (lazer MenuSideFlashes).
-            const strength = (beat.kiai ? 0.35 : 0.15) * amp;
+            const strength = (beat.kiai ? KIAI_SIDE_FLASH_ALPHA : SIDE_FLASH_ALPHA) * amp;
             const targets = beat.kiai
                 ? [this.leftFlash, this.rightFlash]
                 : [beat.beatIndex % 2 === 0 ? this.leftFlash : this.rightFlash];
@@ -457,7 +523,13 @@ export class MainMenuScreen extends Screen {
                 tween(
                     f,
                     { alpha: 0 },
-                    { duration: Math.max(300, (beat.beatLength || DEFAULT_BEAT_LENGTH) * 1.5), ease: "OutQuint" }
+                    {
+                        duration: Math.max(
+                            SIDE_FLASH_MIN_FADE_MS,
+                            (beat.beatLength || DEFAULT_BEAT_LENGTH) * SIDE_FLASH_FADE_BEATS
+                        ),
+                        ease: "OutQuint",
+                    }
                 );
             }
             for (const f of this.rightFlow) f.button.onBeat(beat.beatLength);

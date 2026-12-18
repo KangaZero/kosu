@@ -4,6 +4,7 @@ import { Overlay } from "@/app/Overlay";
 import type { BeatmapCollection } from "@/beatmap/collections";
 import { scaleColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { collections } from "@/storage/Collections";
 import { IconButton } from "@/ui/Button";
@@ -20,8 +21,36 @@ const SEAFOAM_DARKER = 0x1e2422;
 /** osu-framework's Darken(0.5) on a named collection's box: every channel ÷ (1 + 0.5). */
 const COLLECTION_BOX_DARKEN = 0.5;
 const ITEM_H = 45;
-const BUTTON_W = ITEM_H * 0.75;
+/** Delete button width, as a fraction of the row height. */
+const DELETE_BUTTON_WIDTH_RATIO = 0.75;
+const BUTTON_W = ITEM_H * DELETE_BUTTON_WIDTH_RATIO;
 const GAP = 6;
+/** Trash icon size on the delete button (px). */
+const TRASH_ICON_SIZE = 13;
+/** Delete button colour while hovered, and how long the tint change takes (ms). */
+const DELETE_HOVER_COLOR = 0xff4455;
+const HOVER_TINT_DURATION = 150;
+/** Gap between the item count's right edge and the end of the name box (px). */
+const COUNT_TEXT_RIGHT_INSET = 14;
+/** Opacity (0–1) of the backdrop dimming the screen behind the card. */
+const BACKDROP_ALPHA = 0.5;
+/**
+ * Card size: it prefers this fraction of the viewport, at least the
+ * minimum width (less the margin on narrow screens) and at most the
+ * maximum (px).
+ */
+const CARD_WIDTH_FRACTION = 0.5;
+const MIN_CARD_WIDTH = 340;
+const MAX_CARD_WIDTH = 640;
+const VIEWPORT_MARGIN = 24;
+const CARD_HEIGHT_FRACTION = 0.8;
+const MAX_CARD_HEIGHT = 620;
+/** Header width kept clear of the title, for the close button (px). */
+const TITLE_RESERVED_WIDTH = 120;
+/** Gap between the top of the list and the "no collections" text (px). */
+const EMPTY_TEXT_TOP_GAP = 20;
+/** Card scale at the start of the pop-in. */
+const POP_IN_START_SCALE = 0.9;
 
 export interface ManageCollectionsOptions {
     /**
@@ -38,7 +67,7 @@ class DeleteButton extends UIComponent {
 
     constructor() {
         super();
-        this.glyph = icon("trash", 13, 0xffffff);
+        this.glyph = icon("trash", TRASH_ICON_SIZE, Colors.white);
         this.bg.tint = Colors.red;
         this.addChild(this.bg, this.glyph);
         this.makeInteractive({ sounds: "button" });
@@ -46,12 +75,12 @@ class DeleteButton extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().roundRect(0, 0, w, h, 10).fill(0xffffff);
+        this.bg.clear().roundRect(0, 0, w, h, 10).fill(Colors.white);
         this.glyph.position.set(w / 2, h / 2);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.bg, hovered ? 0xff4455 : Colors.red, 150);
+        tweenTint(this.bg, hovered ? DELETE_HOVER_COLOR : Colors.red, HOVER_TINT_DURATION);
     }
 }
 
@@ -72,7 +101,7 @@ class CollectionRow extends UIComponent {
             accent: Colors.yellow,
         });
         this.countText = label("", { size: 11, weight: "600", color: Colors.yellow });
-        this.countText.anchor.set(1, 0.5);
+        this.countText.anchor.set(1, ANCHOR_CENTRE);
         this.remove = collection ? new DeleteButton() : null;
         this.addChild(this.box, this.countText);
         if (this.remove) this.addChild(this.remove);
@@ -93,7 +122,7 @@ class CollectionRow extends UIComponent {
     protected override onResize(w: number, h: number): void {
         const boxW = this.remove ? w - BUTTON_W - GAP : w;
         this.box.resize(boxW, h);
-        this.countText.position.set(boxW - 14, h / 2);
+        this.countText.position.set(boxW - COUNT_TEXT_RIGHT_INSET, h / 2);
         this.remove?.position.set(w - BUTTON_W, 0);
     }
 }
@@ -121,9 +150,9 @@ export class ManageCollectionsDialog extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.5;
+        this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("Manage collections", { size: 26, weight: "500" });
-        this.title.anchor.set(0.5);
+        this.title.anchor.set(ANCHOR_CENTRE);
         this.closeButton = new IconButton("close", { size: 34, color: 0xffffff });
         this.closeButton.onActivate = () => this.hide();
         this.emptyText = label("No collections yet. Name one below to create it.", {
@@ -131,7 +160,7 @@ export class ManageCollectionsDialog extends Overlay {
             weight: "500",
             color: Colors.grayA,
         });
-        this.emptyText.anchor.set(0.5, 0);
+        this.emptyText.anchor.set(ANCHOR_CENTRE, 0);
         this.card.eventMode = "static";
         this.card.addChild(
             this.cardBg,
@@ -242,8 +271,10 @@ export class ManageCollectionsDialog extends Overlay {
     }
 
     protected layout(w: number, h: number): void {
-        this.cardW = Math.round(Math.min(Math.max(w * 0.5, Math.min(340, w - 24)), 640));
-        this.cardH = Math.round(Math.min(h * 0.8, 620));
+        this.cardW = Math.round(
+            Math.min(Math.max(w * CARD_WIDTH_FRACTION, Math.min(MIN_CARD_WIDTH, w - VIEWPORT_MARGIN)), MAX_CARD_WIDTH)
+        );
+        this.cardH = Math.round(Math.min(h * CARD_HEIGHT_FRACTION, MAX_CARD_HEIGHT));
         const cw = this.cardW,
             ch = this.cardH;
         this.card.pivot.set(cw / 2, ch / 2);
@@ -258,21 +289,21 @@ export class ManageCollectionsDialog extends Overlay {
             .rect(0, headerH, cw, 10)
             .fill(SEAFOAM_DARKER);
         this.title.position.set(cw / 2, headerH / 2);
-        fitText(this.title, cw - 120, "Manage collections");
+        fitText(this.title, cw - TITLE_RESERVED_WIDTH, "Manage collections");
         this.closeButton.position.set(cw - 10 - this.closeButton.w, (headerH - this.closeButton.h) / 2);
         const pad = 10;
         const listTop = headerH + pad;
         const newY = ch - pad - ITEM_H;
         this.scroll.position.set(pad, listTop);
         this.scroll.resize(cw - pad * 2, Math.max(0, newY - pad - listTop));
-        this.emptyText.position.set(cw / 2, listTop + 20);
+        this.emptyText.position.set(cw / 2, listTop + EMPTY_TEXT_TOP_GAP);
         this.newRow.position.set(pad, newY);
         this.newRow.resize(cw - pad * 2, ITEM_H);
         this.layoutRows();
     }
 
     protected popIn(): void {
-        this.card.scale.set(0.9);
+        this.card.scale.set(POP_IN_START_SCALE);
         this.card.alpha = 0;
         tween(this.card, { scale: 1, alpha: 1 }, { duration: 400, ease: "OutQuint" });
     }
