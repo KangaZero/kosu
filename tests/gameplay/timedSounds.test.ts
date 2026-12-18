@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { nestedSoundTime } from "@/gameplay/HitsoundPlayer";
 import {
     inWindow,
@@ -71,7 +72,7 @@ describe("TimedSounds", () => {
         // at 1.5x the same song time comes sooner
         const fast = new TimedSounds(timeline(1.5), () => now);
         fast.play("b", 750, start);
-        expect(log[1].when).toBeCloseTo(10.5, 9);
+        expect(elementAt(log, 1).when).toBeCloseTo(10.5, 9);
         now = 11;
     });
 
@@ -113,7 +114,7 @@ describe("TimedSounds", () => {
         // stopAll (fail, exit)
         sounds.schedule("again", 430, 10.5, start);
         sounds.cancelPending();
-        expect(log[2].cancelled).toBe(true);
+        expect(elementAt(log, 2).cancelled).toBe(true);
         // old entries are forgotten
         now = 13;
         sounds.sync();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import {
     countdownFrame,
     countdownSchedule,
@@ -27,9 +28,9 @@ describe("countdown schedule", () => {
         ]);
         expect(s.start).toBe(7000);
         expect(s.end).toBe(10500);
-        expect(s.steps[0].samples).toEqual(["readys"]);
-        expect(s.steps[1].samples).toEqual(["count3s", "count"]);
-        expect(s.steps[4].samples).toEqual(["gos"]);
+        expect(elementAt(s.steps, 0).samples).toEqual(["readys"]);
+        expect(elementAt(s.steps, 1).samples).toEqual(["count3s", "count"]);
+        expect(elementAt(s.steps, 4).samples).toEqual(["gos"]);
     });
 
     it("halves or doubles the speed and shifts by CountdownOffset beats", () => {

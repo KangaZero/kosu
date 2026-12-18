@@ -5,6 +5,7 @@ import { difficultyRange } from "@/beatmap/difficultyFormulas";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
 import type { BeatmapData, PlayableSlider } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { GameplayRules, type SpinnerState, sliderBallPosition } from "@/gameplay/GameplayRules";
 import { AutoPlayer } from "@/gameplay/input/AutoPlayer";
 import { type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "@/gameplay/mods";
@@ -57,9 +58,9 @@ function simulate(
     let pi = 0;
     let lowest = 1;
     for (let t = s.beatmap.startTime - 2000; t <= s.beatmap.endTime + 1000; t += frameMs) {
-        while (pi < auto.presses.length && auto.presses[pi].time <= t) {
-            const p = auto.presses[pi];
-            if (pressFilter(pi)) s.rules.press(p.time, p.x, p.y);
+        while (pi < auto.presses.length && elementAt(auto.presses, pi).time <= t) {
+            const press = elementAt(auto.presses, pi);
+            if (pressFilter(pi)) s.rules.press(press.time, press.x, press.y);
             pi++;
         }
         const c = auto.cursorAt(t);
@@ -125,32 +126,37 @@ describe.each(GAMEPLAY_MECHANICS)("GameplayRules (%s)", (mechanics) => {
         s.rules.shaken.add(() => shaken++);
         s.rules.press(500, 100, 100); // 500 ms early
         expect(shaken).toBe(1);
-        expect(s.rules.states[0].result).toBeNull();
+        expect(elementAt(s.rules.states, 0).result).toBeNull();
         s.rules.press(700, 100, 100); // 300 ms early
-        expect(s.rules.states[0].result).toBe("miss");
+        expect(elementAt(s.rules.states, 0).result).toBe("miss");
     });
 
     it("relax spins spinners without holding a button", () => {
         const s = setup(sanitizeMods(["RX"]), mechanics);
         const i = s.beatmap.hitObjects.findIndex((h) => h.kind === "spinner");
         expect(i).not.toBe(-1);
-        const h = s.beatmap.hitObjects[i];
-        for (let t = h.time; t <= h.endTime; t += 16) {
-            const a = (t - h.time) * 0.03;
-            s.rules.update(t, { x: h.x + Math.cos(a) * 50, y: h.y + Math.sin(a) * 50, held: false });
+        const spinner = elementAt(s.beatmap.hitObjects, i);
+        for (let time = spinner.time; time <= spinner.endTime; time += 16) {
+            const angle = (time - spinner.time) * 0.03;
+            s.rules.update(time, {
+                x: spinner.x + Math.cos(angle) * 50,
+                y: spinner.y + Math.sin(angle) * 50,
+                held: false,
+            });
         }
-        const st = s.rules.states[i];
-        expect(st.kind === "spinner" && st.progress > 0).toBe(true);
+        const state = elementAt(s.rules.states, i);
+        expect(state.kind === "spinner" && state.progress > 0).toBe(true);
     });
 
     it("autoplay spins at the speed cap, faster than spun out", () => {
         const spin = (mods: ModSet) => {
             const s = setup(mods, mechanics);
             const i = s.beatmap.hitObjects.findIndex((h) => h.kind === "spinner");
-            const h = s.beatmap.hitObjects[i];
-            for (let t = h.time; t <= h.time + 1000; t += 16) s.rules.update(t, { x: h.x, y: h.y, held: false });
-            const st = s.rules.states[i];
-            return st.kind === "spinner" ? st.progress / (Math.PI * 2) : 0;
+            const spinner = elementAt(s.beatmap.hitObjects, i);
+            for (let time = spinner.time; time <= spinner.time + 1000; time += 16)
+                s.rules.update(time, { x: spinner.x, y: spinner.y, held: false });
+            const state = elementAt(s.rules.states, i);
+            return state.kind === "spinner" ? state.progress / (Math.PI * 2) : 0;
         };
         // ~477 RPM vs 287 RPM over one second.
         expect(spin(sanitizeMods(["AT"]))).toBeGreaterThan(7.5);
@@ -228,10 +234,10 @@ describe("note lock", () => {
         s.rules.shaken.add((i) => (shaken = i));
         s.rules.press(990, 400, 300);
         expect(shaken).toBe(1);
-        expect(s.rules.states[1].result).toBeNull();
+        expect(elementAt(s.rules.states, 1).result).toBeNull();
         s.rules.press(1010, 400, 300);
-        expect(s.rules.states[1].result).toBe("ok"); // 90 ms early
-        expect(s.rules.states[0].result).toBe("miss");
+        expect(elementAt(s.rules.states, 1).result).toBe("ok"); // 90 ms early
+        expect(elementAt(s.rules.states, 0).result).toBe("miss");
     });
 
     it("stable: blocked until the earlier object is judged (its whole hit window)", () => {
@@ -241,12 +247,12 @@ describe("note lock", () => {
         s.rules.press(1010, 400, 300);
         s.rules.press(1140, 400, 300);
         expect(shakes).toBe(2);
-        expect(s.rules.states[0].result).toBeNull();
-        expect(s.rules.states[1].result).toBeNull();
+        expect(elementAt(s.rules.states, 0).result).toBeNull();
+        expect(elementAt(s.rules.states, 1).result).toBeNull();
         // A's window passes (1150): it misses, and B can be hit.
         s.rules.press(1160, 400, 300);
-        expect(s.rules.states[0].result).toBe("miss");
-        expect(s.rules.states[1].result).toBe("ok"); // 60 ms late
+        expect(elementAt(s.rules.states, 0).result).toBe("miss");
+        expect(elementAt(s.rules.states, 1).result).toBe("ok"); // 60 ms late
     });
 
     it("stable: an active slider head swallows clicks over it; lazer lets them through", () => {
@@ -256,7 +262,7 @@ describe("note lock", () => {
             const s = setup(NO_MODS, m, data);
             s.rules.press(1000, 100, 100);
             s.rules.press(1600, 100, 100);
-            expect(s.rules.states[1].result).toBe(m === "stable" ? null : "great");
+            expect(elementAt(s.rules.states, 1).result).toBe(m === "stable" ? null : "great");
         }
     });
 });
@@ -279,8 +285,8 @@ describe("slider tracking", () => {
     it("tail leniency: lazer hits the tail if tracking at any point in the last 36 ms", () => {
         const tailHit = (m: GameplayMechanics, release: number) => {
             const { s } = holdUntil(m, release);
-            const st = s.rules.states[0];
-            return st.kind === "slider" ? st.eventHit[st.eventHit.length - 1] : null;
+            const state = elementAt(s.rules.states, 0);
+            return state.kind === "slider" ? state.eventHit[state.eventHit.length - 1] : null;
         };
         // stable: the legacy last tick at end − 36 = 2464 is checked once.
         expect(tailHit("stable", 2470)).toBe(true);
@@ -303,8 +309,8 @@ describe("slider tracking", () => {
             }
             const p = sliderBallPosition(h, 1140);
             s.rules.press(1140, p.x, p.y);
-            const st = s.rules.states[0];
-            return st.kind === "slider" ? st.eventHit.slice(1, 3) : [];
+            const state = elementAt(s.rules.states, 0);
+            return state.kind === "slider" ? state.eventHit.slice(1, 3) : [];
         };
         expect(ticksHit("lazer")).toEqual([true, true]);
         expect(ticksHit("stable")).toEqual([false, false]);
@@ -344,7 +350,7 @@ describe("slider judgement", () => {
         const late = play("lazer", 1080, true);
         expect(late.counts).toEqual([0, 1, 0, 0]);
         expect(late.shown).toEqual(["ok@1080"]);
-        expect(late.s.rules.states[0].result).toBe("great"); // the slider's own (unscored) judgement
+        expect(elementAt(late.s.rules.states, 0).result).toBe("great"); // the slider's own (unscored) judgement
         expect(late.s.score.maxCombo).toBe(4);
         // lazer's accuracy: the 100 head plus two ticks and the tail, all hit.
         expect(late.s.score.accuracy).toBeCloseTo((100 + 30 + 30 + 150) / (300 + 30 + 30 + 150));
@@ -359,8 +365,8 @@ describe("slider judgement", () => {
         const r = play("lazer", 1000, false);
         expect(r.counts).toEqual([0, 0, 0, 1]);
         expect(r.shown).toEqual(["miss@1150"]);
-        const st = r.s.rules.states[0];
-        expect(st.kind === "slider" && st.eventHit.slice(1)).toEqual([true, true, true]);
+        const state = elementAt(r.s.rules.states, 0);
+        expect(state.kind === "slider" && state.eventHit.slice(1)).toEqual([true, true, true]);
         expect(r.s.score.grade(false)).toBe("D");
     });
 
@@ -389,7 +395,9 @@ describe("processing", () => {
         const nm = buildPlayableBeatmap(fixture, NO_MODS);
         const hr = buildPlayableBeatmap(fixture, sanitizeMods(["HR"]));
         const c = nm.hitObjects.findIndex((h) => h.kind === "circle" && h.stackHeight === 0);
-        expect(hr.hitObjects[c].x).toBeCloseTo(nm.hitObjects[c].x);
-        expect(hr.hitObjects[c].y).toBeCloseTo(384 - nm.hitObjects[c].y);
+        const original = elementAt(nm.hitObjects, c);
+        const flipped = elementAt(hr.hitObjects, c);
+        expect(flipped.x).toBeCloseTo(original.x);
+        expect(flipped.y).toBeCloseTo(384 - original.y);
     });
 });

@@ -2,6 +2,7 @@ import { difficultyRange } from "@/beatmap/difficultyFormulas";
 import type { BreakPeriod, PlayableHitObject } from "@/beatmap/types";
 import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import {
     BONUS_SPINS_GAP,
     DEFAULT_MECHANICS,
@@ -99,16 +100,15 @@ export class HealthProcessor {
         this.livesLeft = o.lives ?? 0;
         const objects = o.objects ?? [];
         this.drainStart = o.drainStart;
-        this.drainEnd = objects.length > 0 ? objects[objects.length - 1].endTime : o.drainEnd;
+        this.drainEnd = objects.length > 0 ? elementAt(objects, objects.length - 1).endTime : o.drainEnd;
         this.noDrain = noDrainPeriods(o.breaks, objects);
 
-        for (let i = 0; i < objects.length; i++) {
-            const h = objects[i];
-            const next = objects[i + 1];
+        for (const [index, hitObject] of objects.entries()) {
+            const next = objects[index + 1];
             // lazer's UpdateComboInformation: spinners never start a combo,
             // and an object starting one marks its predecessor last in combo.
-            this.newCombo.push(h.kind !== "spinner" && h.newCombo);
-            this.lastInCombo.push(!!next && next.kind !== "spinner" && (next.newCombo || h.kind === "spinner"));
+            this.newCombo.push(hitObject.kind !== "spinner" && hitObject.newCombo);
+            this.lastInCombo.push(!!next && next.kind !== "spinner" && (next.newCombo || hitObject.kind === "spinner"));
         }
 
         if (this.mechanics === "stable") {
@@ -289,16 +289,16 @@ export function computeLazerDrain(
         let lowest = 1;
         let currentBreak = 0;
         for (let i = 0; i < increases.length; i++) {
-            const time = increases[i].time;
-            let lastTime = i > 0 ? increases[i - 1].time : drainStart;
-            while (currentBreak < breaks.length && breaks[currentBreak].endTime <= time) {
+            const { time, amount } = elementAt(increases, i);
+            let lastTime = i > 0 ? elementAt(increases, i - 1).time : drainStart;
+            while (currentBreak < breaks.length && elementAt(breaks, currentBreak).endTime <= time) {
                 // No drain across a break between two objects.
                 lastTime = time;
                 currentBreak++;
             }
             health -= (time - lastTime) * result;
             lowest = Math.min(lowest, health);
-            health = Math.min(1, health + increases[i].amount);
+            health = Math.min(1, health + amount);
             if (lowest < 0) break;
         }
         if (Math.abs(lowest - target) <= 0.01) break;
@@ -352,22 +352,22 @@ export function computeLegacyDrain(
             currentHp = clamp01(currentHp + a);
         };
         for (let i = 0; i < objects.length; i++) {
-            const h = objects[i];
-            while (currentBreak < breaks.length && breaks[currentBreak].endTime <= h.time) {
-                lastTime = h.time;
+            const hitObject = elementAt(objects, i);
+            while (currentBreak < breaks.length && elementAt(breaks, currentBreak).endTime <= hitObject.time) {
+                lastTime = hitObject.time;
                 currentBreak++;
             }
-            reduce(testDrop * (h.time - lastTime));
-            lastTime = h.endTime;
+            reduce(testDrop * (hitObject.time - lastTime));
+            lastTime = hitObject.endTime;
             if (currentHp <= lowestHpEver) {
                 fail = true;
                 testDrop *= 0.96;
                 break;
             }
-            const hpReduction = testDrop * (h.endTime - h.time);
+            const hpReduction = testDrop * (hitObject.endTime - hitObject.time);
             const hpOverkill = Math.max(0, hpReduction - currentHp);
             reduce(hpReduction);
-            for (const a of nested[i]) increase(a);
+            for (const amount of elementAt(nested, i)) increase(amount);
             if (hpOverkill > 0 && currentHp - hpOverkill <= lowestHpEver) {
                 fail = true;
                 testDrop *= 0.96;

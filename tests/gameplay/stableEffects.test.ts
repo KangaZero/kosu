@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayableHitObject, TimingPoint } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { burstFrame, ComboBurstSchedule, isComboMilestone, milestoneOrdinal } from "@/gameplay/comboBurst";
 import {
     NightcoreBeats,
@@ -44,11 +45,11 @@ describe("geki / katu (stable combo-end judgements)", () => {
         const t = ComboEndTracker.forObjects(combos(3, 2, 2));
         const r: HitResult[] = ["great", "ok", "great", "great", "great", "great", "meh"];
         // Combo 2's last object (index 4) is judged after combo 3 started (index 5).
-        expect([0, 1, 2].map((i) => t.apply(i, r[i]))).toEqual([null, null, "katu"]);
-        expect(t.apply(3, r[3])).toBeNull();
-        expect(t.apply(5, r[5])).toBeNull();
-        expect(t.apply(4, r[4])).toBe("geki");
-        expect(t.apply(6, r[6])).toBeNull();
+        expect([0, 1, 2].map((index) => t.apply(index, elementAt(r, index)))).toEqual([null, null, "katu"]);
+        expect(t.apply(3, elementAt(r, 3))).toBeNull();
+        expect(t.apply(5, elementAt(r, 5))).toBeNull();
+        expect(t.apply(4, elementAt(r, 4))).toBe("geki");
+        expect(t.apply(6, elementAt(r, 6))).toBeNull();
     });
 
     it("a miss anywhere in the combo spoils it", () => {

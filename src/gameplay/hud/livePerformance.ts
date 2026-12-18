@@ -1,5 +1,6 @@
 import { calculateTimedAttributes, type OsuDifficultyAttributes } from "@/beatmap/difficulty";
 import type { PlayableBeatmap } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { type ModSet, playbackRate } from "@/gameplay/mods";
 import { calculatePerformance } from "@/gameplay/performance";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -46,7 +47,7 @@ export class LivePerformance {
     /** Attributes of the map cut off after `judged` objects (null before the first). */
     attributesAfter(judged: number): OsuDifficultyAttributes | null {
         if (judged <= 0 || !this.timed.length) return null;
-        return this.timed[Math.min(judged, this.timed.length) - 1];
+        return elementAt(this.timed, Math.min(judged, this.timed.length) - 1);
     }
 
     /** The full map's attributes. */

@@ -1,5 +1,6 @@
 import { type BitmapText, Container, type Text } from "pixi.js";
 import { Easing } from "@/core/easing";
+import { elementAt } from "@/core/typeHelpers";
 import { counterText, fitText, label } from "@/ui/text";
 import { Colors, starColor } from "@/ui/theme";
 
@@ -188,7 +189,7 @@ export class JudgementCounter extends Container {
         [great, ok, meh, miss].forEach((v, i) => {
             if (v === this.shown[i]) return;
             this.shown[i] = v;
-            this.counts[i].text = String(v);
+            elementAt(this.counts, i).text = String(v);
         });
     }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import {
     ANCHORS,
     anchorLabel,
@@ -111,12 +112,12 @@ describe("capturing and re-anchoring", () => {
             const b = withAnchor(a, anchor, area, unit);
             expect(b.anchor).toBe(anchor);
             elementCorners(b, box, area, unit).forEach((p, i) => {
-                close(p, before[i]);
+                close(p, elementAt(before, i));
             });
             const c = withOrigin(b, "BottomLeft", box, area, unit);
             expect(c.origin).toBe("BottomLeft");
             elementCorners(c, box, area, unit).forEach((p, i) => {
-                close(p, before[i]);
+                close(p, elementAt(before, i));
             });
         }
     });
@@ -127,7 +128,7 @@ describe("capturing and re-anchoring", () => {
         expect(closest.anchor).toBe("BottomLeft");
         expect(closest.origin).toBe("BottomLeft");
         elementCorners(closest, box, area, unit).forEach((p, i) => {
-            close(p, elementCorners(moved, box, area, unit)[i]);
+            close(p, elementAt(elementCorners(moved, box, area, unit), i));
         });
         expect(withClosestAnchor({ ...moved, fixedAnchor: true }, box, area, unit).anchor).toBe("TopRight");
     });
@@ -258,7 +259,7 @@ describe("layout defaults and serialisation", () => {
             rotation: 180,
             fixedAnchor: false,
         });
-        expect(messy!.elements[1].id).toBe("combo");
+        expect(messy?.elements[1]?.id).toBe("combo");
         expect(parseLayout("not json")).toBeNull();
         expect(parseLayout({ version: 2, elements: [] })).toBeNull();
     });
@@ -273,7 +274,7 @@ describe("layout defaults and serialisation", () => {
         const layout: HudLayout = { version: 1, kind: "default", elements: [el()] };
         store.set("", layout);
         store.set("skin-1", { ...layout, kind: "legacy" });
-        expect(new HudLayoutStore(storage).get("")!.elements[0].id).toBe("score");
+        expect(new HudLayoutStore(storage).get("")?.elements[0]?.id).toBe("score");
         expect(new HudLayoutStore(storage).get("skin-1")!.kind).toBe("legacy");
         store.set("", null);
         expect(new HudLayoutStore(storage).get("")).toBeNull();
