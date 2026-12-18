@@ -57,7 +57,7 @@
               # writes, and every file type Biome handles (CSS, Markdown, YAML,
               # HTML, SVG too), not just the JS/TS/JSON the stock biome hook
               # filters to. Format with `just fix` before committing.
-              # lint = justGate "lint" "pre-commit";
+              lint = justGate "lint" "pre-commit";
               typecheck = justGate "typecheck" "pre-commit";
               test = justGate "test" "pre-commit";
               #
@@ -139,17 +139,79 @@
             inherit (self.checks.${system}.pre-commit-check) shellHook;
 
             packages = [
-              # Node 26 (Current) — matches the GitHub Pages workflow.
+              # Node 26 (Current). CI runs inside this same dev shell
+              # (.github/workflows/ci.yml), so these pins are CI's too.
               # TypeScript comes from node_modules (tsc = native TS7), so no
               # nix-provided typescript here — same single-binary rule as Biome.
               pkgs.nodejs_26
-              pkgs.pnpm
+              # Same major as package.nix and package.json `packageManager`.
+              pkgs.pnpm_12
               pkgs.just
+              # `just ci-lint`: static checks for the GitHub Actions workflows.
+              pkgs.actionlint
               # `just placeholders` encodes the blur-up WebP data URIs.
               # pkgs.ffmpeg-headless
             ]
             ++ self.checks.${system}.pre-commit-check.enabledPackages;
           };
+        }
+      );
+
+      # `nix build` → ./result: the production site (see package.nix).
+      packages = forEachSystem (
+        _system: pkgs: {
+          default = pkgs.callPackage ./package.nix {
+            rev = self.rev or self.dirtyRev or "dev";
+          };
+        }
+      );
+
+      apps = forEachSystem (
+        system: pkgs:
+        let
+          inherit (pkgs) lib;
+          mkApp = drv: {
+            type = "app";
+            program = lib.getExe drv;
+            inherit (drv) meta;
+          };
+        in
+        {
+          # `nix run` → serve the built site on http://localhost:4173 (PORT overrides).
+          default = mkApp (
+            pkgs.writeShellApplication {
+              name = "wosu-serve";
+              runtimeInputs = [ pkgs.static-web-server ];
+              text = ''
+                port="''${PORT:-4173}"
+                echo "wosu! → http://localhost:$port"
+                exec static-web-server --root ${self.packages.${system}.default} \
+                  --host 127.0.0.1 --port "$port" --log-level warn
+              '';
+              meta.description = "Serve the production build of wosu! locally";
+            }
+          );
+
+          # `nix run .#dev` → install deps + Vite dev server, with the dev shell's toolchain.
+          # Runs in the current directory (a checkout of this repo), not the store.
+          dev = mkApp (
+            pkgs.writeShellApplication {
+              name = "wosu-dev";
+              runtimeInputs = [
+                pkgs.nodejs_26
+                pkgs.pnpm_12
+              ];
+              text = ''
+                if [[ ! -f package.json ]] || ! grep -q '"name": "wosu-kanga"' package.json; then
+                  echo "wosu-dev: run this from the root of a wosu-kanga checkout" >&2
+                  exit 1
+                fi
+                pnpm install --frozen-lockfile
+                exec pnpm dev "$@"
+              '';
+              meta.description = "Install dependencies and start the wosu! Vite dev server";
+            }
+          );
         }
       );
     };

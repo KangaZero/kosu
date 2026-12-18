@@ -64,3 +64,7 @@ npm-debug.log*
 Thumbs.db
 
 
+
+# Nix build output links (`nix build`)
+result
+result-*
