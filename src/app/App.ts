@@ -26,10 +26,15 @@ export interface AppOptions {
 export class App {
     readonly pixi = new Application();
     readonly resized = new Signal<[width: number, height: number]>();
-    /** Per-frame hook (dt in ms), run before rendering. */
+    /**
+     * The root update (dt in ms): Game's, which steps screens, overlays and
+     * input. It runs before the per-component callbacks on core/frame, as a
+     * parent updates before its children.
+     */
     readonly frame = new Signal<[dt: number]>();
 
-    readonly root = new Container({ label: "root" });
+    /** `static` so capture-phase listeners on it (the tap guard's) run. */
+    readonly root = new Container({ label: "root", eventMode: "static" });
     readonly backgroundLayer = new Container({ label: "background" });
     readonly screenLayer = new Container({ label: "screens" });
     readonly overlayLayer = new Container({ label: "overlays" });

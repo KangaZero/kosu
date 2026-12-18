@@ -4,7 +4,10 @@ import { lerpColor } from "@/core/color";
 import { frame, scene } from "@/core/frame";
 import { Disposer } from "@/core/Signal";
 import { type Tween, type TweenOptions, tweener } from "@/core/Tweener";
-import { gesture, ui, uiSounds } from "@/ui/UIContext";
+import { uiContext, uiSounds } from "@/ui/UIContext";
+
+/** Tooltip text, or a function that builds it each time it shows (text that can change, like a shortcut). */
+export type TooltipText = string | (() => string);
 
 export interface InteractiveOptions {
     /** Play hover/click UI sounds (default true), or which lazer sample set to use. */
@@ -32,7 +35,7 @@ export class UIComponent extends Container {
     hovered = false;
     pressed = false;
     private _enabled = true;
-    private _tooltip: string | null = null;
+    private _tooltip: TooltipText | null = null;
     private interactiveOpts: InteractiveOptions | null = null;
 
     /** Called on activation (click/tap or keyboard). */
@@ -102,11 +105,11 @@ export class UIComponent extends Container {
 
     protected onEnabledChange(_enabled: boolean): void {}
 
-    set tooltip(text: string | null) {
+    set tooltip(text: TooltipText | null) {
         this._tooltip = text;
     }
 
-    get tooltip(): string | null {
+    get tooltip(): TooltipText | null {
         return this._tooltip;
     }
 
@@ -115,12 +118,13 @@ export class UIComponent extends Container {
         this.hovered = true;
         if (this.interactiveOpts?.sounds !== false)
             uiSounds()?.hover(this.sampleSet, this.interactiveOpts?.skinSounds?.hover);
-        if (this._tooltip) ui().tooltips.show(this._tooltip, this);
+        if (this._tooltip)
+            uiContext().tooltips.show(typeof this._tooltip === "function" ? this._tooltip() : this._tooltip, this);
         this.onHoverChange(true);
     }
 
     private handleOut(): void {
-        if (this._tooltip) ui().tooltips.hide(this);
+        if (this._tooltip) uiContext().tooltips.hide(this);
         if (!this.hovered && !this.pressed) return;
         this.hovered = false;
         this.onHoverChange(false);
@@ -155,7 +159,7 @@ export class UIComponent extends Container {
             if (this.interactiveOpts && this.interactiveOpts.sounds !== false) uiSounds()?.denied();
             return;
         }
-        if (gesture.suppressClicks) return;
+        if (uiContext().tapGuard.swallows(e)) return;
         this.activate();
     }
 
@@ -224,7 +228,7 @@ export class UIComponent extends Container {
 
     override destroy(options?: DestroyOptions | boolean): void {
         if (this.destroyed) return;
-        if (this._tooltip) ui().tooltips.hide(this);
+        if (this._tooltip) uiContext().tooltips.hide(this);
         this.disposer.dispose();
         tweener.kill(this);
         super.destroy(options ?? { children: true });

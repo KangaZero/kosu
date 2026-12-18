@@ -1,23 +1,27 @@
 import { Rectangle, type Text, Texture } from "pixi.js";
 import { Screen } from "@/app/Screen";
 import { delay, tween } from "@/core/Tweener";
-import type { Action } from "@/input/bindings";
+import { elementAt } from "@/core/typeHelpers";
+import { type Action, actionLabel } from "@/input/bindings";
 import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { loadMenuFonts } from "@/ui/fonts";
 import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 
-const TIPS = [
-    "Press Ctrl+O anywhere to open settings.",
-    "Press Ctrl+D to browse and download beatmaps.",
-    "Drag and drop .osz files anywhere to import them.",
-    "Press F1 in song select to choose mods, F2 for a random beatmap.",
-    "Alt + mouse wheel adjusts the volume from anywhere.",
-    "Hold ` (backquote) during gameplay to quickly retry.",
-    "Try the WebGPU renderer in Settings → Graphics.",
-    "Space skips long intros during gameplay.",
-    "Type anywhere in song select to search your beatmaps.",
+/** A tip, given the current keys for an action (they can be rebound). */
+type Tip = (keys: (action: Action) => string) => string;
+
+const TIPS: readonly Tip[] = [
+    (keys) => `Press ${keys("toggleSettings")} anywhere to open settings.`,
+    (keys) => `Press ${keys("toggleBeatmapListing")} to browse and download beatmaps.`,
+    () => "Drag and drop .osz files anywhere to import them.",
+    (keys) => `Press ${keys("toggleMods")} in song select to choose mods, ${keys("random")} for a random beatmap.`,
+    () => "Alt + mouse wheel adjusts the volume from anywhere.",
+    (keys) => `Hold ${keys("quickRetry")} during gameplay to quickly retry.`,
+    () => "Try the WebGPU renderer in Settings → Graphics.",
+    (keys) => `${keys("skip")} skips long intros during gameplay.`,
+    () => "Type anywhere in song select to search your beatmaps.",
 ];
 
 /**
@@ -63,7 +67,8 @@ export class IntroScreen extends Screen {
             { size: 13, weight: "500", color: Colors.grayA, align: "center", lineHeight: 19 }
         );
         this.disclaimer.anchor.set(0.5, 1);
-        this.tip = label(`Tip: ${TIPS[Math.floor(Math.random() * TIPS.length)]}`, {
+        const tip = elementAt(TIPS, Math.floor(Math.random() * TIPS.length));
+        this.tip = label(`Tip: ${tip((action) => actionLabel(this.game.input.bindings, action))}`, {
             size: 15,
             weight: "600",
             color: Colors.pinkLight,

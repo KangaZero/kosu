@@ -8,7 +8,7 @@ import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
-import { onTap, ui, uiSounds } from "@/ui/UIContext";
+import { onTap, uiContext, uiSounds } from "@/ui/UIContext";
 
 export interface DropdownItem<T> {
     value: T;
@@ -43,8 +43,6 @@ export class Dropdown<T> extends UIComponent {
     private readonly valueText: Text;
     private readonly chevron: Text;
     private menu: DropdownMenu<T> | null = null;
-    static popupHook: { open(menu: UIComponent, close: () => void): void; close(menu: UIComponent): void } | null =
-        null;
 
     constructor(
         private items: DropdownItem<T>[],
@@ -137,8 +135,8 @@ export class Dropdown<T> extends UIComponent {
             this.shear
         );
         const k = this.shear;
-        const layer = ui().popupLayer;
-        const vp = ui().viewport();
+        const layer = uiContext().popupLayer;
+        const vp = uiContext().viewport();
         // Work in header-local space, then convert (keeps any UI scale).
         let top = this._h + MENU_GAP;
         const bottomLimit = this.toLocal(layer.toGlobal({ x: 0, y: vp.height - 8 })).y;
@@ -155,8 +153,7 @@ export class Dropdown<T> extends UIComponent {
         const local = layer.toLocal(this.toGlobal({ x, y: top }));
         menu.position.set(local.x, local.y);
         this.menu = menu;
-        if (Dropdown.popupHook) Dropdown.popupHook.open(menu, () => this.closeMenu());
-        else ui().popupLayer.addChild(menu);
+        uiContext().popups.open(menu, () => this.closeMenu());
         tween(this.chevron, { rotation: Math.PI }, { duration: 200 });
     }
 
@@ -166,7 +163,7 @@ export class Dropdown<T> extends UIComponent {
         this.menu = null;
         uiSounds()?.play("UI/dropdown-close");
         tween(this.chevron, { rotation: 0 }, { duration: 200 });
-        if (Dropdown.popupHook) Dropdown.popupHook.close(m);
+        uiContext().popups.close(m);
         m.fadeOut(150).finished.then(() => m.destroy());
     }
 

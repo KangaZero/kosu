@@ -22,6 +22,7 @@ import type { DifficultySummary } from "@/beatmap/types";
 import { loadPack, packFetch } from "@/core/assetPacks";
 import { Bindable } from "@/core/Bindable";
 import { downloadBlob } from "@/core/download";
+import { frame } from "@/core/frame";
 import { afterNextFrame, whenIdle } from "@/core/idle";
 import { type ModSet, modSettingsOf, NO_MODS, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { decodeReplay, type ReplayInfo } from "@/gameplay/replay/Replay";
@@ -57,13 +58,18 @@ import { databaseClosed, openAppDatabase } from "@/storage/idb";
 import { KnownVideos } from "@/storage/KnownVideos";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 import { safeLocalStorage } from "@/storage/safeStorage";
-import { Dropdown } from "@/ui/Dropdown";
 import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
-import { KeyBindButton } from "@/ui/KeyBindButton";
-import { Slider } from "@/ui/Slider";
+import { TapGuard } from "@/ui/TapGuard";
 import { TooltipLayer } from "@/ui/Tooltip";
+import { Colors } from "@/ui/theme";
 import type { UIComponent } from "@/ui/UIComponent";
 import { installUIContext } from "@/ui/UIContext";
+
+const BOOT_SPINNER_RADIUS = 18;
+const BOOT_SPINNER_STROKE = 4;
+/** The arc covers 1.3 half-turns, leaving a gap. */
+const BOOT_SPINNER_SWEEP = Math.PI * 1.3;
+const BOOT_SPINNER_MS_PER_RADIAN = 300;
 
 export interface Selection {
     set: LibrarySet;
@@ -205,20 +211,25 @@ export class Game {
         lock.moved.add((x, y) => this.cursor.addSample(x, y));
         this.fps = new FpsCounter(app.loop.stats);
 
+        const tapGuard = new TapGuard();
+        tapGuard.watch(app.root);
         installUIContext({
             popupLayer: app.popupLayer,
+            popups: {
+                open: (menu, close) => this.openPopup(menu, close),
+                close: (menu) => this.closePopup(menu),
+            },
+            keys: {
+                popup: (consumer) => this.input.pushKeyHandler((event) => consumer(event), KeyPriority.popup),
+                capture: (consumer) => this.input.pushKeyHandler((event) => consumer(event), KeyPriority.capture),
+            },
+            tapGuard,
             tooltips: this.tooltips,
             sounds: this.uiSounds,
             textInput: this.textInput,
             viewport: () => ({ width: app.width, height: app.height }),
             pointer: () => this.input.pointer,
         });
-        Dropdown.popupHook = {
-            open: (menu, close) => this.openPopup(menu, close),
-            close: (menu) => this.closePopup(menu),
-        };
-        Slider.keyHook = (fn) => this.input.pushKeyHandler((e) => fn(e), KeyPriority.popup);
-        KeyBindButton.capture = (fn) => this.input.pushKeyHandler((e) => fn(e), KeyPriority.capture);
 
         app.backgroundLayer.addChild(this.background.root);
         app.tooltipLayer.addChild(this.tooltips);
@@ -1045,25 +1056,16 @@ export class Game {
     }
 }
 
-/** A minimal spinner drawn before fonts/skin are ready. */
+/** A minimal spinner drawn before fonts/skin are ready: one arc, drawn once and turned each frame. */
 function showBootSpinner(app: App): Container {
-    const c = new Container();
-    const g = new Graphics();
-    c.addChild(g);
-    app.toastLayer.addChild(c);
-    let t = 0;
-    const tick = (dt: number) => {
-        t += dt;
-        g.clear();
-        const start = t / 300;
-        g.arc(0, 0, 18, start, start + Math.PI * 1.3).stroke({ width: 4, color: 0xff66aa, cap: "round" });
-        c.position.set(app.width / 2, app.height / 2);
-    };
-    const off = app.frame.add(tick);
-    const destroy = c.destroy.bind(c);
-    c.destroy = (opts?: Parameters<Container["destroy"]>[0]) => {
-        off();
-        destroy(opts);
-    };
-    return c;
+    const spinner = new Graphics()
+        .arc(0, 0, BOOT_SPINNER_RADIUS, 0, BOOT_SPINNER_SWEEP)
+        .stroke({ width: BOOT_SPINNER_STROKE, color: Colors.pink, cap: "round" });
+    app.toastLayer.addChild(spinner);
+    const off = frame.add((dt) => {
+        spinner.rotation += dt / BOOT_SPINNER_MS_PER_RADIAN;
+        spinner.position.set(app.width / 2, app.height / 2);
+    });
+    spinner.once("destroyed", off);
+    return spinner;
 }

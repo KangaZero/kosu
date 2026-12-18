@@ -11,6 +11,7 @@ import {
     isValidBinding,
     overridesFor,
     resolveBindings,
+    shortcutTooltip,
 } from "@/input/bindings";
 
 const key = (code: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
@@ -116,5 +117,15 @@ describe("rebinding", () => {
     it("does not duplicate a binding within an action", () => {
         const r = bindAction(resolveBindings({}), "back", 1, "Escape");
         expect(r.bindings.back).toEqual(["MouseBack", "Escape"]);
+    });
+});
+
+describe("shortcut tooltips", () => {
+    it("name the keys bound when the tooltip shows, not when it was made", () => {
+        const source = { bindings: resolveBindings({}) };
+        const tooltip = shortcutTooltip(source, "settings", "toggleSettings");
+        expect(tooltip()).toBe("settings (Ctrl+O)");
+        source.bindings = bindAction(source.bindings, "toggleSettings", 0, "F9").bindings;
+        expect(tooltip()).toBe("settings (F9)");
     });
 });

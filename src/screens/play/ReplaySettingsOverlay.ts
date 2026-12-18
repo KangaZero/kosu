@@ -19,7 +19,7 @@ import { Slider } from "@/ui/Slider";
 import { counterText, label } from "@/ui/text";
 import { ColorProvider, Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
-import { ui } from "@/ui/UIContext";
+import { uiContext } from "@/ui/UIContext";
 
 /** lazer's SettingsToolboxGroup.CONTAINER_WIDTH, as in the loader. */
 const PANEL_W = 270;
@@ -359,7 +359,7 @@ export class ReplaySettingsOverlay extends UIComponent {
     }
 
     override destroy(): void {
-        ui().tooltips.hide(this.tab);
+        uiContext().tooltips.hide(this.tab);
         super.destroy({ children: true });
     }
 }

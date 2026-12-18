@@ -5,7 +5,7 @@ import { tween } from "@/core/Tweener";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
-import { ui, uiSounds } from "@/ui/UIContext";
+import { uiContext, uiSounds } from "@/ui/UIContext";
 
 export interface SliderOptions {
     format?: (v: number) => string;
@@ -28,7 +28,6 @@ export class Slider extends UIComponent {
     private lastTick = 0;
     private readonly fullCaption: string;
     private keyOff: (() => void) | null = null;
-    static keyHook: ((fn: (e: KeyboardEvent) => boolean) => () => void) | null = null;
 
     constructor(
         caption: string,
@@ -90,7 +89,7 @@ export class Slider extends UIComponent {
         const before = this.bindable.value;
         this.bindable.normalized = t;
         if (this.bindable.value !== before) this.tick();
-        ui().tooltips.show(this.format(this.bindable.value), this);
+        uiContext().tooltips.show(this.format(this.bindable.value), this);
     }
 
     private tick(): void {
@@ -113,7 +112,7 @@ export class Slider extends UIComponent {
             this.off("globalpointermove", this.setFromPointer, this);
             this.off("pointerup", up);
             this.off("pointerupoutside", up);
-            ui().tooltips.hide(this);
+            uiContext().tooltips.hide(this);
             this.draw();
         };
         this.on("pointerup", up);
@@ -128,8 +127,8 @@ export class Slider extends UIComponent {
     protected override onHoverChange(hovered: boolean): void {
         tween(this.nub, { scaleY: hovered ? 1.1 : 1 }, { duration: 200 });
         this.draw();
-        if (hovered && Slider.keyHook) {
-            this.keyOff = Slider.keyHook((e) => this.onKey(e));
+        if (hovered) {
+            this.keyOff = uiContext().keys.popup((event) => this.onKey(event));
         } else {
             this.keyOff?.();
             this.keyOff = null;
