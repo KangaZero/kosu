@@ -2,4 +2,4 @@
 # Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 # <style> Format codebase with Biome (4-space, double quotes, semicolons, 120 cols)
-a16d3e2bf30679e11f81fb6632b37d1950d9f26d
+806f5af9269dceb4117275eb027a59f2b7086d27
