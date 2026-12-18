@@ -1,10 +1,10 @@
 import { Container, type Text } from "pixi.js";
-import { Button } from "../../ui/Button";
-import { type IconName, Icons, icon } from "../../ui/icons";
-import { LoadingSpinner } from "../../ui/LoadingSpinner";
-import { label } from "../../ui/text";
-import { type ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { Button } from "@/ui/Button";
+import { type IconName, Icons, icon } from "@/ui/icons";
+import { LoadingSpinner } from "@/ui/LoadingSpinner";
+import { label } from "@/ui/text";
+import { type ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export type FooterState =
     | { kind: "none" }

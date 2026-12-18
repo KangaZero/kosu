@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { Favourites } from "../../src/storage/Favourites";
-import { createMemoryAppDatabase } from "../../src/storage/idb";
-import { KnownVideos } from "../../src/storage/KnownVideos";
-import type { LegacyData } from "../../src/storage/legacy";
+import { Favourites } from "@/storage/Favourites";
+import { createMemoryAppDatabase } from "@/storage/idb";
+import { KnownVideos } from "@/storage/KnownVideos";
+import type { LegacyData } from "@/storage/legacy";
 
 function legacy(over: Partial<LegacyData>): () => Promise<LegacyData> {
     return async () => ({

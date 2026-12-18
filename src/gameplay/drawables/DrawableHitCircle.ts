@@ -1,6 +1,5 @@
 import { Container } from "pixi.js";
-import type { PlayableCircle } from "../../beatmap/types";
-import type { CircleState } from "../GameplayRules";
+import type { PlayableCircle } from "@/beatmap/types";
 import {
     ApproachCircle,
     approachAlpha,
@@ -8,7 +7,8 @@ import {
     comboColor,
     type DrawableContext,
     hitAnimationShown,
-} from "./context";
+} from "@/gameplay/drawables/context";
+import type { CircleState } from "@/gameplay/GameplayRules";
 
 /** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */
 export function shakeOffset(time: number, shakeAt: number): number {

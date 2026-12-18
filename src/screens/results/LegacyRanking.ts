@@ -1,15 +1,8 @@
 import { BitmapText, Container, Graphics, Rectangle, Sprite } from "pixi.js";
-import { LegacyFont, LegacySpriteText } from "../../gameplay/hud/SpriteText";
-import { extendedModInfo, sanitizeMods, sortedMods } from "../../gameplay/mods";
-import type { ScoreResult } from "../../gameplay/ScoreResult";
-import { ModIcon } from "../../overlays/mods/ModIcon";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { modIconElement } from "../../skin/modIcons";
-import { opaqueBounds } from "../../skin/opaqueBounds";
-import type { SkinChain } from "../../skin/SkinChain";
-import { fitText, label } from "../../ui/text";
-import { Colors, Fonts, gradeColor, gradeLabel } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
+import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
+import type { ScoreResult } from "@/gameplay/ScoreResult";
+import { ModIcon } from "@/overlays/mods/ModIcon";
 import {
     DEFAULT_DIGIT_WIDTH,
     formatLegacyAccuracy,
@@ -19,8 +12,15 @@ import {
     legacyRankingLayout,
     legacyRankingScale,
     rankingGradeElements,
-} from "./rankingLayout";
-import { clamp01, easeOutQuint, formatDate } from "./resultsMath";
+} from "@/screens/results/rankingLayout";
+import { clamp01, easeOutQuint, formatDate } from "@/screens/results/resultsMath";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import { modIconElement } from "@/skin/modIcons";
+import { opaqueBounds } from "@/skin/opaqueBounds";
+import type { SkinChain } from "@/skin/SkinChain";
+import { fitText, label } from "@/ui/text";
+import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** Centre height of the pp under the grade (McOsu: 400 of its 480 units). */
 const PP_Y = 640;

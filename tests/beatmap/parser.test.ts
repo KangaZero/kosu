@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
+import { parseOsu } from "@/beatmap/parser";
 import { MAP_BASIC } from "./helpers";
 
 describe("parseOsu", () => {

@@ -1,7 +1,7 @@
-import { Signal } from "../../core/Signal";
-import type { Grade } from "../../storage/ScoreStore";
-import type { ComboEndVariant } from "./comboEnd";
-import { DEFAULT_MECHANICS, type GameplayMechanics } from "./mechanics";
+import { Signal } from "@/core/Signal";
+import type { ComboEndVariant } from "@/gameplay/scoring/comboEnd";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import type { Grade } from "@/storage/ScoreStore";
 
 /** Main judgements (circles, slider ends, spinners). */
 export type HitResult = "great" | "ok" | "meh" | "miss";

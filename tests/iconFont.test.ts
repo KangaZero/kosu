@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Icons } from "../src/ui/icons";
+import { Icons } from "@/ui/icons";
 import { buildIconFont, iconCharacters } from "../tools/iconFont";
 
 const ROOT = new URL("..", import.meta.url).pathname;

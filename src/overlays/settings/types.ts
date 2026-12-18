@@ -1,5 +1,5 @@
-import type { IconName } from "../../ui/icons";
-import type { SettingsRow } from "./rows";
+import type { SettingsRow } from "@/overlays/settings/rows";
+import type { IconName } from "@/ui/icons";
 
 export interface SubsectionDef {
     title: string;

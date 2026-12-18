@@ -1,14 +1,14 @@
 import { Container, FillGradient, Graphics, Sprite, type Text, type Texture } from "pixi.js";
-import type { BeatState } from "../../app/MusicController";
-import type { AudioLevels } from "../../audio/AudioEngine";
-import { damp } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import { Triangles } from "../../ui/Triangles";
-import { label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { uiSounds } from "../../ui/UIContext";
-import { LogoVisualiser } from "./LogoVisualiser";
+import type { BeatState } from "@/app/MusicController";
+import type { AudioLevels } from "@/audio/AudioEngine";
+import { damp } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { LogoVisualiser } from "@/screens/menu/LogoVisualiser";
+import { Triangles } from "@/ui/Triangles";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 export interface LogoAudio {
     beat(): BeatState;

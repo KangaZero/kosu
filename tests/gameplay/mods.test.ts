@@ -10,7 +10,7 @@ import {
     sanitizeMods,
     scoreMultiplier,
     toggleMod,
-} from "../../src/gameplay/mods";
+} from "@/gameplay/mods";
 
 describe("mods", () => {
     it("rate mods resolve rate and pitch behaviour", () => {

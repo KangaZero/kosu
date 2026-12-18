@@ -13,8 +13,8 @@ import {
     type OnlineDifficulty,
     type OnlineSet,
     type Provider,
-} from "./providers";
-import { rankSearchResults } from "./searchRank";
+} from "@/online/providers";
+import { rankSearchResults } from "@/online/searchRank";
 
 export type ProviderSource = () => { browse: Provider; download: Provider };
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;

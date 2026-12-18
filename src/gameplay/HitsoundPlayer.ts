@@ -1,8 +1,8 @@
-import type { HitsoundName, LoopHandle, SampleBank, SampleName, ScheduledSample } from "../audio/SampleBank";
-import { sampleSetName } from "../audio/SampleBank";
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from "../beatmap/types";
-import type { LegacySkin } from "../skin/LegacySkin";
-import type { CancellableSound, TimedSounds } from "./TimedSounds";
+import type { HitsoundName, LoopHandle, SampleBank, SampleName, ScheduledSample } from "@/audio/SampleBank";
+import { sampleSetName } from "@/audio/SampleBank";
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from "@/beatmap/types";
+import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
+import type { LegacySkin } from "@/skin/LegacySkin";
 
 /** Stereo spread by horizontal position (lazer's balance adjust). */
 const PAN_AMOUNT = 0.8;

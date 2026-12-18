@@ -4,7 +4,7 @@
  * skins ship a whole song as their death or results music), so the screen
  * that started one stops it, with a short fade, when it is left.
  */
-import { rampParam } from "./base";
+import { rampParam } from "@/audio/base";
 
 export interface SoundHandle {
     /** Fade out over `fadeMs` (0: at once) and stop. Idempotent. */

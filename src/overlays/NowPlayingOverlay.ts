@@ -8,19 +8,19 @@ import {
     type Text,
     type Texture,
 } from "pixi.js";
-import type { Game } from "../app/Game";
-import type { NowPlaying } from "../app/MusicController";
-import { Overlay } from "../app/Overlay";
-import { clamp, formatTime } from "../core/math";
-import { tween } from "../core/Tweener";
-import { textureFromBlob } from "../graphics/textures";
-import { coverUrl } from "../online/providers";
-import { IconButton } from "../ui/Button";
-import { fillCover } from "../ui/coverFill";
-import { onPointerDownOutside } from "../ui/outsideClick";
-import { counterText, fitText, label } from "../ui/text";
-import { Colors } from "../ui/theme";
-import { UIComponent } from "../ui/UIComponent";
+import type { Game } from "@/app/Game";
+import type { NowPlaying } from "@/app/MusicController";
+import { Overlay } from "@/app/Overlay";
+import { clamp, formatTime } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { textureFromBlob } from "@/graphics/textures";
+import { coverUrl } from "@/online/providers";
+import { IconButton } from "@/ui/Button";
+import { fillCover } from "@/ui/coverFill";
+import { onPointerDownOutside } from "@/ui/outsideClick";
+import { counterText, fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const WIDTH = 400;
 const HEIGHT = 130;

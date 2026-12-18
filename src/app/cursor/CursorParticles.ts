@@ -1,7 +1,7 @@
 import { Container, Sprite } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { STABLE_MAGIC_SCALE } from "./CursorSkin";
-import { type FallingParticle, ParticleSpewer, particleAt, spewDirection } from "./particleSpewer";
+import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
+import { type FallingParticle, ParticleSpewer, particleAt, spewDirection } from "@/app/cursor/particleSpewer";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** What the particles draw from (see CursorSkin.particles). */
 export interface ParticleSkin {

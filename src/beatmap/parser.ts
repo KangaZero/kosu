@@ -6,7 +6,7 @@
  * dropped) but nothing is derived — slider paths, stacking and combo
  * numbering live in processing.ts so they can be recomputed per mod set.
  */
-import type { Vec2 } from "../core/math";
+
 import type {
     BeatmapData,
     BeatmapDifficulty,
@@ -19,7 +19,8 @@ import type {
     HitSampleInfo,
     SampleSet,
     TimingPoint,
-} from "./types";
+} from "@/beatmap/types";
+import type { Vec2 } from "@/core/math";
 
 const LATEST_FORMAT = 14;
 

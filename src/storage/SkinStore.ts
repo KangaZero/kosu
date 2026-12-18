@@ -7,8 +7,8 @@
  * Skins live in their own database so the app database's schema (and
  * version) stays untouched.
  */
-import { Signal } from "../core/Signal";
-import { type Database, type KeyValueStore, openDatabase, type StoreSchema } from "./idb";
+import { Signal } from "@/core/Signal";
+import { type Database, type KeyValueStore, openDatabase, type StoreSchema } from "@/storage/idb";
 
 export interface StoredSkin {
     /** Derived from name + author (see skinId): re-importing replaces. */

@@ -1,16 +1,10 @@
 import { Container, type Texture } from "pixi.js";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import { tween } from "../../core/Tweener";
-import type { GameSettings, HudVisibility } from "../../settings/Settings";
-import type { SkinChain } from "../../skin/SkinChain";
-import type { Grade } from "../../storage/ScoreStore";
-import type { GameplayButton } from "../input/GameplayInput";
-import { type ModSet, NO_MODS, sortedMods } from "../mods";
-import { DEFAULT_MECHANICS, type GameplayMechanics } from "../scoring/mechanics";
-import { BreakOverlay } from "./BreakOverlay";
-import { LEADERBOARD_HEIGHT } from "./GameplayLeaderboard";
-import { createHudElement, type HudElement, type HudEnv, LeaderboardElement } from "./HudElements";
-import type { BeatmapInfo } from "./InfoCounters";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { tween } from "@/core/Tweener";
+import { BreakOverlay } from "@/gameplay/hud/BreakOverlay";
+import { LEADERBOARD_HEIGHT } from "@/gameplay/hud/GameplayLeaderboard";
+import { createHudElement, type HudElement, type HudEnv, LeaderboardElement } from "@/gameplay/hud/HudElements";
+import type { BeatmapInfo } from "@/gameplay/hud/InfoCounters";
 import {
     type Area,
     builtInComponents,
@@ -21,10 +15,16 @@ import {
     layoutUnit,
     originPoint,
     resolvePlacement,
-} from "./layout/HudLayout";
-import { hudLayouts } from "./layout/HudLayoutStore";
-import type { LeaderboardSource } from "./leaderboard";
-import { LivePerformance, type LiveScoreStats } from "./livePerformance";
+} from "@/gameplay/hud/layout/HudLayout";
+import { hudLayouts } from "@/gameplay/hud/layout/HudLayoutStore";
+import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import { LivePerformance, type LiveScoreStats } from "@/gameplay/hud/livePerformance";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { type ModSet, NO_MODS, sortedMods } from "@/gameplay/mods";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import type { GameSettings, HudVisibility } from "@/settings/Settings";
+import type { SkinChain } from "@/skin/SkinChain";
+import type { Grade } from "@/storage/ScoreStore";
 
 export interface HUDState {
     time: number;

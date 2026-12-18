@@ -1,6 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
-import { BindableNumber } from "../../core/Bindable";
-import { tween } from "../../core/Tweener";
+import { BindableNumber } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
 import {
     BEATMAP_OFFSET_MAX,
     BEATMAP_OFFSET_MIN,
@@ -11,13 +11,13 @@ import {
     formatBeatmapOffset,
     type OffsetSuggestion,
     suggestOffset,
-} from "../../gameplay/offsetCalibration";
-import { beatmapOffsets } from "../../storage/BeatmapOffsets";
-import { Button } from "../../ui/Button";
-import { Slider } from "../../ui/Slider";
-import { fitText, label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+} from "@/gameplay/offsetCalibration";
+import { beatmapOffsets } from "@/storage/BeatmapOffsets";
+import { Button } from "@/ui/Button";
+import { Slider } from "@/ui/Slider";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const SLIDER_H = 52;
 const GRAPH_H = 34;

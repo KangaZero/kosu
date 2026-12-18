@@ -1,10 +1,10 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { damp } from "../../core/math";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { opaqueBounds, type PixelRect } from "../../skin/opaqueBounds";
-import { icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { UIComponent } from "../../ui/UIComponent";
+import { damp } from "@/core/math";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
+import { icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
 
 const W = 220;
 const H = 64;

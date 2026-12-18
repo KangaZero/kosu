@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LegacySkin, type SkinFiles } from "../../src/skin/LegacySkin";
-import { SkinChain } from "../../src/skin/SkinChain";
-import { parseSkinIni, SKIN_DEFAULTS } from "../../src/skin/SkinIni";
+import { LegacySkin, type SkinFiles } from "@/skin/LegacySkin";
+import { SkinChain } from "@/skin/SkinChain";
+import { parseSkinIni, SKIN_DEFAULTS } from "@/skin/SkinIni";
 
 const files = (map: Record<string, string>): SkinFiles => ({
     files: Object.keys(map),

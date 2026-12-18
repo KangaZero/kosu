@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { OsuDifficultyAttributes } from "../../src/beatmap/difficulty";
+import type { OsuDifficultyAttributes } from "@/beatmap/difficulty";
 import {
     calculatePerformance,
     difficultyToPerformance,
     erf,
     erfInv,
     type PerformanceScore,
-} from "../../src/gameplay/performance";
+} from "@/gameplay/performance";
 
 /** Attributes as lazer reports them (hit windows from OD: 80 / 140 / 200 − 6 / 8 / 10 × OD). */
 function attrs(o: {

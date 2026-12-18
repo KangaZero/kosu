@@ -1,14 +1,22 @@
 import { Container, Graphics, Rectangle } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Overlay } from "../../app/Overlay";
-import type { LibrarySet } from "../../beatmap/Library";
-import type { DifficultySummary } from "../../beatmap/types";
-import { tween } from "../../core/Tweener";
-import type { Action } from "../../input/bindings";
-import { IconButton } from "../../ui/Button";
-import { fitText, label } from "../../ui/text";
-import { Colors, starColor } from "../../ui/theme";
-import { coverFill, formatBpm, formatLength, formatStars, relativeDate, setThumbnail, shadeGradient } from "./visuals";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import {
+    coverFill,
+    formatBpm,
+    formatLength,
+    formatStars,
+    relativeDate,
+    setThumbnail,
+    shadeGradient,
+} from "@/screens/select/visuals";
+import { IconButton } from "@/ui/Button";
+import { fitText, label } from "@/ui/text";
+import { Colors, starColor } from "@/ui/theme";
 
 const WIDTH = 460;
 const COVER_H = 120;

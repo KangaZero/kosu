@@ -1,7 +1,7 @@
 import { Container } from "pixi.js";
-import { Easing, type EasingFn } from "../../core/easing";
-import type { SkinChain } from "../../skin/SkinChain";
-import { LegacyFont, LegacySpriteText } from "./SpriteText";
+import { Easing, type EasingFn } from "@/core/easing";
+import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /**
  * lazer's RollingCounter: every new value starts a transform from the

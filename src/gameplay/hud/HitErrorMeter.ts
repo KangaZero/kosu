@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { Colors } from "../../ui/theme";
+import { Colors } from "@/ui/theme";
 
 const POOL = 40;
 const TICK_LIFE = 3000;

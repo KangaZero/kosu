@@ -1,6 +1,6 @@
-import type { LegacySkin, SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain, SkinLayer } from "../../skin/SkinChain";
-import type { ParticleSkin } from "./CursorParticles";
+import type { ParticleSkin } from "@/app/cursor/CursorParticles";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain, SkinLayer } from "@/skin/SkinChain";
 
 /**
  * LegacySkin.STABLE_MAGIC_SCALE_FACTOR: legacy cursor images are sized in

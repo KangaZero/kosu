@@ -8,9 +8,10 @@
  * crossOrigin load fails; we then retry unrouted and drive element.volume
  * ourselves (no visualiser data for that clip).
  */
-import { Signal } from "../core/Signal";
-import type { AudioEngine } from "./AudioEngine";
-import { rampParam } from "./base";
+
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { rampParam } from "@/audio/base";
+import { Signal } from "@/core/Signal";
 
 interface Clip {
     el: HTMLAudioElement;

@@ -1,5 +1,5 @@
 import type { Container } from "pixi.js";
-import { virtualCanvasPoint } from "../input/PointerLock";
+import { virtualCanvasPoint } from "@/input/PointerLock";
 
 /**
  * Call `fn` for every pointer press that lands outside all `targets`

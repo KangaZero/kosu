@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { isAbortError } from "../../src/online/BeatmapApi";
-import { DownloadManager, type DownloadTask } from "../../src/online/Downloader";
-import { resolveProviders } from "../../src/online/providers";
+import { isAbortError } from "@/online/BeatmapApi";
+import { DownloadManager, type DownloadTask } from "@/online/Downloader";
+import { resolveProviders } from "@/online/providers";
 
 const ZIP = new Uint8Array([0x50, 0x4b, 0x03, 0x04, ...new Array(60).fill(7)]);
 

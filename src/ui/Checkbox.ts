@@ -1,10 +1,10 @@
 import { Graphics, type Text } from "pixi.js";
-import type { Bindable } from "../core/Bindable";
-import { tween } from "../core/Tweener";
-import { fitText, label } from "./text";
-import { Colors } from "./theme";
-import { tweenTint, UIComponent } from "./UIComponent";
-import { uiSounds } from "./UIContext";
+import type { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /**
  * osu!lazer's OsuCheckbox: label on the left, a pill "nub" on the right

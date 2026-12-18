@@ -1,16 +1,11 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
-import type { Game } from "../../app/Game";
-import type { LibrarySet } from "../../beatmap/Library";
-import type { DifficultySummary } from "../../beatmap/types";
-import { tween } from "../../core/Tweener";
-import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "../../gameplay/mods";
-import { type IconName, icon } from "../../ui/icons";
-import { SHEAR } from "../../ui/ShearedButton";
-import { fitText, label } from "../../ui/text";
-import { Colors, starColor, starTextColor } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { effectiveAr, effectiveOd } from "./filter";
-import { modAdjustedStars, ratingMods } from "./modStars";
+import type { Game } from "@/app/Game";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { tween } from "@/core/Tweener";
+import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "@/gameplay/mods";
+import { effectiveAr, effectiveOd } from "@/screens/select/filter";
+import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
 import {
     coverFill,
     EDGE_HIDE,
@@ -21,7 +16,12 @@ import {
     shadeGradient,
     WEDGE_RADIUS,
     wedgeShade,
-} from "./visuals";
+} from "@/screens/select/visuals";
+import { type IconName, icon } from "@/ui/icons";
+import { SHEAR } from "@/ui/ShearedButton";
+import { fitText, label } from "@/ui/text";
+import { Colors, starColor, starTextColor } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export const WEDGE_HEIGHT = 210;
 const HARDER = 0xff6666;

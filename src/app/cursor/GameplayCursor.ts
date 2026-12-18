@@ -1,9 +1,9 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import { CursorParticles } from "./CursorParticles";
-import { CursorRipples } from "./CursorRipples";
-import { type CursorSkin, STABLE_MAGIC_SCALE } from "./CursorSkin";
-import { CursorTrail } from "./CursorTrail";
-import { Anim, Ease } from "./transforms";
+import { CursorParticles } from "@/app/cursor/CursorParticles";
+import { CursorRipples } from "@/app/cursor/CursorRipples";
+import { type CursorSkin, STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
+import { CursorTrail } from "@/app/cursor/CursorTrail";
+import { Anim, Ease } from "@/app/cursor/transforms";
 
 /** LegacyCursor.REVOLUTION_DURATION: CursorRotate spins cursor.png once per 10 s, clockwise. */
 const REVOLUTION_DURATION = 10000;

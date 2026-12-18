@@ -1,9 +1,9 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { Easing } from "../../core/easing";
-import { lerpColor } from "../../core/math";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { layerVersion } from "../drawables/context";
+import { Easing } from "@/core/easing";
+import { lerpColor } from "@/core/math";
+import { layerVersion } from "@/gameplay/drawables/context";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR (stable's 640 → 1024 layout). */
 const MAGIC = 1.6;

@@ -4,8 +4,8 @@
  * difficulties by set key + .osu file name, which survives re-imports
  * of the same set just as well.
  */
-import type { LibrarySet } from "./Library";
-import type { DifficultySummary } from "./types";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
 
 export interface BeatmapCollection {
     /** Stable id (survives renames; the song select filter remembers it). */

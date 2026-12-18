@@ -1,8 +1,8 @@
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "../beatmap/types";
-import { Signal } from "../core/Signal";
-import type { ModSet } from "./mods";
-import { ComboEndTracker, type ComboEndVariant } from "./scoring/comboEnd";
-import type { HealthProcessor } from "./scoring/HealthProcessor";
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { Signal } from "@/core/Signal";
+import type { ModSet } from "@/gameplay/mods";
+import { ComboEndTracker, type ComboEndVariant } from "@/gameplay/scoring/comboEnd";
+import type { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import {
     BONUS_SPINS_GAP,
     DEFAULT_MECHANICS,
@@ -14,7 +14,7 @@ import {
     stableHalfSpinAward,
     stableSpinnerHalfSpins,
     TAIL_LENIENCY,
-} from "./scoring/mechanics";
+} from "@/gameplay/scoring/mechanics";
 import {
     type HitResult,
     type NestedKind,
@@ -22,7 +22,7 @@ import {
     type ScoreProcessor,
     sliderResult,
     spinnerResult,
-} from "./scoring/ScoreProcessor";
+} from "@/gameplay/scoring/ScoreProcessor";
 
 /** Spun Out's fixed spin speed (stable: 287 RPM). */
 const SPUN_OUT_RAD_PER_MS = (287 / 60000) * Math.PI * 2;

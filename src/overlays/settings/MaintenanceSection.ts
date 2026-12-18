@@ -1,7 +1,7 @@
-import type { Game } from "../../app/Game";
-import { Colors } from "../../ui/theme";
-import { buttonRow, textRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { Game } from "@/app/Game";
+import { buttonRow, textRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import { Colors } from "@/ui/theme";
 
 function formatBytes(n: number): string {
     if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;

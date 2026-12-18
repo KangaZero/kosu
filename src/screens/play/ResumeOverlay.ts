@@ -1,6 +1,6 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 /**
  * lazer's OsuResumeOverlay: after "continue", gameplay waits until the

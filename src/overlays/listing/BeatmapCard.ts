@@ -7,20 +7,20 @@ import {
     type Text,
     type Texture,
 } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { tween, tweener } from "../../core/Tweener";
-import type { OnlineDifficulty, OnlineSet } from "../../online/providers";
-import { IconButton } from "../../ui/Button";
-import { fillCover } from "../../ui/coverFill";
-import { icon } from "../../ui/icons";
-import { LoadingSpinner } from "../../ui/LoadingSpinner";
-import { fitText, label } from "../../ui/text";
-import { type ColorProvider, Colors } from "../../ui/theme";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { gesture } from "../../ui/UIContext";
-import { drawDifficultySpectrum, formatCount, Statistic, StatusPill } from "./drawing";
-import type { DownloadStatus, ListingController } from "./ListingController";
-import { PreviewButton } from "./PreviewButton";
+import type { Game } from "@/app/Game";
+import { tween, tweener } from "@/core/Tweener";
+import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
+import { drawDifficultySpectrum, formatCount, Statistic, StatusPill } from "@/overlays/listing/drawing";
+import type { DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
+import { PreviewButton } from "@/overlays/listing/PreviewButton";
+import { IconButton } from "@/ui/Button";
+import { fillCover } from "@/ui/coverFill";
+import { icon } from "@/ui/icons";
+import { LoadingSpinner } from "@/ui/LoadingSpinner";
+import { fitText, label } from "@/ui/text";
+import { type ColorProvider, Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { gesture } from "@/ui/UIContext";
 
 export const CARD_H = 100;
 const THUMB = 100;

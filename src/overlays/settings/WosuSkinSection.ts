@@ -1,7 +1,18 @@
 import { type Zippable, zipSync } from "fflate";
-import type { Game } from "../../app/Game";
-import { Bindable, BindableNumber } from "../../core/Bindable";
-import { wosuSkinFiles } from "../../skin/wosu/export";
+import type { Game } from "@/app/Game";
+import { Bindable, BindableNumber } from "@/core/Bindable";
+import {
+    buttonRow,
+    checkboxRow,
+    dropdownRow,
+    mult,
+    SettingsRow,
+    sliderRow,
+    textBoxRow,
+} from "@/overlays/settings/rows";
+import type { SubsectionDef } from "@/overlays/settings/types";
+import { WosuSkinPreview } from "@/overlays/settings/WosuSkinPreview";
+import { wosuSkinFiles } from "@/skin/wosu/export";
 import {
     type CircleStyle,
     CURSOR_COLOURS,
@@ -18,11 +29,8 @@ import {
     type SliderBorderColour,
     type TrailLength,
     type WosuSkinOptions,
-} from "../../skin/wosu/options";
-import { Colors } from "../../ui/theme";
-import { buttonRow, checkboxRow, dropdownRow, mult, SettingsRow, sliderRow, textBoxRow } from "./rows";
-import type { SubsectionDef } from "./types";
-import { WosuSkinPreview } from "./WosuSkinPreview";
+} from "@/skin/wosu/options";
+import { Colors } from "@/ui/theme";
 
 type Custom = "custom";
 

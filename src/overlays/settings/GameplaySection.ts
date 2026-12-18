@@ -1,8 +1,8 @@
-import type { Game } from "../../app/Game";
-import type { GameplayMechanics } from "../../gameplay/scoring/mechanics";
-import type { HudVisibility, KeyOverlayStyle } from "../../settings/Settings";
-import { buttonRow, checkboxRow, dropdownRow, mult, pct, sliderRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { Game } from "@/app/Game";
+import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { buttonRow, checkboxRow, dropdownRow, mult, pct, sliderRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import type { HudVisibility, KeyOverlayStyle } from "@/settings/Settings";
 
 export function gameplaySection(game: Game): SectionDef {
     const s = game.settings;

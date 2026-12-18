@@ -1,7 +1,7 @@
-import type { CursorState, GameplayRules } from "./GameplayRules";
-import type { AutoPlayer } from "./input/AutoPlayer";
-import type { InputMode } from "./mods";
-import { PRESS_BITS, type ReplayEvent } from "./replay/Replay";
+import type { CursorState, GameplayRules } from "@/gameplay/GameplayRules";
+import type { AutoPlayer } from "@/gameplay/input/AutoPlayer";
+import type { InputMode } from "@/gameplay/mods";
+import { PRESS_BITS, type ReplayEvent } from "@/gameplay/replay/Replay";
 
 /**
  * Judgement runs in steps of at most this many ms whatever the frame rate

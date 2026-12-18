@@ -1,4 +1,4 @@
-import type { ConfineMouseMode } from "../settings/Settings";
+import type { ConfineMouseMode } from "@/settings/Settings";
 
 export interface PointerLockDemand {
     /** "High precision mouse" (lazer's relative mode with raw input). */

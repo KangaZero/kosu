@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { animationFramePaths, CommandTrack, parseStoryboard, STORYBOARD_EASINGS } from "../../src/beatmap/storyboard";
+import { animationFramePaths, CommandTrack, parseStoryboard, STORYBOARD_EASINGS } from "@/beatmap/storyboard";
 
 const osb = (events: string, vars = "") => `[Variables]\n${vars}\n[Events]\n${events}\n`;
 

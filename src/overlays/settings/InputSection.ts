@@ -1,10 +1,10 @@
-import type { Game } from "../../app/Game";
-import type { ConfineMouseMode } from "../../settings/Settings";
-import type { Slider } from "../../ui/Slider";
-import type { UIComponent } from "../../ui/UIComponent";
-import { actionBindingSubsections } from "./ActionBindings";
-import { checkboxRow, dropdownRow, keyBindRow, sliderRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { Game } from "@/app/Game";
+import { actionBindingSubsections } from "@/overlays/settings/ActionBindings";
+import { checkboxRow, dropdownRow, keyBindRow, sliderRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import type { ConfineMouseMode } from "@/settings/Settings";
+import type { Slider } from "@/ui/Slider";
+import type { UIComponent } from "@/ui/UIComponent";
 
 /** lazer's `{v:0.##}x`. */
 const sensitivity = (v: number): string => `${Number(v.toFixed(2))}x`;

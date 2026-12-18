@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { decoderDelayFromOnset, findOnset } from "../../src/audio/decoderDelay";
+import { decoderDelayFromOnset, findOnset } from "@/audio/decoderDelay";
 import {
     AUDIO_CLOCK_VERSION,
     migrateAudioOffset,
     migrateAudioOffsetSetting,
     OLD_DECODER_LAG_MS,
-} from "../../src/audio/offsetMigration";
+} from "@/audio/offsetMigration";
 
 describe("audio offset migration", () => {
     it("keeps the effective timing: old offset + output latency + the old decoder lag", () => {

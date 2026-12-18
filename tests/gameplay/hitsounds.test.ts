@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { SampleBank } from "../../src/audio/SampleBank";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
-import type { PlayableSlider } from "../../src/beatmap/types";
-import { HitsoundPlayer, spinnerSpinRate } from "../../src/gameplay/HitsoundPlayer";
-import { NO_MODS } from "../../src/gameplay/mods";
-import type { LegacySkin } from "../../src/skin/LegacySkin";
+import type { SampleBank } from "@/audio/SampleBank";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import type { PlayableSlider } from "@/beatmap/types";
+import { HitsoundPlayer, spinnerSpinRate } from "@/gameplay/HitsoundPlayer";
+import { NO_MODS } from "@/gameplay/mods";
+import type { LegacySkin } from "@/skin/LegacySkin";
 
 const FIXDIR = join(__dirname, "..", "fixtures", "map1");
 const osuFile = readdirSync(FIXDIR).find((f) => f.endsWith(".osu"))!;

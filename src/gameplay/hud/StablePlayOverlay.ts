@@ -1,10 +1,6 @@
 import { Container, Sprite, type Text } from "pixi.js";
-import type { BreakPeriod } from "../../beatmap/types";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { legacyVersion } from "../drawables/context";
+import type { BreakPeriod } from "@/beatmap/types";
+import { legacyVersion } from "@/gameplay/drawables/context";
 import {
     type CountdownElement,
     type CountdownSchedule,
@@ -14,7 +10,11 @@ import {
     sectionPassed,
     sectionTime,
     warningArrowsShown,
-} from "../legacyPlayEvents";
+} from "@/gameplay/legacyPlayEvents";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 /** wosu!'s own countdown, for skins without the images (the default skin). */
 const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; size: number }> = {

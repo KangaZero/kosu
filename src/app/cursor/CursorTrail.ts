@@ -1,5 +1,5 @@
 import { Particle, ParticleContainer, Rectangle } from "pixi.js";
-import { STABLE_MAGIC_SCALE, type TrailSkin } from "./CursorSkin";
+import { STABLE_MAGIC_SCALE, type TrailSkin } from "@/app/cursor/CursorSkin";
 
 /** CursorTrail.max_sprites. */
 const MAX_PARTS = 2048;

@@ -1,4 +1,4 @@
-import { Easing, type EasingFn, type EasingName } from "./easing";
+import { Easing, type EasingFn, type EasingName } from "@/core/easing";
 
 /**
  * Property tween engine for UI animation (osu-framework "transforms").

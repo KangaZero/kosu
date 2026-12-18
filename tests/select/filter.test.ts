@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { LibrarySet } from "../../src/beatmap/Library";
-import type { DifficultySummary } from "../../src/beatmap/types";
-import {
-    effectiveAr,
-    effectiveOd,
-    filterSets,
-    parseLength,
-    parseQuery,
-    sortEntries,
-} from "../../src/screens/select/filter";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { effectiveAr, effectiveOd, filterSets, parseLength, parseQuery, sortEntries } from "@/screens/select/filter";
 
 function diff(over: Partial<DifficultySummary> = {}): DifficultySummary {
     return {

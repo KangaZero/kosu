@@ -10,7 +10,7 @@
  * model rather than the current one, so results are an estimate: close
  * on typical maps, not the official figure.
  */
-import type { OsuDifficultyAttributes } from "../beatmap/difficulty";
+import type { OsuDifficultyAttributes } from "@/beatmap/difficulty";
 
 /** Scales the final value to stay around what it used to be as the formula changes. */
 export const PERFORMANCE_BASE_MULTIPLIER = 1.15;

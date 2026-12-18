@@ -12,7 +12,7 @@ import {
     previewUrl,
     resolveProviders,
     statusFilter,
-} from "../../src/online/providers";
+} from "@/online/providers";
 
 function v2set(over: Record<string, unknown> = {}) {
     return {

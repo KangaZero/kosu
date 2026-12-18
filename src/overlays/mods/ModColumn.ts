@@ -1,10 +1,10 @@
 import { Graphics, type Text } from "pixi.js";
-import type { ModCategory, ModInfo } from "../../gameplay/mods";
-import { drawSheared, SHEAR } from "../../ui/ShearedButton";
-import { label } from "../../ui/text";
-import { UIComponent } from "../../ui/UIComponent";
-import { modCategoryColor } from "./ModIcon";
-import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "./ModPanel";
+import type { ModCategory, ModInfo } from "@/gameplay/mods";
+import { modCategoryColor } from "@/overlays/mods/ModIcon";
+import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "@/overlays/mods/ModPanel";
+import { drawSheared, SHEAR } from "@/ui/ShearedButton";
+import { label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** Horizontal span of a column's interior (its box also includes the lean). */
 export const MOD_COLUMN_SPAN = 300;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AudioEngine } from "../../src/audio/AudioEngine";
-import { PreviewPlayer } from "../../src/audio/PreviewPlayer";
-import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "../../src/audio/UISounds";
+import { AudioEngine } from "@/audio/AudioEngine";
+import { PreviewPlayer } from "@/audio/PreviewPlayer";
+import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "@/audio/UISounds";
 import { type ContextStub, makeContext, makeEngine, tick } from "./stubs";
 
 describe("AudioEngine", () => {

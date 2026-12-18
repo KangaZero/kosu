@@ -7,7 +7,7 @@ import {
     planFrames,
     refreshFromIntervals,
     UNCAPPED_RAF_HZ,
-} from "./frameLimit";
+} from "@/app/frameLimit";
 
 export interface FrameHooks {
     /** Advance the game by `dt` ms. */

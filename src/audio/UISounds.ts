@@ -4,10 +4,10 @@
  * volume applies. Samples load in the background at startup; anything
  * asked for before it has loaded is simply skipped.
  */
-import type { AudioEngine } from "./AudioEngine";
-import { resolveAssetUrl } from "./base";
-import { playOneShot, type SoundHandle } from "./SoundHandle";
-import { resolveSkinSound, STABLE_UI_SOUNDS } from "./stableUISounds";
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { resolveAssetUrl } from "@/audio/base";
+import { playOneShot, type SoundHandle } from "@/audio/SoundHandle";
+import { resolveSkinSound, STABLE_UI_SOUNDS } from "@/audio/stableUISounds";
 
 /** Every sample, by its lazer path (folder/name, no extension). */
 export const UI_SAMPLES = [

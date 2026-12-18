@@ -1,8 +1,8 @@
 import { Container, type Text } from "pixi.js";
-import { tween } from "../core/Tweener";
-import { Box } from "./Box";
-import { label } from "./text";
-import type { TooltipHost } from "./UIContext";
+import { tween } from "@/core/Tweener";
+import { Box } from "@/ui/Box";
+import { label } from "@/ui/text";
+import type { TooltipHost } from "@/ui/UIContext";
 
 /**
  * Single shared tooltip (lazer's TooltipContainer): appears after a short

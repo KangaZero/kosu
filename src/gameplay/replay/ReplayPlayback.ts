@@ -1,5 +1,5 @@
-import type { GameplayButton } from "../input/GameplayInput";
-import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "./Replay";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Replay";
 
 /**
  * lazer's FramedReplayInputHandler: hands the recorded events to gameplay

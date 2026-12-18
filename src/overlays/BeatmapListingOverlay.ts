@@ -1,16 +1,14 @@
 import { Container, Graphics } from "pixi.js";
-import type { Game } from "../app/Game";
-import { Overlay } from "../app/Overlay";
-import { tween } from "../core/Tweener";
-import type { Action } from "../input/bindings";
-import { type OnlineSet, type ProviderId, resolveProviders } from "../online/providers";
-import { ScrollContainer } from "../ui/ScrollContainer";
-import { ColorProvider } from "../ui/theme";
-import { CardGrid } from "./listing/CardGrid";
-import { DetailsPanel } from "./listing/DetailsPanel";
-import { ListingController } from "./listing/ListingController";
-import { type FooterState, ListingFooter } from "./listing/ListingFooter";
-import { ListingHeader, type QueryPatch } from "./listing/ListingHeader";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { type OnlineSet, type ProviderId, resolveProviders } from "@/online/providers";
+import { CardGrid } from "@/overlays/listing/CardGrid";
+import { DetailsPanel } from "@/overlays/listing/DetailsPanel";
+import { ListingController } from "@/overlays/listing/ListingController";
+import { type FooterState, ListingFooter } from "@/overlays/listing/ListingFooter";
+import { ListingHeader, type QueryPatch } from "@/overlays/listing/ListingHeader";
 import {
     genreChoices,
     ListingPager,
@@ -19,7 +17,9 @@ import {
     languageChoices,
     type PagerSource,
     sameQuery,
-} from "./listing/ListingPager";
+} from "@/overlays/listing/ListingPager";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { ColorProvider } from "@/ui/theme";
 
 /** Start loading the next page this close to the end of the content. */
 const LOAD_AHEAD = 700;

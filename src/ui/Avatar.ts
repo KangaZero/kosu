@@ -1,10 +1,10 @@
 import { Graphics, type Text, type Texture } from "pixi.js";
-import type { ReadonlyBindable } from "../core/Bindable";
-import { drawRoundedRect } from "./Box";
-import { fillCover } from "./coverFill";
-import { icon } from "./icons";
-import { Colors } from "./theme";
-import { UIComponent } from "./UIComponent";
+import type { ReadonlyBindable } from "@/core/Bindable";
+import { drawRoundedRect } from "@/ui/Box";
+import { fillCover } from "@/ui/coverFill";
+import { icon } from "@/ui/icons";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /**
  * lazer's UpdateableAvatar: the player's picture in a rounded square (or

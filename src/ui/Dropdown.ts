@@ -1,14 +1,14 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import type { Bindable } from "../core/Bindable";
-import { tween } from "../core/Tweener";
-import { Box } from "./Box";
-import { icon } from "./icons";
-import { ScrollContainer } from "./ScrollContainer";
-import { drawSheared, shearedHitArea } from "./ShearedButton";
-import { fitText, label } from "./text";
-import { Colors } from "./theme";
-import { UIComponent } from "./UIComponent";
-import { ui, uiSounds } from "./UIContext";
+import type { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import { Box } from "@/ui/Box";
+import { icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { ui, uiSounds } from "@/ui/UIContext";
 
 export interface DropdownItem<T> {
     value: T;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildControlPointTimeline } from "../../src/beatmap/controlPoints";
-import { parseOsu } from "../../src/beatmap/parser";
+import { buildControlPointTimeline } from "@/beatmap/controlPoints";
+import { parseOsu } from "@/beatmap/parser";
 import {
     buildPlayableBeatmap,
     computeCombos,
@@ -8,9 +8,9 @@ import {
     difficultyAttributes,
     generateSliderEvents,
     playableOptions,
-} from "../../src/beatmap/processing";
-import type { PlayableSlider, TimingPoint } from "../../src/beatmap/types";
-import { NO_MODS, sanitizeMods } from "../../src/gameplay/mods";
+} from "@/beatmap/processing";
+import type { PlayableSlider, TimingPoint } from "@/beatmap/types";
+import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 import { MAP_BASIC, makeMap } from "./helpers";
 
 function tp(time: number, beatLength: number, extra: Partial<TimingPoint> = {}): TimingPoint {

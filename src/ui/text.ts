@@ -1,5 +1,5 @@
 import { BitmapText, Text, TextStyle, type TextStyleAlign, type TextStyleFontWeight } from "pixi.js";
-import { Fonts } from "./theme";
+import { Fonts } from "@/ui/theme";
 
 export interface TextOptions {
     size?: number;

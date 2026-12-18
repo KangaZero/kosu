@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-    menuButtonSounds,
-    resolveSkinSound,
-    STABLE_UI_SAMPLE_NAMES,
-    STABLE_UI_SOUNDS,
-} from "../../src/audio/stableUISounds";
-import { UI_SAMPLES, type UISampleName, UISounds } from "../../src/audio/UISounds";
-import { MODS } from "../../src/gameplay/mods";
-import { LegacySkin, type SkinFiles } from "../../src/skin/LegacySkin";
-import { menuModIcon } from "../../src/skin/MenuSkin";
-import { MOD_ICON_ELEMENTS, MOD_ICON_IMAGE_NAMES, modIconElement } from "../../src/skin/modIcons";
-import { parseSkinIni } from "../../src/skin/SkinIni";
+import { menuButtonSounds, resolveSkinSound, STABLE_UI_SAMPLE_NAMES, STABLE_UI_SOUNDS } from "@/audio/stableUISounds";
+import { UI_SAMPLES, type UISampleName, UISounds } from "@/audio/UISounds";
+import { MODS } from "@/gameplay/mods";
+import { LegacySkin, type SkinFiles } from "@/skin/LegacySkin";
+import { menuModIcon } from "@/skin/MenuSkin";
+import { MOD_ICON_ELEMENTS, MOD_ICON_IMAGE_NAMES, modIconElement } from "@/skin/modIcons";
+import { parseSkinIni } from "@/skin/SkinIni";
 import { makeEngine } from "../audio/stubs";
 
 /** A test engine whose context decodes with promises (as UISounds and LegacySkin call it). */

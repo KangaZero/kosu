@@ -1,7 +1,7 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { icon } from "../../ui/icons";
-import { fitText, label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
+import { icon } from "@/ui/icons";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 /**
  * Shown while watching a replay: a "REPLAY" tag and osu!'s "Watching

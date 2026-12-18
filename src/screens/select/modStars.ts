@@ -1,9 +1,9 @@
-import type { Game } from "../../app/Game";
-import { calculateDifficulty } from "../../beatmap/difficulty";
-import type { LibrarySet } from "../../beatmap/Library";
-import { buildPlayableBeatmap } from "../../beatmap/processing";
-import type { DifficultySummary } from "../../beatmap/types";
-import { type ModSet, modsKey, NO_MODS, playbackRate, withSettings } from "../../gameplay/mods";
+import type { Game } from "@/app/Game";
+import { calculateDifficulty } from "@/beatmap/difficulty";
+import type { LibrarySet } from "@/beatmap/Library";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import type { DifficultySummary } from "@/beatmap/types";
+import { type ModSet, modsKey, NO_MODS, playbackRate, withSettings } from "@/gameplay/mods";
 
 /**
  * Mods that change the star rating: the difficulty mods (EZ/HR and

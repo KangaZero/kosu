@@ -1,6 +1,6 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
-import { Bindable, BindableNumber } from "../../core/Bindable";
-import { tween, tweener } from "../../core/Tweener";
+import { Bindable, BindableNumber } from "@/core/Bindable";
+import { tween, tweener } from "@/core/Tweener";
 import {
     type DifficultySettingDef,
     type DifficultyStat,
@@ -15,15 +15,15 @@ import {
     modSetting,
     modSettingDefs,
     settingRange,
-} from "../../gameplay/mods";
-import { Checkbox } from "../../ui/Checkbox";
-import { icon } from "../../ui/icons";
-import { ScrollContainer } from "../../ui/ScrollContainer";
-import { Slider } from "../../ui/Slider";
-import { label } from "../../ui/text";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { modCategoryColor } from "./ModIcon";
-import { modColors } from "./ModPanel";
+} from "@/gameplay/mods";
+import { modCategoryColor } from "@/overlays/mods/ModIcon";
+import { modColors } from "@/overlays/mods/ModPanel";
+import { Checkbox } from "@/ui/Checkbox";
+import { icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { Slider } from "@/ui/Slider";
+import { label } from "@/ui/text";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ModCustomisationPanel constants. */
 export const CUSTOMISATION_PANEL_WIDTH = 400;

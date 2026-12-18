@@ -4,8 +4,8 @@
  * No entry means the skin uses its built-in layout. Layouts live in
  * localStorage (small, and read synchronously when a play starts).
  */
-import { Signal } from "../../../core/Signal";
-import { type HudLayout, parseLayout, serialiseLayout } from "./HudLayout";
+import { Signal } from "@/core/Signal";
+import { type HudLayout, parseLayout, serialiseLayout } from "@/gameplay/hud/layout/HudLayout";
 
 const STORAGE_KEY = "wosu.hudLayouts.v1";
 

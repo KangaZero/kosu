@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { SampleBank } from "../../src/audio/SampleBank";
-import { LEAVE_FADE_MS, playOneShot, SILENT_SOUND } from "../../src/audio/SoundHandle";
-import { UISounds } from "../../src/audio/UISounds";
+import { SampleBank } from "@/audio/SampleBank";
+import { LEAVE_FADE_MS, playOneShot, SILENT_SOUND } from "@/audio/SoundHandle";
+import { UISounds } from "@/audio/UISounds";
 import { makeContext, makeEngine, type SourceStub } from "./stubs";
 
 /** Record the time each source is told to stop at. */

@@ -1,4 +1,4 @@
-import { adjustDifficulty, type ModAcronym, type ModSettingsMap, sanitizeMods } from "../../gameplay/mods";
+import { adjustDifficulty, type ModAcronym, type ModSettingsMap, sanitizeMods } from "@/gameplay/mods";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
 

@@ -6,8 +6,8 @@ import {
     FlashlightState,
     flashlightTargetSize,
     SLIDER_DIM,
-} from "../../src/gameplay/FlashlightState";
-import type { FlashlightSettings } from "../../src/gameplay/mods";
+} from "@/gameplay/FlashlightState";
+import type { FlashlightSettings } from "@/gameplay/mods";
 
 const DEFAULTS: FlashlightSettings = { sizeMultiplier: 1, comboBasedSize: true, followDelay: 120 };
 const frame = (

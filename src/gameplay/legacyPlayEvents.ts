@@ -1,4 +1,4 @@
-import type { BreakPeriod } from "../beatmap/types";
+import type { BreakPeriod } from "@/beatmap/types";
 
 /**
  * Timing of osu!stable's play-screen events that lazer doesn't have: the

@@ -1,8 +1,8 @@
-import { calculateTimedAttributes, type OsuDifficultyAttributes } from "../../beatmap/difficulty";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import { type ModSet, playbackRate } from "../mods";
-import { calculatePerformance } from "../performance";
-import type { GameplayMechanics } from "../scoring/mechanics";
+import { calculateTimedAttributes, type OsuDifficultyAttributes } from "@/beatmap/difficulty";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { type ModSet, playbackRate } from "@/gameplay/mods";
+import { calculatePerformance } from "@/gameplay/performance";
+import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
 /** The judgements so far, as the live pp counter needs them. */
 export interface LiveScoreStats {

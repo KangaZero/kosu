@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-import { generateWosuSkin, type SkinCache } from "./elements";
-import { type GenerateRequest, packSkin } from "./generate";
+import { generateWosuSkin, type SkinCache } from "@/skin/wosu/elements";
+import { type GenerateRequest, packSkin } from "@/skin/wosu/generate";
 
 /**
  * Draws wosu!'s skin off the main thread (src/skin/wosu/generate.ts),

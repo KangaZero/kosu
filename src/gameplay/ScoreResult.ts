@@ -1,5 +1,5 @@
-import type { Grade } from "../storage/ScoreStore";
-import type { ModAcronym, ModSettingsMap } from "./mods";
+import type { ModAcronym, ModSettingsMap } from "@/gameplay/mods";
+import type { Grade } from "@/storage/ScoreStore";
 
 /** Final outcome of a play, handed from the Player to the Results screen. */
 export interface ScoreResult {

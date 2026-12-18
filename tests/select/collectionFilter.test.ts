@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { collectionItemKey } from "../../src/beatmap/collections";
-import type { LibrarySet } from "../../src/beatmap/Library";
-import type { DifficultySummary } from "../../src/beatmap/types";
-import { type CarouselMenuHost, diffMenu, onlineUrl, setMenu } from "../../src/screens/select/CarouselMenus";
-import { filterSets, parseQuery } from "../../src/screens/select/filter";
-import { MENU_SPACER, type MenuAction, type MenuEntry, nextToggleState } from "../../src/ui/ContextMenu";
+import { collectionItemKey } from "@/beatmap/collections";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { type CarouselMenuHost, diffMenu, onlineUrl, setMenu } from "@/screens/select/CarouselMenus";
+import { filterSets, parseQuery } from "@/screens/select/filter";
+import { MENU_SPACER, type MenuAction, type MenuEntry, nextToggleState } from "@/ui/ContextMenu";
 
 function diff(over: Partial<DifficultySummary> = {}): DifficultySummary {
     return {

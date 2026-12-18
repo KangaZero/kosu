@@ -8,8 +8,8 @@ import {
     formatBeatmapOffset,
     suggestOffset,
     trackOffset,
-} from "../../src/gameplay/offsetCalibration";
-import { BeatmapOffsetStore } from "../../src/storage/BeatmapOffsets";
+} from "@/gameplay/offsetCalibration";
+import { BeatmapOffsetStore } from "@/storage/BeatmapOffsets";
 
 const hits = (n: number, v: number) => new Array<number>(n).fill(v);
 

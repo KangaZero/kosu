@@ -1,5 +1,5 @@
-import type { PlayableHitObject } from "../../beatmap/types";
-import type { HitResult } from "./ScoreProcessor";
+import type { PlayableHitObject } from "@/beatmap/types";
+import type { HitResult } from "@/gameplay/scoring/ScoreProcessor";
 
 /**
  * osu!stable's combo-end judgements (osu! wiki, Gameplay/Judgement/osu!,

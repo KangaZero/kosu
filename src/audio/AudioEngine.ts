@@ -9,7 +9,7 @@
  * routed into one of the two buses, so the volume settings apply
  * uniformly and the menu visualiser sees exactly the music.
  */
-import { setParam } from "./base";
+import { setParam } from "@/audio/base";
 
 export interface AudioLevels {
     bass: number;

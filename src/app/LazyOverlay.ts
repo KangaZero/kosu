@@ -1,6 +1,6 @@
-import { Bindable } from "../core/Bindable";
-import { whenIdle } from "../core/idle";
-import type { Overlay } from "./Overlay";
+import type { Overlay } from "@/app/Overlay";
+import { Bindable } from "@/core/Bindable";
+import { whenIdle } from "@/core/idle";
 
 /**
  * Stands in for an overlay that is built the first time it's needed (its

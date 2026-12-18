@@ -1,9 +1,9 @@
 // Parse + process a real ranked map end to end.
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
-import type { PlayableSlider } from "../../src/beatmap/types";
-import { NO_MODS, sanitizeMods } from "../../src/gameplay/mods";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import type { PlayableSlider } from "@/beatmap/types";
+import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 import { fixtureOsu } from "./helpers";
 
 describe("fixture map", () => {

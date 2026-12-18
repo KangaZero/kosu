@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { centralDirectory, decodeName, mimeForFile, OszArchive, WORKER_MIN_SIZE } from "../../src/beatmap/archive";
+import { centralDirectory, decodeName, mimeForFile, OszArchive, WORKER_MIN_SIZE } from "@/beatmap/archive";
 import { MAP_BASIC } from "./helpers";
 
 function makeZip(files: Record<string, Uint8Array>, level: 0 | 6 = 6): Uint8Array {

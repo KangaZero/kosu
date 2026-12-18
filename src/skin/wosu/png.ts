@@ -1,5 +1,5 @@
 import { zlibSync } from "fflate";
-import type { Raster } from "./raster";
+import type { Raster } from "@/skin/wosu/raster";
 
 /** CRC-32 (PNG chunk checksums). */
 const CRC_TABLE = (() => {

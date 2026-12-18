@@ -4,7 +4,7 @@
  * has one of these replaces lazer's sample in that slot (when skins apply
  * to menus); otherwise lazer's own sample plays.
  */
-import type { UISampleName } from "./UISounds";
+import type { UISampleName } from "@/audio/UISounds";
 
 /** Per lazer slot: the stable sounds to try, in order. */
 export const STABLE_UI_SOUNDS: Readonly<Partial<Record<UISampleName, readonly string[]>>> = {

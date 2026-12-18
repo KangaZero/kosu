@@ -5,9 +5,9 @@ import {
     membershipOf,
     sanitizeCollections,
     sortCollections,
-} from "../../src/beatmap/collections";
-import { CollectionStore } from "../../src/storage/Collections";
-import { createMemoryAppDatabase } from "../../src/storage/idb";
+} from "@/beatmap/collections";
+import { CollectionStore } from "@/storage/Collections";
+import { createMemoryAppDatabase } from "@/storage/idb";
 
 describe("collection helpers", () => {
     it("keys difficulties by set key and file", () => {

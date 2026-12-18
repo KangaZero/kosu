@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MusicTrack } from "../../src/audio/MusicTrack";
-import { GameplayClock } from "../../src/gameplay/GameplayClock";
+import type { MusicTrack } from "@/audio/MusicTrack";
+import { GameplayClock } from "@/gameplay/GameplayClock";
 
 /** A track whose clock the test advances by hand. */
 function fakeTrack(durationMs = 10000) {

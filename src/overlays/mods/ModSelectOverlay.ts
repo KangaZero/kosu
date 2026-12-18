@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Overlay } from "../../app/Overlay";
-import { tween, tweener } from "../../core/Tweener";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { tween, tweener } from "@/core/Tweener";
 import {
     extendedModInfo,
     MODS,
@@ -12,17 +12,17 @@ import {
     scoreMultiplier,
     toggleMod,
     withModSetting,
-} from "../../gameplay/mods";
-import type { Action } from "../../input/bindings";
-import { BackButton } from "../../ui/Button";
-import { drawSheared, SHEAR, ShearedButton } from "../../ui/ShearedButton";
-import { label } from "../../ui/text";
-import { Metrics } from "../../ui/theme";
-import { tweenTint } from "../../ui/UIComponent";
-import { MOD_COLUMN_SPAN, ModColumn } from "./ModColumn";
-import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "./ModCustomisationPanel";
-import { modCategoryColor } from "./ModIcon";
-import { ModPanel, modColors } from "./ModPanel";
+} from "@/gameplay/mods";
+import type { Action } from "@/input/bindings";
+import { MOD_COLUMN_SPAN, ModColumn } from "@/overlays/mods/ModColumn";
+import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "@/overlays/mods/ModCustomisationPanel";
+import { modCategoryColor } from "@/overlays/mods/ModIcon";
+import { ModPanel, modColors } from "@/overlays/mods/ModPanel";
+import { BackButton } from "@/ui/Button";
+import { drawSheared, SHEAR, ShearedButton } from "@/ui/ShearedButton";
+import { label } from "@/ui/text";
+import { Metrics } from "@/ui/theme";
+import { tweenTint } from "@/ui/UIComponent";
 
 const HEADER = 78;
 const FOOTER = Metrics.footerHeight;

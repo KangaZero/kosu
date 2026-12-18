@@ -1,15 +1,15 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Overlay } from "../../app/Overlay";
-import { lerpColor } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import type { Action } from "../../input/bindings";
-import { type IconName, icon } from "../../ui/icons";
-import { drawSheared, shearedHitArea } from "../../ui/ShearedButton";
-import { label } from "../../ui/text";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { FOOTER_HEIGHT } from "./Footer";
-import { shadeGradient } from "./visuals";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { FOOTER_HEIGHT } from "@/screens/select/Footer";
+import { shadeGradient } from "@/screens/select/visuals";
+import { type IconName, icon } from "@/ui/icons";
+import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
+import { label } from "@/ui/text";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 const BAND = 120;
 const BUTTON_W = 150;

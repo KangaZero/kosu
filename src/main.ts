@@ -1,4 +1,4 @@
-import { Game } from "./app/Game";
+import { Game } from "@/app/Game";
 
 /**
  * Entry point: the whole game (menus included) is one PixiJS application

@@ -1,6 +1,6 @@
 import { Container } from "pixi.js";
-import type { OnlineSet } from "../../online/providers";
-import { BeatmapCard, CARD_H, type CardContext } from "./BeatmapCard";
+import type { OnlineSet } from "@/online/providers";
+import { BeatmapCard, CARD_H, type CardContext } from "@/overlays/listing/BeatmapCard";
 
 const GAP = 10;
 const MIN_CARD_W = 380;

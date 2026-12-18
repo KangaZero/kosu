@@ -32,11 +32,12 @@
  * correction: its time map already absorbs its 120 ms block latency
  * (measured within 0-2.5 ms of a plain buffer source at 0.75x, 1x, 1.5x).
  */
-import { Signal } from "../core/Signal";
-import type { AudioEngine } from "./AudioEngine";
-import { rampParam, resolveAssetUrl } from "./base";
-import { measureMp3DecoderDelay } from "./decoderDelay";
-import { analyzeAudio } from "./mp3Info";
+
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { rampParam, resolveAssetUrl } from "@/audio/base";
+import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
+import { analyzeAudio } from "@/audio/mp3Info";
+import { Signal } from "@/core/Signal";
 
 /** AudioWorkletNode extended with Signalsmith Stretch's remote methods. */
 export interface StretchNode extends AudioNode {

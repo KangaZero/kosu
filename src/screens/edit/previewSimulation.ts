@@ -1,7 +1,7 @@
-import type { PlayableBeatmap } from "../../beatmap/types";
-import type { HUDState } from "../../gameplay/hud/HUDOverlay";
-import type { LiveScoreStats } from "../../gameplay/hud/livePerformance";
-import type { GameplayButton } from "../../gameplay/input/GameplayInput";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import type { HUDState } from "@/gameplay/hud/HUDOverlay";
+import type { LiveScoreStats } from "@/gameplay/hud/livePerformance";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 
 /** A tiny seeded PRNG (mulberry32), so the preview plays the same every loop. */
 function rng(seed: number): () => number {

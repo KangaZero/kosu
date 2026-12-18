@@ -1,7 +1,7 @@
 import { type BitmapText, Container, type Text } from "pixi.js";
-import { Easing } from "../../core/easing";
-import { counterText, fitText, label } from "../../ui/text";
-import { Colors, starColor } from "../../ui/theme";
+import { Easing } from "@/core/easing";
+import { counterText, fitText, label } from "@/ui/text";
+import { Colors, starColor } from "@/ui/theme";
 
 /** A box in a component's own units. */
 export interface UnitBox {

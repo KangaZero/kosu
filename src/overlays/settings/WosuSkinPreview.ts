@@ -1,11 +1,11 @@
 import { Container, Graphics, Sprite } from "pixi.js";
-import { STABLE_MAGIC_SCALE } from "../../app/cursor/CursorSkin";
-import { comboNumber } from "../../gameplay/drawables/context";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { SkinChain } from "../../skin/SkinChain";
-import type { SkinManager } from "../../skin/SkinManager";
-import { Box } from "../../ui/Box";
-import { UIComponent } from "../../ui/UIComponent";
+import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
+import { comboNumber } from "@/gameplay/drawables/context";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import { SkinChain } from "@/skin/SkinChain";
+import type { SkinManager } from "@/skin/SkinManager";
+import { Box } from "@/ui/Box";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** Circle radius in the preview (px); osu! units scale so a circle is 128 of them. */
 const R = 24;

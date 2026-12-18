@@ -1,9 +1,4 @@
 import { BitmapText, Container, type Sprite, Texture } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { Colors, Fonts } from "../../ui/theme";
-import { type ComboEndKind, type ComboEndVariant, comboEndKind } from "../scoring/comboEnd";
-import type { HitResult } from "../scoring/ScoreProcessor";
 import {
     clamp01,
     ease,
@@ -14,7 +9,12 @@ import {
     legacyVersion,
     SIXTY_FRAME_TIME,
     sprite,
-} from "./context";
+} from "@/gameplay/drawables/context";
+import { type ComboEndKind, type ComboEndVariant, comboEndKind } from "@/gameplay/scoring/comboEnd";
+import type { HitResult } from "@/gameplay/scoring/ScoreProcessor";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { Colors, Fonts } from "@/ui/theme";
 
 const LIFETIME = 800;
 const LIGHTING_LIFETIME = 600;

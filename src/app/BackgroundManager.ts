@@ -1,6 +1,6 @@
 import { BlurFilter, Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
-import { damp } from "../core/math";
-import { tween } from "../core/Tweener";
+import { damp } from "@/core/math";
+import { tween } from "@/core/Tweener";
 
 /** Blur levels pre-rendered on demand; intermediate values crossfade. */
 const BLUR_LEVELS = [0, 0.25, 0.5, 0.75, 1];

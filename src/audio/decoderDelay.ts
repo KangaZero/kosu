@@ -6,7 +6,7 @@
  * and ffvpx) keep the full 529-sample decoder delay; Apple's decoder is
  * reported to remove it. Falls back to 529 when the probe can't decode.
  */
-import { analyzeAudio, MP3_DECODER_DELAY } from "./mp3Info";
+import { analyzeAudio, MP3_DECODER_DELAY } from "@/audio/mp3Info";
 
 /**
  * 120 ms of mono 44.1 kHz silence with a 2 kHz click starting at sample

@@ -1,6 +1,6 @@
-import type { LegacySkin, SkinTexture } from "./LegacySkin";
-import { SKIN_DEFAULTS, type SkinConfig } from "./SkinIni";
-import type { WosuSkinExtras } from "./wosu/elements";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
+import type { WosuSkinExtras } from "@/skin/wosu/elements";
 
 /** One source in a chain, with what it may provide (lazer's beatmap skin toggles). */
 export interface SkinLayer {

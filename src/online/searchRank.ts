@@ -1,4 +1,4 @@
-import type { OnlineSet } from "./providers";
+import type { OnlineSet } from "@/online/providers";
 
 /**
  * Re-ranks beatmap search results. The mirrors return matches in their

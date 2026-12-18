@@ -1,20 +1,15 @@
 import { Container, Texture, TextureSource } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
-import type { PlayableCircle, PlayableSlider, SliderEvent } from "../../src/beatmap/types";
-import {
-    CIRCLE_HIT_FADE,
-    type DrawableContext,
-    hitAnimationShown,
-    sliderShown,
-} from "../../src/gameplay/drawables/context";
-import { DrawableHitCircle } from "../../src/gameplay/drawables/DrawableHitCircle";
-import { DrawableSlider } from "../../src/gameplay/drawables/DrawableSlider";
-import type { CircleState, SliderState } from "../../src/gameplay/GameplayRules";
-import type { LegacySkin } from "../../src/skin/LegacySkin";
-import { SkinChain } from "../../src/skin/SkinChain";
+import type { PlayableCircle, PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { CIRCLE_HIT_FADE, type DrawableContext, hitAnimationShown, sliderShown } from "@/gameplay/drawables/context";
+import { DrawableHitCircle } from "@/gameplay/drawables/DrawableHitCircle";
+import { DrawableSlider } from "@/gameplay/drawables/DrawableSlider";
+import type { CircleState, SliderState } from "@/gameplay/GameplayRules";
+import type { LegacySkin } from "@/skin/LegacySkin";
+import { SkinChain } from "@/skin/SkinChain";
 
 // The slider body draws through the GPU; a plain container stands in for it.
-vi.mock("../../src/graphics/slider/SliderRenderer", async () => {
+vi.mock("@/graphics/slider/SliderRenderer", async () => {
     const { Container: C } = await import("pixi.js");
     class SliderBody extends C {
         setRange(): void {

@@ -1,11 +1,11 @@
 import type { Text } from "pixi.js";
-import type { Bindable } from "../core/Bindable";
-import { tween } from "../core/Tweener";
-import { codeLabel } from "../input/bindings";
-import { Box } from "./Box";
-import { fitText, label } from "./text";
-import { Colors } from "./theme";
-import { UIComponent } from "./UIComponent";
+import type { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import { codeLabel } from "@/input/bindings";
+import { Box } from "@/ui/Box";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /**
  * Settings row for one key binding (lazer KeyBindingRow): click, then

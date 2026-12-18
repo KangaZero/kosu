@@ -1,5 +1,5 @@
 import { Container, Sprite, type Texture } from "pixi.js";
-import { Anim, Ease } from "./transforms";
+import { Anim, Ease } from "@/app/cursor/transforms";
 
 /** osu-framework TextureStore's default ScaleAdjust: textures display at half their pixel size. */
 const TEXTURE_SCALE_ADJUST = 2;

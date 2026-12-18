@@ -1,5 +1,5 @@
 import { FillGradient, Graphics } from "pixi.js";
-import { UIComponent } from "./UIComponent";
+import { UIComponent } from "@/ui/UIComponent";
 
 export interface BoxOptions {
     color?: number;

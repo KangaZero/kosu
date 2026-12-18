@@ -1,13 +1,13 @@
 import { Graphics, type Text } from "pixi.js";
-import { lerpColor } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import { Box } from "../../ui/Box";
-import { IconButton } from "../../ui/Button";
-import { type IconName, Icons, icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { type ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import type { Notification, NotificationManager } from "./Notifications";
+import { lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
+import { Box } from "@/ui/Box";
+import { IconButton } from "@/ui/Button";
+import { type IconName, Icons, icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { type ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const TILE = 36;
 const TEXT_X = 58;

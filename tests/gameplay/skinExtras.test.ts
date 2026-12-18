@@ -5,8 +5,8 @@ import {
     particleAt,
     spewDirection,
     spewVelocity,
-} from "../../src/app/cursor/particleSpewer";
-import type { PlayableBeatmap } from "../../src/beatmap/types";
+} from "@/app/cursor/particleSpewer";
+import type { PlayableBeatmap } from "@/beatmap/types";
 import {
     LEGACY_KIAI_FLASH_OPACITY,
     layerVersion,
@@ -14,11 +14,11 @@ import {
     legacyVersion,
     makeBeatLookup,
     makeLegacyKiaiFlash,
-} from "../../src/gameplay/drawables/context";
-import { rowLayout, skinModIcon } from "../../src/gameplay/hud/ModDisplay";
-import type { LegacySkin, SkinTexture } from "../../src/skin/LegacySkin";
-import { SkinChain } from "../../src/skin/SkinChain";
-import { parseSkinIni, SKIN_DEFAULTS, type SkinConfig } from "../../src/skin/SkinIni";
+} from "@/gameplay/drawables/context";
+import { rowLayout, skinModIcon } from "@/gameplay/hud/ModDisplay";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import { SkinChain } from "@/skin/SkinChain";
+import { parseSkinIni, SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
 
 /** A beatmap with one red line (500 ms beats from 1000) and kiai from 3000 to 5000. */
 function kiaiMap(): PlayableBeatmap {

@@ -7,8 +7,9 @@
  * renderer emits one capsule per segment, so fewer, exact vertices mean
  * less geometry and kinks that land precisely on a vertex.
  */
-import type { Vec2 } from "../core/math";
-import type { CurveType, PathPoint, SliderPath } from "./types";
+
+import type { CurveType, PathPoint, SliderPath } from "@/beatmap/types";
+import type { Vec2 } from "@/core/math";
 
 const BEZIER_TOLERANCE = 0.25;
 const CATMULL_DETAIL = 50;

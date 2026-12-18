@@ -1,4 +1,4 @@
-import type { TextInputHost, TextSink } from "../ui/UIContext";
+import type { TextInputHost, TextSink } from "@/ui/UIContext";
 
 /**
  * Bridge between the browser's text-entry machinery and Pixi text boxes.

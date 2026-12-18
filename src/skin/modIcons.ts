@@ -1,4 +1,4 @@
-import type { ModAcronym } from "../gameplay/mods";
+import type { ModAcronym } from "@/gameplay/mods";
 
 /**
  * osu!stable's mod icon images (selection-mod-*.png), by mod. Mods stable

@@ -8,7 +8,7 @@ import {
     parseFrameHeader,
     predictMp3Offset,
     readMp3Tags,
-} from "../../src/audio/mp3Info";
+} from "@/audio/mp3Info";
 
 const ROOT = resolve(__dirname, "../..");
 const FIXTURE = resolve(ROOT, "tests/fixtures/map1/audio.mp3");

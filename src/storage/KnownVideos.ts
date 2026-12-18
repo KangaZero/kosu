@@ -5,9 +5,9 @@
  * once a downloaded set turns out to contain a video, its VIDEO badge
  * shows from then on regardless of the browsing provider.
  */
-import { Signal } from "../core/Signal";
-import { type AppDatabase, openAppDatabase } from "./idb";
-import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "./legacy";
+import { Signal } from "@/core/Signal";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "@/storage/legacy";
 
 const KEY = "knownVideos";
 

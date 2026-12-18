@@ -1,4 +1,4 @@
-import type { TimingPoint } from "../beatmap/types";
+import type { TimingPoint } from "@/beatmap/types";
 
 /**
  * The Nightcore mod's beat (lazer's ModNightcore.NightcoreBeatContainer,

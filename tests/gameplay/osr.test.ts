@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { lzmaCompress } from "../../src/core/lzma";
-import { md5Hex } from "../../src/core/md5";
-import { encodeOsr, legacyFrames, legacyModBits } from "../../src/gameplay/replay/osr";
-import type { ReplayEvent } from "../../src/gameplay/replay/Replay";
+import { lzmaCompress } from "@/core/lzma";
+import { md5Hex } from "@/core/md5";
+import { encodeOsr, legacyFrames, legacyModBits } from "@/gameplay/replay/osr";
+import type { ReplayEvent } from "@/gameplay/replay/Replay";
 
 /** The standard LZMA range decoder, literals only (what lzmaCompress emits). */
 function lzmaDecodeLiterals(data: Uint8Array): Uint8Array {

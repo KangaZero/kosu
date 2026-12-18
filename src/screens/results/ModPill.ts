@@ -1,7 +1,7 @@
 import { Graphics, type Text } from "pixi.js";
-import { type ModAcronym, type ModCategory, modInfo } from "../../gameplay/mods";
-import { label } from "../../ui/text";
-import { UIComponent } from "../../ui/UIComponent";
+import { type ModAcronym, type ModCategory, modInfo } from "@/gameplay/mods";
+import { label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** lazer mod-type colours, used for the small acronym pills. */
 const CATEGORY_COLOR: Record<ModCategory, number> = {

@@ -1,11 +1,11 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import type { PlayableBeatmap, PlayableHitObject } from "../../beatmap/types";
-import { Easing } from "../../core/easing";
-import type { SliderResources } from "../../graphics/slider/SliderRenderer";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import type { SkinConfig } from "../../skin/SkinIni";
-import type { GameplayRules } from "../GameplayRules";
+import type { PlayableBeatmap, PlayableHitObject } from "@/beatmap/types";
+import { Easing } from "@/core/easing";
+import type { GameplayRules } from "@/gameplay/GameplayRules";
+import type { SliderResources } from "@/graphics/slider/SliderRenderer";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import type { SkinConfig } from "@/skin/SkinIni";
 
 /**
  * Everything a drawable hit object needs, shared by the whole playfield.

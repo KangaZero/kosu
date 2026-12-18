@@ -1,9 +1,9 @@
 import type { Texture } from "pixi.js";
-import { Bindable } from "../core/Bindable";
-import { textureFromBlob } from "../graphics/textures";
-import { openFileDialog } from "../input/PointerLock";
-import type { GameSettings } from "../settings/Settings";
-import { type AppDatabase, openAppDatabase } from "../storage/idb";
+import { Bindable } from "@/core/Bindable";
+import { textureFromBlob } from "@/graphics/textures";
+import { openFileDialog } from "@/input/PointerLock";
+import type { GameSettings } from "@/settings/Settings";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import {
     AVATAR_SIZE,
     COVER_HEIGHT,
@@ -16,7 +16,7 @@ import {
     type NameCheck,
     outputSize,
     validatePlayerName,
-} from "../storage/profile";
+} from "@/storage/profile";
 
 const AVATAR_KEY = "profile.avatar";
 const COVER_KEY = "profile.cover";

@@ -1,6 +1,6 @@
-import type { App } from "../../app/App";
-import { Signal } from "../../core/Signal";
-import type { GameSettings } from "../../settings/Settings";
+import type { App } from "@/app/App";
+import { Signal } from "@/core/Signal";
+import type { GameSettings } from "@/settings/Settings";
 
 /** The four osu! inputs: two keys, two mouse buttons (touches count as M1). */
 export type GameplayButton = "K1" | "K2" | "M1" | "M2";

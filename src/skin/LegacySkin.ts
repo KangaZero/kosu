@@ -1,9 +1,9 @@
 import { BufferImageSource, Texture } from "pixi.js";
-import { STABLE_UI_SAMPLE_NAMES } from "../audio/stableUISounds";
-import { MOD_ICON_IMAGE_NAMES } from "./modIcons";
-import { parseSkinIni, type SkinConfig } from "./SkinIni";
-import type { WosuSkinExtras } from "./wosu/elements";
-import type { PackedImage } from "./wosu/generate";
+import { STABLE_UI_SAMPLE_NAMES } from "@/audio/stableUISounds";
+import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
+import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
+import type { WosuSkinExtras } from "@/skin/wosu/elements";
+import type { PackedImage } from "@/skin/wosu/generate";
 
 /**
  * An osu!-format skin (lazer's LegacySkin): images, sounds and a skin.ini
