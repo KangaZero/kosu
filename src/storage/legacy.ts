@@ -13,7 +13,7 @@
  * import happens exactly once even if consumers initialize at different
  * times or a previous run was interrupted.
  */
-import { type KeyValueStore, openExistingDatabase, readAllEntries } from "./idb";
+import { type KeyValueStore, openExistingDatabase, readAllEntries } from "@/storage/idb";
 
 export interface LegacyHistoryEntry {
     sid?: number | string;

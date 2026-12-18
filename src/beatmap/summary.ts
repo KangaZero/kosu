@@ -5,12 +5,13 @@
  * map states no pixel length); the offline star rating does process the
  * map once, which costs a few milliseconds per difficulty.
  */
-import { NO_MODS } from "../gameplay/mods";
-import { buildControlPointTimeline } from "./controlPoints";
-import { createSliderPath } from "./curves";
-import { calculateDifficulty } from "./difficulty";
-import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "./processing";
-import type { BeatmapData, DifficultySummary } from "./types";
+
+import { buildControlPointTimeline } from "@/beatmap/controlPoints";
+import { createSliderPath } from "@/beatmap/curves";
+import { calculateDifficulty } from "@/beatmap/difficulty";
+import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "@/beatmap/processing";
+import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
+import { NO_MODS } from "@/gameplay/mods";
 
 export function summarizeDifficulty(data: BeatmapData, file: string): DifficultySummary {
     const objects = data.hitObjects;

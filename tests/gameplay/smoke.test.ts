@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CursorState, GameplayRules } from "../../src/gameplay/GameplayRules";
-import { RulesDriver } from "../../src/gameplay/RulesDriver";
-import { legacyFrames } from "../../src/gameplay/replay/osr";
-import { decodeReplay, encodeReplay, PRESS_BITS, type ReplayEvent, SMOKE_BIT } from "../../src/gameplay/replay/Replay";
-import { ReplayPlayback } from "../../src/gameplay/replay/ReplayPlayback";
-import { type SmokeQuad, SmokeSegment, SmokeTrail, statelessSingle } from "../../src/gameplay/SmokeSegment";
+import type { CursorState, GameplayRules } from "@/gameplay/GameplayRules";
+import { RulesDriver } from "@/gameplay/RulesDriver";
+import { legacyFrames } from "@/gameplay/replay/osr";
+import { decodeReplay, encodeReplay, PRESS_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Replay";
+import { ReplayPlayback } from "@/gameplay/replay/ReplayPlayback";
+import { type SmokeQuad, SmokeSegment, SmokeTrail, statelessSingle } from "@/gameplay/SmokeSegment";
 
 /** A fixed angle source, so point angles are predictable. */
 const fixed = () => 0.25;

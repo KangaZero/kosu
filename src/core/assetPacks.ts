@@ -1,5 +1,5 @@
 import { unzip } from "fflate";
-import { resolveAssetUrl } from "../audio/base";
+import { resolveAssetUrl } from "@/audio/base";
 
 /**
  * Asset packs (built by tools/assetPacks.ts): the default skin, its

@@ -1,8 +1,8 @@
-import type { Game } from "../../app/Game";
-import { browseProviders, downloadProviders, type ProviderId } from "../../online/providers";
-import { Colors } from "../../ui/theme";
-import { buttonRow, dropdownRow, textRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { Game } from "@/app/Game";
+import { browseProviders, downloadProviders, type ProviderId } from "@/online/providers";
+import { buttonRow, dropdownRow, textRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import { Colors } from "@/ui/theme";
 
 export function onlineSection(game: Game): SectionDef {
     const s = game.settings;

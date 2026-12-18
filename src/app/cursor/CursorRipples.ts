@@ -1,6 +1,6 @@
 import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { Ease } from "./transforms";
+import { Ease } from "@/app/cursor/transforms";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
 const DURATION = 700;

@@ -5,9 +5,9 @@
  * Note: osu! never pitch-shifts hitsounds for rate mods (DT/NC/HT/DC);
  * the `rate` option exists for special effects only.
  */
-import type { AudioEngine } from "./AudioEngine";
-import { rampParam, resolveAssetUrl, setParam } from "./base";
-import { playOneShot, SILENT_SOUND, type SoundHandle } from "./SoundHandle";
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { rampParam, resolveAssetUrl, setParam } from "@/audio/base";
+import { playOneShot, SILENT_SOUND, type SoundHandle } from "@/audio/SoundHandle";
 
 export type SampleSetName = "normal" | "soft" | "drum";
 export type HitsoundName =

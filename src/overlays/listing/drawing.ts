@@ -1,10 +1,10 @@
 /** Small shared visuals for listing cards and the details panel. */
 import { Container, Graphics, type Text } from "pixi.js";
-import type { OnlineDifficulty } from "../../online/providers";
-import { Icons, icon } from "../../ui/icons";
-import { drawRulesetIcon } from "../../ui/RulesetIcon";
-import { label } from "../../ui/text";
-import { starColor, starTextColor, statusInfo } from "../../ui/theme";
+import type { OnlineDifficulty } from "@/online/providers";
+import { Icons, icon } from "@/ui/icons";
+import { drawRulesetIcon } from "@/ui/RulesetIcon";
+import { label } from "@/ui/text";
+import { starColor, starTextColor, statusInfo } from "@/ui/theme";
 
 /** 1234 → "1.2k", 12345678 → "12.3M" (lazer's compact statistic). */
 export function formatCount(n: number): string {

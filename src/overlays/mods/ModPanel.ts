@@ -1,15 +1,15 @@
 import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, Texture } from "pixi.js";
-import { lerpColor, scaleColor } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import { hasSettings, type ModInfo } from "../../gameplay/mods";
-import { menuModIcon, menuSkin } from "../../skin/MenuSkin";
-import { icon } from "../../ui/icons";
-import { drawSheared, SHEAR, shearedHitArea } from "../../ui/ShearedButton";
-import { fitText, label } from "../../ui/text";
-import { ColorProvider } from "../../ui/theme";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { uiSounds } from "../../ui/UIContext";
-import { modCategoryColor } from "./ModIcon";
+import { lerpColor, scaleColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { hasSettings, type ModInfo } from "@/gameplay/mods";
+import { modCategoryColor } from "@/overlays/mods/ModIcon";
+import { menuModIcon, menuSkin } from "@/skin/MenuSkin";
+import { icon } from "@/ui/icons";
+import { drawSheared, SHEAR, shearedHitArea } from "@/ui/ShearedButton";
+import { fitText, label } from "@/ui/text";
+import { ColorProvider } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 export const MOD_PANEL_HEIGHT = 44;
 const RADIUS = 7;

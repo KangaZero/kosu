@@ -1,4 +1,4 @@
-import { difficultyRange } from "../../core/math";
+import { difficultyRange } from "@/core/math";
 
 /**
  * Which client's gameplay mechanics to reproduce. Scoring is ScoreV1 in

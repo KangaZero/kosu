@@ -1,8 +1,8 @@
 import { Graphics, type Text } from "pixi.js";
-import { damp } from "../../core/math";
-import { icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { UIComponent } from "../../ui/UIComponent";
+import { damp } from "@/core/math";
+import { icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
 
 const SIZE = 44;
 

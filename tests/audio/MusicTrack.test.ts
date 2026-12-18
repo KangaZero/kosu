@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicTrack, type StretchFactory } from "../../src/audio/MusicTrack";
+import { MusicTrack, type StretchFactory } from "@/audio/MusicTrack";
 import { type ContextStub, makeEngine, type SourceStub, tick } from "./stubs";
 
 const STRETCH_PATH = resolve(__dirname, "../../public/vendor/SignalsmithStretch.mjs");

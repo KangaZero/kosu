@@ -1,8 +1,8 @@
-import { collectionItemKey } from "../../beatmap/collections";
-import type { LibrarySet } from "../../beatmap/Library";
-import type { DifficultySummary } from "../../beatmap/types";
-import { collections } from "../../storage/Collections";
-import { MENU_SPACER, type MenuAction, type MenuEntry } from "../../ui/ContextMenu";
+import { collectionItemKey } from "@/beatmap/collections";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { collections } from "@/storage/Collections";
+import { MENU_SPACER, type MenuAction, type MenuEntry } from "@/ui/ContextMenu";
 
 /** What the carousel's context menus can do (implemented by song select). */
 export interface CarouselMenuHost {

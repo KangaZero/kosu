@@ -7,14 +7,14 @@ import {
     rawCountsInDevicePixels,
     setVirtualPointerSource,
     virtualCanvasPoint,
-} from "../../src/input/PointerLock";
+} from "@/input/PointerLock";
 import {
     isMovementSpike,
     movementSteps,
     RelativePointer,
     SENSITIVITY_MAX,
     SENSITIVITY_MIN,
-} from "../../src/input/RelativePointer";
+} from "@/input/RelativePointer";
 
 describe("RelativePointer (lazer relative mode)", () => {
     const make = (w = 800, h = 600, x = 400, y = 300) => {

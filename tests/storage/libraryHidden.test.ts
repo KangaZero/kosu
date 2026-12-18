@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { BeatmapLibrary } from "../../src/beatmap/Library";
-import { createMemoryAppDatabase } from "../../src/storage/idb";
-import type { LegacyData } from "../../src/storage/legacy";
+import { BeatmapLibrary } from "@/beatmap/Library";
+import { createMemoryAppDatabase } from "@/storage/idb";
+import type { LegacyData } from "@/storage/legacy";
 
 const FIXTURE = readFileSync(
     join(__dirname, "../fixtures/map1", "CHiCO with HoneyWorks - Gamushara (TV size) (sanairrt) [Erisu's Normal].osu"),

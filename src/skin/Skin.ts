@@ -1,5 +1,5 @@
 import { Assets, BufferImageSource, Texture } from "pixi.js";
-import { BALL_SIZE, makeSliderBallData } from "./ballData";
+import { BALL_SIZE, makeSliderBallData } from "@/skin/ballData";
 
 const BASE = import.meta.env.BASE_URL;
 

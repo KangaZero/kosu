@@ -25,9 +25,9 @@ import {
     withAnchor,
     withClosestAnchor,
     withOrigin,
-} from "../../src/gameplay/hud/layout/HudLayout";
-import { HudLayoutStore } from "../../src/gameplay/hud/layout/HudLayoutStore";
-import { UnstableRateTracker, unstableRate } from "../../src/gameplay/hud/unstableRate";
+} from "@/gameplay/hud/layout/HudLayout";
+import { HudLayoutStore } from "@/gameplay/hud/layout/HudLayoutStore";
+import { UnstableRateTracker, unstableRate } from "@/gameplay/hud/unstableRate";
 
 const area = { w: 1280, h: 720 };
 const unit = layoutUnit(area.w, area.h);

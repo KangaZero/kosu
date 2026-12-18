@@ -11,7 +11,7 @@ import {
     isValidBinding,
     overridesFor,
     resolveBindings,
-} from "../../src/input/bindings";
+} from "@/input/bindings";
 
 const key = (code: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
     ({ code, ctrlKey: !!mods.ctrl, metaKey: false, altKey: !!mods.alt, shiftKey: !!mods.shift }) as KeyboardEvent;

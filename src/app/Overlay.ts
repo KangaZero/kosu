@@ -1,11 +1,11 @@
 import { Graphics } from "pixi.js";
-import { Bindable } from "../core/Bindable";
-import { tween } from "../core/Tweener";
-import type { Action } from "../input/bindings";
-import { KeyPriority } from "../input/InputManager";
-import { UIComponent } from "../ui/UIComponent";
-import { uiSounds } from "../ui/UIContext";
-import type { Game } from "./Game";
+import type { Game } from "@/app/Game";
+import { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { KeyPriority } from "@/input/InputManager";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /**
  * Base for full-screen and side overlays (settings, beatmap listing,

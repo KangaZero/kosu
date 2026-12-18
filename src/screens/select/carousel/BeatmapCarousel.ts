@@ -1,16 +1,16 @@
 import { Container, type FederatedPointerEvent } from "pixi.js";
-import type { Game } from "../../../app/Game";
-import type { DifficultySummary } from "../../../beatmap/types";
-import { damp } from "../../../core/math";
-import { Signal } from "../../../core/Signal";
-import { delay, type Tween } from "../../../core/Tweener";
-import { ScrollContainer } from "../../../ui/ScrollContainer";
-import { UIComponent } from "../../../ui/UIComponent";
-import { gesture } from "../../../ui/UIContext";
-import type { FilterEntry } from "../filter";
-import { DIFF_HEIGHT, DiffPanel } from "./DiffPanel";
-import { ModStarsQueue, StarPriority } from "./ModStarsQueue";
-import { MAX_DOTS, SET_HEIGHT, SetPanel } from "./SetPanel";
+import type { Game } from "@/app/Game";
+import type { DifficultySummary } from "@/beatmap/types";
+import { damp } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import { delay, type Tween } from "@/core/Tweener";
+import { DIFF_HEIGHT, DiffPanel } from "@/screens/select/carousel/DiffPanel";
+import { ModStarsQueue, StarPriority } from "@/screens/select/carousel/ModStarsQueue";
+import { MAX_DOTS, SET_HEIGHT, SetPanel } from "@/screens/select/carousel/SetPanel";
+import type { FilterEntry } from "@/screens/select/filter";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { UIComponent } from "@/ui/UIComponent";
+import { gesture } from "@/ui/UIContext";
 
 const SPACING = 6;
 const SET_STRIDE = SET_HEIGHT + SPACING;

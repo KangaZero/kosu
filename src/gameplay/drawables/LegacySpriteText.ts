@@ -1,5 +1,5 @@
 import { Container, Sprite } from "pixi.js";
-import type { SkinChain } from "../../skin/SkinChain";
+import type { SkinChain } from "@/skin/SkinChain";
 
 type FontPrefix = "hitCirclePrefix" | "scorePrefix" | "comboPrefix";
 const OVERLAP = {

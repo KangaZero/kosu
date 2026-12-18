@@ -1,10 +1,10 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import { Signal } from "../../core/Signal";
-import { tween } from "../../core/Tweener";
-import { label } from "../../ui/text";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { gesture, uiSounds } from "../../ui/UIContext";
-import type { Choice } from "./ListingPager";
+import { Signal } from "@/core/Signal";
+import { tween } from "@/core/Tweener";
+import type { Choice } from "@/overlays/listing/ListingPager";
+import { label } from "@/ui/text";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { gesture, uiSounds } from "@/ui/UIContext";
 
 export interface TabStripStyle {
     size: number;

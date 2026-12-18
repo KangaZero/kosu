@@ -7,13 +7,14 @@
  * every keystroke); archives are opened lazily and only the two most
  * recent stay cached, since a decoded .osz can be tens of megabytes.
  */
-import { Signal } from "../core/Signal";
-import { type AppDatabase, openAppDatabase } from "../storage/idb";
-import { type LegacySource, migrateOnce, readLegacyData } from "../storage/legacy";
-import { OszArchive } from "./archive";
-import { parseOsu } from "./parser";
-import { summarizeDifficulty } from "./summary";
-import type { BeatmapData, DifficultySummary } from "./types";
+
+import { OszArchive } from "@/beatmap/archive";
+import { parseOsu } from "@/beatmap/parser";
+import { summarizeDifficulty } from "@/beatmap/summary";
+import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
+import { Signal } from "@/core/Signal";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 
 export interface LibrarySet {
     /** 'osu-<sid>' for sets with an online id, else 'local-<hash>'. */

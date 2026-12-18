@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { packEntries } from "../src/core/assetPacks";
+import { packEntries } from "@/core/assetPacks";
 import { buildPack, PACK_ALIASES, PACKS } from "../tools/assetPacks";
 
 const ROOT = new URL("..", import.meta.url).pathname;

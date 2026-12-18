@@ -1,13 +1,7 @@
 import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi.js";
-import { Signal } from "../../core/Signal";
-import { tween } from "../../core/Tweener";
-import type { ProviderId } from "../../online/providers";
-import { fillCover } from "../../ui/coverFill";
-import { icon } from "../../ui/icons";
-import { TextBox } from "../../ui/TextBox";
-import { label } from "../../ui/text";
-import { type ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { Signal } from "@/core/Signal";
+import { tween } from "@/core/Tweener";
+import type { ProviderId } from "@/online/providers";
 import {
     genreChoices,
     type ListingQuery,
@@ -17,8 +11,14 @@ import {
     type StatusChoice,
     supportsGenreFilter,
     TABS,
-} from "./ListingPager";
-import { TabStrip, type TabStripStyle } from "./TabStrip";
+} from "@/overlays/listing/ListingPager";
+import { TabStrip, type TabStripStyle } from "@/overlays/listing/TabStrip";
+import { fillCover } from "@/ui/coverFill";
+import { icon } from "@/ui/icons";
+import { TextBox } from "@/ui/TextBox";
+import { label } from "@/ui/text";
+import { type ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const TITLE_H = 64;
 const TABS_H = 40;

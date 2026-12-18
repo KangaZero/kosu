@@ -7,7 +7,7 @@
  * This folds them into one flat, time-ordered list of ControlPoints so
  * every lookup is a single binary search.
  */
-import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from "./types";
+import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from "@/beatmap/types";
 
 const DEFAULT_BEAT_LENGTH = 500; // 120 BPM
 

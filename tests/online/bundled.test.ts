@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUNDLED_COUNT, bundledSelection } from "../../src/online/bundled";
+import { BUNDLED_COUNT, bundledSelection } from "@/online/bundled";
 
 describe("bundled beatmaps", () => {
     it("always starts with triangles and new beginnings, and picks distinct sets", () => {

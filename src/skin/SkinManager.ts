@@ -1,14 +1,14 @@
-import { OszArchive } from "../beatmap/archive";
-import { Bindable } from "../core/Bindable";
-import { Signal } from "../core/Signal";
-import type { NotificationManager } from "../overlays/notifications/Notifications";
-import { SkinStore, type StoredSkin } from "../storage/SkinStore";
-import { LegacySkin } from "./LegacySkin";
-import { SkinChain, type SkinLayer } from "./SkinChain";
-import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "./SkinImport";
-import type { SkinConfig } from "./SkinIni";
-import { WosuSkinGenerator } from "./wosu/generate";
-import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "./wosu/options";
+import { OszArchive } from "@/beatmap/archive";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import type { NotificationManager } from "@/overlays/notifications/Notifications";
+import { LegacySkin } from "@/skin/LegacySkin";
+import { SkinChain, type SkinLayer } from "@/skin/SkinChain";
+import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "@/skin/SkinImport";
+import type { SkinConfig } from "@/skin/SkinIni";
+import { WosuSkinGenerator } from "@/skin/wosu/generate";
+import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
+import { SkinStore, type StoredSkin } from "@/storage/SkinStore";
 
 /** Where the default skin's hitsounds are (its images are drawn in code: src/skin/wosu). */
 export const DEFAULT_SKIN_URL = "assets/skins/default/";

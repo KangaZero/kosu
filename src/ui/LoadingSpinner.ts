@@ -1,5 +1,5 @@
 import { Graphics } from "pixi.js";
-import { UIComponent } from "./UIComponent";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** lazer-style loading spinner: a rotating arc with eased sweep. */
 export class LoadingSpinner extends UIComponent {

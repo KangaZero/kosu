@@ -1,12 +1,12 @@
 import { Graphics, Sprite, type Text, type Texture } from "pixi.js";
-import { tween } from "../../core/Tweener";
-import { type ModSet, scoreMultiplier, sortedMods } from "../../gameplay/mods";
-import { ModIconRow, modCategoryColor } from "../../overlays/mods/ModIcon";
-import { menuSkin } from "../../skin/MenuSkin";
-import { BackButton } from "../../ui/Button";
-import { label } from "../../ui/text";
-import { Colors, Metrics } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { tween } from "@/core/Tweener";
+import { type ModSet, scoreMultiplier, sortedMods } from "@/gameplay/mods";
+import { ModIconRow, modCategoryColor } from "@/overlays/mods/ModIcon";
+import { menuSkin } from "@/skin/MenuSkin";
+import { BackButton } from "@/ui/Button";
+import { label } from "@/ui/text";
+import { Colors, Metrics } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export const FOOTER_HEIGHT = Metrics.footerHeight;
 const BUTTON_WIDTH = 140;

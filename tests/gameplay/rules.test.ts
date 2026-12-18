@@ -1,21 +1,21 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap, playableOptions } from "../../src/beatmap/processing";
-import type { BeatmapData, PlayableSlider } from "../../src/beatmap/types";
-import { difficultyRange } from "../../src/core/math";
-import { GameplayRules, type SpinnerState, sliderBallPosition } from "../../src/gameplay/GameplayRules";
-import { AutoPlayer } from "../../src/gameplay/input/AutoPlayer";
-import { type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "../../src/gameplay/mods";
-import { HealthProcessor } from "../../src/gameplay/scoring/HealthProcessor";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import type { BeatmapData, PlayableSlider } from "@/beatmap/types";
+import { difficultyRange } from "@/core/math";
+import { GameplayRules, type SpinnerState, sliderBallPosition } from "@/gameplay/GameplayRules";
+import { AutoPlayer } from "@/gameplay/input/AutoPlayer";
+import { type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "@/gameplay/mods";
+import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import {
     GAMEPLAY_MECHANICS,
     type GameplayMechanics,
     MAX_SPIN_RPM,
     spinnerClearRpm,
-} from "../../src/gameplay/scoring/mechanics";
-import { ScoreProcessor } from "../../src/gameplay/scoring/ScoreProcessor";
+} from "@/gameplay/scoring/mechanics";
+import { ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import { makeMap } from "../beatmap/helpers";
 
 const FIXDIR = join(__dirname, "..", "fixtures", "map1");

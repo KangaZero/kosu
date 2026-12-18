@@ -12,7 +12,7 @@ import {
     limitHz,
     planFrames,
     refreshFromIntervals,
-} from "../../src/app/frameLimit";
+} from "@/app/frameLimit";
 
 const env = (o: Partial<FrameEnvironment> = {}): FrameEnvironment => ({
     refreshHz: 60,

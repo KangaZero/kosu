@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { BeatmapApi, isAbortError, LruCache, standardDifficulties } from "../../src/online/BeatmapApi";
-import { resolveProviders } from "../../src/online/providers";
+import { BeatmapApi, isAbortError, LruCache, standardDifficulties } from "@/online/BeatmapApi";
+import { resolveProviders } from "@/online/providers";
 
 type Route = (url: string) => unknown;
 

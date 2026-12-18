@@ -1,8 +1,5 @@
 import { Container, Graphics, type Renderer } from "pixi.js";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import { SliderResources } from "../../graphics/slider/SliderRenderer";
-import type { SkinChain } from "../../skin/SkinChain";
-import type { GameplayRules } from "../GameplayRules";
+import type { PlayableBeatmap } from "@/beatmap/types";
 import {
     cappedFrames,
     type DrawableContext,
@@ -11,12 +8,15 @@ import {
     makeKiaiFlash,
     makeLegacyKiaiFlash,
     OBJECT_SIZE,
-} from "./context";
-import { type Drawable, DrawableHitCircle } from "./DrawableHitCircle";
-import { DrawableSlider } from "./DrawableSlider";
-import { DrawableSpinner } from "./DrawableSpinner";
-import { FollowPoints } from "./FollowPoints";
-import { Judgements } from "./Judgements";
+} from "@/gameplay/drawables/context";
+import { type Drawable, DrawableHitCircle } from "@/gameplay/drawables/DrawableHitCircle";
+import { DrawableSlider } from "@/gameplay/drawables/DrawableSlider";
+import { DrawableSpinner } from "@/gameplay/drawables/DrawableSpinner";
+import { FollowPoints } from "@/gameplay/drawables/FollowPoints";
+import { Judgements } from "@/gameplay/drawables/Judgements";
+import type { GameplayRules } from "@/gameplay/GameplayRules";
+import { SliderResources } from "@/graphics/slider/SliderRenderer";
+import type { SkinChain } from "@/skin/SkinChain";
 
 export interface PlayfieldOptions {
     renderer: Renderer;

@@ -1,10 +1,10 @@
-import type { Game } from "../../app/Game";
-import type { LibrarySet } from "../../beatmap/Library";
-import { Signal } from "../../core/Signal";
-import { standardDifficulties } from "../../online/BeatmapApi";
-import type { DownloadTask } from "../../online/Downloader";
-import { coverUrl, type OnlineDifficulty, type OnlineSet } from "../../online/providers";
-import type { PreviewState } from "./PreviewButton";
+import type { Game } from "@/app/Game";
+import type { LibrarySet } from "@/beatmap/Library";
+import { Signal } from "@/core/Signal";
+import { standardDifficulties } from "@/online/BeatmapApi";
+import type { DownloadTask } from "@/online/Downloader";
+import { coverUrl, type OnlineDifficulty, type OnlineSet } from "@/online/providers";
+import type { PreviewState } from "@/overlays/listing/PreviewButton";
 
 export type DownloadPhase = "none" | "queued" | "downloading" | "importing" | "local";
 

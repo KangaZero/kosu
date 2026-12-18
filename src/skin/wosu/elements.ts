@@ -1,8 +1,19 @@
-import type { SliderProfile } from "../../graphics/slider/sliderGeometry";
-import type { SkinConfig } from "../SkinIni";
-import { drawText, glyphWidth, type TextStyle, textWidth } from "./font";
-import { comboColours, type SliderBodyStyle, TRAIL_FADE, type WosuSkinOptions } from "./options";
-import { around, circle, ellipse, len, mix, Raster, ring, roundRect, segmentDistance, strokes } from "./raster";
+import type { SliderProfile } from "@/graphics/slider/sliderGeometry";
+import type { SkinConfig } from "@/skin/SkinIni";
+import { drawText, glyphWidth, type TextStyle, textWidth } from "@/skin/wosu/font";
+import { comboColours, type SliderBodyStyle, TRAIL_FADE, type WosuSkinOptions } from "@/skin/wosu/options";
+import {
+    around,
+    circle,
+    ellipse,
+    len,
+    mix,
+    Raster,
+    ring,
+    roundRect,
+    segmentDistance,
+    strokes,
+} from "@/skin/wosu/raster";
 
 /**
  * wosu!'s default skin, drawn from its options: every image an osu! skin

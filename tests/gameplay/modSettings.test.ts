@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
 import {
     adjustDifficulty,
     audioPitch,
@@ -29,8 +29,8 @@ import {
     usesDefaultConfiguration,
     withModSetting,
     withSettings,
-} from "../../src/gameplay/mods";
-import { ratingMods } from "../../src/screens/select/modStars";
+} from "@/gameplay/mods";
+import { ratingMods } from "@/screens/select/modStars";
 import { makeMap } from "../beatmap/helpers";
 
 const dt = (speed?: number, adjustPitch?: boolean) => {

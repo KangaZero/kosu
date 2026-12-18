@@ -13,7 +13,7 @@ import {
     Texture,
     UniformGroup,
 } from "pixi.js";
-import type { PathPoint } from "../../beatmap/types";
+import type { PathPoint } from "@/beatmap/types";
 import {
     COMPOSITE_GLSL_FRAGMENT,
     COMPOSITE_GLSL_VERTEX,
@@ -21,7 +21,7 @@ import {
     PREPASS_GLSL_FRAGMENT,
     PREPASS_GLSL_VERTEX,
     PREPASS_WGSL,
-} from "./shaders";
+} from "@/graphics/slider/shaders";
 import {
     type Bounds,
     boundsOf,
@@ -30,7 +30,7 @@ import {
     partialPoints,
     type SliderProfile,
     sliderLutData,
-} from "./sliderGeometry";
+} from "@/graphics/slider/sliderGeometry";
 
 /** Coverage textures never exceed this size (huge sliders on 4K screens). */
 const MAX_RT_DIM = 2048;

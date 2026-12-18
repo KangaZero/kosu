@@ -1,4 +1,4 @@
-import { Signal } from "./Signal";
+import { Signal } from "@/core/Signal";
 
 /**
  * Observable value with a default, in the spirit of osu-framework's

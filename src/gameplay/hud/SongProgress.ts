@@ -1,7 +1,7 @@
 import { type BitmapText, Container, Graphics } from "pixi.js";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import { formatTime } from "../../core/math";
-import { counterText } from "../../ui/text";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { formatTime } from "@/core/math";
+import { counterText } from "@/ui/text";
 
 const COLUMNS = 100;
 const GRAPH_H = 36;

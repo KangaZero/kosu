@@ -1,29 +1,29 @@
 import { Container } from "pixi.js";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import type { GameSettings } from "../../settings/Settings";
-import type { SkinChain } from "../../skin/SkinChain";
-import { NO_MODS } from "../mods";
-import { GameplayLeaderboard, LEADERBOARD_HEIGHT, LEADERBOARD_WIDTH } from "./GameplayLeaderboard";
-import { HealthBar } from "./HealthBar";
-import { HitErrorMeter } from "./HitErrorMeter";
-import type { HUDOptions, HUDState } from "./HUDOverlay";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { GameplayLeaderboard, LEADERBOARD_HEIGHT, LEADERBOARD_WIDTH } from "@/gameplay/hud/GameplayLeaderboard";
+import { HealthBar } from "@/gameplay/hud/HealthBar";
+import { HitErrorMeter } from "@/gameplay/hud/HitErrorMeter";
+import type { HUDOptions, HUDState } from "@/gameplay/hud/HUDOverlay";
 import {
     type BeatmapInfo,
     BeatmapInfoDisplay,
     JudgementCounter,
     PerformancePointsCounter,
     UnstableRateCounter,
-} from "./InfoCounters";
-import { KeyCounter, type KeyOverlay, LegacyKeyCounter } from "./KeyCounter";
-import { LegacyBarHitErrorMeter } from "./LegacyBarHitErrorMeter";
-import { LegacySongProgress } from "./LegacySongProgress";
-import type { Area, HudComponentType, Rect } from "./layout/HudLayout";
-import type { LeaderboardSource } from "./leaderboard";
-import type { LivePerformance } from "./livePerformance";
-import { ModDisplay } from "./ModDisplay";
-import { AccuracyCounter, ComboCounter, ScoreCounter } from "./ScoreDisplay";
-import { SongProgress } from "./SongProgress";
-import { UnstableRateTracker } from "./unstableRate";
+} from "@/gameplay/hud/InfoCounters";
+import { KeyCounter, type KeyOverlay, LegacyKeyCounter } from "@/gameplay/hud/KeyCounter";
+import { LegacyBarHitErrorMeter } from "@/gameplay/hud/LegacyBarHitErrorMeter";
+import { LegacySongProgress } from "@/gameplay/hud/LegacySongProgress";
+import type { Area, HudComponentType, Rect } from "@/gameplay/hud/layout/HudLayout";
+import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import type { LivePerformance } from "@/gameplay/hud/livePerformance";
+import { ModDisplay } from "@/gameplay/hud/ModDisplay";
+import { AccuracyCounter, ComboCounter, ScoreCounter } from "@/gameplay/hud/ScoreDisplay";
+import { SongProgress } from "@/gameplay/hud/SongProgress";
+import { UnstableRateTracker } from "@/gameplay/hud/unstableRate";
+import { NO_MODS } from "@/gameplay/mods";
+import type { GameSettings } from "@/settings/Settings";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /** What every HUD component may draw from. */
 export interface HudEnv {

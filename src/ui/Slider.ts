@@ -1,11 +1,11 @@
 import { type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
-import type { BindableNumber } from "../core/Bindable";
-import { clamp } from "../core/math";
-import { tween } from "../core/Tweener";
-import { fitText, label } from "./text";
-import { Colors } from "./theme";
-import { UIComponent } from "./UIComponent";
-import { ui, uiSounds } from "./UIContext";
+import type { BindableNumber } from "@/core/Bindable";
+import { clamp } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { ui, uiSounds } from "@/ui/UIContext";
 
 export interface SliderOptions {
     format?: (v: number) => string;

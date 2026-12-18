@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SampleBank, sampleManifest, sampleSetName } from "../../src/audio/SampleBank";
+import { SampleBank, sampleManifest, sampleSetName } from "@/audio/SampleBank";
 import { makeEngine, type SourceStub } from "./stubs";
 
 /** Fake file server: payload length encodes the extension (ogg=1, wav=2). */

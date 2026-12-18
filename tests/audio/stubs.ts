@@ -2,7 +2,7 @@
  * Minimal Web Audio stand-ins for node tests. Only what the audio modules
  * touch is implemented; values are recorded so tests can assert on them.
  */
-import { AudioEngine } from "../../src/audio/AudioEngine";
+import { AudioEngine } from "@/audio/AudioEngine";
 
 export class ParamStub {
     value: number;

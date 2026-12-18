@@ -1,7 +1,7 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { extendedModInfo, type ModAcronym, type ModCategory, type ModSettingsMap, modInfo } from "../../gameplay/mods";
-import { menuModIcon } from "../../skin/MenuSkin";
-import { label } from "../../ui/text";
+import { extendedModInfo, type ModAcronym, type ModCategory, type ModSettingsMap, modInfo } from "@/gameplay/mods";
+import { menuModIcon } from "@/skin/MenuSkin";
+import { label } from "@/ui/text";
 
 /** A skin's selection-mod-* image is drawn this much taller than the row's badges (they are mostly glyph). */
 const SKIN_ICON_SCALE = 1.5;

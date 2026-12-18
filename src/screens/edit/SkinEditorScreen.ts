@@ -1,10 +1,10 @@
 import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, type Texture } from "pixi.js";
-import { Screen } from "../../app/Screen";
-import { parseOsu } from "../../beatmap/parser";
-import { buildPlayableBeatmap, playableOptions } from "../../beatmap/processing";
-import type { PlayableBeatmap } from "../../beatmap/types";
-import { Bindable, BindableNumber } from "../../core/Bindable";
-import { HUDOverlay } from "../../gameplay/hud/HUDOverlay";
+import { Screen } from "@/app/Screen";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { Bindable, BindableNumber } from "@/core/Bindable";
+import { HUDOverlay } from "@/gameplay/hud/HUDOverlay";
 import {
     ANCHORS,
     type Anchor,
@@ -32,22 +32,22 @@ import {
     withAnchor,
     withClosestAnchor,
     withOrigin,
-} from "../../gameplay/hud/layout/HudLayout";
-import { hudLayouts } from "../../gameplay/hud/layout/HudLayoutStore";
-import type { LeaderboardSource } from "../../gameplay/hud/leaderboard";
-import { NO_MODS, playbackRate, sortedMods } from "../../gameplay/mods";
-import { textureFromBlob } from "../../graphics/textures";
-import { type Action, actionLabel } from "../../input/bindings";
-import { Button, IconButton } from "../../ui/Button";
-import { Checkbox } from "../../ui/Checkbox";
-import { Dropdown } from "../../ui/Dropdown";
-import { type IconName, icon } from "../../ui/icons";
-import { ScrollContainer } from "../../ui/ScrollContainer";
-import { Slider } from "../../ui/Slider";
-import { fitText, label } from "../../ui/text";
-import { ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { PreviewSimulation } from "./previewSimulation";
+} from "@/gameplay/hud/layout/HudLayout";
+import { hudLayouts } from "@/gameplay/hud/layout/HudLayoutStore";
+import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import { NO_MODS, playbackRate, sortedMods } from "@/gameplay/mods";
+import { textureFromBlob } from "@/graphics/textures";
+import { type Action, actionLabel } from "@/input/bindings";
+import { PreviewSimulation } from "@/screens/edit/previewSimulation";
+import { Button, IconButton } from "@/ui/Button";
+import { Checkbox } from "@/ui/Checkbox";
+import { Dropdown } from "@/ui/Dropdown";
+import { type IconName, icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { Slider } from "@/ui/Slider";
+import { fitText, label } from "@/ui/text";
+import { ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
 const LEFT_W = 260;

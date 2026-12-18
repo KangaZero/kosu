@@ -1,15 +1,15 @@
 import { type BitmapText, Container, Graphics, Rectangle, Sprite, type Text } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Overlay } from "../../app/Overlay";
-import { tween } from "../../core/Tweener";
-import { icon } from "../../ui/icons";
-import { onPointerDownOutside } from "../../ui/outsideClick";
-import { ScrollContainer } from "../../ui/ScrollContainer";
-import { counterText, label } from "../../ui/text";
-import { ColorProvider, Colors } from "../../ui/theme";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
-import { NotificationItem } from "./NotificationItem";
-import type { Notification } from "./Notifications";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { tween } from "@/core/Tweener";
+import { NotificationItem } from "@/overlays/notifications/NotificationItem";
+import type { Notification } from "@/overlays/notifications/Notifications";
+import { icon } from "@/ui/icons";
+import { onPointerDownOutside } from "@/ui/outsideClick";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { counterText, label } from "@/ui/text";
+import { ColorProvider, Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 const WIDTH = 320;
 const PAD = 10;

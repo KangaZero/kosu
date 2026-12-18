@@ -1,5 +1,5 @@
-import type { PlayableBeatmap, PlayableHitObject } from "../../beatmap/types";
-import { sliderBallPosition } from "../GameplayRules";
+import type { PlayableBeatmap, PlayableHitObject } from "@/beatmap/types";
+import { sliderBallPosition } from "@/gameplay/GameplayRules";
 
 export interface AutoPress {
     time: number;

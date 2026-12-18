@@ -1,4 +1,4 @@
-import type { MusicTrack } from "../audio/MusicTrack";
+import type { MusicTrack } from "@/audio/MusicTrack";
 
 /**
  * Song-time clock for a play (lazer's GameplayClockContainer, minus the

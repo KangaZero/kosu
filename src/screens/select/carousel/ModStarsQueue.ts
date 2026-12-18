@@ -1,8 +1,8 @@
-import type { Game } from "../../../app/Game";
-import type { LibrarySet } from "../../../beatmap/Library";
-import type { DifficultySummary } from "../../../beatmap/types";
-import { type ModSet, modsKey } from "../../../gameplay/mods";
-import { modAdjustedStars, ratingMods } from "../modStars";
+import type { Game } from "@/app/Game";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { type ModSet, modsKey } from "@/gameplay/mods";
+import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
 
 /** Panel kinds, most important first: the expanded set's difficulty panels, then set panels' dots. */
 export const StarPriority = { Difficulty: 0, SetDot: 1 } as const;

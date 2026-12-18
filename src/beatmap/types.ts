@@ -10,7 +10,7 @@
  * Coordinates are osu! pixels (playfield 512x384), times are ms in the
  * song's own timeline (rate mods change the clock, never these values).
  */
-import type { Vec2 } from "../core/math";
+import type { Vec2 } from "@/core/math";
 
 export type SampleSet = 0 | 1 | 2 | 3; // 0 = inherit, 1 = normal, 2 = soft, 3 = drum
 

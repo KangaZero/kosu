@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { Easing } from "../../core/easing";
-import { Colors } from "../../ui/theme";
+import { Easing } from "@/core/easing";
+import { Colors } from "@/ui/theme";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR. */
 const MAGIC = 1.6;

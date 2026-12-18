@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { calculateDifficulty } from "../../src/beatmap/difficulty";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
-import { NO_MODS, sanitizeMods } from "../../src/gameplay/mods";
+import { calculateDifficulty } from "@/beatmap/difficulty";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 
 const FIXDIR = join(__dirname, "..", "fixtures", "map1");
 const osuFile = readdirSync(FIXDIR).find((f) => f.endsWith(".osu"))!;

@@ -1,10 +1,10 @@
 import { Assets, Container, type Texture } from "pixi.js";
-import { menuSkin } from "../skin/MenuSkin";
-import { SkinChain } from "../skin/SkinChain";
-import type { SkinManager } from "../skin/SkinManager";
-import { resolveCursorSkin } from "./cursor/CursorSkin";
-import { GameplayCursor } from "./cursor/GameplayCursor";
-import { MenuCursor } from "./cursor/MenuCursor";
+import { resolveCursorSkin } from "@/app/cursor/CursorSkin";
+import { GameplayCursor } from "@/app/cursor/GameplayCursor";
+import { MenuCursor } from "@/app/cursor/MenuCursor";
+import { menuSkin } from "@/skin/MenuSkin";
+import { SkinChain } from "@/skin/SkinChain";
+import type { SkinManager } from "@/skin/SkinManager";
 
 const BASE = import.meta.env.BASE_URL;
 

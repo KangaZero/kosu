@@ -1,4 +1,4 @@
-import type { Grade } from "../../storage/ScoreStore";
+import type { Grade } from "@/storage/ScoreStore";
 
 /**
  * Pure helpers for osu!stable's ranking screen (an imported skin's

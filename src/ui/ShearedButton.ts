@@ -1,9 +1,9 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { lerpColor } from "../core/math";
-import { tween } from "../core/Tweener";
-import { type IconName, icon } from "./icons";
-import { fitText, label } from "./text";
-import { tweenTint, UIComponent } from "./UIComponent";
+import { lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { type IconName, icon } from "@/ui/icons";
+import { fitText, label } from "@/ui/text";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's global shear: the top edge leans right by 0.2 × height. */
 export const SHEAR = 0.2;

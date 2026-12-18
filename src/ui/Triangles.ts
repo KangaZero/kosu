@@ -1,7 +1,7 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
-import { lerpColor, mulberry32 } from "../core/math";
-import { drawRoundedRect } from "./Box";
-import { UIComponent } from "./UIComponent";
+import { lerpColor, mulberry32 } from "@/core/math";
+import { drawRoundedRect } from "@/ui/Box";
+import { UIComponent } from "@/ui/UIComponent";
 
 export interface TrianglesOptions {
     colorLight: number;

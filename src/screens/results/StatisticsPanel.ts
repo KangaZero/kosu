@@ -1,10 +1,7 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import type { Selection } from "../../app/Game";
-import { formatNumber, formatTime } from "../../core/math";
-import type { ScoreResult } from "../../gameplay/ScoreResult";
-import { fitText, label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import type { Selection } from "@/app/Game";
+import { formatNumber, formatTime } from "@/core/math";
+import type { ScoreResult } from "@/gameplay/ScoreResult";
 import {
     clamp01,
     easeOutQuint,
@@ -13,8 +10,11 @@ import {
     type HitWindows,
     hitWindowsFor,
     timingHistogram,
-} from "./resultsMath";
-import { PANEL_H } from "./ScorePanel";
+} from "@/screens/results/resultsMath";
+import { PANEL_H } from "@/screens/results/ScorePanel";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export const STATS_W = 480;
 const PAD = 24;

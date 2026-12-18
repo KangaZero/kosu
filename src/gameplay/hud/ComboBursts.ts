@@ -1,8 +1,8 @@
 import { Container, Texture } from "pixi.js";
-import type { LegacySkin, SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { type BurstSide, burstFrame, ComboBurstSchedule } from "../comboBurst";
-import { sprite } from "../drawables/context";
+import { type BurstSide, burstFrame, ComboBurstSchedule } from "@/gameplay/comboBurst";
+import { sprite } from "@/gameplay/drawables/context";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /**
  * A skin's comboburst sounds: comboburst-0, comboburst-1… (or a lone

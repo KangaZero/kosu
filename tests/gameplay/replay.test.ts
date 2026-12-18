@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap, playableOptions } from "../../src/beatmap/processing";
-import { GameplayRules } from "../../src/gameplay/GameplayRules";
-import { AutoPlayer } from "../../src/gameplay/input/AutoPlayer";
-import type { GameplayButton } from "../../src/gameplay/input/GameplayInput";
-import { inputMode, type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "../../src/gameplay/mods";
-import { RulesDriver } from "../../src/gameplay/RulesDriver";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import { GameplayRules } from "@/gameplay/GameplayRules";
+import { AutoPlayer } from "@/gameplay/input/AutoPlayer";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { inputMode, type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "@/gameplay/mods";
+import { RulesDriver } from "@/gameplay/RulesDriver";
 import {
     clampReplaySpeed,
     formatReplaySpeed,
@@ -16,13 +16,13 @@ import {
     replayTrackRate,
     seekFraction,
     seekTimeAt,
-} from "../../src/gameplay/replay/playbackSpeed";
-import { BUTTON_BITS, decodeReplay, encodeReplay, quantize, type ReplayEvent } from "../../src/gameplay/replay/Replay";
-import { ReplayPlayback } from "../../src/gameplay/replay/ReplayPlayback";
-import { ReplayRecorder } from "../../src/gameplay/replay/ReplayRecorder";
-import { HealthProcessor } from "../../src/gameplay/scoring/HealthProcessor";
-import { GAMEPLAY_MECHANICS, type GameplayMechanics } from "../../src/gameplay/scoring/mechanics";
-import { ScoreProcessor } from "../../src/gameplay/scoring/ScoreProcessor";
+} from "@/gameplay/replay/playbackSpeed";
+import { BUTTON_BITS, decodeReplay, encodeReplay, quantize, type ReplayEvent } from "@/gameplay/replay/Replay";
+import { ReplayPlayback } from "@/gameplay/replay/ReplayPlayback";
+import { ReplayRecorder } from "@/gameplay/replay/ReplayRecorder";
+import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
+import { GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 
 const FIXDIR = join(__dirname, "..", "fixtures", "map1");
 const osuFile = readdirSync(FIXDIR).find((f) => f.endsWith(".osu"))!;

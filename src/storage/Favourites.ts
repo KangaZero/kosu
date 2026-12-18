@@ -3,9 +3,9 @@
  * Stored oldest-first as a plain array (JSON/structured-clone safe:
  * the old Set-based storage once silently wiped everyone's favourites).
  */
-import { Signal } from "../core/Signal";
-import { type AppDatabase, openAppDatabase } from "./idb";
-import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "./legacy";
+import { Signal } from "@/core/Signal";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "@/storage/legacy";
 
 const KEY = "favourites";
 

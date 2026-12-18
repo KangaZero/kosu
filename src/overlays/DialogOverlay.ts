@@ -1,15 +1,15 @@
 import { Container, Graphics } from "pixi.js";
-import type { Game } from "../app/Game";
-import { Overlay } from "../app/Overlay";
-import { lerpColor } from "../core/math";
-import { tween } from "../core/Tweener";
-import type { Action } from "../input/bindings";
-import { Box } from "../ui/Box";
-import { Button } from "../ui/Button";
-import { type IconName, icon } from "../ui/icons";
-import { Triangles } from "../ui/Triangles";
-import { label, textStyle } from "../ui/text";
-import { Colors } from "../ui/theme";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { Box } from "@/ui/Box";
+import { Button } from "@/ui/Button";
+import { type IconName, icon } from "@/ui/icons";
+import { Triangles } from "@/ui/Triangles";
+import { label, textStyle } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 export interface ConfirmOptions {
     title: string;

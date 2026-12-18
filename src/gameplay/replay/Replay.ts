@@ -1,7 +1,7 @@
 import { deflateSync, inflateSync } from "fflate";
-import type { GameplayButton } from "../input/GameplayInput";
-import type { ModAcronym, ModSettingsMap } from "../mods";
-import type { GameplayMechanics } from "../scoring/mechanics";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import type { ModAcronym, ModSettingsMap } from "@/gameplay/mods";
+import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
 /**
  * Score replays (lazer's Replay / LegacyReplayFrame). A replay is the

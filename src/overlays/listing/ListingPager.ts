@@ -3,8 +3,8 @@
  * mirror can honour, and a pager that streams result pages for one query
  * (dedupes, applies the client-side status filter, aborts on dispose).
  */
-import { Signal } from "../../core/Signal";
-import { isAbortError, type ListOptions, type ListResult } from "../../online/BeatmapApi";
+import { Signal } from "@/core/Signal";
+import { isAbortError, type ListOptions, type ListResult } from "@/online/BeatmapApi";
 import {
     isStandardSet,
     type ListKind,
@@ -13,7 +13,7 @@ import {
     type OnlineSet,
     type ProviderId,
     statusFilter,
-} from "../../online/providers";
+} from "@/online/providers";
 
 export type ListingTab = "latest" | "popular" | "random" | "favourites" | "search";
 export type StatusChoice = "any" | "ranked" | "loved" | "qualified" | "pending" | "graveyard";

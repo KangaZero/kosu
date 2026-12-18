@@ -78,6 +78,46 @@
                 }
             },
             "includes": ["**/*.json"]
+        },
+        {
+            "includes": ["src/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": ["./**", "../**"],
+                                        "message": "Import from src/ through the @/ alias (tsconfig paths), not a relative path."
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["tests/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": ["**/src/**"],
+                                        "message": "Import from src/ through the @/ alias (tsconfig paths), not a relative path."
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
         }
     ],
     "vcs": {

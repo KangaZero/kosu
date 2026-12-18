@@ -8,7 +8,7 @@
  * win when available; this fills in local and offline imports, and is
  * close enough (usually within a few tenths) to rank difficulties.
  */
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from "./types";
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from "@/beatmap/types";
 
 const DIFFICULTY_MULTIPLIER = 0.0675;
 const SECTION_LENGTH = 400;

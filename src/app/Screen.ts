@@ -1,7 +1,7 @@
-import { Signal } from "../core/Signal";
-import type { Action } from "../input/bindings";
-import { UIComponent } from "../ui/UIComponent";
-import type { Game } from "./Game";
+import type { Game } from "@/app/Game";
+import { Signal } from "@/core/Signal";
+import type { Action } from "@/input/bindings";
+import { UIComponent } from "@/ui/UIComponent";
 
 /**
  * A full-screen step of the game flow (menu, song select, gameplay...).

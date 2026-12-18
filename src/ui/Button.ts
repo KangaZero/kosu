@@ -1,12 +1,12 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
-import { lerpColor } from "../core/math";
-import { tween } from "../core/Tweener";
-import { Box, drawRoundedRect } from "./Box";
-import { type IconName, Icons, icon } from "./icons";
-import { Triangles } from "./Triangles";
-import { fitText, label } from "./text";
-import { Colors } from "./theme";
-import { tweenTint, UIComponent } from "./UIComponent";
+import { lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { Box, drawRoundedRect } from "@/ui/Box";
+import { type IconName, Icons, icon } from "@/ui/icons";
+import { Triangles } from "@/ui/Triangles";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 export interface ButtonOptions {
     color?: number;

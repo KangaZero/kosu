@@ -1,7 +1,7 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { clamp01, ease, sprite } from "./context";
+import { clamp01, ease, sprite } from "@/gameplay/drawables/context";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /**
  * The two osu! spinner bodies, ported from lazer's LegacyNewStyleSpinner

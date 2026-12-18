@@ -1,12 +1,12 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { tween } from "../../core/Tweener";
-import { Box } from "../../ui/Box";
-import { icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { uiSounds } from "../../ui/UIContext";
-import type { Notification, NotificationManager } from "./Notifications";
+import { tween } from "@/core/Tweener";
+import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
+import { Box } from "@/ui/Box";
+import { icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 const WIDTH = 320;
 const GAP = 8;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createMemoryAppDatabase } from "../../src/storage/idb";
-import { type LegacyData, migrateOnce, normalizeLikedList, normalizeSidList, toSetIds } from "../../src/storage/legacy";
+import { createMemoryAppDatabase } from "@/storage/idb";
+import { type LegacyData, migrateOnce, normalizeLikedList, normalizeSidList, toSetIds } from "@/storage/legacy";
 
 function legacy(over: Partial<LegacyData> = {}): LegacyData {
     return {
@@ -99,7 +99,7 @@ describe("readLegacyData from localStorage (localforage fallback driver)", () =>
                 unrelated: "x",
             })
         );
-        const mod = await import("../../src/storage/legacy");
+        const mod = await import("@/storage/legacy");
         const data = await mod.readLegacyData();
         expect(data.ok).toBe(true);
         expect(data.liked).toEqual([1, 2, 3]);
@@ -118,7 +118,7 @@ describe("readLegacyData from localStorage (localforage fallback driver)", () =>
 
     it("is empty and ok when nothing was stored", async () => {
         vi.stubGlobal("localStorage", fakeStorage({}));
-        const mod = await import("../../src/storage/legacy");
+        const mod = await import("@/storage/legacy");
         const data = await mod.readLegacyData();
         expect(data.ok).toBe(true);
         expect(data.liked).toEqual([]);

@@ -1,11 +1,11 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import { delay, type Tween, tween, tweener } from "../core/Tweener";
-import { Dropdown } from "./Dropdown";
-import { Icons, icon } from "./icons";
-import { ScrollContainer } from "./ScrollContainer";
-import { fitText, label } from "./text";
-import { UIComponent } from "./UIComponent";
-import { ui, uiSounds } from "./UIContext";
+import { delay, type Tween, tween, tweener } from "@/core/Tweener";
+import { Dropdown } from "@/ui/Dropdown";
+import { Icons, icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { fitText, label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
+import { ui, uiSounds } from "@/ui/UIContext";
 
 /** lazer's MenuItemType: text colour of an item. */
 export type MenuItemType = "standard" | "highlighted" | "destructive";

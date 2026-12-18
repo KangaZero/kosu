@@ -6,9 +6,9 @@ import {
     circularArcProperties,
     createSliderPath,
     offsetSliderPath,
-} from "../../src/beatmap/curves";
-import type { CurveType, SliderPath } from "../../src/beatmap/types";
-import type { Vec2 } from "../../src/core/math";
+} from "@/beatmap/curves";
+import type { CurveType, SliderPath } from "@/beatmap/types";
+import type { Vec2 } from "@/core/math";
 
 function polylineLength(pts: readonly Vec2[]): number {
     let l = 0;

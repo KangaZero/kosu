@@ -1,5 +1,5 @@
 import { type BitmapFont, BitmapFontManager, CanvasTextMetrics, TextStyle } from "pixi.js";
-import { Fonts } from "./theme";
+import { Fonts } from "@/ui/theme";
 
 /**
  * Loads web fonts through the FontFace API (no stylesheet / DOM nodes)

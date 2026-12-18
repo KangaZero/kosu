@@ -1,6 +1,6 @@
 import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Rectangle, type Text } from "pixi.js";
-import { Bindable, BindableNumber } from "../../core/Bindable";
-import { clamp, damp, formatTime } from "../../core/math";
+import { Bindable, BindableNumber } from "@/core/Bindable";
+import { clamp, damp, formatTime } from "@/core/math";
 import {
     formatReplaySpeed,
     REPLAY_SPEED_DEFAULT,
@@ -9,16 +9,16 @@ import {
     REPLAY_SPEED_STEP,
     seekFraction,
     seekTimeAt,
-} from "../../gameplay/replay/playbackSpeed";
-import type { GameSettings, HudVisibility } from "../../settings/Settings";
-import { IconButton } from "../../ui/Button";
-import { Checkbox } from "../../ui/Checkbox";
-import { icon } from "../../ui/icons";
-import { Slider } from "../../ui/Slider";
-import { counterText, label } from "../../ui/text";
-import { ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { ui } from "../../ui/UIContext";
+} from "@/gameplay/replay/playbackSpeed";
+import type { GameSettings, HudVisibility } from "@/settings/Settings";
+import { IconButton } from "@/ui/Button";
+import { Checkbox } from "@/ui/Checkbox";
+import { icon } from "@/ui/icons";
+import { Slider } from "@/ui/Slider";
+import { counterText, label } from "@/ui/text";
+import { ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { ui } from "@/ui/UIContext";
 
 /** lazer's SettingsToolboxGroup.CONTAINER_WIDTH, as in the loader. */
 const PANEL_W = 270;

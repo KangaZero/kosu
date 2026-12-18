@@ -1,8 +1,13 @@
-import type { BreakPeriod, PlayableHitObject } from "../../beatmap/types";
-import { difficultyRange } from "../../core/math";
-import { Signal } from "../../core/Signal";
-import { BONUS_SPINS_GAP, DEFAULT_MECHANICS, type GameplayMechanics, lazerSpinnerSpins } from "./mechanics";
-import type { HitResult, NestedKind } from "./ScoreProcessor";
+import type { BreakPeriod, PlayableHitObject } from "@/beatmap/types";
+import { difficultyRange } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import {
+    BONUS_SPINS_GAP,
+    DEFAULT_MECHANICS,
+    type GameplayMechanics,
+    lazerSpinnerSpins,
+} from "@/gameplay/scoring/mechanics";
+import type { HitResult, NestedKind } from "@/gameplay/scoring/ScoreProcessor";
 
 export interface HealthOptions {
     /** HP drain rate, after mods. */

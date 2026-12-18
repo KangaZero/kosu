@@ -8,7 +8,7 @@ import {
     PLAYER_NAME_MAX,
     panCrop,
     validatePlayerName,
-} from "../../src/storage/profile";
+} from "@/storage/profile";
 
 describe("display name validation", () => {
     it("trims and accepts 1–15 characters", () => {

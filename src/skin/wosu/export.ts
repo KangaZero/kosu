@@ -1,7 +1,7 @@
-import type { SkinConfig } from "../SkinIni";
-import { generateWosuSkin } from "./elements";
-import type { WosuSkinOptions } from "./options";
-import { encodePng } from "./png";
+import type { SkinConfig } from "@/skin/SkinIni";
+import { generateWosuSkin } from "@/skin/wosu/elements";
+import type { WosuSkinOptions } from "@/skin/wosu/options";
+import { encodePng } from "@/skin/wosu/png";
 
 const rgb = (c: number): string => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
 const flag = (b: boolean | undefined): string => (b ? "1" : "0");

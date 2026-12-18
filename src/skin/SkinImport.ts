@@ -2,8 +2,8 @@
  * Recognising and naming imported skins (lazer's SkinImporter), kept free
  * of Pixi and IndexedDB so it runs headlessly.
  */
-import { OszArchive } from "../beatmap/archive";
-import { parseSkinIni, type SkinConfig } from "./SkinIni";
+import { OszArchive } from "@/beatmap/archive";
+import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
 
 /** What an archive holds: a skin, a beatmap set, or neither. */
 export type ArchiveKind = "skin" | "beatmap" | "unknown";

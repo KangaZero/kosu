@@ -1,12 +1,12 @@
 import { type BitmapText, Container, Graphics, Sprite } from "pixi.js";
-import { Easing } from "../../core/easing";
-import { damp } from "../../core/math";
-import type { KeyOverlayStyle } from "../../settings/Settings";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { counterText } from "../../ui/text";
-import type { GameplayButton } from "../input/GameplayInput";
-import { fallbackBackgroundTexture, fallbackKeyTexture } from "./keyOverlayFallback";
+import { Easing } from "@/core/easing";
+import { damp } from "@/core/math";
+import { fallbackBackgroundTexture, fallbackKeyTexture } from "@/gameplay/hud/keyOverlayFallback";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import type { KeyOverlayStyle } from "@/settings/Settings";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { counterText } from "@/ui/text";
 
 const SIZE = 40;
 const GAP = 6;

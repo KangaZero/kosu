@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_STORES, createMemoryAppDatabase, MemoryDatabase, openDatabase } from "../../src/storage/idb";
+import { APP_STORES, createMemoryAppDatabase, MemoryDatabase, openDatabase } from "@/storage/idb";
 
 describe("idb memory fallback", () => {
     it("opens a memory database when IndexedDB is unavailable (node)", async () => {

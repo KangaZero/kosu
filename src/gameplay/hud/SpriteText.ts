@@ -1,7 +1,7 @@
 import { Container, Sprite } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
-import { SKIN_DEFAULTS } from "../../skin/SkinIni";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { SKIN_DEFAULTS } from "@/skin/SkinIni";
 
 /** lazer's LegacyFont (the two HUD fonts). */
 export type LegacyFontKind = "score" | "combo";

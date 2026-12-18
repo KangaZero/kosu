@@ -4,9 +4,9 @@
  * Offsets persist in localStorage (they're read synchronously when a play
  * starts); last plays live for the session, like lazer's reference score.
  */
-import { Signal } from "../core/Signal";
-import { clampBeatmapOffset, type PlayTiming } from "../gameplay/offsetCalibration";
-import { beatmapKeyOf } from "./ScoreStore";
+import { Signal } from "@/core/Signal";
+import { clampBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibration";
+import { beatmapKeyOf } from "@/storage/ScoreStore";
 
 const STORAGE_KEY = "wosu.beatmapOffsets.v1";
 

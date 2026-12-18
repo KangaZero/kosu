@@ -1,8 +1,8 @@
 import { Graphics, type Text } from "pixi.js";
-import { tween } from "../../core/Tweener";
-import { Icons, icon } from "../../ui/icons";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { tween } from "@/core/Tweener";
+import { Icons, icon } from "@/ui/icons";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export type PreviewState = "idle" | "loading" | "playing";
 

@@ -1,13 +1,13 @@
 import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
-import { damp } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import type { Action } from "../../input/bindings";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { opaqueBounds } from "../../skin/opaqueBounds";
-import type { SkinChain } from "../../skin/SkinChain";
-import { UIComponent } from "../../ui/UIComponent";
-import { uiSounds } from "../../ui/UIContext";
-import type { GameplayMenuContent, MenuElement } from "./GameplayMenu";
+import { damp } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import type { GameplayMenuContent, MenuElement } from "@/screens/play/GameplayMenu";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import { opaqueBounds } from "@/skin/opaqueBounds";
+import type { SkinChain } from "@/skin/SkinChain";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /** stable's button rows (768-high units, centred horizontally). */
 const BUTTON_Y: Record<MenuElement, number> = { continue: 224, retry: 400, back: 576 };

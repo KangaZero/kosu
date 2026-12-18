@@ -1,8 +1,14 @@
 import { Container, type Sprite, Texture } from "pixi.js";
-import type { PlayableSpinner } from "../../beatmap/types";
-import type { SpinnerState } from "../GameplayRules";
-import { clamp01, type DrawableContext, ease, fromDefaultSkin, legacyVersion, sprite } from "./context";
-import type { Drawable } from "./DrawableHitCircle";
+import type { PlayableSpinner } from "@/beatmap/types";
+import {
+    clamp01,
+    type DrawableContext,
+    ease,
+    fromDefaultSkin,
+    legacyVersion,
+    sprite,
+} from "@/gameplay/drawables/context";
+import type { Drawable } from "@/gameplay/drawables/DrawableHitCircle";
 import {
     LegacyNewStyleSpinner,
     LegacyOldStyleSpinner,
@@ -12,8 +18,9 @@ import {
     type SpinnerFrame,
     spinnerStyle,
     WINDOW_TOP,
-} from "./LegacySpinnerBody";
-import { LegacySpriteText } from "./LegacySpriteText";
+} from "@/gameplay/drawables/LegacySpinnerBody";
+import { LegacySpriteText } from "@/gameplay/drawables/LegacySpriteText";
+import type { SpinnerState } from "@/gameplay/GameplayRules";
 
 /** lazer DrawableSpinner.fade_out_duration, from the judgement. */
 const FADE_OUT = 240;

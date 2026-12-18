@@ -7,7 +7,7 @@
  * then writes a per-fragment distance coverage with MAX blending, which
  * resolves overlaps, kinks and folds exactly without CPU geometry work.
  */
-import type { PathPoint } from "../../beatmap/types";
+import type { PathPoint } from "@/beatmap/types";
 
 export interface CapsuleQuads {
     pos: Float32Array;

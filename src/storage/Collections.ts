@@ -12,10 +12,10 @@ import {
     membershipOf,
     sanitizeCollections,
     sortCollections,
-} from "../beatmap/collections";
-import { Bindable } from "../core/Bindable";
-import { Signal } from "../core/Signal";
-import { type AppDatabase, openAppDatabase } from "./idb";
+} from "@/beatmap/collections";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 
 const KEY = "collections";
 const FILTER_KEY = "collectionFilter";

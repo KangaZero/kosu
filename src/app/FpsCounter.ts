@@ -1,7 +1,7 @@
 import { type BitmapText, Container, Graphics } from "pixi.js";
-import { counterText } from "../ui/text";
-import { Colors } from "../ui/theme";
-import type { FrameStats } from "./FrameLoop";
+import type { FrameStats } from "@/app/FrameLoop";
+import { counterText } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 /**
  * lazer-style FPS display (bottom-right): frames drawn per second, then

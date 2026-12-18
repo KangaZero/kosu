@@ -1,5 +1,11 @@
-import type { GameplayButton } from "../input/GameplayInput";
-import { quantize, type ReplayEvent, type ReplayFrame, type ReplayPress, type ReplayResume } from "./Replay";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import {
+    quantize,
+    type ReplayEvent,
+    type ReplayFrame,
+    type ReplayPress,
+    type ReplayResume,
+} from "@/gameplay/replay/Replay";
 
 /**
  * Gameplay ms between frames while only the cursor moves (lazer's

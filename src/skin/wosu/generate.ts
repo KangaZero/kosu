@@ -1,6 +1,6 @@
-import type { SkinConfig } from "../SkinIni";
-import { type GeneratedSkin, generateWosuSkin, type SkinCache, type WosuSkinExtras } from "./elements";
-import type { WosuSkinOptions } from "./options";
+import type { SkinConfig } from "@/skin/SkinIni";
+import { type GeneratedSkin, generateWosuSkin, type SkinCache, type WosuSkinExtras } from "@/skin/wosu/elements";
+import type { WosuSkinOptions } from "@/skin/wosu/options";
 
 /** One generated image, ready to upload: premultiplied RGBA bytes. */
 export interface PackedImage {

@@ -1,7 +1,7 @@
-import { Bindable } from "../../core/Bindable";
-import { Signal } from "../../core/Signal";
-import type { IconName } from "../../ui/icons";
-import { uiSounds } from "../../ui/UIContext";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import type { IconName } from "@/ui/icons";
+import { uiSounds } from "@/ui/UIContext";
 
 export type NotificationKind = "info" | "success" | "warning" | "error" | "progress";
 export type ProgressState = "active" | "completed" | "failed" | "cancelled";

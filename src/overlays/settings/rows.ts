@@ -1,17 +1,17 @@
 import { Graphics, type Text } from "pixi.js";
-import type { Bindable, BindableNumber } from "../../core/Bindable";
-import { tween } from "../../core/Tweener";
-import { Box } from "../../ui/Box";
-import { Button } from "../../ui/Button";
-import { Checkbox } from "../../ui/Checkbox";
-import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
-import { type IconName, icon } from "../../ui/icons";
-import { KeyBindButton } from "../../ui/KeyBindButton";
-import { Slider } from "../../ui/Slider";
-import { TextBox } from "../../ui/TextBox";
-import { label, textStyle } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import type { Bindable, BindableNumber } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import { Box } from "@/ui/Box";
+import { Button } from "@/ui/Button";
+import { Checkbox } from "@/ui/Checkbox";
+import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
+import { type IconName, icon } from "@/ui/icons";
+import { KeyBindButton } from "@/ui/KeyBindButton";
+import { Slider } from "@/ui/Slider";
+import { TextBox } from "@/ui/TextBox";
+import { label, textStyle } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** Horizontal padding inside the settings content column. */
 export const ROW_PAD = 20;

@@ -7,11 +7,9 @@
  * with the modded AR/CS, and finally combo numbering. The input is never
  * mutated: retries reprocess the same decoded data.
  */
-import type { Vec2 } from "../core/math";
-import { adjustDifficulty, type ModSet } from "../gameplay/mods";
-import type { GameplayMechanics } from "../gameplay/scoring/mechanics";
-import { buildControlPointTimeline } from "./controlPoints";
-import { createSliderPath, offsetSliderPath } from "./curves";
+
+import { buildControlPointTimeline } from "@/beatmap/controlPoints";
+import { createSliderPath, offsetSliderPath } from "@/beatmap/curves";
 import type {
     BeatmapData,
     ControlPoint,
@@ -23,7 +21,10 @@ import type {
     SliderEvent,
     SliderEventKind,
     SliderPath,
-} from "./types";
+} from "@/beatmap/types";
+import type { Vec2 } from "@/core/math";
+import { adjustDifficulty, type ModSet } from "@/gameplay/mods";
+import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
 export const PLAYFIELD_WIDTH = 512;
 export const PLAYFIELD_HEIGHT = 384;

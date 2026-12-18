@@ -1,11 +1,19 @@
-import type { Game } from "../../app/Game";
-import { Bindable } from "../../core/Bindable";
-import type { MenuBackgroundSource } from "../../settings/Settings";
-import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
-import { Colors } from "../../ui/theme";
-import { buttonRow, checkboxRow, dropdownRow, mult, type SettingsRow, sliderRow, textRow } from "./rows";
-import type { SectionDef } from "./types";
-import { wosuSkinSubsection } from "./WosuSkinSection";
+import type { Game } from "@/app/Game";
+import { Bindable } from "@/core/Bindable";
+import {
+    buttonRow,
+    checkboxRow,
+    dropdownRow,
+    mult,
+    type SettingsRow,
+    sliderRow,
+    textRow,
+} from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import { wosuSkinSubsection } from "@/overlays/settings/WosuSkinSection";
+import type { MenuBackgroundSource } from "@/settings/Settings";
+import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
+import { Colors } from "@/ui/theme";
 
 /** Dropdown entry that picks a random skin (lazer's "<Random skin>"). */
 const RANDOM = "\u0000random";

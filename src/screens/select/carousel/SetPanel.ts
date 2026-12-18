@@ -1,10 +1,10 @@
 import { Graphics, type Text, type Texture } from "pixi.js";
-import type { Game } from "../../../app/Game";
-import { fitText, label } from "../../../ui/text";
-import { Colors, starColor } from "../../../ui/theme";
-import { UIComponent } from "../../../ui/UIComponent";
-import type { FilterEntry } from "../filter";
-import { coverFill, setThumbnail, shadeGradient } from "../visuals";
+import type { Game } from "@/app/Game";
+import type { FilterEntry } from "@/screens/select/filter";
+import { coverFill, setThumbnail, shadeGradient } from "@/screens/select/visuals";
+import { fitText, label } from "@/ui/text";
+import { Colors, starColor } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export const SET_HEIGHT = 80;
 const RADIUS = 10;

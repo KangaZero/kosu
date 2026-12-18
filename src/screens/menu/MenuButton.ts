@@ -1,10 +1,10 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
-import { menuButtonSounds, type StableMenuButton } from "../../audio/stableUISounds";
-import { clamp01, lerpColor } from "../../core/math";
-import { type Tween, tween } from "../../core/Tweener";
-import { type IconName, icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { UIComponent } from "../../ui/UIComponent";
+import { menuButtonSounds, type StableMenuButton } from "@/audio/stableUISounds";
+import { clamp01, lerpColor } from "@/core/math";
+import { type Tween, tween } from "@/core/Tweener";
+import { type IconName, icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ButtonSystem.BUTTON_WIDTH is 140; a little wider so the bar breathes. */
 export const MENU_BUTTON_WIDTH = 160;

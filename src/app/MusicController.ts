@@ -1,12 +1,12 @@
-import type { AudioEngine } from "../audio/AudioEngine";
-import { MusicTrack } from "../audio/MusicTrack";
-import type { PreviewPlayer } from "../audio/PreviewPlayer";
-import { buildControlPointTimeline } from "../beatmap/controlPoints";
-import type { BeatmapLibrary, LibrarySet } from "../beatmap/Library";
-import type { ControlPointTimeline } from "../beatmap/types";
-import { Bindable } from "../core/Bindable";
-import { Signal } from "../core/Signal";
-import { coverUrl, type OnlineSet, previewUrl } from "../online/providers";
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { MusicTrack } from "@/audio/MusicTrack";
+import type { PreviewPlayer } from "@/audio/PreviewPlayer";
+import { buildControlPointTimeline } from "@/beatmap/controlPoints";
+import type { BeatmapLibrary, LibrarySet } from "@/beatmap/Library";
+import type { ControlPointTimeline } from "@/beatmap/types";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import { coverUrl, type OnlineSet, previewUrl } from "@/online/providers";
 
 export type NowPlaying =
     | { kind: "library"; set: LibrarySet; title: string; artist: string }

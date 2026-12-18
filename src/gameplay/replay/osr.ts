@@ -1,7 +1,7 @@
-import { lzmaCompress } from "../../core/lzma";
-import { md5Hex } from "../../core/md5";
-import type { ModAcronym } from "../mods";
-import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "./Replay";
+import { lzmaCompress } from "@/core/lzma";
+import { md5Hex } from "@/core/md5";
+import type { ModAcronym } from "@/gameplay/mods";
+import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Replay";
 
 /**
  * Export to osu!'s .osr replay format (lazer's LegacyScoreEncoder, as a

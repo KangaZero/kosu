@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PlayableSlider, SliderEvent } from "../../src/beatmap/types";
-import { nestedSoundTime } from "../../src/gameplay/HitsoundPlayer";
+import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { nestedSoundTime } from "@/gameplay/HitsoundPlayer";
 import {
     inWindow,
     LOOKAHEAD_MAX_MS,
@@ -8,7 +8,7 @@ import {
     lookaheadMs,
     startTimeFor,
     TimedSounds,
-} from "../../src/gameplay/TimedSounds";
+} from "@/gameplay/TimedSounds";
 
 /** Music started at context time 10 s from song time 0, rate `rate`. */
 function timeline(rate = 1) {

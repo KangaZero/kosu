@@ -1,8 +1,8 @@
 import { Application, Container, type Renderer } from "pixi.js";
-import { frame, frameStats, scene } from "../core/frame";
-import { Signal } from "../core/Signal";
-import { tweener } from "../core/Tweener";
-import { FrameLoop } from "./FrameLoop";
+import { FrameLoop } from "@/app/FrameLoop";
+import { frame, frameStats, scene } from "@/core/frame";
+import { Signal } from "@/core/Signal";
+import { tweener } from "@/core/Tweener";
 
 export type RendererPreference = "auto" | "webgl" | "webgpu";
 export type RendererKind = "webgl" | "webgpu";

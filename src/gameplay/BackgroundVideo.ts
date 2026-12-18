@@ -1,6 +1,6 @@
 import { Sprite, Texture, VideoSource } from "pixi.js";
-import type { OszArchive } from "../beatmap/archive";
-import { mimeForFile } from "../beatmap/archive";
+import type { OszArchive } from "@/beatmap/archive";
+import { mimeForFile } from "@/beatmap/archive";
 
 /** Re-seek when the video drifts further than this from the song. */
 const MAX_DRIFT_MS = 150;

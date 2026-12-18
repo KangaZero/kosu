@@ -1,5 +1,5 @@
 import { Texture } from "pixi.js";
-import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /**
  * wosu!'s own stand-ins for osu!'s inputoverlay-key and

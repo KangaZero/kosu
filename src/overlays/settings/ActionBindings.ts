@@ -1,7 +1,7 @@
 import type { FederatedPointerEvent, Text } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Bindable } from "../../core/Bindable";
-import { tween } from "../../core/Tweener";
+import type { Game } from "@/app/Game";
+import { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
 import {
     type Action,
     BINDING_SECTIONS,
@@ -14,14 +14,14 @@ import {
     MAX_BINDINGS_PER_ACTION,
     overridesFor,
     resolveBindings,
-} from "../../input/bindings";
-import { Box } from "../../ui/Box";
-import { KeyBindButton } from "../../ui/KeyBindButton";
-import { fitText, label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { buttonRow, SettingsRow } from "./rows";
-import type { SubsectionDef } from "./types";
+} from "@/input/bindings";
+import { buttonRow, SettingsRow } from "@/overlays/settings/rows";
+import type { SubsectionDef } from "@/overlays/settings/types";
+import { Box } from "@/ui/Box";
+import { KeyBindButton } from "@/ui/KeyBindButton";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const SEP = "\n";
 const SLOT_GAP = 6;

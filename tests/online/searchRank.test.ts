@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { OnlineSet } from "../../src/online/providers";
-import { normalizeText, rankSearchResults, textRelevance } from "../../src/online/searchRank";
+import type { OnlineSet } from "@/online/providers";
+import { normalizeText, rankSearchResults, textRelevance } from "@/online/searchRank";
 
 function set(
     title: string,

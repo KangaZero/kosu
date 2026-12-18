@@ -1,5 +1,5 @@
 import { type Graphics, Matrix, type Texture } from "pixi.js";
-import { type BoxOptions, drawRoundedRect } from "./Box";
+import { type BoxOptions, drawRoundedRect } from "@/ui/Box";
 
 export interface CoverFillOptions {
     /** Multiplied with the texture (dims/tints the image). */

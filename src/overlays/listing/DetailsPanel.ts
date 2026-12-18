@@ -7,21 +7,21 @@ import {
     type Text,
     type Texture,
 } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { formatTime, lerpColor } from "../../core/math";
-import { tween } from "../../core/Tweener";
-import type { OnlineDifficulty, OnlineSet } from "../../online/providers";
-import { drawRoundedRect } from "../../ui/Box";
-import { Button, IconButton } from "../../ui/Button";
-import { fillCover } from "../../ui/coverFill";
-import { LoadingSpinner } from "../../ui/LoadingSpinner";
-import { ScrollContainer } from "../../ui/ScrollContainer";
-import { fitText, label } from "../../ui/text";
-import { type ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { formatCount, StarPill, Statistic, StatusPill } from "./drawing";
-import type { ListingController } from "./ListingController";
-import { PreviewButton } from "./PreviewButton";
+import type { Game } from "@/app/Game";
+import { formatTime, lerpColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
+import { formatCount, StarPill, Statistic, StatusPill } from "@/overlays/listing/drawing";
+import type { ListingController } from "@/overlays/listing/ListingController";
+import { PreviewButton } from "@/overlays/listing/PreviewButton";
+import { drawRoundedRect } from "@/ui/Box";
+import { Button, IconButton } from "@/ui/Button";
+import { fillCover } from "@/ui/coverFill";
+import { LoadingSpinner } from "@/ui/LoadingSpinner";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { fitText, label } from "@/ui/text";
+import { type ColorProvider, Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const MAX_W = 760;
 const HEADER_H = 190;

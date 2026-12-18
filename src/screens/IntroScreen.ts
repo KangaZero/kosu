@@ -1,12 +1,12 @@
 import { Rectangle, type Text, Texture } from "pixi.js";
-import { Screen } from "../app/Screen";
-import { delay, tween } from "../core/Tweener";
-import type { Action } from "../input/bindings";
-import { loadMenuFonts } from "../ui/fonts";
-import { label } from "../ui/text";
-import { Colors } from "../ui/theme";
-import { MainMenuScreen } from "./MainMenuScreen";
-import { OsuLogo } from "./menu/OsuLogo";
+import { Screen } from "@/app/Screen";
+import { delay, tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { MainMenuScreen } from "@/screens/MainMenuScreen";
+import { OsuLogo } from "@/screens/menu/OsuLogo";
+import { loadMenuFonts } from "@/ui/fonts";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 const TIPS = [
     "Press Ctrl+O anywhere to open settings.",

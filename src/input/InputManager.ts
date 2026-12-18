@@ -1,9 +1,9 @@
-import type { App } from "../app/App";
-import { Bindable } from "../core/Bindable";
-import { Signal } from "../core/Signal";
-import { type Action, actionFor, type Bindings, bindingFromEvent, DEFAULT_BINDINGS } from "./bindings";
-import { PointerLockController, type PointerLockTarget, setVirtualPointerSource } from "./PointerLock";
-import type { TextInputProxy } from "./TextInputProxy";
+import type { App } from "@/app/App";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import { type Action, actionFor, type Bindings, bindingFromEvent, DEFAULT_BINDINGS } from "@/input/bindings";
+import { PointerLockController, type PointerLockTarget, setVirtualPointerSource } from "@/input/PointerLock";
+import type { TextInputProxy } from "@/input/TextInputProxy";
 
 export type KeyHandler = (e: KeyboardEvent, action: Action | null) => boolean;
 export type PointerKind = "mouse" | "touch" | "pen";

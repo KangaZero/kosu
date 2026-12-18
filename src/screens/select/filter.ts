@@ -1,7 +1,7 @@
-import { collectionItemKey } from "../../beatmap/collections";
-import type { LibrarySet } from "../../beatmap/Library";
-import type { DifficultySummary } from "../../beatmap/types";
-import type { SongSort } from "../../settings/Settings";
+import { collectionItemKey } from "@/beatmap/collections";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import type { SongSort } from "@/settings/Settings";
 
 /**
  * Song select search (osu!lazer's FilterQueryParser, trimmed down).

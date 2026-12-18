@@ -1,9 +1,9 @@
-import type { RendererPreference } from "../../app/App";
-import { frameLimitOptions } from "../../app/frameLimit";
-import type { Game } from "../../app/Game";
-import { Colors } from "../../ui/theme";
-import { checkboxRow, dropdownRow, mult, noticeRow, pct, sliderRow, textRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { RendererPreference } from "@/app/App";
+import { frameLimitOptions } from "@/app/frameLimit";
+import type { Game } from "@/app/Game";
+import { checkboxRow, dropdownRow, mult, noticeRow, pct, sliderRow, textRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import { Colors } from "@/ui/theme";
 
 export function graphicsSection(game: Game): SectionDef {
     const s = game.settings;

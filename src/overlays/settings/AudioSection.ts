@@ -1,6 +1,6 @@
-import type { Game } from "../../app/Game";
-import { checkboxRow, ms, pct, sliderRow } from "./rows";
-import type { SectionDef } from "./types";
+import type { Game } from "@/app/Game";
+import { checkboxRow, ms, pct, sliderRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
 
 export function audioSection(game: Game): SectionDef {
     const s = game.settings;

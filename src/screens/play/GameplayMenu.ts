@@ -1,11 +1,11 @@
 import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
-import { tween } from "../../core/Tweener";
-import type { Action } from "../../input/bindings";
-import { Triangles } from "../../ui/Triangles";
-import { label, textStyle } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
-import { uiSounds } from "../../ui/UIContext";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { Triangles } from "@/ui/Triangles";
+import { label, textStyle } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /** Which of stable's pause buttons an entry is (its skin image: pause-continue, -retry, -back). */
 export type MenuElement = "continue" | "retry" | "back";

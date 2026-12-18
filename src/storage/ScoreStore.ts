@@ -4,7 +4,7 @@
  * All records are mirrored in memory after `init()`: even thousands of
  * scores are tiny, and song select queries them on every selection.
  */
-import { Signal } from "../core/Signal";
+import { Signal } from "@/core/Signal";
 import {
     type ModAcronym,
     type ModSettingsMap,
@@ -12,10 +12,10 @@ import {
     parseLegacyModString,
     sortedMods,
     withSettings,
-} from "../gameplay/mods";
-import type { GameplayMechanics } from "../gameplay/scoring/mechanics";
-import { type AppDatabase, openAppDatabase } from "./idb";
-import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "./legacy";
+} from "@/gameplay/mods";
+import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
 export type Grade = "XH" | "X" | "SH" | "S" | "A" | "B" | "C" | "D" | "F";

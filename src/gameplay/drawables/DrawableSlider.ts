@@ -1,8 +1,5 @@
 import { Container, type Sprite, Texture } from "pixi.js";
-import type { PlayableSlider, SliderEvent } from "../../beatmap/types";
-import { SliderBody } from "../../graphics/slider/SliderRenderer";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { type SliderState, sliderBallPosition, sliderProgress, sliderSpan } from "../GameplayRules";
+import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
 import {
     ApproachCircle,
     approachAlpha,
@@ -23,8 +20,11 @@ import {
     SIXTY_FRAME_TIME,
     sliderShown,
     sprite,
-} from "./context";
-import { type Drawable, shakeOffset } from "./DrawableHitCircle";
+} from "@/gameplay/drawables/context";
+import { type Drawable, shakeOffset } from "@/gameplay/drawables/DrawableHitCircle";
+import { type SliderState, sliderBallPosition, sliderProgress, sliderSpan } from "@/gameplay/GameplayRules";
+import { SliderBody } from "@/graphics/slider/SliderRenderer";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** Follow area while tracking, in circle radii (matches the rules). */
 const FOLLOW_SCALE = 2.4;

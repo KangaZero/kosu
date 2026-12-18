@@ -1,8 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
-import { Bindable } from "../../src/core/Bindable";
-import { Signal } from "../../src/core/Signal";
-import { NotificationManager } from "../../src/overlays/notifications/Notifications";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import { NotificationManager } from "@/overlays/notifications/Notifications";
 import {
     archiveName,
     classifyArchive,
@@ -12,10 +12,10 @@ import {
     skinId,
     skinMetadata,
     UNKNOWN_AUTHOR,
-} from "../../src/skin/SkinImport";
-import { type SkinHost, SkinManager } from "../../src/skin/SkinManager";
-import { MemoryDatabase } from "../../src/storage/idb";
-import { SKIN_STORES, SkinStore } from "../../src/storage/SkinStore";
+} from "@/skin/SkinImport";
+import { type SkinHost, SkinManager } from "@/skin/SkinManager";
+import { MemoryDatabase } from "@/storage/idb";
+import { SKIN_STORES, SkinStore } from "@/storage/SkinStore";
 
 function zip(files: Record<string, string>): Uint8Array {
     const entries: Record<string, Uint8Array> = {};

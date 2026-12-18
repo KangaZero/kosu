@@ -6,8 +6,8 @@
  * (progress is NaN then; `loaded` still grows), can be cancelled, and
  * retry once on transient (network / 5xx) failures.
  */
-import { Signal } from "../core/Signal";
-import { abortError, type FetchFn, isAbortError, type ProviderSource } from "./BeatmapApi";
+import { Signal } from "@/core/Signal";
+import { abortError, type FetchFn, isAbortError, type ProviderSource } from "@/online/BeatmapApi";
 
 export type DownloadState = "queued" | "downloading" | "done" | "failed" | "cancelled";
 

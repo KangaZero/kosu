@@ -10,7 +10,7 @@ import {
     rankingGradeElement,
     rankingGradeElements,
     usesNewRankingLayout,
-} from "../../src/screens/results/rankingLayout";
+} from "@/screens/results/rankingLayout";
 
 /** A stand-in skin: the element names it has. */
 const skin = (...names: string[]) => ({ texture: (n: string) => (names.includes(n.toLowerCase()) ? n : null) });

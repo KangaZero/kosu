@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
-import { summarizeDifficulty } from "../../src/beatmap/summary";
-import type { PlayableSlider } from "../../src/beatmap/types";
-import { NO_MODS } from "../../src/gameplay/mods";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import { summarizeDifficulty } from "@/beatmap/summary";
+import type { PlayableSlider } from "@/beatmap/types";
+import { NO_MODS } from "@/gameplay/mods";
 import { fixtureOsu, MAP_BASIC, makeMap } from "./helpers";
 
 describe("summarizeDifficulty", () => {

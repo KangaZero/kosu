@@ -7,7 +7,7 @@ import {
     sectionPassed,
     sectionTime,
     warningArrowsShown,
-} from "../../src/gameplay/legacyPlayEvents";
+} from "@/gameplay/legacyPlayEvents";
 
 describe("countdown schedule", () => {
     it("has none when the map turns it off", () => {

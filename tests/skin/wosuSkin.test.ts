@@ -1,16 +1,16 @@
 import { inflateSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
-import { Bindable } from "../../src/core/Bindable";
-import { Signal } from "../../src/core/Signal";
-import { LEGACY_SLIDER_PROFILE, sliderLutData } from "../../src/graphics/slider/sliderGeometry";
-import { NotificationManager } from "../../src/overlays/notifications/Notifications";
-import { LegacySkin } from "../../src/skin/LegacySkin";
-import { SkinChain } from "../../src/skin/SkinChain";
-import { parseSkinIni } from "../../src/skin/SkinIni";
-import { SkinManager } from "../../src/skin/SkinManager";
-import { generateWosuSkin, type SkinCache } from "../../src/skin/wosu/elements";
-import { skinIniText, wosuSkinFiles } from "../../src/skin/wosu/export";
-import { textWidth } from "../../src/skin/wosu/font";
+import { Bindable } from "@/core/Bindable";
+import { Signal } from "@/core/Signal";
+import { LEGACY_SLIDER_PROFILE, sliderLutData } from "@/graphics/slider/sliderGeometry";
+import { NotificationManager } from "@/overlays/notifications/Notifications";
+import { LegacySkin } from "@/skin/LegacySkin";
+import { SkinChain } from "@/skin/SkinChain";
+import { parseSkinIni } from "@/skin/SkinIni";
+import { SkinManager } from "@/skin/SkinManager";
+import { generateWosuSkin, type SkinCache } from "@/skin/wosu/elements";
+import { skinIniText, wosuSkinFiles } from "@/skin/wosu/export";
+import { textWidth } from "@/skin/wosu/font";
 import {
     comboColours,
     DEFAULT_WOSU_SKIN,
@@ -20,11 +20,11 @@ import {
     parseColours,
     sanitizeWosuSkin,
     type WosuSkinOptions,
-} from "../../src/skin/wosu/options";
-import { encodePng } from "../../src/skin/wosu/png";
-import { circle, Raster } from "../../src/skin/wosu/raster";
-import { MemoryDatabase } from "../../src/storage/idb";
-import { SKIN_STORES, SkinStore } from "../../src/storage/SkinStore";
+} from "@/skin/wosu/options";
+import { encodePng } from "@/skin/wosu/png";
+import { circle, Raster } from "@/skin/wosu/raster";
+import { MemoryDatabase } from "@/storage/idb";
+import { SKIN_STORES, SkinStore } from "@/storage/SkinStore";
 
 const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 

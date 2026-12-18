@@ -1,9 +1,9 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
-import { Button } from "../../ui/Button";
-import { icon } from "../../ui/icons";
-import { label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { UIComponent } from "../../ui/UIComponent";
+import { Button } from "@/ui/Button";
+import { icon } from "@/ui/icons";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /**
  * Shown instead of the carousel while the library has no beatmaps (every

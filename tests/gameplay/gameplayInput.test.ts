@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { App } from "../../src/app/App";
-import { eventSongTime, GameplayInput, MAX_EVENT_LAG_MS } from "../../src/gameplay/input/GameplayInput";
-import type { GameSettings } from "../../src/settings/Settings";
+import type { App } from "@/app/App";
+import { eventSongTime, GameplayInput, MAX_EVENT_LAG_MS } from "@/gameplay/input/GameplayInput";
+import type { GameSettings } from "@/settings/Settings";
 
 /** Pointer events with the fields GameplayInput reads (node has no PointerEvent). */
 function pointer(type: string, button: number, buttons: number): Event {

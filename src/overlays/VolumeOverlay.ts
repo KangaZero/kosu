@@ -1,12 +1,12 @@
 import { type BitmapText, Container, type FederatedWheelEvent, Graphics, Sprite, type Text } from "pixi.js";
-import type { Game } from "../app/Game";
-import type { BindableNumber } from "../core/Bindable";
-import { damp, lerpColor, scaleColor } from "../core/math";
-import { tween } from "../core/Tweener";
-import { IconButton } from "../ui/Button";
-import { counterText, label } from "../ui/text";
-import { Colors } from "../ui/theme";
-import { tweenTint, UIComponent } from "../ui/UIComponent";
+import type { Game } from "@/app/Game";
+import type { BindableNumber } from "@/core/Bindable";
+import { damp, lerpColor, scaleColor } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { IconButton } from "@/ui/Button";
+import { counterText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** Gauge sweep: 270° with the gap (and caption) at the bottom. */
 const ARC_START = Math.PI * 0.75;

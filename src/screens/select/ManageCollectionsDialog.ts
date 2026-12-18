@@ -1,17 +1,17 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import type { Game } from "../../app/Game";
-import { Overlay } from "../../app/Overlay";
-import type { BeatmapCollection } from "../../beatmap/collections";
-import { tween } from "../../core/Tweener";
-import type { Action } from "../../input/bindings";
-import { collections } from "../../storage/Collections";
-import { IconButton } from "../../ui/Button";
-import { icon } from "../../ui/icons";
-import { ScrollContainer } from "../../ui/ScrollContainer";
-import { TextBox } from "../../ui/TextBox";
-import { fitText, label } from "../../ui/text";
-import { Colors } from "../../ui/theme";
-import { tweenTint, UIComponent } from "../../ui/UIComponent";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import type { BeatmapCollection } from "@/beatmap/collections";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { collections } from "@/storage/Collections";
+import { IconButton } from "@/ui/Button";
+import { icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { TextBox } from "@/ui/TextBox";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 // lazer's OsuColour.GreySeaFoam* (ManageCollectionsDialog / DrawableCollectionListItem).
 const SEAFOAM_DARK = 0x2c3532;
