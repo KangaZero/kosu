@@ -45,6 +45,13 @@ const RANDOM_OFFSET_RANGE = 20000;
 /** Pages fetched (and ranked) per search request. */
 const SEARCH_BATCH_PAGES = 5;
 
+/** Sets (and their difficulty lists) kept per lookup cache. */
+const SET_CACHE_ENTRIES = 300;
+/** Search batches kept, keyed by request URL. */
+const SEARCH_CACHE_ENTRIES = 20;
+/** Rows per page when a listing doesn't ask for a count. */
+const DEFAULT_PAGE_SIZE = 20;
+
 export function abortError(): Error {
     const e = new Error("The operation was aborted");
     e.name = "AbortError";
@@ -65,10 +72,10 @@ export function standardDifficulties(diffs: readonly OnlineDifficulty[]): Online
 }
 
 export class BeatmapApi {
-    private readonly setCache = new LruCache<string, OnlineSet>(300);
-    private readonly diffCache = new LruCache<string, OnlineDifficulty[]>(300);
+    private readonly setCache = new LruCache<string, OnlineSet>(SET_CACHE_ENTRIES);
+    private readonly diffCache = new LruCache<string, OnlineDifficulty[]>(SET_CACHE_ENTRIES);
     /** Ranked search batches by request URL, so paging through one costs no requests. */
-    private readonly searchCache = new LruCache<string, { sets: OnlineSet[]; full: boolean }>(20);
+    private readonly searchCache = new LruCache<string, { sets: OnlineSet[]; full: boolean }>(SEARCH_CACHE_ENTRIES);
     private readonly inflight = new Map<string, Shared<unknown>>();
 
     constructor(
@@ -79,7 +86,7 @@ export class BeatmapApi {
     async list(kind: ListKind, opts: ListOptions): Promise<ListResult> {
         if (kind === "search") return this.search(opts);
         const browse = this.getProviders().browse;
-        const limit = Math.max(1, opts.limit ?? 20);
+        const limit = Math.max(1, opts.limit ?? DEFAULT_PAGE_SIZE);
         let offset = Math.max(0, opts.offset ?? 0);
         if (kind === "random" && opts.offset === undefined) offset = Math.floor(Math.random() * RANDOM_OFFSET_RANGE);
         const req: ListRequest = {
@@ -115,7 +122,7 @@ export class BeatmapApi {
      */
     private async search(opts: ListOptions): Promise<ListResult> {
         const browse = this.getProviders().browse;
-        const limit = Math.max(1, opts.limit ?? 20);
+        const limit = Math.max(1, opts.limit ?? DEFAULT_PAGE_SIZE);
         const offset = Math.max(0, opts.offset ?? 0);
         const keyword = opts.keyword ?? "";
         const batchSize = limit * SEARCH_BATCH_PAGES;

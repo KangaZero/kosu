@@ -11,13 +11,14 @@ const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
 const DEGREES_PER_TURN = 360;
 /** HSL → RGB: the red and blue channels read the hue ramp a third of a turn either side of green. */
-const RED_HUE_OFFSET = 1 / 3;
-const BLUE_HUE_OFFSET = -1 / 3;
+const THIRDS_PER_TURN = 3;
+const RED_HUE_OFFSET = 1 / THIRDS_PER_TURN;
+const BLUE_HUE_OFFSET = -1 / THIRDS_PER_TURN;
 /** HSL → RGB hue ramp, in turns: rises over the first sixth, holds until half, falls until two thirds. */
 const SIXTHS_PER_TURN = 6;
-const RAMP_UP_END = 1 / 6;
+const RAMP_UP_END = 1 / SIXTHS_PER_TURN;
 const PLATEAU_END = 1 / 2;
-const RAMP_DOWN_END = 2 / 3;
+const RAMP_DOWN_END = 2 / THIRDS_PER_TURN;
 const HALF_LIGHTNESS = 0.5;
 
 /** A colour's channels, 0–255 each. */

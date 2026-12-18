@@ -18,6 +18,11 @@ export interface SkinMetadata {
 
 /** lazer's creator placeholder when skin.ini has no Author. */
 export const UNKNOWN_AUTHOR = "Unknown";
+/** skinId's two 32-bit hash multipliers, and how its halves are written (8 hex digits each). */
+const FIRST_HASH_MULTIPLIER = 0x01000193;
+const SECOND_HASH_MULTIPLIER = 0x5bd1e995;
+const HEX_RADIX = 16;
+const HASH_HALF_HEX_DIGITS = 8;
 
 export function isSkinFilename(name: string): boolean {
     return /\.osk$/i.test(name);
@@ -85,10 +90,12 @@ export function skinId(meta: SkinMetadata): string {
         h2 = 0x5bd1e995;
     for (let i = 0; i < key.length; i++) {
         const c = key.charCodeAt(i);
-        h1 = Math.imul(h1 ^ c, 0x01000193);
-        h2 = Math.imul(h2 ^ c, 0x5bd1e995) ^ (h2 >>> 13);
+        h1 = Math.imul(h1 ^ c, FIRST_HASH_MULTIPLIER);
+        h2 = Math.imul(h2 ^ c, SECOND_HASH_MULTIPLIER) ^ (h2 >>> 13);
     }
-    return `skin-${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
+    const firstHalf = (h1 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0");
+    const secondHalf = (h2 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0");
+    return `skin-${firstHalf}${secondHalf}`;
 }
 
 /** A file name for exporting: the skin's display name without characters file systems reject. */

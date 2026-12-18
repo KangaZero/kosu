@@ -2,6 +2,7 @@ import { Container, Sprite } from "pixi.js";
 import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
 import { type FallingParticle, ParticleSpewer, particleAt, spewDirection } from "@/app/cursor/particleSpewer";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** What the particles draw from (see CursorSkin.particles). */
@@ -27,6 +28,12 @@ export interface ParticleState {
     rate: number;
 }
 
+/** Stars shed per second during breaks and in kiai time. */
+const BREAK_PARTICLES_PER_SECOND = 20;
+const KIAI_PARTICLES_PER_SECOND = 60;
+/** Sprite tint that leaves the texture's own colours (kiai stars are untinted). */
+const NO_TINT = 0xffffff;
+
 /**
  * osu!stable's star2 cursor particles, ported from lazer's
  * LegacyCursorParticles: during breaks the cursor sheds 20 stars a second
@@ -41,8 +48,8 @@ export interface ParticleState {
  */
 export class CursorParticles extends Container {
     private skin: ParticleSkin | null = null;
-    private readonly breakSpewer = new ParticleSpewer(20);
-    private readonly kiaiSpewer = new ParticleSpewer(60);
+    private readonly breakSpewer = new ParticleSpewer(BREAK_PARTICLES_PER_SECOND);
+    private readonly kiaiSpewer = new ParticleSpewer(KIAI_PARTICLES_PER_SECOND);
     private readonly sprites: Sprite[] = [];
     private time = 0;
     state: ParticleState = { kiai: false, breakTime: false, left: false, right: false, running: false, rate: 1 };
@@ -89,20 +96,26 @@ export class CursorParticles extends Container {
         }
         const base = skin.texture.scale / STABLE_MAGIC_SCALE;
         let n = 0;
-        n = this.draw(this.breakSpewer.particles, skin.breakTint, base, n);
-        n = this.draw(this.kiaiSpewer.particles, 0xffffff, base, n);
+        n = this.draw(this.breakSpewer.particles, skin, skin.breakTint, base, n);
+        n = this.draw(this.kiaiSpewer.particles, skin, NO_TINT, base, n);
         for (let spriteIndex = n; spriteIndex < this.sprites.length; spriteIndex++) {
             elementAt(this.sprites, spriteIndex).visible = false;
         }
     }
 
-    private draw(particles: readonly (FallingParticle | null)[], tint: number, base: number, start: number): number {
+    private draw(
+        particles: readonly (FallingParticle | null)[],
+        skin: ParticleSkin,
+        tint: number,
+        base: number,
+        start: number
+    ): number {
         let n = start;
         for (const p of particles) {
             if (!p) continue;
             const f = particleAt(p, this.time - p.startTime);
             if (!f) continue;
-            const s = this.sprites[n] ?? this.makeSprite();
+            const s = this.sprites[n] ?? this.makeSprite(skin);
             n++;
             s.visible = true;
             s.position.set(f.x, f.y);
@@ -114,9 +127,9 @@ export class CursorParticles extends Container {
         return n;
     }
 
-    private makeSprite(): Sprite {
-        const s = new Sprite(this.skin!.texture.texture);
-        s.anchor.set(0.5);
+    private makeSprite(skin: ParticleSkin): Sprite {
+        const s = new Sprite(skin.texture.texture);
+        s.anchor.set(ANCHOR_CENTRE);
         s.blendMode = "add";
         s.eventMode = "none";
         this.sprites.push(s);

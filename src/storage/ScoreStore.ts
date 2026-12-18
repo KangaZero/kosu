@@ -9,6 +9,7 @@ import { clamp01 } from "@/core/math";
 import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { isOneOf, isRecord } from "@/core/typeHelpers";
+import { PERCENT_PER_UNIT } from "@/core/units";
 import {
     isModAcronym,
     type ModAcronym,
@@ -146,7 +147,7 @@ export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
     const grade = legacyGrade(h.grade);
     let acc = num(h.acc, 0);
     // "98.50%" strings and 0..100 numbers both mean percent.
-    if (typeof h.acc === "string" || acc > 1) acc /= 100;
+    if (typeof h.acc === "string" || acc > 1) acc /= PERCENT_PER_UNIT;
     return {
         beatmapKey: beatmapKeyOf({ beatmapId, title, version, setId }),
         beatmapId,

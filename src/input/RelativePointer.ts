@@ -1,6 +1,8 @@
 /** lazer's cursor sensitivity range (osu-framework's MouseHandler.Sensitivity). */
 export const SENSITIVITY_MIN = 0.1;
 export const SENSITIVITY_MAX = 10;
+/** The spike limit (px) never drops below this, however small the screen. */
+const MIN_SPIKE_LIMIT = 200;
 
 export interface Delta {
     x: number;
@@ -76,6 +78,6 @@ export function movementSteps(total: Delta, coalesced: readonly Delta[]): Delta[
  * anything that does is dropped.
  */
 export function isMovementSpike(d: Delta, screenW: number, screenH: number): boolean {
-    const limit = Math.max(screenW, screenH, 200);
+    const limit = Math.max(screenW, screenH, MIN_SPIKE_LIMIT);
     return Math.abs(d.x) > limit || Math.abs(d.y) > limit;
 }

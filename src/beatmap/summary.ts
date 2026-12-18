@@ -12,7 +12,11 @@ import { calculateDifficulty } from "@/beatmap/difficulty";
 import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "@/beatmap/processing";
 import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
 import { elementAt, isOneOf, isRecord } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_MINUTE } from "@/core/units";
 import { NO_MODS } from "@/gameplay/mods";
+
+/** Beat lengths are grouped after rounding to a thousandth of a ms: multiplied by this, rounded, divided back. */
+const BEAT_LENGTH_ROUNDING_SCALE = 1000;
 
 const DIFFICULTY_TEXT_FIELDS = ["file", "version"] as const;
 const DIFFICULTY_NUMBER_FIELDS = [
@@ -120,7 +124,7 @@ function localStars(data: BeatmapData): Pick<DifficultySummary, "stars" | "starS
     }
 }
 
-const bpmOf = (beatLength: number): number => (beatLength > 0 ? 60000 / beatLength : 0);
+const bpmOf = (beatLength: number): number => (beatLength > 0 ? MILLISECONDS_PER_MINUTE / beatLength : 0);
 
 /**
  * lazer GetMostCommonBeatLength: the uninherited beat length covering the
@@ -139,7 +143,7 @@ function beatLengthStats(data: BeatmapData, lastTime: number): { main: number; m
         if (timingPoint.beatLength > max) max = timingPoint.beatLength;
         const current = i === 0 ? 0 : timingPoint.time;
         const next = i === reds.length - 1 ? lastTime : elementAt(reds, i + 1).time;
-        const key = Math.round(timingPoint.beatLength * 1000) / 1000;
+        const key = Math.round(timingPoint.beatLength * BEAT_LENGTH_ROUNDING_SCALE) / BEAT_LENGTH_ROUNDING_SCALE;
         durations.set(key, (durations.get(key) ?? 0) + Math.max(0, next - current));
     }
     let main = elementAt(reds, 0).beatLength;

@@ -11,6 +11,19 @@ import { lastIndexAtOrBefore } from "@/core/search";
 import { elementAt } from "@/core/typeHelpers";
 import { coverUrl, type OnlineSet, previewUrl } from "@/online/providers";
 
+/** Fades (ms): stopping a track or preview, pausing for gameplay, and a replaced track fading out. */
+const STOP_FADE_MS = 300;
+const PAUSE_FADE_MS = 200;
+const REPLACE_FADE_MS = 250;
+/** Playing from the preview point fades in over this long (ms). */
+const PREVIEW_FADE_IN_MS = 600;
+/** Without a preview time, the preview point is this far into the song (fraction of its length). */
+const FALLBACK_PREVIEW_POSITION = 0.4;
+/** Previous restarts the song instead once it has played this long (ms), like osu!. */
+const RESTART_THRESHOLD_MS = 4000;
+/** Sets remembered for previous / next. */
+const MAX_HISTORY = 100;
+
 export type NowPlaying =
     | { kind: "library"; set: LibrarySet; title: string; artist: string }
     | { kind: "online"; sid: number; title: string; artist: string; cover: string };
@@ -74,7 +87,7 @@ export class MusicController {
                 void this.next();
             } else {
                 this.trackRequest.cancel();
-                this.stopTrack(300);
+                this.stopTrack(STOP_FADE_MS);
                 this.timeline = null;
                 this.setNow(null);
                 this.playingState.value = false;
@@ -120,7 +133,7 @@ export class MusicController {
             return;
         }
         const signal = this.trackRequest.start();
-        this.preview.stop(300);
+        this.preview.stop(STOP_FADE_MS);
         this.pushHistory(set.key);
         this.setNow({ kind: "library", set, title: set.title, artist: set.artist });
         try {
@@ -138,9 +151,9 @@ export class MusicController {
             this.replaceTrack(track, set.key);
             this.loadTimeline(set, signal);
             const start = opts.fromPreview
-                ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * 0.4)
+                ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
                 : 0;
-            track.playFrom(start, opts.fadeInMs ?? (opts.fromPreview ? 600 : 0));
+            track.playFrom(start, opts.fadeInMs ?? (opts.fromPreview ? PREVIEW_FADE_IN_MS : 0));
             this.playingState.value = true;
         } catch (e) {
             console.warn("music: failed to play set", set.key, e);
@@ -151,7 +164,7 @@ export class MusicController {
     /** Play an online preview clip (beatmap listing, empty-library menu). */
     async playOnline(set: Pick<OnlineSet, "sid" | "title" | "artist">): Promise<void> {
         const signal = this.trackRequest.start();
-        this.stopTrack(300);
+        this.stopTrack(STOP_FADE_MS);
         this.timeline = null;
         this.setNow({ kind: "online", sid: set.sid, title: set.title, artist: set.artist, cover: coverUrl(set.sid) });
         try {
@@ -164,7 +177,7 @@ export class MusicController {
     }
 
     stopPreview(): void {
-        this.preview.stop(300);
+        this.preview.stop(STOP_FADE_MS);
         if (this.current.value?.kind === "online") this.playingState.value = false;
     }
 
@@ -179,7 +192,7 @@ export class MusicController {
 
     async prev(): Promise<void> {
         // Like osu!: restart if we're a few seconds in, else go back.
-        if (this.track && !this.lent && this.track.currentTime > 4000) {
+        if (this.track && !this.lent && this.track.currentTime > RESTART_THRESHOLD_MS) {
             this.track.playFrom(0);
             return;
         }
@@ -228,7 +241,7 @@ export class MusicController {
     pause(): void {
         this.trackRequest.cancel();
         if (this.track && !this.lent && this.track.isPlaying) this.track.pause();
-        this.preview.stop(200);
+        this.preview.stop(PAUSE_FADE_MS);
         this.playingState.value = false;
     }
 
@@ -291,14 +304,14 @@ export class MusicController {
         if (this.history[this.historyPos] === key) return;
         this.history.splice(this.historyPos + 1);
         this.history.push(key);
-        if (this.history.length > 100) this.history.shift();
+        if (this.history.length > MAX_HISTORY) this.history.shift();
         this.historyPos = this.history.length - 1;
     }
 
     private replaceTrack(track: MusicTrack, key: string): void {
         if (this.track && this.track !== track && !this.lent) {
             const old = this.track;
-            old.fadeTo(0, 250).then(() => old.dispose());
+            old.fadeTo(0, REPLACE_FADE_MS).then(() => old.dispose());
         }
         this.track = track;
         this.trackSetKey = key;
@@ -312,7 +325,7 @@ export class MusicController {
             if (track !== this.track || this.lent) return;
             if (this.loopFromPreview && this.current.value?.kind === "library") {
                 const set = this.current.value.set;
-                track.playFrom(Math.max(0, set.previewTime), 600);
+                track.playFrom(Math.max(0, set.previewTime), PREVIEW_FADE_IN_MS);
             } else if (this.enabled) {
                 void this.next();
             } else {

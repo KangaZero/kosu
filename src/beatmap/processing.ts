@@ -53,6 +53,21 @@ const STACK_DISTANCE = 3;
 const BASE_SCORING_DISTANCE = 100;
 /** Event generation guard for edited/corrupt maps (lazer's max_length). */
 const MAX_SLIDER_LENGTH = 100000;
+/** Object scale from CS: (1 − shrink × (CS − midpoint) / half range) / 2, the half range mapping CS 0–10 to ±1. */
+const CS_SCALE_SHRINK = 0.7;
+const DIFFICULTY_MIDPOINT = 5;
+const DIFFICULTY_HALF_RANGE = 5;
+/** Circle radius (osu! px) at CS 0, and how much each CS point takes off it. */
+const CIRCLE_RADIUS_AT_CS_ZERO = 54.4;
+const CIRCLE_RADIUS_PER_CS = 4.48;
+/** Each stack level shifts an object up and left by this many osu! px, times the object scale. */
+const STACK_OFFSET_STEP = 6.4;
+/** From this .osu format version on, tick spacing includes slider velocity. */
+const TICK_VELOCITY_FORMAT = 8;
+/** From this .osu format version on, stacking uses the current algorithm (older maps the old one). */
+const MODERN_STACKING_FORMAT = 6;
+/** Slider path lengths (osu! px) up to this count as zero length. */
+const ZERO_PATH_LENGTH = 1e-7;
 
 export const DEFAULT_COMBO_COLORS: readonly number[] = [
     (96 << 16) | (159 << 8) | 159,
@@ -63,17 +78,17 @@ export const DEFAULT_COMBO_COLORS: readonly number[] = [
 
 export function difficultyAttributes(d: { cs: number; ar: number; od: number; hp: number }): DifficultyAttributes {
     const preempt = preemptForAr(d.ar);
-    const scale = (1 - (0.7 * (d.cs - 5)) / 5) / 2;
+    const scale = (1 - (CS_SCALE_SHRINK * (d.cs - DIFFICULTY_MIDPOINT)) / DIFFICULTY_HALF_RANGE) / 2;
     return {
         cs: d.cs,
         ar: d.ar,
         od: d.od,
         hp: d.hp,
-        circleRadius: 54.4 - 4.48 * d.cs,
+        circleRadius: CIRCLE_RADIUS_AT_CS_ZERO - CIRCLE_RADIUS_PER_CS * d.cs,
         preempt,
         fadeIn: fadeInForPreempt(preempt),
         hitWindows: hitWindowsForOd(d.od),
-        stackOffset: -6.4 * scale,
+        stackOffset: -STACK_OFFSET_STEP * scale,
     };
 }
 
@@ -96,7 +111,7 @@ export function sliderTiming(
         unclampedBeatLength && control.rawBeatLength !== undefined ? control.rawBeatLength : control.beatLength;
     const velocity = scoringDistance / beatLength;
     // Before v8, stable computed tick spacing without slider velocity.
-    const tickMultiplier = data.formatVersion < 8 ? 1 / control.sliderVelocity : 1;
+    const tickMultiplier = data.formatVersion < TICK_VELOCITY_FORMAT ? 1 / control.sliderVelocity : 1;
     // A NaN inherited point turns ticks off (lazer: TickDistance = ∞).
     const tickDistance =
         control.generateTicks === false
@@ -347,7 +362,7 @@ interface Geometry {
  * stable never judged them, so they'd be free combo (or a stream of misses).
  */
 function effectiveSlides(slides: number, pathLength: number): number {
-    return Math.abs(pathLength) <= 1e-7 ? 1 : slides;
+    return Math.abs(pathLength) <= ZERO_PATH_LENGTH ? 1 : slides;
 }
 
 /** Keep the first and last node's sounds when a slider's repeats are dropped. */
@@ -423,7 +438,8 @@ export function buildPlayableBeatmap(data: BeatmapData, mods: ModSet, options: P
         };
     }
 
-    if (data.formatVersion >= 6) applyStacking(items, difficulty.preempt, data.general.stackLeniency);
+    if (data.formatVersion >= MODERN_STACKING_FORMAT)
+        applyStacking(items, difficulty.preempt, data.general.stackLeniency);
     else applyStackingOld(items, difficulty.preempt, data.general.stackLeniency);
 
     const combos = computeCombos(objects);

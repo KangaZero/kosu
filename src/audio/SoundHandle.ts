@@ -5,6 +5,7 @@
  * that started one stops it, with a short fade, when it is left.
  */
 import { rampParam } from "@/audio/base";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export interface SoundHandle {
     /** Fade out over `fadeMs` (0: at once) and stop. Idempotent. */
@@ -58,7 +59,7 @@ export function playOneShot(
                 if (!playing) return;
                 playing = false;
                 const now = ctx.currentTime;
-                const fade = Math.max(0, fadeMs) / 1000;
+                const fade = Math.max(0, fadeMs) / MILLISECONDS_PER_SECOND;
                 if (fade > 0) rampParam(gain.gain, 0, now, fade);
                 try {
                     src.stop(now + fade);

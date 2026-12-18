@@ -2,7 +2,13 @@ import type { Game } from "@/app/Game";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
+import { KeyPriority } from "@/input/InputManager";
 import { UIComponent } from "@/ui/UIComponent";
+
+/** Screen transition fades (ms): entering or resuming, exiting, and being suspended by a pushed screen. */
+const ENTER_FADE_MS = 300;
+const EXIT_FADE_MS = 200;
+const SUSPEND_FADE_MS = 250;
 
 /**
  * A full-screen step of the game flow (menu, song select, gameplay...).
@@ -49,22 +55,22 @@ export abstract class Screen extends UIComponent {
 
     onEntering(_previous: Screen | null): void {
         this.alpha = 0;
-        this.fadeIn(300);
+        this.fadeIn(ENTER_FADE_MS);
     }
 
     /** Return ms to wait before removal, or `false` to block the exit. */
     onExiting(_next: Screen | null): number | false {
-        this.fadeOut(200);
-        return 200;
+        this.fadeOut(EXIT_FADE_MS);
+        return EXIT_FADE_MS;
     }
 
     onSuspending(_next: Screen): void {
-        this.fadeOut(250);
+        this.fadeOut(SUSPEND_FADE_MS);
     }
 
     onResuming(_previous: Screen): void {
         this.visible = true;
-        this.fadeIn(300);
+        this.fadeIn(ENTER_FADE_MS);
     }
 
     update(_dt: number): void {}
@@ -172,7 +178,7 @@ export class ScreenStack {
         screen.attachKeys(
             this.game.input.pushKeyHandler(
                 (e, action) => screen.onKey(e, action),
-                100,
+                KeyPriority.screen,
                 (e) => screen.onKeyUp(e)
             )
         );

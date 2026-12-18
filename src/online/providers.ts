@@ -141,48 +141,39 @@ export function parseMaskSum(v: unknown): number | null {
     return any ? sum : null;
 }
 
+/**
+ * SayoBot genre bitmask -> osu! genre_id: 4=Games, 8=Animation, 16=Rock, 128=Novelty, 1024=Electronic.
+ * 1 (All), 32 (SayoBot "Popular") and the combined "Others" have no v2 equivalent.
+ */
+const GENRE_ID_BY_SAYOBOT_MASK: Readonly<Record<number, number>> = { 4: 2, 8: 3, 16: 4, 128: 7, 1024: 10 };
+/**
+ * SayoBot language bitmask -> osu! language_id: 32=Instrumental, 4=English, 8=Japanese, 64=Korean,
+ * 16=Chinese, 128=French, 256=German (1 is All).
+ */
+const LANGUAGE_ID_BY_SAYOBOT_MASK: Readonly<Record<number, number>> = {
+    32: 5,
+    4: 2,
+    8: 3,
+    64: 6,
+    16: 4,
+    128: 7,
+    256: 8,
+};
+
+/** `table`'s osu! id for a SayoBot mask, as a one-id filter list (null = no filter). */
+function sayobotMaskIds(table: Readonly<Record<number, number>>, mask: number | null | undefined): number[] | null {
+    const id = mask === null || mask === undefined ? undefined : table[mask];
+    return id === undefined ? null : [id];
+}
+
 /** SayoBot genre bitmask -> osu! genre_id list (null = no filter). */
 export function minoGenreIds(mask: number | null | undefined): number[] | null {
-    // 1=All, 4=Games, 8=Animation, 16=Rock, 128=Novelty, 1024=Electronic.
-    // 32 (SayoBot "Popular") and the combined "Others" have no v2 equivalent.
-    switch (mask) {
-        case 4:
-            return [2];
-        case 8:
-            return [3];
-        case 16:
-            return [4];
-        case 128:
-            return [7];
-        case 1024:
-            return [10];
-        default:
-            return null;
-    }
+    return sayobotMaskIds(GENRE_ID_BY_SAYOBOT_MASK, mask);
 }
 
 /** SayoBot language bitmask -> osu! language_id list (null = no filter). */
 export function minoLangIds(mask: number | null | undefined): number[] | null {
-    // 1=All, 32=Instrumental, 4=English, 8=Japanese, 64=Korean,
-    // 16=Chinese, 128=French, 256=German.
-    switch (mask) {
-        case 32:
-            return [5];
-        case 4:
-            return [2];
-        case 8:
-            return [3];
-        case 64:
-            return [6];
-        case 16:
-            return [4];
-        case 128:
-            return [7];
-        case 256:
-            return [8];
-        default:
-            return null;
-    }
+    return sayobotMaskIds(LANGUAGE_ID_BY_SAYOBOT_MASK, mask);
 }
 
 export const isStandardSet = (s: OnlineSet): boolean => (s.modes & 1) !== 0;
@@ -373,6 +364,10 @@ function minoSingle(json: unknown): Json | null {
     return isObj(set) && n(set.id) > 0 ? set : null;
 }
 
+/** Mino listings: rows per popular batch (sorted client-side), and the pages a random listing picks from. */
+const MINO_POPULAR_BATCH_SIZE = 100;
+const MINO_RANDOM_PAGES = 50;
+
 const mino = {
     id: "mino",
     name: "Mino",
@@ -382,8 +377,9 @@ const mino = {
     listUrl(o) {
         // Popular is sorted client-side from 100-row batches (no play-count
         // order in the API); random jumps to a random page.
-        const fetchSize = o.kind === "popular" ? 100 : o.limit;
-        const page = o.kind === "random" ? Math.floor(Math.random() * 50) : Math.floor(o.offset / fetchSize);
+        const fetchSize = o.kind === "popular" ? MINO_POPULAR_BATCH_SIZE : o.limit;
+        const page =
+            o.kind === "random" ? Math.floor(Math.random() * MINO_RANDOM_PAGES) : Math.floor(o.offset / fetchSize);
         let url = `https://catboy.best/api/v2/search?limit=${fetchSize}&p=${page}&mode=0`;
         if (o.kind === "search") url += `&query=${encodeURIComponent(o.keyword)}`;
         return { url, fetchSize };

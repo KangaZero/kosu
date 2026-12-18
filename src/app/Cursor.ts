@@ -11,6 +11,8 @@ const BASE = import.meta.env.BASE_URL;
 
 /** GameIdleTracker(6000): the menu cursor hides after this long without input. */
 const IDLE_MS = 6000;
+/** Pointer sample values (flat x, y pairs) buffered per frame at most; later ones that frame are dropped. */
+const MAX_FRAME_SAMPLE_VALUES = 512;
 
 /** Mouse buttons held, from MouseEvent.buttons. */
 function heldButtons(buttons: number): number {
@@ -212,9 +214,9 @@ export class Cursor extends Container {
 
     /** A virtual-cursor sample (pointer lock) for the trails and the menu cursor's drag rotation, in logical px. */
     addSample(x: number, y: number): void {
-        if (this._external && this.samples.length < 512) this.samples.push(x, y);
+        if (this._external && this.samples.length < MAX_FRAME_SAMPLE_VALUES) this.samples.push(x, y);
         this.menu.pointerMove(x, y);
-        if (this.menuSkinShown && this.menuSamples.length < 512) this.menuSamples.push(x, y);
+        if (this.menuSkinShown && this.menuSamples.length < MAX_FRAME_SAMPLE_VALUES) this.menuSamples.push(x, y);
     }
 
     /** Gameplay buttons held (keys + mouse); each new press expands the cursor. */
@@ -270,10 +272,11 @@ export class Cursor extends Container {
         const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
         for (const ev of events.length ? events : [e]) {
             const p = this.toLogical(ev.clientX, ev.clientY);
-            if (this._external && this.samples.length < 512) this.samples.push(p.x, p.y);
+            if (this._external && this.samples.length < MAX_FRAME_SAMPLE_VALUES) this.samples.push(p.x, p.y);
             if (e.pointerType !== "touch") {
                 this.menu.pointerMove(p.x, p.y);
-                if (this.menuSkinShown && this.menuSamples.length < 512) this.menuSamples.push(p.x, p.y);
+                if (this.menuSkinShown && this.menuSamples.length < MAX_FRAME_SAMPLE_VALUES)
+                    this.menuSamples.push(p.x, p.y);
             }
         }
     }

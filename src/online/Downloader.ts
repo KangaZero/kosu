@@ -23,10 +23,18 @@ export interface DownloadOptions {
 
 /** Finished tasks kept for the downloads UI (each may pin its blob). */
 const FINISHED_HISTORY = 10;
+/** HTTP statuses: not found, and the first server error (5xx, worth one retry). */
+const HTTP_NOT_FOUND = 404;
+const HTTP_SERVER_ERROR = 500;
+/** The smallest valid zip (bytes): an empty archive is just its 22-byte end record. */
+const MIN_ZIP_SIZE = 22;
+/** "PK", the two bytes every zip starts with. */
+const ZIP_MAGIC_FIRST_BYTE = 0x50;
+const ZIP_MAGIC_SECOND_BYTE = 0x4b;
 
 class HttpError extends Error {
     constructor(readonly status: number) {
-        super(status === 404 ? "Beatmap not found on this mirror" : `HTTP ${status}`);
+        super(status === HTTP_NOT_FOUND ? "Beatmap not found on this mirror" : `HTTP ${status}`);
     }
 }
 
@@ -149,8 +157,9 @@ export class DownloadManager {
     }
 
     private pump(): void {
-        while (this.running < this.maxConcurrent && this.queue.length) {
-            const task = this.queue.shift()!;
+        while (this.running < this.maxConcurrent) {
+            const task = this.queue.shift();
+            if (!task) break;
             if (!task.active) continue;
             this.running++;
             void this.run(task).finally(() => {
@@ -174,7 +183,8 @@ export class DownloadManager {
             } catch (e) {
                 task.controller = null;
                 const transient =
-                    !isAbortError(e) && (e instanceof TypeError || (e instanceof HttpError && e.status >= 500));
+                    !isAbortError(e) &&
+                    (e instanceof TypeError || (e instanceof HttpError && e.status >= HTTP_SERVER_ERROR));
                 if (attempt === 0 && transient) continue;
                 task.fail(e);
                 return;
@@ -219,7 +229,7 @@ export class DownloadManager {
         }
         if (signal.aborted) throw abortError();
         const head = chunks.find((c) => c.byteLength >= 2) ?? new Uint8Array(0);
-        if (loaded < 22 || head[0] !== 0x50 || head[1] !== 0x4b) {
+        if (loaded < MIN_ZIP_SIZE || head[0] !== ZIP_MAGIC_FIRST_BYTE || head[1] !== ZIP_MAGIC_SECOND_BYTE) {
             // Every zip starts with "PK"; anything else is an error page.
             throw new Error("Download is not a valid .osz archive");
         }

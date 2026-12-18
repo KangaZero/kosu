@@ -8,6 +8,14 @@ import type { RendererPreference } from "@/settings/Settings";
 
 export type RendererKind = "webgl" | "webgpu";
 
+/** Render resolution range (device pixels per logical px), after the resolution scale. */
+const MIN_RESOLUTION = 0.5;
+const MAX_RESOLUTION = 3;
+/** Screens smaller than this (logical px) get a smaller UI automatically, down to the minimum scale. */
+const AUTO_SCALE_REFERENCE_WIDTH = 1100;
+const AUTO_SCALE_REFERENCE_HEIGHT = 640;
+const MIN_AUTO_UI_SCALE = 0.6;
+
 export interface AppOptions {
     host: HTMLElement;
     preference: RendererPreference;
@@ -185,7 +193,7 @@ export class App {
 
     private targetResolution(): number {
         const dpr = window.devicePixelRatio || 1;
-        return clamp(dpr * this.resolutionScale, 0.5, 3);
+        return clamp(dpr * this.resolutionScale, MIN_RESOLUTION, MAX_RESOLUTION);
     }
 
     private queueResize(): void {
@@ -205,7 +213,11 @@ export class App {
         this.renderer.resize(vw, vh, res);
         // Small screens (phones) get a smaller UI automatically so osu!'s
         // desktop layout still fits; the user's UI scale multiplies on top.
-        const auto = clamp(Math.min(vw / 1100, vh / 640), 0.6, 1);
+        const auto = clamp(
+            Math.min(vw / AUTO_SCALE_REFERENCE_WIDTH, vh / AUTO_SCALE_REFERENCE_HEIGHT),
+            MIN_AUTO_UI_SCALE,
+            1
+        );
         this.uiScale = auto * this.userUiScale;
         this.root.scale.set(this.uiScale);
         this.width = vw / this.uiScale;

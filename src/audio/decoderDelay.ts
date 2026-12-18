@@ -41,6 +41,8 @@ const PROBE_ENCODER_DELAY = 576;
 const SNAP = 64;
 /** The onset is the first sample louder than this share of the click's peak. */
 const ONSET_PEAK_FRACTION = 0.25;
+/** Measured delays (samples) at or beyond this are implausible, and the known delay is used instead. */
+const MAX_PLAUSIBLE_DELAY = 2304;
 
 /** First sample above ONSET_PEAK_FRACTION of the peak (the click's onset), or -1. */
 export function findOnset(data: Float32Array): number {
@@ -59,7 +61,7 @@ export function decoderDelayFromOnset(onset: number, rate: number): number {
     const delay = (onset / rate) * PROBE_RATE - PROBE_ONSET - PROBE_ENCODER_DELAY;
     if (Math.abs(delay - MP3_DECODER_DELAY) <= SNAP) return MP3_DECODER_DELAY;
     if (Math.abs(delay) <= SNAP) return 0;
-    return delay > 0 && delay < 2304 ? Math.round(delay) : MP3_DECODER_DELAY;
+    return delay > 0 && delay < MAX_PLAUSIBLE_DELAY ? Math.round(delay) : MP3_DECODER_DELAY;
 }
 
 const measured = new WeakMap<BaseAudioContext, Promise<number>>();

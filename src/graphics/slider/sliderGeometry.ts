@@ -9,8 +9,36 @@
  */
 
 import type { PathPoint } from "@/beatmap/types";
-import { normalizedChannels, scaleColor } from "@/core/color";
+import { CHANNEL_MAX, normalizedChannels, scaleColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
+
+/** Capsule quad layout: four corners of two floats (x, y) each, drawn as two triangles of three indices. */
+const CORNERS_PER_QUAD = 4;
+const FLOATS_PER_VERTEX = 2;
+const INDICES_PER_TRIANGLE = 3;
+export const FLOATS_PER_QUAD = CORNERS_PER_QUAD * FLOATS_PER_VERTEX;
+export const INDICES_PER_QUAD = 2 * INDICES_PER_TRIANGLE;
+const LAST_QUAD_CORNER = CORNERS_PER_QUAD - 1;
+/**
+ * A quad's two triangles, as corner numbers: corners run start − across, start + across, end − across,
+ * end + across (for a screen-aligned quad: top-left, top-right, bottom-left, bottom-right).
+ */
+export const QUAD_TRIANGLE_CORNERS: readonly number[] = [0, 1, 2, 2, 1, LAST_QUAD_CORNER];
+
+/** Path progress (t) differences below this count as zero. */
+const PROGRESS_EPSILON = 1e-12;
+/** Positions (osu! px) closer than this on both axes are exact duplicates. */
+const DUPLICATE_POSITION_EPSILON = 1e-9;
+/** Points (osu! px) closer than this on both axes are near-coincident, and the later one is dropped. */
+const MIN_POINT_SPACING = 1e-5;
+/** Length (osu! px) of the stand-in segment a fully degenerate path becomes. */
+const DEGENERATE_SEGMENT_LENGTH = 0.001;
+
+/** Gradient LUT texels are RGBA bytes; alpha is the fourth. */
+const RGBA_CHANNELS = 4;
+const ALPHA_OFFSET = 3;
+/** Track and border colour when neither the skin nor the combo gives one. */
+const FALLBACK_SLIDER_COLOR = 0xffffff;
 
 export interface CapsuleQuads {
     pos: Float32Array;
@@ -51,25 +79,25 @@ export function partialPoints(pts: readonly PathPoint[], fromT: number, toT: num
         const segmentStart = elementAt(pts, lo),
             segmentEnd = elementAt(pts, hi);
         const span = segmentEnd.t - segmentStart.t;
-        const fraction = span > 1e-12 ? (t - segmentStart.t) / span : 0;
+        const fraction = span > PROGRESS_EPSILON ? (t - segmentStart.t) / span : 0;
         return {
             x: segmentStart.x + (segmentEnd.x - segmentStart.x) * fraction,
             y: segmentStart.y + (segmentEnd.y - segmentStart.y) * fraction,
             t,
         };
     };
-    if (fromT > first.t + 1e-12) out.push(at(fromT));
+    if (fromT > first.t + PROGRESS_EPSILON) out.push(at(fromT));
     for (const point of pts) if (point.t >= fromT && point.t <= toT) out.push(point);
-    if (toT < last.t - 1e-12) out.push(at(toT));
+    if (toT < last.t - PROGRESS_EPSILON) out.push(at(toT));
     // An on-grid cut duplicates that point (kept + interpolated); drop exact
     // consecutive duplicates. The first point has no previous one and stays.
     return out.filter((point, index) => {
         const previous = out[index - 1];
         return (
             previous === undefined ||
-            Math.abs(point.x - previous.x) > 1e-9 ||
-            Math.abs(point.y - previous.y) > 1e-9 ||
-            Math.abs(point.t - previous.t) > 1e-12
+            Math.abs(point.x - previous.x) > DUPLICATE_POSITION_EPSILON ||
+            Math.abs(point.y - previous.y) > DUPLICATE_POSITION_EPSILON ||
+            Math.abs(point.t - previous.t) > PROGRESS_EPSILON
         );
     });
 }
@@ -86,7 +114,11 @@ export function capsuleQuads(pts0: readonly { x: number; y: number }[], radius: 
         const point = elementAt(pts0, pointIndex);
         // The first point has no previous one and is always kept.
         const previous = pts0[pointIndex - 1];
-        if (previous === undefined || Math.abs(point.x - previous.x) > 1e-5 || Math.abs(point.y - previous.y) > 1e-5) {
+        if (
+            previous === undefined ||
+            Math.abs(point.x - previous.x) > MIN_POINT_SPACING ||
+            Math.abs(point.y - previous.y) > MIN_POINT_SPACING
+        ) {
             pts.push(point);
         }
     }
@@ -94,14 +126,14 @@ export function capsuleQuads(pts0: readonly { x: number; y: number }[], radius: 
         const p0 = pts0[0] ?? { x: 0, y: 0 };
         pts = [
             { x: p0.x, y: p0.y },
-            { x: p0.x + 0.001, y: p0.y },
+            { x: p0.x + DEGENERATE_SEGMENT_LENGTH, y: p0.y },
         ];
     }
     const quads = pts.length - 1;
-    const pos = new Float32Array(quads * 8);
-    const segA = new Float32Array(quads * 8);
-    const segB = new Float32Array(quads * 8);
-    const index = new Uint32Array(quads * 6);
+    const pos = new Float32Array(quads * FLOATS_PER_QUAD);
+    const segA = new Float32Array(quads * FLOATS_PER_QUAD);
+    const segB = new Float32Array(quads * FLOATS_PER_QUAD);
+    const index = new Uint32Array(quads * INDICES_PER_QUAD);
     for (let quadIndex = 0; quadIndex < quads; quadIndex++) {
         const segmentStart = elementAt(pts, quadIndex),
             segmentEnd = elementAt(pts, quadIndex + 1);
@@ -117,29 +149,35 @@ export function capsuleQuads(pts0: readonly { x: number; y: number }[], radius: 
             extendedStartY = segmentStart.y - alongY;
         const extendedEndX = segmentEnd.x + alongX,
             extendedEndY = segmentEnd.y + alongY;
-        const vertexOffset = quadIndex * 8;
+        const vertexOffset = quadIndex * FLOATS_PER_QUAD;
+        // Corners in vertex order: extended start − across, start + across, end − across, end + across.
+        const startPlusOffset = vertexOffset + FLOATS_PER_VERTEX,
+            endMinusOffset = startPlusOffset + FLOATS_PER_VERTEX,
+            endPlusOffset = endMinusOffset + FLOATS_PER_VERTEX;
         pos[vertexOffset] = extendedStartX - acrossX;
         pos[vertexOffset + 1] = extendedStartY - acrossY;
-        pos[vertexOffset + 2] = extendedStartX + acrossX;
-        pos[vertexOffset + 3] = extendedStartY + acrossY;
-        pos[vertexOffset + 4] = extendedEndX - acrossX;
-        pos[vertexOffset + 5] = extendedEndY - acrossY;
-        pos[vertexOffset + 6] = extendedEndX + acrossX;
-        pos[vertexOffset + 7] = extendedEndY + acrossY;
-        for (let corner = 0; corner < 4; corner++) {
+        pos[startPlusOffset] = extendedStartX + acrossX;
+        pos[startPlusOffset + 1] = extendedStartY + acrossY;
+        pos[endMinusOffset] = extendedEndX - acrossX;
+        pos[endMinusOffset + 1] = extendedEndY - acrossY;
+        pos[endPlusOffset] = extendedEndX + acrossX;
+        pos[endPlusOffset + 1] = extendedEndY + acrossY;
+        for (let corner = 0; corner < CORNERS_PER_QUAD; corner++) {
             segA[vertexOffset + 2 * corner] = segmentStart.x;
             segA[vertexOffset + 2 * corner + 1] = segmentStart.y;
             segB[vertexOffset + 2 * corner] = segmentEnd.x;
             segB[vertexOffset + 2 * corner + 1] = segmentEnd.y;
         }
-        const indexOffset = quadIndex * 6,
-            firstVertex = quadIndex * 4;
+        // The two triangles of QUAD_TRIANGLE_CORNERS, offset to this quad's corners.
+        const indexOffset = quadIndex * INDICES_PER_QUAD,
+            secondTriangleOffset = indexOffset + INDICES_PER_TRIANGLE,
+            firstVertex = quadIndex * CORNERS_PER_QUAD;
         index[indexOffset] = firstVertex;
         index[indexOffset + 1] = firstVertex + 1;
         index[indexOffset + 2] = firstVertex + 2;
-        index[indexOffset + 3] = firstVertex + 2;
-        index[indexOffset + 4] = firstVertex + 1;
-        index[indexOffset + 5] = firstVertex + 3;
+        index[secondTriangleOffset] = firstVertex + 2;
+        index[secondTriangleOffset + 1] = firstVertex + 1;
+        index[secondTriangleOffset + 2] = firstVertex + LAST_QUAD_CORNER;
     }
     return { pos, segA, segB, index, quads };
 }
@@ -201,12 +239,14 @@ export function sliderLutData(
     const blurrate = 0.015;
     const width = 200;
     const rows = Math.max(1, colors.length);
-    const buff = new Uint8Array(rows * width * 4);
+    const buff = new Uint8Array(rows * width * RGBA_CHANNELS);
     for (let k = 0; k < rows; k++) {
-        const base = trackOverride ?? colors[k] ?? 0xffffff;
+        const base = trackOverride ?? colors[k] ?? FALLBACK_SLIDER_COLOR;
         const keep = 1 - profile.shade;
         const tint = scaleColor(base, keep);
-        const bordertint = profile.comboBorder ? (colors[k] ?? 0xffffff) : (border ?? 0xffffff);
+        const bordertint = profile.comboBorder
+            ? (colors[k] ?? FALLBACK_SLIDER_COLOR)
+            : (border ?? FALLBACK_SLIDER_COLOR);
         const [borderR, borderG, borderB] = normalizedChannels(bordertint);
         const borderA = 1.0;
         const [innerR, innerG, innerB] = normalizedChannels(tint);
@@ -242,11 +282,11 @@ export function sliderLutData(
                 B = mu * B + (1 - mu) * borderB * borderA;
                 A = mu * innerA + (1 - mu) * borderA;
             }
-            const o = (k * width + i) * 4;
-            buff[o] = R * 255;
-            buff[o + 1] = G * 255;
-            buff[o + 2] = B * 255;
-            buff[o + 3] = A * 255;
+            const o = (k * width + i) * RGBA_CHANNELS;
+            buff[o] = R * CHANNEL_MAX;
+            buff[o + 1] = G * CHANNEL_MAX;
+            buff[o + 2] = B * CHANNEL_MAX;
+            buff[o + ALPHA_OFFSET] = A * CHANNEL_MAX;
         }
     }
     return { data: buff, width, height: rows };

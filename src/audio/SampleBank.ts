@@ -11,6 +11,7 @@ import { rampParam, resolveAssetUrl, setParam } from "@/audio/base";
 import { playOneShot, SILENT_SOUND, type SoundHandle } from "@/audio/SoundHandle";
 import { SampleSetIndex } from "@/beatmap/types";
 import { clamp, clamp01 } from "@/core/math";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export type SampleSetName = (typeof SETS)[number];
 export type HitsoundName =
@@ -24,6 +25,11 @@ export type HitsoundName =
     | "spinnerspin"
     | "spinnerbonus";
 export type SampleName = `${SampleSetName}-${HitsoundName}` | "combobreak";
+
+/** Volume and rate changes on a playing sample glide with this time constant (s). */
+const LIVE_CHANGE_TIME_CONSTANT = 0.01;
+/** Rate changes smaller than this are ignored. */
+const RATE_EPSILON = 1e-4;
 
 const SETS = ["normal", "soft", "drum"] as const;
 const OGG_AND_WAV: readonly HitsoundName[] = [
@@ -220,12 +226,12 @@ export class SampleBank {
         let rate = src.playbackRate.value;
         return {
             setVolume: (v: number) => {
-                if (!stopped) setParam(gain.gain, clamp01(v), ctx.currentTime, 0.01);
+                if (!stopped) setParam(gain.gain, clamp01(v), ctx.currentTime, LIVE_CHANGE_TIME_CONSTANT);
             },
             setRate: (r: number) => {
-                if (stopped || !(r > 0) || Math.abs(rate - r) < 1e-4) return;
+                if (stopped || !(r > 0) || Math.abs(rate - r) < RATE_EPSILON) return;
                 rate = r;
-                setParam(src.playbackRate, r, ctx.currentTime, 0.01);
+                setParam(src.playbackRate, r, ctx.currentTime, LIVE_CHANGE_TIME_CONSTANT);
             },
             stop: (fadeMs = 0) => {
                 if (stopped) return;
@@ -245,10 +251,10 @@ export class SampleBank {
                 };
                 if (fadeMs > 0) {
                     const now = ctx.currentTime;
-                    rampParam(gain.gain, 0, now, fadeMs / 1000);
+                    rampParam(gain.gain, 0, now, fadeMs / MILLISECONDS_PER_SECOND);
                     src.onended = disconnect;
                     try {
-                        src.stop(now + fadeMs / 1000);
+                        src.stop(now + fadeMs / MILLISECONDS_PER_SECOND);
                     } catch {
                         disconnect();
                     }

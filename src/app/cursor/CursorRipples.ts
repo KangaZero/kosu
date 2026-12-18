@@ -1,6 +1,7 @@
 import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
 import { Ease } from "@/app/cursor/transforms";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
@@ -60,7 +61,7 @@ export class CursorRipples extends Container {
         const t = this.texture;
         if (t) {
             const s = new Sprite(t.texture);
-            s.anchor.set(0.5);
+            s.anchor.set(ANCHOR_CENTRE);
             view = s;
             base = t.scale;
         } else {

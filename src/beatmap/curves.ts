@@ -8,7 +8,8 @@
  * less geometry and kinks that land precisely on a vertex.
  *
  * Formula coefficients (the Catmull-Rom basis, the de Casteljau halves, the
- * (1, 2, 1) / 4 smoothing) stay inline: they are the maths, not tunables.
+ * (1, 2, 1) / 4 smoothing) are the maths, not tunables: 0, ±1 and ±2 stay
+ * inline, and the few others get names that say which term they weigh.
  */
 
 import type { CurveType, PathPoint, PathPoints, SliderPath } from "@/beatmap/types";
@@ -39,6 +40,18 @@ const FULL_TURN = 2 * Math.PI;
 /** Direction of a path with no length to point along. */
 const FALLBACK_DIRECTION: Readonly<Vec2> = { x: 1, y: 0 };
 
+/** A perfect-curve (circular arc) slider passes through exactly this many control points. */
+const ARC_CONTROL_POINTS = 3;
+/** The (1, 2, 1) / 4 smoothing over the joined de Casteljau halves: 1/4 normalises the kernel. */
+const SUBDIVISION_SMOOTHING_SCALE = 0.25;
+/**
+ * The uniform Catmull-Rom basis weights beyond 0, ±1 and ±2: the t² row weighs previous, start, end,
+ * following by 2, −5, 4, −1, and the t³ row by −1, 3, −3, 1.
+ */
+const CATMULL_SQUARED_START = 5;
+const CATMULL_SQUARED_END = 4;
+const CATMULL_CUBED_INNER = 3;
+
 type ThreePoints = readonly [Vec2, Vec2, Vec2];
 
 const copyPoint = (point: Vec2): Vec2 => ({ x: point.x, y: point.y });
@@ -49,7 +62,7 @@ function assignPoint(target: Vec2, source: Vec2): void {
 }
 
 function hasThreePoints(points: readonly Vec2[]): points is ThreePoints {
-    return points.length === 3;
+    return points.length === ARC_CONTROL_POINTS;
 }
 
 // ---------------------------------------------------------------------------
@@ -164,8 +177,8 @@ function bezierApproximate(
         const current = elementAt(leftHalf, joinedIndex);
         const next = elementAt(leftHalf, joinedIndex + 1);
         output.push({
-            x: 0.25 * (previous.x + 2 * current.x + next.x),
-            y: 0.25 * (previous.y + 2 * current.y + next.y),
+            x: SUBDIVISION_SMOOTHING_SCALE * (previous.x + 2 * current.x + next.x),
+            y: SUBDIVISION_SMOOTHING_SCALE * (previous.y + 2 * current.y + next.y),
         });
     }
 }
@@ -192,22 +205,23 @@ export function approximateCatmull(controlPoints: readonly Vec2[]): Vec2[] {
 
 /** The point at `progress` (0 to 1) on the Catmull-Rom segment from `start` to `end`. */
 function catmullPoint(previous: Vec2, start: Vec2, end: Vec2, following: Vec2, progress: number): Vec2 {
+    return {
+        x: catmullAxis(previous.x, start.x, end.x, following.x, progress),
+        y: catmullAxis(previous.y, start.y, end.y, following.y, progress),
+    };
+}
+
+/** One coordinate of catmullPoint: the uniform Catmull-Rom basis applied to the four points' values on that axis. */
+function catmullAxis(previous: number, start: number, end: number, following: number, progress: number): number {
     const progressSquared = progress * progress;
     const progressCubed = progress * progressSquared;
-    return {
-        x:
-            0.5 *
-            (2 * start.x +
-                (-previous.x + end.x) * progress +
-                (2 * previous.x - 5 * start.x + 4 * end.x - following.x) * progressSquared +
-                (-previous.x + 3 * start.x - 3 * end.x + following.x) * progressCubed),
-        y:
-            0.5 *
-            (2 * start.y +
-                (-previous.y + end.y) * progress +
-                (2 * previous.y - 5 * start.y + 4 * end.y - following.y) * progressSquared +
-                (-previous.y + 3 * start.y - 3 * end.y + following.y) * progressCubed),
-    };
+    return (
+        (2 * start +
+            (-previous + end) * progress +
+            (2 * previous - CATMULL_SQUARED_START * start + CATMULL_SQUARED_END * end - following) * progressSquared +
+            (-previous + CATMULL_CUBED_INNER * start - CATMULL_CUBED_INNER * end + following) * progressCubed) /
+        2
+    );
 }
 
 export interface CircularArcProperties {

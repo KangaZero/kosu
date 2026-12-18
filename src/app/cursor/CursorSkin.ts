@@ -66,11 +66,13 @@ export function resolveCursorSkin(chain: SkinChain, builtin: LegacySkin | null):
     const cs = c?.skin ?? null;
     const t = provider(chain, "cursortrail");
     const ts = t?.skin ?? null;
+    // provider() only returns a layer whose skin has the texture; reading it again narrows it here.
+    const trailTexture = ts?.texture("cursortrail") ?? null;
     let trail: TrailSkin | null = null;
-    if (ts) {
+    if (ts && trailTexture) {
         const legacy = ts !== builtin;
         trail = {
-            texture: ts.texture("cursortrail")!,
+            texture: trailTexture,
             legacy,
             // Stable decides by where the cursor came from, not the trail.
             disjoint: legacy && !cs?.texture("cursormiddle"),

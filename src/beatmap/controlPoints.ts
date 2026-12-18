@@ -14,6 +14,13 @@ import { elementAt } from "@/core/typeHelpers";
 
 /** The beat length (ms) assumed before or without a timing point: 120 BPM. */
 export const DEFAULT_BEAT_LENGTH = 500;
+/** Beats per bar assumed when a red line gives no meter, or before the first red line. */
+export const DEFAULT_METER = 4;
+/**
+ * Inherited (green) timing rows store their slider velocity as this ÷ SV in the beat length
+ * column, so this value itself means 1×.
+ */
+export const INHERITED_BEAT_LENGTH_SCALE = -100;
 
 class Timeline implements ControlPointTimeline {
     constructor(readonly points: readonly ControlPoint[]) {}
@@ -30,7 +37,7 @@ const MAX_SLIDER_VELOCITY = 10;
 
 export function sliderVelocityOf(beatLength: number): number {
     if (!Number.isFinite(beatLength) || beatLength >= 0) return 1;
-    const sv = -100 / beatLength;
+    const sv = INHERITED_BEAT_LENGTH_SCALE / beatLength;
     return clamp(sv, MIN_SLIDER_VELOCITY, MAX_SLIDER_VELOCITY);
 }
 
@@ -64,7 +71,7 @@ export function buildControlPointTimeline(
     // Before the first red line, use its tempo (lazer's TimingPointAt).
     const firstRed = sorted.find((p) => p.uninherited);
     let beatLength = firstRed ? firstRed.beatLength : DEFAULT_BEAT_LENGTH;
-    let meter = firstRed ? firstRed.meter : 4;
+    let meter = firstRed ? firstRed.meter : DEFAULT_METER;
     let sliderVelocity = 1;
     let generateTicks = true;
     let rawBeatLength = firstRed?.rawBeatLength;

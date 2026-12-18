@@ -11,6 +11,7 @@
  */
 import { setParam } from "@/audio/base";
 import { clamp01 } from "@/core/math";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export interface AudioLevels {
     bass: number;
@@ -34,6 +35,19 @@ function contextConstructor(): AudioContextCtor | null {
 
 /** getByteFrequencyData's loudest bin. */
 const MAX_FREQUENCY_BIN = 255;
+/** Analyser FFT size and smoothing; it yields half as many frequency bins. */
+const ANALYSER_FFT_SIZE = 2048;
+const ANALYSER_SMOOTHING = 0.8;
+/** Sample rate (Hz) assumed when the context reports none. */
+const FALLBACK_SAMPLE_RATE = 44100;
+/** Analyser band edges (Hz): bass 20–250, mid 250–2000, treble 2000–8000. */
+const BASS_LOW_HZ = 20;
+const BASS_HIGH_HZ = 250;
+const MID_HIGH_HZ = 2000;
+const TREBLE_HIGH_HZ = 8000;
+/** The overall level weighs bass twice and mid and treble once each, over the weights' total. */
+const BASS_WEIGHT = 2;
+const BAND_WEIGHT_TOTAL = 4;
 /** A volume an AudioParam accepts: clamped to 0–1, with NaN or ±Infinity as silence. */
 const safeVolume = (value: number): number => (Number.isFinite(value) ? clamp01(value) : 0);
 
@@ -118,8 +132,8 @@ export class AudioEngine {
         const musicVolume = ctx.createGain();
         const effectsBus = ctx.createGain();
         const analyser = ctx.createAnalyser();
-        analyser.fftSize = 2048;
-        analyser.smoothingTimeConstant = 0.8;
+        analyser.fftSize = ANALYSER_FFT_SIZE;
+        analyser.smoothingTimeConstant = ANALYSER_SMOOTHING;
 
         musicBus.connect(musicVolume);
         musicVolume.connect(master);
@@ -127,8 +141,8 @@ export class AudioEngine {
         effectsBus.connect(master);
         master.connect(ctx.destination);
 
-        const bins = analyser.frequencyBinCount || 1024;
-        const hzPerBin = (ctx.sampleRate || 44100) / (analyser.fftSize || 2048);
+        const bins = analyser.frequencyBinCount || ANALYSER_FFT_SIZE / 2;
+        const hzPerBin = (ctx.sampleRate || FALLBACK_SAMPLE_RATE) / (analyser.fftSize || ANALYSER_FFT_SIZE);
         const bin = (hz: number): number => Math.max(0, Math.min(bins - 1, Math.round(hz / hzPerBin)));
         const graph: Graph = {
             context: ctx,
@@ -139,9 +153,9 @@ export class AudioEngine {
             analyser,
             freqData: new Uint8Array(bins),
             bands: {
-                bass: [bin(20), Math.max(bin(20) + 1, bin(250))],
-                mid: [bin(250), Math.max(bin(250) + 1, bin(2000))],
-                treble: [bin(2000), Math.max(bin(2000) + 1, bin(8000))],
+                bass: [bin(BASS_LOW_HZ), Math.max(bin(BASS_LOW_HZ) + 1, bin(BASS_HIGH_HZ))],
+                mid: [bin(BASS_HIGH_HZ), Math.max(bin(BASS_HIGH_HZ) + 1, bin(MID_HIGH_HZ))],
+                treble: [bin(MID_HIGH_HZ), Math.max(bin(MID_HIGH_HZ) + 1, bin(TREBLE_HIGH_HZ))],
             },
         };
         // Volumes set before the context existed.
@@ -161,7 +175,7 @@ export class AudioEngine {
 
     /** Context time in ms. */
     now(): number {
-        return this.context.currentTime * 1000;
+        return this.context.currentTime * MILLISECONDS_PER_SECOND;
     }
 
     /**
@@ -174,7 +188,7 @@ export class AudioEngine {
         const ctx = this.context as AudioContext & { outputLatency?: number };
         const sec = (Number(ctx.outputLatency) || 0) + (Number(ctx.baseLatency) || 0);
         if (!Number.isFinite(sec) || sec <= 0 || sec >= 1) return 0;
-        return sec * 1000;
+        return sec * MILLISECONDS_PER_SECOND;
     }
 
     getVolumes(): Readonly<AudioVolumes> {
@@ -273,7 +287,7 @@ export class AudioEngine {
         l.bass = avg(g.bands.bass);
         l.mid = avg(g.bands.mid);
         l.treble = avg(g.bands.treble);
-        l.overall = (l.bass * 2 + l.mid + l.treble) / 4;
+        l.overall = (l.bass * BASS_WEIGHT + l.mid + l.treble) / BAND_WEIGHT_TOTAL;
         return l;
     }
 
@@ -298,7 +312,7 @@ export class AudioEngine {
         try {
             const ctx = this.context;
             if (typeof ctx.createBuffer !== "function") return;
-            const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+            const buf = ctx.createBuffer(1, 1, ctx.sampleRate || FALLBACK_SAMPLE_RATE);
             const src = ctx.createBufferSource();
             src.buffer = buf;
             src.connect(this.master);

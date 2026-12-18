@@ -39,6 +39,8 @@ const MAX_RETRIES = 3;
 const MAX_ATTEMPTS = 8;
 /** A request the browser never answers (old event-only API) counts as failed after this. */
 const REQUEST_TIMEOUT_MS = 2000;
+/** A first movement after the lock engages larger than this (px, on either axis) is a stale-position jump. */
+const MAX_FIRST_MOVEMENT = 64;
 
 /**
  * Whether raw (`unadjustedMovement`) mouse counts land on device pixels.
@@ -485,7 +487,7 @@ export class PointerLockController {
  * sample is a few px.
  */
 export function isLockJump(d: Delta): boolean {
-    return Math.abs(d.x) > 64 || Math.abs(d.y) > 64;
+    return Math.abs(d.x) > MAX_FIRST_MOVEMENT || Math.abs(d.y) > MAX_FIRST_MOVEMENT;
 }
 
 /**

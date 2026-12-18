@@ -70,9 +70,11 @@ export function formatCompactNumber(value: number): string {
     return `${scaled >= COMPACT_WHOLE_FROM ? Math.round(scaled) : scaled.toFixed(1).replace(/\.0$/, "")}${unit}`;
 }
 
-const BYTES_PER_KILOBYTE = 1024;
-const BYTES_PER_MEGABYTE = BYTES_PER_KILOBYTE * 1024;
-const BYTES_PER_GIGABYTE = BYTES_PER_MEGABYTE * 1024;
+/** Binary size units: each unit is this many of the one below it. */
+const BINARY_UNIT_FACTOR = 1024;
+const BYTES_PER_KILOBYTE = BINARY_UNIT_FACTOR;
+const BYTES_PER_MEGABYTE = BYTES_PER_KILOBYTE * BINARY_UNIT_FACTOR;
+const BYTES_PER_GIGABYTE = BYTES_PER_MEGABYTE * BINARY_UNIT_FACTOR;
 
 /** A file size in binary units: "0 KB", "1 KB" (the least a non-empty file shows), "3.4 MB", "1.25 GB". */
 export function formatBytes(bytes: number): string {
@@ -86,8 +88,11 @@ export function formatBytes(bytes: number): string {
 
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86_400;
-const SECONDS_PER_MONTH = SECONDS_PER_DAY * 30;
-const SECONDS_PER_YEAR = SECONDS_PER_DAY * 365;
+/** Calendar lengths for "how long ago" text, in days: a 30-day month and a 365-day year. */
+const DAYS_PER_MONTH = 30;
+const DAYS_PER_YEAR = 365;
+const SECONDS_PER_MONTH = SECONDS_PER_DAY * DAYS_PER_MONTH;
+const SECONDS_PER_YEAR = SECONDS_PER_DAY * DAYS_PER_YEAR;
 
 /** How long ago, compactly: "now", "5m", "3h", "2d", "4mo", "1y". */
 export function formatAge(elapsedMs: number): string {

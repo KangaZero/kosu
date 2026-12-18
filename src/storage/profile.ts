@@ -14,8 +14,11 @@ export const AVATAR_SIZE = 256;
 /** Stored banner size (px); lazer's profile cover is a wide strip. */
 export const COVER_WIDTH = 1200;
 export const COVER_HEIGHT = 300;
-/** Uploads larger than this are refused before decoding (bytes). */
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+/** Binary size units: bytes per kilobyte, and kilobytes per megabyte. */
+const BINARY_UNIT_FACTOR = 1024;
+/** Uploads larger than this are refused before decoding (MB, then bytes). */
+const MAX_UPLOAD_MEGABYTES = 20;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * BINARY_UNIT_FACTOR * BINARY_UNIT_FACTOR;
 /** The crop editor's zoom range. */
 export const CROP_ZOOM_MIN = 1;
 export const CROP_ZOOM_MAX = 4;

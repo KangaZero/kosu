@@ -10,6 +10,11 @@ export interface PixelRect {
 const cache = new WeakMap<Texture, PixelRect>();
 /** Scan at most this many pixels across (bounds are for hit areas, not drawing). */
 const MAX_SCAN = 512;
+/** Scanned pixels are RGBA bytes; alpha is the fourth. */
+const RGBA_CHANNELS = 4;
+const ALPHA_OFFSET = 3;
+/** Pixels with alpha up to this (of 255) count as transparent. */
+const TRANSPARENT_ALPHA_MAX = 8;
 
 /**
  * The box around a texture's visible pixels (alpha above ~3%), in texture
@@ -43,10 +48,10 @@ export function opaqueBounds(tex: Texture): PixelRect {
                     y1 = -1;
                 for (let y = 0; y < h; y++) {
                     for (let x = 0; x < w; x++) {
-                        const alpha = data[(y * w + x) * 4 + 3];
+                        const alpha = data[(y * w + x) * RGBA_CHANNELS + ALPHA_OFFSET];
                         // Checked inline, not with elementAt (a call per pixel): the scan is exactly w × h pixels.
                         if (alpha === undefined) throw new RangeError(`Pixel (${x}, ${y}) is outside the scan.`);
-                        if (alpha <= 8) continue;
+                        if (alpha <= TRANSPARENT_ALPHA_MAX) continue;
                         if (x < x0) x0 = x;
                         if (x > x1) x1 = x;
                         if (y < y0) y0 = y;

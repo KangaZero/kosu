@@ -32,6 +32,14 @@ function coverage(words: readonly string[], field: string): number {
     return hit / words.length;
 }
 
+/** Score bonuses for an exact title / artist match and an exact mapper match. */
+const EXACT_MATCH_BONUS = 0.5;
+const EXACT_MAPPER_BONUS = 1.5;
+/** How much favourites count next to plays (both on a log scale). */
+const FAVOURITE_WEIGHT = 0.5;
+/** How many times popularity text relevance weighs in the ranking score. */
+const RELEVANCE_WEIGHT = 3;
+
 const RANKED_LIKE = new Set<number>([RankStatus.Ranked, RankStatus.Approved, RankStatus.Qualified, RankStatus.Loved]);
 
 /** Text relevance: title and artist matter most, then mapper, source and tags; whole-phrase titles on top. */
@@ -49,9 +57,11 @@ export function textRelevance(set: OnlineSet, query: string): number {
     if (` ${title} `.includes(` ${q} `) || ` ${artist} `.includes(` ${q} `)) score += 1;
     // …and the title or artist being exactly it, ignoring a trailing "(Cut Ver.)"-style note.
     const bare = (v: string) => normalizeText(v.replace(/\s*[([].*[)\]]\s*$/, ""));
-    if (bare(set.title) === q || bare(set.artist) === q || normalizeText(set.artistUnicode) === q) score += 0.5;
+    if (bare(set.title) === q || bare(set.artist) === q || normalizeText(set.artistUnicode) === q) {
+        score += EXACT_MATCH_BONUS;
+    }
     // Mapper searches ("sotarks") should surface that mapper's sets.
-    if (normalizeText(set.creator) === q) score += 1.5;
+    if (normalizeText(set.creator) === q) score += EXACT_MAPPER_BONUS;
     return score;
 }
 
@@ -59,7 +69,7 @@ export function textRelevance(set: OnlineSet, query: string): number {
 export function popularity(set: OnlineSet): number {
     const plays = Math.log10(Math.max(0, set.playCount) + 1);
     const favs = Math.log10(Math.max(0, set.favouriteCount ?? 0) + 1);
-    return plays + 0.5 * favs + (RANKED_LIKE.has(set.approved) ? 1 : 0);
+    return plays + FAVOURITE_WEIGHT * favs + (RANKED_LIKE.has(set.approved) ? 1 : 0);
 }
 
 /**
@@ -68,7 +78,7 @@ export function popularity(set: OnlineSet): number {
  * it in its tags, while among equally good matches the popular one wins.
  */
 export function searchScore(set: OnlineSet, query: string): number {
-    return 3 * textRelevance(set, query) + popularity(set);
+    return RELEVANCE_WEIGHT * textRelevance(set, query) + popularity(set);
 }
 
 /** Sort a batch of results best first (stable for ties, keeping the mirror's order). */

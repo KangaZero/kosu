@@ -137,6 +137,15 @@ const SETS: Record<UISampleSet, [hover: UISampleName, select: UISampleName]> = {
 
 /** lazer's HoverSampleDebounceTime. */
 const HOVER_DEBOUNCE_MS = 50;
+/** Playback rate ranges of the randomly pitched sounds: lowest rate and spread above it. */
+const HOVER_RATE_MIN = 0.98;
+const HOVER_RATE_SPREAD = 0.04;
+const KEY_PRESS_RATE_MIN = 0.96;
+const KEY_PRESS_RATE_SPREAD = 0.08;
+/** Keyboard/key-press-1 … -N: the variants a typed key picks from. */
+const KEY_PRESS_VARIANTS = 4;
+/** How far a slider bar's notch tick is pitched up at the top of its range (rate 1 → 1 + this). */
+const NOTCH_PITCH_RANGE = 0.2;
 
 export class UISounds {
     /** Master switch (bound to the "Interface sounds" setting). */
@@ -242,7 +251,9 @@ export class UISounds {
         // One shared debounce across sets, like lazer's.
         const now = performance.now();
         if (now - (this.lastPlayed.get("hover") ?? -Infinity) < HOVER_DEBOUNCE_MS) return;
-        if (this.play(SETS[set][0], { rate: 0.98 + Math.random() * 0.04, skin })) this.lastPlayed.set("hover", now);
+        if (this.play(SETS[set][0], { rate: HOVER_RATE_MIN + Math.random() * HOVER_RATE_SPREAD, skin })) {
+            this.lastPlayed.set("hover", now);
+        }
     }
 
     click(set: UISampleSet = "default", skin?: readonly string[]): void {
@@ -280,12 +291,15 @@ export class UISounds {
 
     /** lazer's OsuTextBox: a random key press, pitch-shifted slightly. */
     typed(): void {
-        const n = 1 + Math.floor(Math.random() * 4);
-        this.play(`Keyboard/key-press-${n}` as UISampleName, { rate: 0.96 + Math.random() * 0.08, throttle: 15 });
+        const n = 1 + Math.floor(Math.random() * KEY_PRESS_VARIANTS);
+        this.play(`Keyboard/key-press-${n}` as UISampleName, {
+            rate: KEY_PRESS_RATE_MIN + Math.random() * KEY_PRESS_RATE_SPREAD,
+            throttle: 15,
+        });
     }
 
     /** Slider bars: a notch tick, pitched up with the value (lazer's OsuSliderBar). */
     tick(normalized: number): void {
-        this.play("UI/notch-tick", { rate: 1 + clamp01(normalized) * 0.2, throttle: 30 });
+        this.play("UI/notch-tick", { rate: 1 + clamp01(normalized) * NOTCH_PITCH_RANGE, throttle: 30 });
     }
 }

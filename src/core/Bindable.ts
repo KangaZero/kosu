@@ -1,5 +1,8 @@
 import { Signal } from "@/core/Signal";
 
+/** Decimal places a number bindable keeps after snapping to its precision, which drops the float noise. */
+const FLOAT_NOISE_DECIMALS = 6;
+
 /**
  * Observable value with a default, in the spirit of osu-framework's
  * Bindable<T>. Settings, overlay visibility and similar state are
@@ -96,7 +99,7 @@ export class BindableNumber extends Bindable<number> {
         let n = Math.min(this.max, Math.max(this.min, v));
         if (this.precision > 0) n = Math.round(n / this.precision) * this.precision;
         // Remove float noise introduced by the rounding above.
-        return Number(n.toFixed(6));
+        return Number(n.toFixed(FLOAT_NOISE_DECIMALS));
     }
 
     get normalized(): number {

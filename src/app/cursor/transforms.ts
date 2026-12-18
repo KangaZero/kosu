@@ -4,13 +4,9 @@
  * elastic curves end exactly on 1), so the cursor animations match lazer
  * frame for frame.
  */
-export type Ease = (t: number) => number;
+import { Easing } from "@/core/easing";
 
-const ELASTIC_CONST = (2 * Math.PI) / 0.3;
-const ELASTIC_CONST2 = 0.3 / 4;
-const ELASTIC_OFFSET_FULL = 2 ** -11;
-const ELASTIC_OFFSET_HALF = 2 ** -10 * Math.sin((0.5 - ELASTIC_CONST2) * ELASTIC_CONST);
-const ELASTIC_OFFSET_QUARTER = 2 ** -10 * Math.sin((0.25 - ELASTIC_CONST2) * ELASTIC_CONST);
+export type Ease = (t: number) => number;
 
 export const Ease = {
     None: (t: number) => t,
@@ -22,12 +18,10 @@ export const Ease = {
         const u = t - 1;
         return u * u * u * u * u + 1;
     },
-    OutElastic: (t: number) =>
-        2 ** (-10 * t) * Math.sin((t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_FULL * t,
-    OutElasticHalf: (t: number) =>
-        2 ** (-10 * t) * Math.sin((0.5 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_HALF * t,
-    OutElasticQuarter: (t: number) =>
-        2 ** (-10 * t) * Math.sin((0.25 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_QUARTER * t,
+    // The elastic curves are core/easing's (the same osu-framework formulas and offsets).
+    OutElastic: Easing.OutElastic,
+    OutElasticHalf: Easing.OutElasticHalf,
+    OutElasticQuarter: Easing.OutElasticQuarter,
 } satisfies Record<string, Ease>;
 
 /**

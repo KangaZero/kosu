@@ -289,9 +289,12 @@ const ESCAPE_UNLOCK_MS = 500;
 /** Pointer buttons that bind like keys. */
 const MOUSE_CODES: Record<number, string> = { 1: "MouseMiddle", 3: "MouseBack", 4: "MouseForward" };
 
+/** PointerEvent.buttons bit of the middle button (PointerEvent.button 1). */
+const MIDDLE_BUTTON_BIT = 4;
+
 function buttonMask(button: number): number {
     // PointerEvent.buttons bits: 1 left, 2 right, 4 middle, 8 back, 16 forward.
-    return button === 1 ? 4 : button === 2 ? 2 : 1 << button;
+    return button === 1 ? MIDDLE_BUTTON_BIT : button === 2 ? 2 : 1 << button;
 }
 
 /** Keys a focused text box consumes itself (typing, caret, deletion). */

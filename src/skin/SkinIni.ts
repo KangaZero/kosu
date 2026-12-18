@@ -1,4 +1,12 @@
 import { parseRgbTriplet } from "@/core/color";
+
+/** skin.ini holds at most this many combo colours (Combo1–Combo8). */
+export const MAX_COMBO_COLOURS = 8;
+/** osu!'s default skin combo colours, in order. */
+const DEFAULT_COMBO_AMBER = 0xffc000;
+const DEFAULT_COMBO_GREEN = 0x00ca00;
+const DEFAULT_COMBO_BLUE = 0x127cff;
+const DEFAULT_COMBO_RED = 0xf21839;
 /**
  * osu!'s skin.ini (the osu!standard parts lazer's LegacySkinDecoder reads):
  * [General], [Colours] and [Fonts]. Values a skin leaves out stay
@@ -58,7 +66,7 @@ export const SKIN_DEFAULTS: Required<Omit<SkinConfig, OptionalKeys>> & Pick<Skin
     name: "Unnamed",
     author: "",
     version: 1,
-    comboColours: [0xffc000, 0x00ca00, 0x127cff, 0xf21839],
+    comboColours: [DEFAULT_COMBO_AMBER, DEFAULT_COMBO_GREEN, DEFAULT_COMBO_BLUE, DEFAULT_COMBO_RED],
     sliderBorder: 0xffffff,
     inputOverlayText: 0x000000,
     starBreakAdditive: 0xffb6c1,
@@ -199,7 +207,7 @@ export function parseSkinIni(text: string): SkinConfig {
     if (combos.length)
         out.comboColours = combos
             .sort((a, b) => a[0] - b[0])
-            .slice(0, 8)
+            .slice(0, MAX_COMBO_COLOURS)
             .map((c) => c[1]);
     return out;
 }

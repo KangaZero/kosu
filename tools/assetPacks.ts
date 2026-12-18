@@ -27,6 +27,8 @@ interface PackSpec {
 const LATER_UI_SAMPLES = /^(Results|Gameplay)\//;
 /** Already compressed: stored as-is (deflating them only costs time). */
 const STORED = /\.(png|jpe?g|ogg|mp3)$/i;
+/** Deflate level for everything else: zlib's default balance of size and speed. */
+const DEFLATE_LEVEL = 6;
 /**
  * Files whose bytes repeat an earlier file are stored once and listed here
  * ({ duplicate: original }); the client (src/core/assetPacks.ts, PACK_ALIASES)
@@ -87,7 +89,7 @@ export function buildPack(root: string, spec: PackSpec): { bytes: Uint8Array; fi
             continue;
         }
         byContent.set(digest, rel);
-        zip[rel] = [data, { level: STORED.test(rel) ? 0 : 6, mtime: MTIME }];
+        zip[rel] = [data, { level: STORED.test(rel) ? 0 : DEFLATE_LEVEL, mtime: MTIME }];
     }
     if (Object.keys(aliases).length) zip[PACK_ALIASES] = [strToU8(JSON.stringify(aliases)), { level: 6, mtime: MTIME }];
     const bytes = zipSync(zip);
