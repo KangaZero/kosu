@@ -21,13 +21,10 @@ function next(): void {
         return;
     }
     idle(() => {
-        let result: void | Promise<unknown> = undefined;
-        try {
-            result = task();
-        } catch (e) {
-            console.warn('[idle] task failed', e);
-        }
-        Promise.resolve(result).catch(e => console.warn('[idle] task failed', e)).finally(next);
+        // Promise.try: a sync throw and an async rejection land in the same catch.
+        Promise.try(task)
+            .catch(e => console.warn('[idle] task failed', e))
+            .finally(next);
     });
 }
 
