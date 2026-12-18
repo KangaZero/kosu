@@ -31,7 +31,8 @@ function installWorklet(ctx: ContextStub): { urls: string[]; nodes: WorkletNodeS
             return Promise.resolve();
         },
     };
-    (globalThis as Record<string, unknown>).AudioWorkletNode = function (_c: unknown, _key: string, options: AudioWorkletNodeOptions) {
+    // A function declaration, not an arrow: MusicTrack calls `new AudioWorkletNode(...)`.
+    function AudioWorkletNodeStub(_c: unknown, _key: string, options: AudioWorkletNodeOptions): WorkletNodeStub {
         if (!ready) throw new Error('processor not registered');
         const node: WorkletNodeStub & Record<string, unknown> = {
             options,
@@ -62,7 +63,8 @@ function installWorklet(ctx: ContextStub): { urls: string[]; nodes: WorkletNodeS
         }), 0);
         nodes.push(node);
         return node;
-    };
+    }
+    (globalThis as Record<string, unknown>).AudioWorkletNode = AudioWorkletNodeStub;
     return { urls, nodes };
 }
 

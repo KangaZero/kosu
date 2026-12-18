@@ -33,9 +33,12 @@ function walk(dir: string): string[] {
 export function iconCharacters(root: string): string {
     const chars = new Set<string>();
     const icons = fs.readFileSync(path.join(root, ICONS), 'utf8');
-    const table = /export const Icons = \{([\s\S]*?)\} as const/.exec(icons);
-    if (!table) throw new Error(`${ICONS}: Icons table not found`);
-    for (const m of table[1].matchAll(/:\s*'((?:[^'\\]|\\.)+)'/g)) for (const c of m[1]) chars.add(c);
+    const body = /export const Icons = \{(?<body>[\s\S]*?)\} as const/.exec(icons)?.groups?.body;
+    if (body === undefined) throw new Error(`${ICONS}: Icons table not found`);
+    // Glyph string values in either quote style: the formatter (Biome) owns quotes, not this scanner.
+    for (const m of body.matchAll(/:\s*(?<q>['"])(?<glyphs>(?:(?!\k<q>)[^\\]|\\.)+)\k<q>/g)) {
+        for (const c of m.groups?.glyphs ?? '') chars.add(c);
+    }
     for (const file of walk(path.join(root, 'src'))) {
         for (const m of fs.readFileSync(file, 'utf8').matchAll(PUA)) chars.add(m[0]);
     }

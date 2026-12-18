@@ -1,88 +1,89 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "assist": {
-    "actions": {
-      "source": {
-        "organizeImports": "on",
-        "useSortedAttributes": "on",
-        "useSortedKeys": "off"
-      }
-    },
-    "enabled": true
-  },
-  "files": {
-    "ignoreUnknown": true,
-    "includes": [
-      "**",
-      "!!.direnv",
-      "!!dist",
-      "!!public/vendor",
-      "!!tests/fixtures",
-      "!pnpm-lock.yaml",
-      "!.playwright-mcp"
-    ]
-  },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineEnding": "lf",
-    "lineWidth": 80
-  },
-  "javascript": {
-    "formatter": {
-      "arrowParentheses": "always",
-      "jsxQuoteStyle": "double",
-      "quoteStyle": "double",
-      "semicolons": "asNeeded",
-      "trailingCommas": "es5"
-    }
-  },
-  "linter": {
-    "domains": {
-      "project": "all",
-      "test": "all"
-    },
-    "enabled": true,
-    "rules": {
-      "correctness": {
-        "noUnresolvedImports": "off",
-        "useImportExtensions": "off"
-      },
-      "nursery": {
-        "preset": "recommended"
-      },
-      "preset": "recommended",
-      "style": {
-        "noNonNullAssertion": "error",
-        "noParameterAssign": "error",
-        "useConst": "error",
-        "useExportType": "error",
-        "useImportType": "error",
-        "useTemplate": "error"
-      },
-      "suspicious": {
-        "noDoubleEquals": "error",
-        "noExplicitAny": "error"
-      }
-    }
-  },
-  "overrides": [
-    {
-      "assist": {
+    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+    "assist": {
         "actions": {
-          "source": {
-            "useSortedKeys": "on"
-          }
+            "source": {
+                "organizeImports": "on",
+                "useSortedAttributes": "on",
+                "useSortedKeys": "off"
+            }
+        },
+        "enabled": true
+    },
+    "files": {
+        "ignoreUnknown": true,
+        "includes": [
+            "**",
+            "!!.direnv",
+            "!!dist",
+            "!!public/vendor",
+            "!!tests/fixtures",
+            "!pnpm-lock.yaml",
+            "!.playwright-mcp",
+            "!!**/LICENCE.md"
+        ]
+    },
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineEnding": "lf",
+        "lineWidth": 120
+    },
+    "javascript": {
+        "formatter": {
+            "arrowParentheses": "always",
+            "jsxQuoteStyle": "double",
+            "quoteStyle": "double",
+            "semicolons": "always",
+            "trailingCommas": "es5"
         }
-      },
-      "includes": ["**/*.json"]
+    },
+    "linter": {
+        "domains": {
+            "project": "all",
+            "test": "all"
+        },
+        "enabled": true,
+        "rules": {
+            "correctness": {
+                "noUnresolvedImports": "off",
+                "useImportExtensions": "off"
+            },
+            "nursery": {
+                "preset": "recommended"
+            },
+            "preset": "recommended",
+            "style": {
+                "noNonNullAssertion": "error",
+                "noParameterAssign": "error",
+                "useConst": "error",
+                "useExportType": "error",
+                "useImportType": "error",
+                "useTemplate": "error"
+            },
+            "suspicious": {
+                "noDoubleEquals": "error",
+                "noExplicitAny": "error"
+            }
+        }
+    },
+    "overrides": [
+        {
+            "assist": {
+                "actions": {
+                    "source": {
+                        "useSortedKeys": "on"
+                    }
+                }
+            },
+            "includes": ["**/*.json"]
+        }
+    ],
+    "vcs": {
+        "clientKind": "git",
+        "defaultBranch": "main",
+        "enabled": true,
+        "useIgnoreFile": true
     }
-  ],
-  "vcs": {
-    "clientKind": "git",
-    "defaultBranch": "main",
-    "enabled": true,
-    "useIgnoreFile": true
-  }
 }
