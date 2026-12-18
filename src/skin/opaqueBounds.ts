@@ -43,7 +43,10 @@ export function opaqueBounds(tex: Texture): PixelRect {
                     y1 = -1;
                 for (let y = 0; y < h; y++) {
                     for (let x = 0; x < w; x++) {
-                        if (data[(y * w + x) * 4 + 3] <= 8) continue;
+                        const alpha = data[(y * w + x) * 4 + 3];
+                        // Checked inline, not with elementAt (a call per pixel): the scan is exactly w × h pixels.
+                        if (alpha === undefined) throw new RangeError(`Pixel (${x}, ${y}) is outside the scan.`);
+                        if (alpha <= 8) continue;
                         if (x < x0) x0 = x;
                         if (x > x1) x1 = x;
                         if (y < y0) y0 = y;

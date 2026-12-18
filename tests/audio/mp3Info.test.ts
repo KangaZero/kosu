@@ -9,6 +9,7 @@ import {
     predictMp3Offset,
     readMp3Tags,
 } from "@/audio/mp3Info";
+import { elementAt } from "@/core/typeHelpers";
 
 const ROOT = resolve(__dirname, "../..");
 const FIXTURE = resolve(ROOT, "tests/fixtures/map1/audio.mp3");
@@ -32,8 +33,8 @@ interface SynthOptions {
 /** MPEG1 Layer III, 128 kbps, stereo. */
 function synthMp3(o: SynthOptions = {}): ArrayBuffer {
     const srIndex = o.srIndex ?? 0;
-    const sr = [44100, 48000, 32000][srIndex];
-    const frameLen = Math.floor((1152 * 16000) / sr);
+    const sampleRate = elementAt([44100, 48000, 32000], srIndex);
+    const frameLen = Math.floor((1152 * 16000) / sampleRate);
     const header = [0xff, 0xfb, 0x90 | (srIndex << 2), 0x00];
     const parts: number[] = [];
     if (o.id3) {
@@ -86,7 +87,7 @@ describe("mp3Info", () => {
             ["Xing", 144, 626],
             ["frame", 770, 626],
         ]);
-        const xing = tags[1];
+        const xing = elementAt(tags, 1);
         expect(xing.type === "Xing" && xing.encDelay).toBe(576);
     });
 

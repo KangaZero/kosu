@@ -39,14 +39,15 @@ const PROBE_RATE = 44100;
 const PROBE_ENCODER_DELAY = 576;
 /** Measurements this close to a known decoder (529 or 0) snap to it. */
 const SNAP = 64;
+/** The onset is the first sample louder than this share of the click's peak. */
+const ONSET_PEAK_FRACTION = 0.25;
 
-/** First sample above a quarter of the peak (the click's onset), or -1. */
+/** First sample above ONSET_PEAK_FRACTION of the peak (the click's onset), or -1. */
 export function findOnset(data: Float32Array): number {
     let peak = 0;
-    for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+    for (const sample of data) peak = Math.max(peak, Math.abs(sample));
     if (!(peak > 0)) return -1;
-    for (let i = 0; i < data.length; i++) if (Math.abs(data[i]) > 0.25 * peak) return i;
-    return -1;
+    return data.findIndex((sample) => Math.abs(sample) > ONSET_PEAK_FRACTION * peak);
 }
 
 /**

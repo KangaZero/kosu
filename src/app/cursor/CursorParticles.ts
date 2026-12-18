@@ -1,6 +1,7 @@
 import { Container, Sprite } from "pixi.js";
 import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
 import { type FallingParticle, ParticleSpewer, particleAt, spewDirection } from "@/app/cursor/particleSpewer";
+import { elementAt } from "@/core/typeHelpers";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** What the particles draw from (see CursorSkin.particles). */
@@ -90,7 +91,9 @@ export class CursorParticles extends Container {
         let n = 0;
         n = this.draw(this.breakSpewer.particles, skin.breakTint, base, n);
         n = this.draw(this.kiaiSpewer.particles, 0xffffff, base, n);
-        for (let i = n; i < this.sprites.length; i++) this.sprites[i].visible = false;
+        for (let spriteIndex = n; spriteIndex < this.sprites.length; spriteIndex++) {
+            elementAt(this.sprites, spriteIndex).visible = false;
+        }
     }
 
     private draw(particles: readonly (FallingParticle | null)[], tint: number, base: number, start: number): number {

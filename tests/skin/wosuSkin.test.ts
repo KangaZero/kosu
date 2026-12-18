@@ -174,7 +174,10 @@ describe("generated skin", () => {
         const a = wosuSkinFiles(PRESETS.neon);
         const b = wosuSkinFiles(PRESETS.neon);
         expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
-        for (const k of Object.keys(a)) expect(Buffer.from(a[k]).equals(Buffer.from(b[k])), k).toBe(true);
+        for (const [name, bytes] of Object.entries(a)) {
+            const regenerated = b[name];
+            expect(regenerated !== undefined && Buffer.from(bytes).equals(Buffer.from(regenerated)), name).toBe(true);
+        }
         expect(a["hitcircle@2x.png"]).toBeDefined();
         // A normal-resolution image keeps its plain name.
         expect(a["spinner-bottom.png"]).toBeDefined();

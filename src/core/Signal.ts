@@ -43,7 +43,7 @@ export class Signal<A extends unknown[] = []> {
         const list = this.listeners;
         this.emitting++;
         try {
-            for (let i = 0; i < list.length; i++) list[i](...args);
+            for (const listener of list) listener(...args);
         } finally {
             this.emitting--;
             if (this.emitting === 0) this.dirty = false;
@@ -106,9 +106,9 @@ export class Disposer {
     dispose(): void {
         const fns = this.fns;
         this.fns = [];
-        for (let i = fns.length - 1; i >= 0; i--) {
+        for (const unsubscribe of fns.toReversed()) {
             try {
-                fns[i]();
+                unsubscribe();
             } catch (e) {
                 console.error("dispose callback failed", e);
             }

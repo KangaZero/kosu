@@ -13,6 +13,7 @@ import {
     planFrames,
     refreshFromIntervals,
 } from "@/app/frameLimit";
+import { elementAt } from "@/core/typeHelpers";
 
 const env = (o: Partial<FrameEnvironment> = {}): FrameEnvironment => ({
     refreshHz: 60,
@@ -114,7 +115,7 @@ describe("frame limiter helpers", () => {
 
     it("offers every value it accepts", () => {
         const opts = frameLimitOptions();
-        expect(opts[0].label).toBe("VSync");
+        expect(elementAt(opts, 0).label).toBe("VSync");
         for (const o of opts) expect(isFrameLimit(o.value)).toBe(true);
         expect(isFrameLimit(-3)).toBe(false);
         expect(isFrameLimit(120)).toBe(true);

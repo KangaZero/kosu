@@ -5,6 +5,7 @@ import { clamp01, damp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { partitionPoint } from "@/core/search";
 import { delay, type Tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import { DIFF_HEIGHT, DiffPanel } from "@/screens/select/carousel/DiffPanel";
 import { ModStarsQueue, StarPriority } from "@/screens/select/carousel/ModStarsQueue";
 import { MAX_DOTS, SET_HEIGHT, SetPanel } from "@/screens/select/carousel/SetPanel";
@@ -161,9 +162,9 @@ export class BeatmapCarousel extends UIComponent {
         let diff = 0;
         let diffKept = false;
         if (idx >= 0 && keepFile) {
-            const j = entries[idx].diffs.findIndex((d) => d.file === keepFile);
-            diff = Math.max(0, j);
-            diffKept = j >= 0;
+            const keptDiffIndex = elementAt(entries, idx).diffs.findIndex((d) => d.file === keepFile);
+            diff = Math.max(0, keptDiffIndex);
+            diffKept = keptDiffIndex >= 0;
         }
         const lost = idx < 0;
         if (lost) idx = Math.min(Math.max(0, prevIndex), entries.length - 1);
@@ -185,7 +186,7 @@ export class BeatmapCarousel extends UIComponent {
     select(requestedIndex: number, requestedDiff: number, opts: { instant?: boolean; silent?: boolean } = {}): void {
         if (!this.entries.length) return;
         const index = Math.max(0, Math.min(this.entries.length - 1, requestedIndex));
-        const entry = this.entries[index];
+        const entry = elementAt(this.entries, index);
         const diffIndex = Math.max(0, Math.min(entry.diffs.length - 1, requestedDiff));
         const setChanged = index !== this.selIndex;
         const diffChanged = setChanged || diffIndex !== this.selDiff;
@@ -207,7 +208,7 @@ export class BeatmapCarousel extends UIComponent {
             this.scroll.scrollTo(this.finalCenterTarget(), false);
         }
         this.follow = true;
-        if (diffChanged && !opts.silent) this.selectionChanged.emit(entry, entry.diffs[diffIndex]);
+        if (diffChanged && !opts.silent) this.selectionChanged.emit(entry, elementAt(entry.diffs, diffIndex));
     }
 
     selectByKey(key: string, file?: string | null, opts: { instant?: boolean; silent?: boolean } = {}): boolean {
@@ -216,7 +217,7 @@ export class BeatmapCarousel extends UIComponent {
         const diff = file
             ? Math.max(
                   0,
-                  this.entries[idx].diffs.findIndex((d) => d.file === file)
+                  elementAt(this.entries, idx).diffs.findIndex((d) => d.file === file)
               )
             : this.preferredDiff(idx);
         this.select(idx, diff, opts);
@@ -226,7 +227,7 @@ export class BeatmapCarousel extends UIComponent {
     /** Difficulty closest in stars to the current one (keeps the player's level). */
     private preferredDiff(index: number): number {
         const cur = this.selectedDiff;
-        const diffs = this.entries[index].diffs;
+        const diffs = elementAt(this.entries, index).diffs;
         if (!cur || cur.stars === null) return 0;
         let best = 0,
             bestD = Infinity;
@@ -242,14 +243,14 @@ export class BeatmapCarousel extends UIComponent {
 
     moveDiff(delta: number): void {
         if (this.selIndex < 0) return;
-        const entry = this.entries[this.selIndex];
+        const entry = elementAt(this.entries, this.selIndex);
         const next = this.selDiff + delta;
         if (next >= 0 && next < entry.diffs.length) {
             this.select(this.selIndex, next);
         } else if (delta > 0 && this.selIndex < this.entries.length - 1) {
             this.select(this.selIndex + 1, 0);
         } else if (delta < 0 && this.selIndex > 0) {
-            this.select(this.selIndex - 1, this.entries[this.selIndex - 1].diffs.length - 1);
+            this.select(this.selIndex - 1, elementAt(this.entries, this.selIndex - 1).diffs.length - 1);
         }
     }
 
@@ -481,7 +482,7 @@ export class BeatmapCarousel extends UIComponent {
         for (let i = this.firstVisible(top); i < n; i++) {
             const y = this.yOf(i);
             if (y > bottom) break;
-            const entry = this.entries[i];
+            const entry = elementAt(this.entries, i);
             const key = entry.set.key;
             const selected = i === this.selIndex;
             const exp = this.expansionAt(i);
@@ -500,7 +501,7 @@ export class BeatmapCarousel extends UIComponent {
                 for (let j = 0; j < entry.diffs.length; j++) {
                     const dy = y + (SET_HEIGHT + SPACING + j * DIFF_STRIDE) * exp.p;
                     if (dy + DIFF_HEIGHT < top || dy > bottom) continue;
-                    const diff = entry.diffs[j];
+                    const diff = elementAt(entry.diffs, j);
                     const dkey = `${key}|${diff.file}`;
                     const dSelected = selected && j === this.selDiff;
                     const dp = this.takeDiff(dkey, entry, diff, dSelected);
@@ -538,7 +539,9 @@ export class BeatmapCarousel extends UIComponent {
         const out = panel.dotStars;
         const n = Math.min(MAX_DOTS, entry.diffs.length);
         out.length = n;
-        for (let i = 0; i < n; i++) out[i] = this.stars.starsFor(entry.set, entry.diffs[i], StarPriority.SetDot);
+        for (let i = 0; i < n; i++) {
+            out[i] = this.stars.starsFor(entry.set, elementAt(entry.diffs, i), StarPriority.SetDot);
+        }
         panel.commitDots();
     }
 

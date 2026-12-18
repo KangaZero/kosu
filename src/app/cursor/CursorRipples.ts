@@ -1,5 +1,6 @@
 import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
 import { Ease } from "@/app/cursor/transforms";
+import { elementAt } from "@/core/typeHelpers";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
@@ -85,15 +86,15 @@ export class CursorRipples extends Container {
 
     tick(dt: number): void {
         const list = this.ripples;
-        for (let i = list.length - 1; i >= 0; i--) {
-            const r = list[i];
-            r.age += dt;
-            if (r.age >= DURATION) {
-                r.view.destroy();
-                list.splice(i, 1);
+        for (let rippleIndex = list.length - 1; rippleIndex >= 0; rippleIndex--) {
+            const ripple = elementAt(list, rippleIndex);
+            ripple.age += dt;
+            if (ripple.age >= DURATION) {
+                ripple.view.destroy();
+                list.splice(rippleIndex, 1);
                 continue;
             }
-            this.apply(r);
+            this.apply(ripple);
         }
     }
 

@@ -1,6 +1,7 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { packEntries } from "@/core/assetPacks";
+import { elementAt } from "@/core/typeHelpers";
 import { buildPack, PACK_ALIASES, PACKS } from "../tools/assetPacks";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -52,7 +53,7 @@ describe("asset packs", () => {
     });
 
     it("builds the same bytes every time (stable hashed names)", () => {
-        const spec = PACKS[0];
+        const spec = elementAt(PACKS, 0);
         expect(buildPack(ROOT, spec).fileName).toBe(buildPack(ROOT, spec).fileName);
     });
 });

@@ -2,6 +2,7 @@ import { Assets, Container, type Texture } from "pixi.js";
 import { resolveCursorSkin } from "@/app/cursor/CursorSkin";
 import { GameplayCursor } from "@/app/cursor/GameplayCursor";
 import { MenuCursor } from "@/app/cursor/MenuCursor";
+import { elementAt } from "@/core/typeHelpers";
 import { menuSkin } from "@/skin/MenuSkin";
 import { SkinChain } from "@/skin/SkinChain";
 import type { SkinManager } from "@/skin/SkinManager";
@@ -16,6 +17,13 @@ function heldButtons(buttons: number): number {
     let n = 0;
     for (let b = buttons; b; b &= b - 1) n++;
     return n;
+}
+
+/** Move a cursor through pointer samples stored flat as x, y pairs (its trail follows each one). */
+function moveThroughSamples(cursor: GameplayCursor, samples: readonly number[]): void {
+    for (let sampleIndex = 0; sampleIndex < samples.length; sampleIndex += 2) {
+        cursor.moveTo(elementAt(samples, sampleIndex), elementAt(samples, sampleIndex + 1));
+    }
 }
 
 export interface CursorTextures {
@@ -197,10 +205,7 @@ export class Cursor extends Container {
     moveTo(x: number, y: number, fromPointer = false): void {
         const g = this.gameplay;
         g.prepareTrail();
-        if (fromPointer) {
-            const s = this.samples;
-            for (let i = 0; i < s.length; i += 2) g.moveTo(s[i], s[i + 1]);
-        }
+        if (fromPointer) moveThroughSamples(g, this.samples);
         this.samples.length = 0;
         g.moveTo(x, y);
     }
@@ -249,8 +254,7 @@ export class Cursor extends Container {
             this.menuSkinLayer.alpha = this.menu.alpha;
             g.playfieldScale = this.menuPlayfieldScale;
             g.prepareTrail();
-            const s = this.menuSamples;
-            for (let i = 0; i < s.length; i += 2) g.moveTo(s[i], s[i + 1]);
+            moveThroughSamples(g, this.menuSamples);
             g.moveTo(x, y);
             g.update(dt);
         }

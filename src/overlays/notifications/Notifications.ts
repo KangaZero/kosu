@@ -1,5 +1,6 @@
 import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import type { IconName } from "@/ui/icons";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -107,7 +108,7 @@ export class NotificationManager {
         if (this.list.length > 50) {
             // Drop the oldest finished entry; running tasks stay listed.
             const i = this.list.findLastIndex((x) => x.state.value !== "active");
-            const old = this.list.splice(i === -1 ? this.list.length - 1 : i, 1)[0];
+            const old = elementAt(this.list.splice(i === -1 ? this.list.length - 1 : i, 1), 0);
             if (!old.read) this.unread.value = Math.max(0, this.unread.value - 1);
             this.removed.emit(old);
         }

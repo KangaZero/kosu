@@ -14,7 +14,8 @@ const CRC_TABLE = (() => {
 
 function crc32(bytes: Uint8Array): number {
     let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    // `?? 0` only satisfies the checker: the index is masked to the table's 256 entries.
+    for (const byte of bytes) c = (CRC_TABLE[(c ^ byte) & 0xff] ?? 0) ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
 }
 
@@ -40,8 +41,12 @@ export function encodePng(r: Raster): Uint8Array {
         const o = y * (w * 4 + 1);
         raw[o] = 1; // Sub
         for (let i = 0; i < w * 4; i++) {
-            const v = px[y * w * 4 + i];
-            raw[o + 1 + i] = (v - (i >= 4 ? px[y * w * 4 + i - 4] : 0)) & 0xff;
+            const value = px[y * w * 4 + i];
+            const leftValue = i >= 4 ? px[y * w * 4 + i - 4] : 0;
+            // Checked inline, not with elementAt (a call per byte): rgba8 returns exactly w × h × 4 bytes.
+            if (value === undefined || leftValue === undefined)
+                throw new RangeError(`Byte ${i} of row ${y} is out of range.`);
+            raw[o + 1 + i] = (value - leftValue) & 0xff;
         }
     }
     const ihdr = new Uint8Array(13);

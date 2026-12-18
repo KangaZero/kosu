@@ -1,4 +1,5 @@
 import { Container, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 
 /** Number of bars to jump each update. */
 const INDEX_CHANGE = 5;
@@ -28,6 +29,13 @@ const GAIN = 5;
 /** Byte data range (AnalyserNode min/maxDecibels defaults), for the byte fallback. */
 const BYTE_MIN_DB = -100;
 const BYTE_MAX_DB = -30;
+/** The byte spectrum's top value, which stands for BYTE_MAX_DB. */
+const BYTE_FULL_SCALE = 255;
+
+/** A byte-spectrum bin back in dB (−Infinity for a silent bin). */
+function byteBinDb(byte: number): number {
+    return byte === 0 ? -Infinity : BYTE_MIN_DB + (byte / BYTE_FULL_SCALE) * (BYTE_MAX_DB - BYTE_MIN_DB);
+}
 
 export interface VisualiserSource {
     /** Byte spectrum (getByteFrequencyData). */
@@ -95,18 +103,18 @@ export class LogoVisualiser extends Container {
     /** Radius of the rim the bars grow from (lazer: the logo disc). */
     setRadius(radius: number): void {
         this.barLength = BAR_LENGTH * ((radius * 2) / LAZER_VISUALISER_SIZE);
-        const tex = this.bars[0].texture;
+        const texture = elementAt(this.bars, 0).texture;
         // lazer's bar width: the chord spanning one bar step, halved.
         const barWidth = radius * Math.sqrt(2 * (1 - Math.cos((2 * Math.PI) / BARS)));
         for (let r = 0; r < ROUNDS; r++) {
             for (let i = 0; i < BARS; i++) {
-                const p = this.bars[r * BARS + i];
+                const bar = elementAt(this.bars, r * BARS + i);
                 const angle = ((i / BARS) * 360 + (r * 360) / ROUNDS) * (Math.PI / 180);
-                p.rotation = angle;
-                p.x = Math.cos(angle) * radius;
-                p.y = Math.sin(angle) * radius;
-                p.scaleY = barWidth / tex.height;
-                p.scaleX = 0;
+                bar.rotation = angle;
+                bar.x = Math.cos(angle) * radius;
+                bar.y = Math.sin(angle) * radius;
+                bar.scaleY = barWidth / texture.height;
+                bar.scaleX = 0;
             }
         }
         const ext = radius + this.barLength;
@@ -127,12 +135,8 @@ export class LogoVisualiser extends Container {
             const hi = Math.max(lo + 1, Math.floor(((k + 1) * LAZER_BIN_HZ) / analyserBinHz));
             let db = -Infinity;
             for (let b = lo; b < hi && b < n; b++) {
-                const v = useDb
-                    ? this.fftDb[b]
-                    : this.fft[b] === 0
-                      ? -Infinity
-                      : BYTE_MIN_DB + (this.fft[b] / 255) * (BYTE_MAX_DB - BYTE_MIN_DB);
-                if (v > db) db = v;
+                const binDb = useDb ? elementAt(this.fftDb, b) : byteBinDb(elementAt(this.fft, b));
+                if (binDb > db) db = binDb;
             }
             this.targets[k] = db === -Infinity ? 0 : gain * 10 ** (db / 20);
         }
@@ -145,22 +149,23 @@ export class LogoVisualiser extends Container {
             this.sampleTargets();
             const kiaiMultiplier = this.kiai ? 1 : 0.5;
             for (let i = 0; i < BARS; i++) {
-                const target = this.targets[(i + this.indexOffset) % BARS] * kiaiMultiplier;
-                if (target > this.amplitudes[i]) this.amplitudes[i] = target;
+                const target = elementAt(this.targets, (i + this.indexOffset) % BARS) * kiaiMultiplier;
+                if (target > elementAt(this.amplitudes, i)) this.amplitudes[i] = target;
             }
             this.indexOffset = (this.indexOffset + INDEX_CHANGE) % BARS;
         }
         const decay = dt * DECAY_PER_MS;
         for (let i = 0; i < BARS; i++) {
             // 3% extra so bars near zero still drop quickly.
-            const a = this.amplitudes[i] - decay * (this.amplitudes[i] + 0.03);
-            this.amplitudes[i] = a < 0 ? 0 : a;
+            const amplitude = elementAt(this.amplitudes, i);
+            const decayed = amplitude - decay * (amplitude + 0.03);
+            this.amplitudes[i] = decayed < 0 ? 0 : decayed;
         }
-        const scale = this.barLength / this.bars[0].texture.width;
+        const scale = this.barLength / elementAt(this.bars, 0).texture.width;
         for (let r = 0; r < ROUNDS; r++) {
             for (let i = 0; i < BARS; i++) {
-                const a = this.amplitudes[i];
-                this.bars[r * BARS + i].scaleX = a < DEAD_ZONE ? 0 : a * scale;
+                const amplitude = elementAt(this.amplitudes, i);
+                elementAt(this.bars, r * BARS + i).scaleX = amplitude < DEAD_ZONE ? 0 : amplitude * scale;
             }
         }
     }

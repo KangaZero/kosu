@@ -1,4 +1,5 @@
 import { Container } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 import type { OnlineSet } from "@/online/providers";
 import { BeatmapCard, CARD_H, type CardContext } from "@/overlays/listing/BeatmapCard";
 
@@ -91,7 +92,7 @@ export class CardGrid {
         }
         for (let i = first; i <= last; i++) {
             if (this.active.has(i)) continue;
-            const set = this.items[i];
+            const set = elementAt(this.items, i);
             const card = this.pool.pop() ?? this.create();
             card.resize(this.cardW, CARD_H);
             const col = i % this.cols,

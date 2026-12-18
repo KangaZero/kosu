@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SampleBank, sampleManifest, sampleSetName } from "@/audio/SampleBank";
-import { makeEngine, type SourceStub } from "./stubs";
+import { lastSource, makeEngine, type SourceStub } from "./stubs";
 
 /** Fake file server: payload length encodes the extension (ogg=1, wav=2). */
 function fetcherFor(files: Set<string>) {
@@ -44,7 +44,7 @@ describe("SampleBank", () => {
         expect(bank.loaded).toBe(sampleManifest().length);
         const { ctx } = { ctx: engine.context as unknown as { sources: SourceStub[] } };
         bank.play("normal-hitnormal", 0.5);
-        expect(bufferTag(ctx.sources[ctx.sources.length - 1])).toBe("1"); // ogg payload
+        expect(bufferTag(lastSource(ctx))).toBe("1"); // ogg payload
     });
 
     it("falls back to wav when ogg decoding fails", async () => {
@@ -55,7 +55,7 @@ describe("SampleBank", () => {
         await bank.load("/h/");
         expect(bank.loaded).toBe(sampleManifest().length);
         bank.play("soft-hitclap", 1);
-        expect(bufferTag(ctx.sources[ctx.sources.length - 1])).toBe("2");
+        expect(bufferTag(lastSource(ctx))).toBe("2");
         expect(requested.some((u) => u.endsWith(".wav"))).toBe(true);
     });
 
@@ -91,12 +91,12 @@ describe("SampleBank", () => {
         bank.play("normal-hitnormal", 0);
         expect(ctx.sources.length).toBe(before);
         const loop = bank.startLoop("normal-sliderslide", 0.4);
-        const src = ctx.sources[ctx.sources.length - 1];
-        expect(src.loop).toBe(true);
+        const source = lastSource(ctx);
+        expect(source.loop).toBe(true);
         loop.setVolume(0.2);
         loop.stop();
         loop.stop();
-        expect(src.stopped).toBe(true);
+        expect(source.stopped).toBe(true);
         const missing = bank.startLoop("combobreak" as never, 1);
         expect(() => missing.stop()).not.toThrow();
     });

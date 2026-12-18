@@ -7,6 +7,7 @@
  * retry once on transient (network / 5xx) failures.
  */
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import { abortError, type FetchFn, isAbortError, type ProviderSource } from "@/online/BeatmapApi";
 
 export type DownloadState = "queued" | "downloading" | "done" | "failed" | "cancelled";
@@ -229,7 +230,7 @@ export class DownloadManager {
     private prune(): void {
         let finished = this.all.filter((t) => !t.active).length;
         for (let i = 0; i < this.all.length && finished > FINISHED_HISTORY; ) {
-            if (!this.all[i].active) {
+            if (!elementAt(this.all, i).active) {
                 this.all.splice(i, 1);
                 finished--;
             } else {

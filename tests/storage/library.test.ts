@@ -4,6 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import { BeatmapLibrary, compareDifficulties, imageMime, setIdFromFilename } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { createMemoryAppDatabase } from "@/storage/idb";
 import type { LegacyData } from "@/storage/legacy";
 
@@ -156,7 +157,7 @@ describe("BeatmapLibrary", () => {
         const r = await lib.importMany([good, bad, txt]);
         expect(r.ok.map((s) => s.key)).toEqual(["osu-1510388"]);
         expect(r.failed.map((f) => f.name)).toEqual(["bad.osz", "notes.txt"]);
-        expect(r.failed[1].error).toMatch(/Not an .osz/);
+        expect(elementAt(r.failed, 1).error).toMatch(/Not an .osz/);
     });
 
     it("skips stored rows that are not whole sets", async () => {

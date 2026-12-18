@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import { isAbortError } from "@/online/BeatmapApi";
 import { DownloadManager, type DownloadTask } from "@/online/Downloader";
 import { resolveProviders } from "@/online/providers";
@@ -59,7 +60,7 @@ describe("DownloadManager", () => {
         });
         const dm = new DownloadManager(providers, 2, fetchFn);
         const task = dm.download(42, { title: "T", artist: "A" }, {});
-        expect(fetchFn.mock.calls[0][0]).toBe("https://catboy.best/d/42n");
+        expect(elementAt(fetchFn.mock.calls, 0)[0]).toBe("https://catboy.best/d/42n");
         await tick();
         expect(task.state).toBe("downloading");
         expect(task.total).toBe(ZIP.length);
@@ -90,7 +91,7 @@ describe("DownloadManager", () => {
         const fetchFn = vi.fn(async (_url: string) => staticResponse(ZIP));
         const dm = new DownloadManager(providers, 2, fetchFn);
         await dm.download(9, { title: "T", artist: "A" }, { withVideo: true }).result;
-        expect(fetchFn.mock.calls[0][0]).toBe("https://catboy.best/d/9");
+        expect(elementAt(fetchFn.mock.calls, 0)[0]).toBe("https://catboy.best/d/9");
     });
 
     it("rejects error documents and non-zip bodies", async () => {
@@ -161,8 +162,9 @@ describe("DownloadManager", () => {
         const second = dm.download(2, { title: "B", artist: "B" }, {});
         await tick();
         expect(fetchFn).toHaveBeenCalledTimes(1);
-        controls[0].push(ZIP);
-        controls[0].close();
+        const firstControl = elementAt(controls, 0);
+        firstControl.push(ZIP);
+        firstControl.close();
         await first.result;
         await tick();
         expect(fetchFn).toHaveBeenCalledTimes(2);

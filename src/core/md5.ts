@@ -42,12 +42,18 @@ export function md5Hex(data: Uint8Array | string): string {
                 f = c ^ (b | ~d);
                 g = (7 * i) % 16;
             }
-            const sum = (a + f + K[i] + m[g]) >>> 0;
-            const s = S[(i >> 4) * 4 + (i % 4)];
+            const roundConstant = K[i];
+            const messageWord = m[g];
+            const shift = S[(i >> 4) * 4 + (i % 4)];
+            // Checked inline, not with elementAt (a call per round): the indexes never leave their tables.
+            if (roundConstant === undefined || messageWord === undefined || shift === undefined) {
+                throw new RangeError(`MD5 round ${i} read past its tables.`);
+            }
+            const sum = (a + f + roundConstant + messageWord) >>> 0;
             a = d;
             d = c;
             c = b;
-            b = (b + ((sum << s) | (sum >>> (32 - s)))) >>> 0;
+            b = (b + ((sum << shift) | (sum >>> (32 - shift)))) >>> 0;
         }
         a0 = (a0 + a) >>> 0;
         b0 = (b0 + b) >>> 0;

@@ -2,6 +2,7 @@ import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { audioSection } from "@/overlays/settings/AudioSection";
 import { gameplaySection } from "@/overlays/settings/GameplaySection";
@@ -221,13 +222,14 @@ export class SettingsOverlay extends Overlay {
             s.header.position.set(20, y + 12);
             y += 62;
             s.def.subsections.forEach((sub, i) => {
-                const t = s.subheaders[i];
-                t.visible = subVisible[i];
-                if (!subVisible[i]) {
+                const subheader = elementAt(s.subheaders, i);
+                const subsectionVisible = elementAt(subVisible, i);
+                subheader.visible = subsectionVisible;
+                if (!subsectionVisible) {
                     for (const row of sub.rows) row.visible = false;
                     return;
                 }
-                t.position.set(20, y + 6);
+                subheader.position.set(20, y + 6);
                 y += 30;
                 for (const row of sub.rows) {
                     row.visible = row.shown;

@@ -60,20 +60,22 @@ export class Raster {
                 if (c <= 0) continue;
                 const a = alpha * (c > 1 ? 1 : c);
                 const o = (y * w + x) * 4;
+                // The box is clamped to the image, so these reads never miss; `?? 0` only satisfies the checker
+                // (cheaper than elementAt per channel, and a missed read's write would be dropped anyway).
                 if (erase) {
                     const k = 1 - a;
-                    d[o] *= k;
-                    d[o + 1] *= k;
-                    d[o + 2] *= k;
-                    d[o + 3] *= k;
+                    d[o] = (d[o] ?? 0) * k;
+                    d[o + 1] = (d[o + 1] ?? 0) * k;
+                    d[o + 2] = (d[o + 2] ?? 0) * k;
+                    d[o + 3] = (d[o + 3] ?? 0) * k;
                     continue;
                 }
                 if (!solid) [r, g, b] = rgb((paint as (x: number, y: number) => number)(px, py));
                 const k = 1 - a;
-                d[o] = r * a + d[o] * k;
-                d[o + 1] = g * a + d[o + 1] * k;
-                d[o + 2] = b * a + d[o + 2] * k;
-                d[o + 3] = a + d[o + 3] * k;
+                d[o] = r * a + (d[o] ?? 0) * k;
+                d[o + 1] = g * a + (d[o + 1] ?? 0) * k;
+                d[o + 2] = b * a + (d[o + 2] ?? 0) * k;
+                d[o + 3] = a + (d[o + 3] ?? 0) * k;
             }
         }
     }
@@ -110,13 +112,14 @@ export class Raster {
     rgba8(premultiplied: boolean): Uint8Array {
         const d = this.data,
             out = new Uint8Array(d.length);
+        // `?? 0` only satisfies the checker: the length is a multiple of 4, so every read is in range.
         for (let i = 0; i < d.length; i += 4) {
-            const a = d[i + 3];
-            const k = premultiplied || a <= 0 ? 255 : 255 / a;
-            out[i] = clampByte(d[i] * k);
-            out[i + 1] = clampByte(d[i + 1] * k);
-            out[i + 2] = clampByte(d[i + 2] * k);
-            out[i + 3] = clampByte(a * 255);
+            const alpha = d[i + 3] ?? 0;
+            const channelScale = premultiplied || alpha <= 0 ? 255 : 255 / alpha;
+            out[i] = clampByte((d[i] ?? 0) * channelScale);
+            out[i + 1] = clampByte((d[i + 1] ?? 0) * channelScale);
+            out[i + 2] = clampByte((d[i + 2] ?? 0) * channelScale);
+            out[i + 3] = clampByte(alpha * 255);
         }
         return out;
     }
@@ -207,12 +210,24 @@ export function strokes(paths: readonly StrokePath[], w: number): Sdf {
                 continue;
             }
             const l = p as readonly number[];
+            // Checked inline, not with elementAt (calls per pixel): the length checks keep these in range.
             if (l.length === 2) {
-                best = Math.min(best, len(x - l[0], y - l[1]));
+                const dotX = l[0],
+                    dotY = l[1];
+                if (dotX === undefined || dotY === undefined)
+                    throw new RangeError("A stroke dot needs two coordinates.");
+                best = Math.min(best, len(x - dotX, y - dotY));
                 continue;
             }
             for (let i = 0; i + 3 < l.length; i += 2) {
-                const dist = segmentDistance(x, y, l[i], l[i + 1], l[i + 2], l[i + 3]);
+                const startX = l[i],
+                    startY = l[i + 1],
+                    endX = l[i + 2],
+                    endY = l[i + 3];
+                if (startX === undefined || startY === undefined || endX === undefined || endY === undefined) {
+                    throw new RangeError(`Stroke point ${i / 2} has no segment after it.`);
+                }
+                const dist = segmentDistance(x, y, startX, startY, endX, endY);
                 if (dist < best) best = dist;
             }
         }

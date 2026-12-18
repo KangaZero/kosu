@@ -1,5 +1,6 @@
 import type { Game } from "@/app/Game";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { UIComponent } from "@/ui/UIComponent";
 
@@ -135,11 +136,11 @@ export class ScreenStack {
     makeCurrent(screen: Screen): void {
         const idx = this.screens.indexOf(screen);
         if (idx === -1 || idx === this.screens.length - 1) return;
-        this.exit(this.screens[idx + 1]);
+        this.exit(elementAt(this.screens, idx + 1));
     }
 
     private removeTop(silent: boolean): void {
-        const top = this.screens[this.screens.length - 1];
+        const top = elementAt(this.screens, this.screens.length - 1);
         const next = this.screens[this.screens.length - 2] ?? null;
         const wait = top.onExiting(next);
         if (wait === false && !silent) return;

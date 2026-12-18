@@ -1,5 +1,6 @@
 import { Particle, ParticleContainer, Rectangle } from "pixi.js";
 import { STABLE_MAGIC_SCALE, type TrailSkin } from "@/app/cursor/CursorSkin";
+import { elementAt } from "@/core/typeHelpers";
 
 /** CursorTrail.max_sprites. */
 const MAX_PARTS = 2048;
@@ -139,7 +140,9 @@ export class CursorTrail extends ParticleContainer {
         }
         // Parts are in creation order and share one fade duration.
         let expired = 0;
-        while (expired < this.parts.length && this.now - this.parts[expired].born >= this.fadeDuration) expired++;
+        while (expired < this.parts.length && this.now - elementAt(this.parts, expired).born >= this.fadeDuration) {
+            expired++;
+        }
         if (expired) {
             for (const p of this.parts.splice(0, expired)) this.pool.push(p);
             this.update();
