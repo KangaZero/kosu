@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
 import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
 import type { WosuSkinExtras } from "@/skin/wosu/elements";
@@ -46,8 +47,8 @@ export class SkinChain {
     /** ms per frame for an animation of `count` frames (skin.ini AnimationFramerate; -1 = all frames over a second). */
     frameDuration(count: number): number {
         const fps = this.config("animationFramerate");
-        if (fps > 0) return 1000 / fps;
-        return 1000 / Math.max(1, count);
+        if (fps > 0) return MILLISECONDS_PER_SECOND / fps;
+        return MILLISECONDS_PER_SECOND / Math.max(1, count);
     }
 
     /** A sample from the first layer that has it; undefined if none (use the game's own). */

@@ -4,6 +4,9 @@ import { generateWosuSkin } from "@/skin/wosu/elements";
 import type { WosuSkinOptions } from "@/skin/wosu/options";
 import { encodePng } from "@/skin/wosu/png";
 
+/** The scale a generated @2x image carries. */
+const HIGH_RES_SCALE = 0.5;
+
 /** skin.ini's "r,g,b" colour text. */
 const skinIniRgb = (color: number): string => colorChannels(color).join(",");
 const flag = (enabled: boolean): string => (enabled ? "1" : "0");
@@ -56,7 +59,9 @@ export function skinIniText(config: SkinConfig): string {
 export function wosuSkinFiles(o: WosuSkinOptions): Record<string, Uint8Array> {
     const skin = generateWosuSkin(o);
     const out: Record<string, Uint8Array> = {};
-    for (const [name, r] of skin.images) out[r.scale === 0.5 ? `${name}@2x.png` : `${name}.png`] = encodePng(r);
+    for (const [name, r] of skin.images) {
+        out[r.scale === HIGH_RES_SCALE ? `${name}@2x.png` : `${name}.png`] = encodePng(r);
+    }
     out["skin.ini"] = new TextEncoder().encode(skinIniText(skin.config));
     return out;
 }

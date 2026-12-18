@@ -5,6 +5,7 @@ import { Bindable } from "@/core/Bindable";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { KeyPriority } from "@/input/InputManager";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -92,7 +93,7 @@ export abstract class Overlay extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         this.backdrop.clear();
-        if (this.modal) this.backdrop.rect(0, 0, w, h).fill(0x000000);
+        if (this.modal) this.backdrop.rect(0, 0, w, h).fill(Colors.black);
         this.layout(w, h);
     }
 

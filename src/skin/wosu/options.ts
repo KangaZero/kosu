@@ -6,6 +6,7 @@
  */
 
 import { isRecord, type LiteralKeys, typedKeys } from "@/core/typeHelpers";
+import { MAX_COMBO_COLOURS } from "@/skin/SkinIni";
 
 export const CIRCLE_STYLES = ["flat", "ring", "outline", "glossy", "neon"] as const;
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
@@ -52,6 +53,7 @@ export interface WosuSkinOptions {
     judgements: JudgementStyle;
 }
 
+// biome-ignore-start lint/style/noMagicNumbers: the presets' combo colour palettes, a data table.
 export const PALETTES: Record<Exclude<PaletteId, "custom">, readonly number[]> = {
     wosu: [0xff66aa, 0x66ccff, 0xb388ff, 0xffcc22],
     classic: [0xffc000, 0x00ca00, 0x127cff, 0xf21839],
@@ -59,6 +61,7 @@ export const PALETTES: Record<Exclude<PaletteId, "custom">, readonly number[]> =
     neon: [0xff2e97, 0x00e5ff, 0xa64dff, 0xb6ff00],
     mono: [0xf0f0f0, 0xa8a8a8],
 };
+// biome-ignore-end lint/style/noMagicNumbers: end of the palette table.
 
 export const CURSOR_COLOURS: readonly { value: number; label: string }[] = [
     { value: 0xff66aa, label: "Pink" },
@@ -220,7 +223,7 @@ export function parseColours(text: string): number[] {
                 .map((c) => c + c)
                 .join("");
         if (/^[0-9a-f]{6}$/i.test(hex)) out.push(parseInt(hex, 16));
-        if (out.length === 8) break;
+        if (out.length === MAX_COMBO_COLOURS) break;
     }
     return out;
 }

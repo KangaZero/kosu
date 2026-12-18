@@ -14,6 +14,15 @@ import { rampParam } from "@/audio/base";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+
+/** Preview fades (ms): the default fade in, and the outgoing clip's fade when another starts. */
+const DEFAULT_FADE_IN_MS = 200;
+const SWITCH_FADE_OUT_MS = 250;
+/** Step (ms) of the unrouted fallback's element-volume fade. */
+const FALLBACK_FADE_STEP_MS = 16;
+/** A fading-out clip is disposed this long after its fade should have ended (ms), whatever happened. */
+const DISPOSE_GRACE_MS = 30;
 
 interface Clip {
     el: HTMLAudioElement;
@@ -55,13 +64,13 @@ export class PreviewPlayer {
 
     /** Current clip time in ms (0 when idle). */
     get currentTime(): number {
-        return this.current ? (this.current.el.currentTime || 0) * 1000 : 0;
+        return this.current ? (this.current.el.currentTime || 0) * MILLISECONDS_PER_SECOND : 0;
     }
 
     /** Clip duration in ms; NaN until the metadata is known. */
     get duration(): number {
         const d = this.current?.el.duration;
-        return d !== undefined && Number.isFinite(d) ? d * 1000 : NaN;
+        return d !== undefined && Number.isFinite(d) ? d * MILLISECONDS_PER_SECOND : NaN;
     }
 
     get url(): string | null {
@@ -75,12 +84,12 @@ export class PreviewPlayer {
      */
     async play(url: string, opts: PreviewPlayOptions): Promise<void> {
         const signal = this.playRequest.start();
-        const fadeInMs = opts.fadeInMs ?? 200;
+        const fadeInMs = opts.fadeInMs ?? DEFAULT_FADE_IN_MS;
         const volume = clamp01(opts.volume ?? 1);
         if (this.current) {
             const old = this.current;
             this.current = null;
-            this.fadeOutAndDispose(old, 250);
+            this.fadeOutAndDispose(old, SWITCH_FADE_OUT_MS);
         }
         let clip: Clip;
         try {
@@ -197,7 +206,12 @@ export class PreviewPlayer {
     private fadeClip(clip: Clip, target: number, ms: number): void {
         if (clip.disposed) return;
         if (clip.gain) {
-            rampParam(clip.gain.gain, target, this.engine.context.currentTime, Math.max(0, ms) / 1000);
+            rampParam(
+                clip.gain.gain,
+                target,
+                this.engine.context.currentTime,
+                Math.max(0, ms) / MILLISECONDS_PER_SECOND
+            );
             clip.level = target;
             return;
         }
@@ -223,13 +237,13 @@ export class PreviewPlayer {
                 clearInterval(clip.fadeTimer);
                 clip.fadeTimer = null;
             }
-        }, 16);
+        }, FALLBACK_FADE_STEP_MS);
     }
 
     private fadeOutAndDispose(clip: Clip, ms: number): void {
         this.fadeClip(clip, 0, ms);
         // Hard deadline: never leave a preview playing.
-        setTimeout(() => this.disposeClip(clip), Math.max(0, ms) + 30);
+        setTimeout(() => this.disposeClip(clip), Math.max(0, ms) + DISPOSE_GRACE_MS);
     }
 
     private disposeClip(clip: Clip): void {

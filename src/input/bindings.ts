@@ -307,11 +307,16 @@ export function captionOf(action: Action): string {
     return action;
 }
 
+/** KeyboardEvent.code prefixes that codeLabel strips. */
+const LETTER_CODE_PREFIX = "Key";
+const DIGIT_CODE_PREFIX = "Digit";
+const NUMPAD_CODE_PREFIX = "Numpad";
+
 /** Human-readable label for a KeyboardEvent.code (keybinding buttons). */
 export function codeLabel(code: string): string {
-    if (code.startsWith("Key")) return code.slice(3);
-    if (code.startsWith("Digit")) return code.slice(5);
-    if (code.startsWith("Numpad")) return `Num ${code.slice(6)}`;
+    if (code.startsWith(LETTER_CODE_PREFIX)) return code.slice(LETTER_CODE_PREFIX.length);
+    if (code.startsWith(DIGIT_CODE_PREFIX)) return code.slice(DIGIT_CODE_PREFIX.length);
+    if (code.startsWith(NUMPAD_CODE_PREFIX)) return `Num ${code.slice(NUMPAD_CODE_PREFIX.length)}`;
     const map: Record<string, string> = {
         Space: "Space",
         Escape: "Esc",

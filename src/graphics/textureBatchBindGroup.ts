@@ -37,6 +37,8 @@ import { elementAt } from "@/core/typeHelpers";
 export const UNUSED_MS = 10_000;
 /** Sweep for unused groups after this many new ones. */
 const SWEEP_EVERY = 64;
+/** Multiplier of the batch's texture-uid hash (the hash must stay pixi's, see above). */
+const UID_HASH_MULTIPLIER = 16777619;
 
 interface CachedGroup extends BindGroup {
     lastUsed: number;
@@ -149,7 +151,7 @@ export function getTextureBatchBindGroup(textures: TextureSource[], size: number
     let uid = 2166136261;
     for (let i = 0; i < size; i++) {
         uid ^= elementAt(textures, i).uid;
-        uid = Math.imul(uid, 16777619);
+        uid = Math.imul(uid, UID_HASH_MULTIPLIER);
         uid >>>= 0;
     }
     return cache.get(uid) ?? generateTextureBatchBindGroup(textures, size, uid, maxTextures);

@@ -140,6 +140,11 @@ const ELEMENTS = [
 /** Font glyph suffixes (prefix-0 … prefix-x). */
 const GLYPHS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "comma", "dot", "percent", "x"];
 
+/** High-resolution images end in this, and draw at this scale (osu!'s @2x convention). */
+const HIGH_RES_SUFFIX = "@2x";
+const HIGH_RES_SCALE = 0.5;
+/** Sample file preference, lower wins: preferred .ogg 0, .wav 1, the other .ogg 2, any other format this. */
+const OTHER_SAMPLE_RANK = 3;
 const IMAGE_RE = /\.(png|jpe?g)$/i;
 const AUDIO_RE = /\.(wav|ogg|mp3)$/i;
 const HITSOUND_RE =
@@ -234,8 +239,8 @@ export class LegacySkin {
                 if (!IMAGE_RE.test(f)) continue;
                 const r = rel(f);
                 let stem = (r.includes("/") ? r.slice(0, r.lastIndexOf(".")) : stripExt(r)).toLowerCase();
-                const hi = stem.endsWith("@2x");
-                if (hi) stem = stem.slice(0, -3);
+                const hi = stem.endsWith(HIGH_RES_SUFFIX);
+                if (hi) stem = stem.slice(0, -HIGH_RES_SUFFIX.length);
                 if (!wanted(stem)) continue;
                 const cur = picks.get(stem);
                 if (!cur || (hi && !cur.hi)) picks.set(stem, { file: f, hi });
@@ -243,7 +248,7 @@ export class LegacySkin {
             for (const [stem, { file, hi }] of picks) {
                 jobs.push(
                     decodeImage(source, file).then((tex) => {
-                        if (tex) skin.textures.set(stem, { texture: tex, scale: hi ? 0.5 : 1 });
+                        if (tex) skin.textures.set(stem, { texture: tex, scale: hi ? HIGH_RES_SCALE : 1 });
                     })
                 );
             }
@@ -251,7 +256,7 @@ export class LegacySkin {
         if ((opts.samples ?? true) && ctx) {
             const picks = new Map<string, string>();
             const ogg = opts.preferOgg ?? true;
-            const rank = (f: string) => (/\.ogg$/i.test(f) ? (ogg ? 0 : 2) : /\.wav$/i.test(f) ? 1 : 3);
+            const rank = (f: string) => (/\.ogg$/i.test(f) ? (ogg ? 0 : 2) : /\.wav$/i.test(f) ? 1 : OTHER_SAMPLE_RANK);
             const consider = (f: string) => {
                 const stem = stripExt(basename(f)).toLowerCase();
                 const cur = picks.get(stem);

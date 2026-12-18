@@ -4,9 +4,21 @@ import { CursorRipples } from "@/app/cursor/CursorRipples";
 import { type CursorSkin, STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
 import { CursorTrail } from "@/app/cursor/CursorTrail";
 import { Anim, Ease } from "@/app/cursor/transforms";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 
 /** LegacyCursor.REVOLUTION_DURATION: CursorRotate spins cursor.png once per 10 s, clockwise. */
 const REVOLUTION_DURATION = 10000;
+/** OsuCursor.CalculateCursorScale with auto size: 1 − shrink × (1 + CS − base CS) / base CS. */
+const AUTO_SIZE_SHRINK = 0.7;
+const AUTO_SIZE_BASE_CS = 5;
+/** The trail fades in or out over this long (ms) when it's turned on or off. */
+const TRAIL_FADE_DURATION = 200;
+/** PopIn: fade and scale durations (ms). PopOut: fades to the alpha and shrinks to the scale over the duration. */
+const POP_IN_FADE_DURATION = 300;
+const POP_IN_SCALE_DURATION = 400;
+const POP_OUT_DURATION = 450;
+const POP_OUT_ALPHA = 0.05;
+const POP_OUT_SCALE = 0.8;
 
 interface ExpandStyle {
     pressed: number;
@@ -97,7 +109,7 @@ export class GameplayCursor extends Container {
     setSkin(skin: CursorSkin): void {
         this.skin = skin;
         this.style = skin.legacy ? LEGACY_EXPAND : DEFAULT_EXPAND;
-        const anchor = skin.centre ? 0.5 : 0;
+        const anchor = skin.centre ? ANCHOR_CENTRE : 0;
         this.sprite.texture = skin.cursor?.texture ?? Texture.EMPTY;
         this.sprite.visible = !!skin.cursor;
         this.sprite.anchor.set(anchor);
@@ -133,7 +145,8 @@ export class GameplayCursor extends Container {
     /** OsuCursor.CalculateCursorScale. */
     get cursorScale(): number {
         let scale = this.userScale;
-        if (this.autoSize) scale *= 1 - (0.7 * (1 + this.circleSize - 5)) / 5;
+        if (this.autoSize)
+            scale *= 1 - (AUTO_SIZE_SHRINK * (1 + this.circleSize - AUTO_SIZE_BASE_CS)) / AUTO_SIZE_BASE_CS;
         return scale;
     }
 
@@ -148,7 +161,7 @@ export class GameplayCursor extends Container {
     setTrailEnabled(on: boolean): void {
         if (on === this.trailOn) return;
         this.trailOn = on;
-        this.trailAnim.to(on ? 1 : 0, 200);
+        this.trailAnim.to(on ? 1 : 0, TRAIL_FADE_DURATION);
     }
 
     /** PopIn / PopOut of the cursor container. */
@@ -157,11 +170,11 @@ export class GameplayCursor extends Container {
         this.shown = shown;
         const d = instant ? 0 : 1;
         if (shown) {
-            this.fadeAnim.to(1, 300 * d, Ease.OutQuint);
-            this.popScaleAnim.to(1, 400 * d, Ease.OutQuint);
+            this.fadeAnim.to(1, POP_IN_FADE_DURATION * d, Ease.OutQuint);
+            this.popScaleAnim.to(1, POP_IN_SCALE_DURATION * d, Ease.OutQuint);
         } else {
-            this.fadeAnim.to(0.05, 450 * d, Ease.OutQuint);
-            this.popScaleAnim.to(0.8, 450 * d, Ease.OutQuint);
+            this.fadeAnim.to(POP_OUT_ALPHA, POP_OUT_DURATION * d, Ease.OutQuint);
+            this.popScaleAnim.to(POP_OUT_SCALE, POP_OUT_DURATION * d, Ease.OutQuint);
         }
     }
 

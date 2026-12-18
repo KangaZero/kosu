@@ -16,13 +16,19 @@ import { SkinStore, type StoredSkin } from "@/storage/SkinStore";
 /** Where the default skin's hitsounds are (its images are drawn in code: src/skin/wosu). */
 export const DEFAULT_SKIN_URL = "assets/skins/default/";
 
+/** The fallback combo colours below, in order. */
+const FALLBACK_COMBO_TEAL = 0x609f9f;
+const FALLBACK_COMBO_SILVER = 0xc0c0c0;
+const FALLBACK_COMBO_CYAN = 0x80ffff;
+const FALLBACK_COMBO_SKY = 0x8bbfde;
+
 /**
  * The colours an imported skin falls back to when its skin.ini has none:
  * what wosu!'s default skin.ini always had, so the wosu! skin options
  * (palette, slider border) never leak into other skins.
  */
 const FALLBACK_COLOURS: SkinConfig = {
-    comboColours: [0x609f9f, 0xc0c0c0, 0x80ffff, 0x8bbfde],
+    comboColours: [FALLBACK_COMBO_TEAL, FALLBACK_COMBO_SILVER, FALLBACK_COMBO_CYAN, FALLBACK_COMBO_SKY],
     sliderBorder: 0xffffff,
     sliderTrackOverride: undefined,
 };

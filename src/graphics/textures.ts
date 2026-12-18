@@ -1,6 +1,9 @@
 import { Texture } from "pixi.js";
 import { LruCache } from "@/core/LruCache";
 
+/** The longest side (px) a TextureCache load decodes to by default, smaller than a one-off decode's. */
+const CACHED_TEXTURE_MAX_SIZE = 1024;
+
 /**
  * Decode an image Blob into a texture without touching the DOM. The
  * texture owns the ImageBitmap; destroy(true) releases it.
@@ -63,7 +66,7 @@ export class TextureCache {
 
     get(
         url: string,
-        load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, 1024)
+        load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, CACHED_TEXTURE_MAX_SIZE)
     ): Promise<Texture | null> {
         const hit = this.loads.get(url);
         if (hit) return hit;

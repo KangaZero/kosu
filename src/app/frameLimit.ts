@@ -7,6 +7,7 @@
  * (older saves only ever held 0 or a fixed rate, so they still load).
  */
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export const FRAME_LIMIT_VSYNC = 0;
 export const FRAME_LIMIT_UNLIMITED = -1;
@@ -24,7 +25,18 @@ export const DEFAULT_REFRESH_HZ = 60;
  */
 export const UNCAPPED_RAF_HZ = 600;
 
+/** Range a stored fixed rate (fps) must fall in. */
+const MIN_FIXED_FRAME_LIMIT = 10;
+const MAX_FIXED_FRAME_LIMIT = 2000;
+/** Rates up to this many times the refresh rate still run on requestAnimationFrame. */
+const RAF_RATE_TOLERANCE = 1.05;
+/** rAF intervals (ms) outside this range are noise, and fewer samples than this give no refresh rate. */
+const MIN_SANE_INTERVAL_MS = 0.2;
+const MAX_SANE_INTERVAL_MS = 100;
+const MIN_REFRESH_SAMPLES = 5;
+
 /** Fixed-rate choices offered next to the modes. */
+// biome-ignore lint/style/noMagicNumbers: the frame rates offered in settings; each number is its own option.
 export const FIXED_FRAME_LIMITS = [30, 60, 120, 144, 165, 240, 360, 480, 1000] as const;
 
 /** True for a value Settings.frameLimit may hold. */
@@ -35,7 +47,7 @@ export function isFrameLimit(v: number): boolean {
         v === FRAME_LIMIT_2X ||
         v === FRAME_LIMIT_4X ||
         v === FRAME_LIMIT_8X ||
-        (Number.isFinite(v) && v >= 10 && v <= 2000)
+        (Number.isFinite(v) && v >= MIN_FIXED_FRAME_LIMIT && v <= MAX_FIXED_FRAME_LIMIT)
     );
 }
 
@@ -105,23 +117,23 @@ export function planFrames(limit: number, env: FrameEnvironment): FramePlan {
         return Number.isFinite(hz) ? { driver: "timer", updateHz: hz, drawHz: hz } : UNCAPPED;
     }
     const hz = limitHz(limit, refresh);
-    if (hz <= refresh * 1.05) return { driver: "raf", updateHz: hz, drawHz: hz };
+    if (hz <= refresh * RAF_RATE_TOLERANCE) return { driver: "raf", updateHz: hz, drawHz: hz };
     if (!env.lowLatency || !env.focused || (!env.gameplay && !env.uncappedInMenus)) return UNCAPPED;
     return { driver: "timer", updateHz: hz, drawHz: hz };
 }
 
 /** Milliseconds between frames for a rate (0 = no wait). */
 export function frameIntervalMs(hz: number): number {
-    return Number.isFinite(hz) && hz > 0 ? 1000 / hz : 0;
+    return Number.isFinite(hz) && hz > 0 ? MILLISECONDS_PER_SECOND / hz : 0;
 }
 
 /** Refresh rate from requestAnimationFrame intervals (ms): the median, rounded. */
 export function refreshFromIntervals(intervals: readonly number[]): number {
-    const sane = intervals.filter((i) => i > 0.2 && i < 100);
-    if (sane.length < 5) return 0;
+    const sane = intervals.filter((i) => i > MIN_SANE_INTERVAL_MS && i < MAX_SANE_INTERVAL_MS);
+    if (sane.length < MIN_REFRESH_SAMPLES) return 0;
     const sorted = [...sane].sort((a, b) => a - b);
     const median = elementAt(sorted, sorted.length >> 1);
-    return Math.round(1000 / median);
+    return Math.round(MILLISECONDS_PER_SECOND / median);
 }
 
 /** Display names for the limiter's choices, in menu order. */

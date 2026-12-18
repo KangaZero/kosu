@@ -22,12 +22,17 @@ import { KvDocument } from "@/storage/KvDocument";
 const KEY = "collections";
 const FILTER_KEY = "collectionFilter";
 
+/** Fallback ids are base-36 text: the time, a counter, and a random fraction's digits from after "0." to this index. */
+const ID_RADIX = 36;
+const RANDOM_ID_PART_END = 8;
+
 let idCounter = 0;
 
 function newId(): string {
     const c = globalThis.crypto as Crypto | undefined;
     if (c && typeof c.randomUUID === "function") return c.randomUUID();
-    return `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const randomPart = Math.random().toString(ID_RADIX).slice(2, RANDOM_ID_PART_END);
+    return `c${Date.now().toString(ID_RADIX)}${(idCounter++).toString(ID_RADIX)}${randomPart}`;
 }
 
 export class CollectionStore {

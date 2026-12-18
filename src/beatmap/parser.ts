@@ -7,6 +7,7 @@
  * numbering live in processing.ts so they can be recomputed per mod set.
  */
 
+import { DEFAULT_METER, INHERITED_BEAT_LENGTH_SCALE } from "@/beatmap/controlPoints";
 import type {
     BeatmapData,
     BeatmapDifficulty,
@@ -32,6 +33,33 @@ const MAX_COORDINATE = 131072;
 
 /** U+FEFF byte order mark: some editors prefix .osu files with it, which would hide the format line. */
 const BOM = "\uFEFF";
+
+/** osu!'s defaults for a missing stack leniency, and for a missing OD, HP or CS. */
+const DEFAULT_STACK_LENIENCY = 0.7;
+const DEFAULT_DIFFICULTY_SETTING = 5;
+/** Slider multiplier: the default when missing or 0, and the accepted range. */
+const DEFAULT_SLIDER_MULTIPLIER = 1.4;
+const MIN_SLIDER_MULTIPLIER = 0.4;
+const MAX_SLIDER_MULTIPLIER = 3.6;
+/** Accepted slider tick rate range (ticks per beat). */
+const MIN_SLIDER_TICK_RATE = 0.5;
+const MAX_SLIDER_TICK_RATE = 8;
+/** Background, video and break event rows need at least this many fields. */
+const MIN_EVENT_FIELDS = 3;
+/** The timing row field (0-based) that says whether a point is uninherited; older rows stop before it. */
+const UNINHERITED_FIELD = 6;
+/** lazer's clamp on a red line's beat length (ms). */
+const MIN_BEAT_LENGTH = 6;
+const MAX_BEAT_LENGTH = 60000;
+/** Sample volumes are percentages, 0–100; a timing point without one plays at full volume. */
+const MAX_VOLUME = 100;
+/** Fields a hit object row needs (x, y, time, type), and a slider row (through its curve). */
+const MIN_HIT_OBJECT_FIELDS = 4;
+const MIN_SLIDER_FIELDS = 6;
+/** The most slides (repeats + 1) a slider keeps: absurd counts freeze event generation. */
+const MAX_SLIDER_SLIDES = 9000;
+/** Characters of a dropped row quoted in its warning. */
+const LOGGED_ROW_LENGTH = 80;
 
 export function parseOsu(raw: string): BeatmapData {
     const text = raw.startsWith(BOM) ? raw.slice(1) : raw;
@@ -145,7 +173,7 @@ function parseGeneral(g: Record<string, string>): BeatmapGeneral {
     const set = (g.SampleSet ?? "").toLowerCase();
     const sampleSet: SampleSet =
         set === "soft" ? SampleSetIndex.Soft : set === "drum" ? SampleSetIndex.Drum : SampleSetIndex.Normal;
-    const leniency = num(g.StackLeniency, 0.7);
+    const leniency = num(g.StackLeniency, DEFAULT_STACK_LENIENCY);
     return {
         audioFilename: g.AudioFilename ?? "",
         audioLeadIn: Math.max(0, num(g.AudioLeadIn, 0)),
@@ -178,16 +206,20 @@ function parseMetadata(m: Record<string, string>): BeatmapMetadata {
 }
 
 function parseDifficulty(d: Record<string, string>): BeatmapDifficulty {
-    const od = clamp(num(d.OverallDifficulty, 5), 0, 10);
+    const od = clamp(num(d.OverallDifficulty, DEFAULT_DIFFICULTY_SETTING), 0, 10);
     // Very old maps only define OD; stable derived the rest from it.
     const hasOd = d.OverallDifficulty !== undefined;
     return {
         overallDifficulty: od,
         approachRate: clamp(num(d.ApproachRate, od), 0, 10),
-        hpDrainRate: clamp(num(d.HPDrainRate, hasOd ? od : 5), 0, 10),
-        circleSize: clamp(num(d.CircleSize, hasOd ? od : 5), 0, 10),
-        sliderMultiplier: clamp(num(d.SliderMultiplier, 1.4) || 1.4, 0.4, 3.6),
-        sliderTickRate: clamp(num(d.SliderTickRate, 1) || 1, 0.5, 8),
+        hpDrainRate: clamp(num(d.HPDrainRate, hasOd ? od : DEFAULT_DIFFICULTY_SETTING), 0, 10),
+        circleSize: clamp(num(d.CircleSize, hasOd ? od : DEFAULT_DIFFICULTY_SETTING), 0, 10),
+        sliderMultiplier: clamp(
+            num(d.SliderMultiplier, DEFAULT_SLIDER_MULTIPLIER) || DEFAULT_SLIDER_MULTIPLIER,
+            MIN_SLIDER_MULTIPLIER,
+            MAX_SLIDER_MULTIPLIER
+        ),
+        sliderTickRate: clamp(num(d.SliderTickRate, 1) || 1, MIN_SLIDER_TICK_RATE, MAX_SLIDER_TICK_RATE),
     };
 }
 
@@ -226,13 +258,13 @@ function parseEvents(rows: string[]): BeatmapEvents {
     for (const row of rows) {
         const f = splitCsv(row);
         const type = elementAt(f, 0).trim();
-        if ((type === "0" || type === "Background") && backgroundFile === null && f.length >= 3) {
+        if ((type === "0" || type === "Background") && backgroundFile === null && f.length >= MIN_EVENT_FIELDS) {
             const file = unquote(elementAt(f, 2));
             if (file) backgroundFile = file;
-        } else if ((type === "1" || type === "Video") && video === null && f.length >= 3) {
+        } else if ((type === "1" || type === "Video") && video === null && f.length >= MIN_EVENT_FIELDS) {
             const file = unquote(elementAt(f, 2));
             if (file) video = { filename: file, offset: num(f[1], 0) };
-        } else if ((type === "2" || type === "Break") && f.length >= 3) {
+        } else if ((type === "2" || type === "Break") && f.length >= MIN_EVENT_FIELDS) {
             const start = Number(f[1]);
             const end = Number(f[2]);
             if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
@@ -273,24 +305,24 @@ function parseTimingPoint(row: string): TimingPoint | null {
     let beatLength = Number(p[1]);
     // Column 7 decides; old two-column maps are always uninherited. A
     // negative beat length can only mean an inherited (SV) point.
-    let uninherited = p.length >= 7 ? elementAt(p, 6).trim() !== "0" : true;
+    let uninherited = p.length > UNINHERITED_FIELD ? elementAt(p, UNINHERITED_FIELD).trim() !== "0" : true;
     // lazer: a NaN inherited point keeps SV 1 but turns slider ticks off
     // (a mapping trick); a NaN red line is rejected.
     const noTicks = Number.isNaN(beatLength) && !uninherited;
-    if (noTicks) beatLength = -100;
+    if (noTicks) beatLength = INHERITED_BEAT_LENGTH_SCALE;
     if (!Number.isFinite(time) || !Number.isFinite(beatLength)) return null;
     if (beatLength < 0) uninherited = false;
     const effects = Math.trunc(num(p[7], 0));
-    const clamped = uninherited ? clamp(beatLength, 6, 60000) : beatLength;
+    const clamped = uninherited ? clamp(beatLength, MIN_BEAT_LENGTH, MAX_BEAT_LENGTH) : beatLength;
     return {
         time,
         beatLength: clamped,
         // Aspire maps use e.g. 1E-298 for instant sliders: stable takes it as is.
         ...(clamped !== beatLength && beatLength > 0 ? { rawBeatLength: beatLength } : {}),
-        meter: Math.max(1, Math.trunc(num(p[2], 4)) || 4),
+        meter: Math.max(1, Math.trunc(num(p[2], DEFAULT_METER)) || DEFAULT_METER),
         sampleSet: toSampleSet(num(p[3], 0)),
         sampleIndex: Math.trunc(num(p[4], 0)),
-        volume: clamp(num(p[5], 100), 0, 100),
+        volume: clamp(num(p[5], MAX_VOLUME), 0, MAX_VOLUME),
         uninherited,
         kiai: (effects & 1) !== 0,
         omitFirstBarLine: (effects & 8) !== 0,
@@ -304,7 +336,7 @@ function parseHitSample(s: string | undefined): HitSampleInfo {
         normalSet: toSampleSet(num(p[0], 0)),
         additionSet: toSampleSet(num(p[1], 0)),
         index: Math.trunc(num(p[2], 0)),
-        volume: clamp(num(p[3], 0), 0, 100),
+        volume: clamp(num(p[3], 0), 0, MAX_VOLUME),
         filename: (p[4] ?? "").trim(),
     };
 }
@@ -317,7 +349,7 @@ const TYPE_HOLD = 128;
 
 function parseHitObject(row: string): HitObjectData | null {
     const p = row.split(",");
-    if (p.length < 4) return null;
+    if (p.length < MIN_HIT_OBJECT_FIELDS) return null;
     const x = Number(p[0]);
     const y = Number(p[1]);
     const time = Number(p[2]);
@@ -344,7 +376,7 @@ function parseHitObject(row: string): HitObjectData | null {
     }
 
     if (type & TYPE_SLIDER) {
-        if (p.length < 6) return null;
+        if (p.length < MIN_SLIDER_FIELDS) return null;
         const pathParts = (p[5] ?? "").split("|");
         let curveType: CurveType = "B";
         const controlPoints: Vec2[] = [];
@@ -366,12 +398,12 @@ function parseHitObject(row: string): HitObjectData | null {
             slides = 1;
         }
         // Absurd repeat counts freeze event generation; stable caps too.
-        slides = Math.min(slides, 9000);
+        slides = Math.min(slides, MAX_SLIDER_SLIDES);
         let pixelLength = num(p[7], 0);
         if (pixelLength > MAX_COORDINATE) {
             // lazer's length parse limit: the line fails and the object is
             // dropped (Aspire maps use such sliders as instant decorations).
-            console.warn("[parse] dropping slider with out-of-range length:", row.slice(0, 80));
+            console.warn("[parse] dropping slider with out-of-range length:", row.slice(0, LOGGED_ROW_LENGTH));
             return null;
         }
         if (!(pixelLength >= 0)) {

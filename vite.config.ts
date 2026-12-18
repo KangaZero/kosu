@@ -6,8 +6,11 @@ import { assetPacks } from "./tools/assetPacks.ts";
 import { iconFont } from "./tools/iconFont.ts";
 import { pixiBindGroupCache } from "./tools/pixiBindGroupCache.ts";
 
+/** Git's usual short commit id length. */
+const SHORT_COMMIT_LENGTH = 7;
+
 function buildInfo(): string {
-    const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA)?.slice(0, 7);
+    const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA)?.slice(0, SHORT_COMMIT_LENGTH);
     if (sha) return sha;
     try {
         return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })

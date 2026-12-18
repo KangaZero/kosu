@@ -7,13 +7,16 @@
  */
 type Task = () => unknown;
 
+/** Where requestIdleCallback doesn't exist, each task waits this long instead (ms). */
+const FALLBACK_IDLE_DELAY = 50;
+
 const queue: Task[] = [];
 let running = false;
 
 const idle: (fn: () => void) => void =
     typeof requestIdleCallback === "function"
         ? (fn) => requestIdleCallback(() => fn(), { timeout: 2000 })
-        : (fn) => setTimeout(fn, 50);
+        : (fn) => setTimeout(fn, FALLBACK_IDLE_DELAY);
 
 function next(): void {
     const task = queue.shift();

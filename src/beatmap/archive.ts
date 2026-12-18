@@ -12,8 +12,12 @@
 import { inflate, inflateSync, type UnzipFileInfo, unzip, unzipSync } from "fflate";
 import { elementAt } from "@/core/typeHelpers";
 
-/** Entries this large (uncompressed bytes) are inflated off the main thread. */
-export const WORKER_MIN_SIZE = 256 * 1024;
+/** Entries of this many kilobytes and up (uncompressed) are inflated off the main thread. */
+const WORKER_MIN_KILOBYTES = 256;
+/** Bytes per (binary) kilobyte. */
+const BYTES_PER_KILOBYTE = 1024;
+/** WORKER_MIN_KILOBYTES in bytes. */
+export const WORKER_MIN_SIZE = WORKER_MIN_KILOBYTES * BYTES_PER_KILOBYTE;
 
 const AUDIO_EXT = /\.(mp3|ogg|oga|wav|flac|m4a|opus|aac)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp)$/i;
@@ -333,6 +337,10 @@ function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promi
 // File name decoding
 // ---------------------------------------------------------------------------
 
+/** The largest char code fflate's one-char-per-byte latin1 decoding produces. */
+const LATIN1_MAX = 255;
+/** The first byte past ASCII, where CP437_HIGH starts. */
+const FIRST_NON_ASCII = 128;
 const CP437_HIGH =
     "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ";
 
@@ -345,8 +353,8 @@ export function decodeName(name: string): string {
     let ascii = true;
     for (let i = 0; i < name.length; i++) {
         const c = name.charCodeAt(i);
-        if (c > 255) return name; // fflate already decoded UTF-8 (flag set)
-        if (c > 127) ascii = false;
+        if (c > LATIN1_MAX) return name; // fflate already decoded UTF-8 (flag set)
+        if (c >= FIRST_NON_ASCII) ascii = false;
     }
     if (ascii) return name;
     const bytes = new Uint8Array(name.length);
@@ -355,7 +363,7 @@ export function decodeName(name: string): string {
         return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
         let out = "";
-        for (const b of bytes) out += b < 128 ? String.fromCharCode(b) : CP437_HIGH[b - 128];
+        for (const b of bytes) out += b < FIRST_NON_ASCII ? String.fromCharCode(b) : CP437_HIGH[b - FIRST_NON_ASCII];
         return out;
     }
 }

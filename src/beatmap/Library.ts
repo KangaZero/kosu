@@ -135,15 +135,27 @@ export function setIdFromFilename(name: string | undefined): number | null {
     return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/** fallbackHash's multipliers: the 32-bit FNV prime for the first half, a second odd constant for the other. */
+const FNV_PRIME = 0x01000193;
+const SECOND_HASH_MULTIPLIER = 0x5bd1e995;
+/** The fallback hash is written as hex text, this many digits per 32-bit half. */
+const HEX_RADIX = 16;
+const HASH_HALF_HEX_DIGITS = 8;
+/** Leading SHA-1 bytes kept as the content hash (64 bits, like the fallback). */
+const CONTENT_HASH_BYTES = 8;
+
 /** 64-bit FNV-1a-ish fallback when SubtleCrypto is unavailable (insecure origins). */
 function fallbackHash(bytes: Uint8Array): string {
     let h1 = 0x811c9dc5,
-        h2 = 0x01000193 ^ 0x5bd1e995;
+        h2 = FNV_PRIME ^ SECOND_HASH_MULTIPLIER;
     for (const byte of bytes) {
-        h1 = Math.imul(h1 ^ byte, 0x01000193);
-        h2 = Math.imul(h2 ^ byte, 0x5bd1e995);
+        h1 = Math.imul(h1 ^ byte, FNV_PRIME);
+        h2 = Math.imul(h2 ^ byte, SECOND_HASH_MULTIPLIER);
     }
-    return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
+    return (
+        (h1 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0") +
+        (h2 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0")
+    );
 }
 
 async function contentHash(texts: string[]): Promise<string> {
@@ -154,7 +166,7 @@ async function contentHash(texts: string[]): Promise<string> {
         const subtle = (globalThis.crypto as Crypto | undefined)?.subtle;
         if (subtle) {
             const digest = new Uint8Array(await subtle.digest("SHA-1", bytes as BufferSource));
-            return [...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+            return [...digest.slice(0, CONTENT_HASH_BYTES)].map((b) => b.toString(HEX_RADIX).padStart(2, "0")).join("");
         }
     } catch {
         /* fall through */

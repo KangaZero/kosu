@@ -5,11 +5,26 @@ import { LatestRequest } from "@/core/LatestRequest";
 import { clamp, clamp01, damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { Colors } from "@/ui/theme";
 
-/** Blur levels pre-rendered on demand; intermediate values crossfade. */
-const BLUR_LEVELS = [0, 0.25, 0.5, 0.75, 1];
+/** Blur levels pre-rendered on demand, in this many equal steps from 0 to 1; intermediate values crossfade. */
+const BLUR_STEPS = 4;
+const BLUR_LEVELS = Array.from({ length: BLUR_STEPS + 1 }, (_, step) => step / BLUR_STEPS);
 /** Blurred copies are rendered at this width: blur hides the detail anyway. */
 const BLUR_WIDTH = 720;
+/** Blur strength runs from the minimum at level 0 to minimum + range at level 1, for a source this tall (px). */
+const MIN_BLUR_STRENGTH = 4;
+const BLUR_STRENGTH_RANGE = 26;
+const BLUR_REFERENCE_HEIGHT = 540;
+/** Shorter sources scale the strength down with their height, but never below this factor. */
+const MIN_BLUR_HEIGHT_FACTOR = 0.2;
+/** Blur amounts and crossfade weights at or below this count as none. */
+const BLUR_EPSILON = 0.001;
+/** The screen's centre, as a fraction of its size (parallax measures the pointer from it). */
+const SCREEN_CENTRE_FRACTION = 0.5;
+/** Parallax eases toward the pointer with this half-life (ms). */
+const PARALLAX_HALF_LIFE = 120;
 
 /** What a background shows: the default (a skin's or wosu!'s own), or a beatmap's art. */
 export type BackgroundKey = ArtKey | "default" | `default:${string}`;
@@ -31,7 +46,7 @@ class BackgroundLayer extends Container {
         super();
         this.sharp = new Sprite(texture);
         this.addChild(this.sharp, this.lo, this.hi);
-        for (const s of [this.sharp, this.lo, this.hi]) s.anchor.set(0.5);
+        for (const s of [this.sharp, this.lo, this.hi]) s.anchor.set(ANCHOR_CENTRE);
     }
 
     private blurredAt(level: number): Texture {
@@ -44,7 +59,9 @@ class BackgroundLayer extends Container {
         // Blur is specified in screen terms: a small source (900×250 cover)
         // is magnified more on screen, so it needs a smaller texel radius.
         const sourceH = this.texture.height * scale;
-        const strength = (4 + 26 * level) * clamp(sourceH / 540, 0.2, 1);
+        const strength =
+            (MIN_BLUR_STRENGTH + BLUR_STRENGTH_RANGE * level) *
+            clamp(sourceH / BLUR_REFERENCE_HEIGHT, MIN_BLUR_HEIGHT_FACTOR, 1);
         const blur = new BlurFilter({ strength, quality: 4 });
         blur.repeatEdgePixels = true;
         src.filters = [blur];
@@ -60,7 +77,7 @@ class BackgroundLayer extends Container {
     }
 
     applyBlur(amount: number): void {
-        if (amount <= 0.001) {
+        if (amount <= BLUR_EPSILON) {
             this.sharp.visible = true;
             this.lo.visible = this.hi.visible = false;
             return;
@@ -74,7 +91,7 @@ class BackgroundLayer extends Container {
         this.sharp.alpha = 1;
         this.lo.visible = a !== 0;
         if (this.lo.visible) this.lo.texture = this.blurredAt(a);
-        this.hi.visible = t > 0.001;
+        this.hi.visible = t > BLUR_EPSILON;
         if (this.hi.visible) {
             this.hi.texture = this.blurredAt(b);
             this.hi.alpha = t;
@@ -237,7 +254,7 @@ export class BackgroundManager {
         this.w = w;
         this.h = h;
         for (const l of this.layers) this.layoutLayer(l);
-        this.dimRect.clear().rect(0, 0, w, h).fill(0x000000);
+        this.dimRect.clear().rect(0, 0, w, h).fill(Colors.black);
     }
 
     private layoutLayer(l: BackgroundLayer): void {
@@ -264,10 +281,10 @@ export class BackgroundManager {
 
     update(dt: number, pointer: { x: number; y: number }): void {
         const on = this.parallaxActive;
-        const tx = on ? -(pointer.x / Math.max(1, this.w) - 0.5) * this.w * this.parallaxAmount : 0;
-        const ty = on ? -(pointer.y / Math.max(1, this.h) - 0.5) * this.h * this.parallaxAmount : 0;
-        this.parallaxX = damp(this.parallaxX, tx, 120, dt);
-        this.parallaxY = damp(this.parallaxY, ty, 120, dt);
+        const tx = on ? -(pointer.x / Math.max(1, this.w) - SCREEN_CENTRE_FRACTION) * this.w * this.parallaxAmount : 0;
+        const ty = on ? -(pointer.y / Math.max(1, this.h) - SCREEN_CENTRE_FRACTION) * this.h * this.parallaxAmount : 0;
+        this.parallaxX = damp(this.parallaxX, tx, PARALLAX_HALF_LIFE, dt);
+        this.parallaxY = damp(this.parallaxY, ty, PARALLAX_HALF_LIFE, dt);
         this.content.position.set(this.parallaxX, this.parallaxY);
         this.dimRect.alpha = this.dim.v;
     }

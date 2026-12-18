@@ -9,6 +9,7 @@ import {
     UNCAPPED_RAF_HZ,
 } from "@/app/frameLimit";
 import { clamp } from "@/core/math";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export interface FrameHooks {
     /** Advance the game by `dt` ms. */
@@ -50,6 +51,13 @@ const SPIN_MS = 1.5;
 const STARVED_FRAMES = 2.5;
 /** Clamp for update steps (tab switch, breakpoint) so animations don't jump. */
 const MAX_STEP_MS = 100;
+/** The timer loop draws a frame up to this early (ms); rAF frames allow a whole ms of jitter. */
+const TIMER_TOLERANCE_MS = 0.05;
+/** rAF intervals kept for measuring the refresh rate, and how often (ms) it is re-measured. */
+const REFRESH_SAMPLE_COUNT = 120;
+const REFRESH_CHECK_INTERVAL_MS = 500;
+/** Re-plan when the measured refresh rate moves by more than this fraction of it (and at least 2 Hz). */
+const REFRESH_CHANGE_FRACTION = 0.05;
 
 /**
  * Runs the game's update and draw. At VSync (and any rate the display
@@ -241,7 +249,7 @@ export class FrameLoop {
         const interval = frameIntervalMs(hz);
         if (interval === 0) return true;
         const next = which === "update" ? this.nextUpdate : this.nextDraw;
-        const tolerance = this.plan.driver === "raf" ? 1 : 0.05;
+        const tolerance = this.plan.driver === "raf" ? 1 : TIMER_TOLERANCE_MS;
         if (now < next - tolerance) return false;
         // Keep the cadence, but don't try to catch up after a stall.
         const after = now - next > interval ? now + interval : next + interval;
@@ -273,7 +281,7 @@ export class FrameLoop {
     }
 
     private flushStats(now: number): void {
-        const s = (now - this.windowStart) / 1000;
+        const s = (now - this.windowStart) / MILLISECONDS_PER_SECOND;
         const st = this.stats;
         st.drawHz = this.draws / s;
         st.updateHz = this.updates / s;
@@ -288,10 +296,10 @@ export class FrameLoop {
     private measureRefresh(now: number): void {
         if (this.lastRaf) {
             this.rafIntervals.push(now - this.lastRaf);
-            if (this.rafIntervals.length > 120) this.rafIntervals.shift();
+            if (this.rafIntervals.length > REFRESH_SAMPLE_COUNT) this.rafIntervals.shift();
         }
         this.lastRaf = now;
-        if (now - this.lastRefreshCheck < 500) return;
+        if (now - this.lastRefreshCheck < REFRESH_CHECK_INTERVAL_MS) return;
         this.lastRefreshCheck = now;
         const hz = refreshFromIntervals(this.rafIntervals);
         if (!hz) return;
@@ -299,7 +307,10 @@ export class FrameLoop {
         // Sticky: flags don't change in a session, and under load uncapped rAF can drop to any rate.
         const uncapped = this.rafUncapped || hz > UNCAPPED_RAF_HZ;
         // Re-plan when the display changes (another monitor, power saving) by more than a little.
-        if (uncapped !== this.rafUncapped || Math.abs(hz - this.refreshHz) > Math.max(2, this.refreshHz * 0.05)) {
+        if (
+            uncapped !== this.rafUncapped ||
+            Math.abs(hz - this.refreshHz) > Math.max(2, this.refreshHz * REFRESH_CHANGE_FRACTION)
+        ) {
             this.refreshHz = hz;
             this.rafUncapped = uncapped;
             this.replan();
@@ -345,7 +356,7 @@ export class FrameLoop {
         }
         const now = performance.now();
         const refresh = this.rafUncapped || !this.refreshHz ? DEFAULT_REFRESH_HZ : this.refreshHz;
-        if (this.lastRaf && now - this.lastRaf > (STARVED_FRAMES * 1000) / refresh) {
+        if (this.lastRaf && now - this.lastRaf > (STARVED_FRAMES * MILLISECONDS_PER_SECOND) / refresh) {
             // Let the browser's frame through before drawing again (onRaf resumes the loop).
             this.backoffs++;
             this.awaitingRaf = true;

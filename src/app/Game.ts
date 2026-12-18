@@ -70,8 +70,17 @@ import { installUIContext } from "@/ui/UIContext";
 const BOOT_SPINNER_RADIUS = 18;
 const BOOT_SPINNER_STROKE = 4;
 /** The arc covers 1.3 half-turns, leaving a gap. */
-const BOOT_SPINNER_SWEEP = Math.PI * 1.3;
+const BOOT_SPINNER_SWEEP_HALF_TURNS = 1.3;
+const BOOT_SPINNER_SWEEP = Math.PI * BOOT_SPINNER_SWEEP_HALF_TURNS;
 const BOOT_SPINNER_MS_PER_RADIAN = 300;
+/** Beatmap covers kept in the shared texture cache. */
+const COVER_CACHE_SIZE = 150;
+/** A deferred load still running after this long (ms) shows a "Loading the game…" notification. */
+const SLOW_LOAD_NOTICE_MS = 400;
+/** The FPS counter's distance (px) from the bottom-right corner. */
+const FPS_COUNTER_MARGIN = 8;
+/** osu!'s virtual screen height: a playfield unit is the screen height over this. */
+const VIRTUAL_SCREEN_HEIGHT = 480;
 
 export interface Selection {
     set: LibrarySet;
@@ -101,7 +110,7 @@ export class Game {
     readonly background: BackgroundManager;
     readonly screens: ScreenStack;
     readonly overlays = new OverlayManager();
-    readonly covers = new TextureCache(150);
+    readonly covers = new TextureCache(COVER_CACHE_SIZE);
     readonly cursor: Cursor;
     readonly tooltips: TooltipLayer;
     readonly fps: FpsCounter;
@@ -418,7 +427,7 @@ export class Game {
         const slow = setTimeout(() => {
             note = this.notifications.progress("Loading the game…");
             note.progress.value = NaN;
-        }, 400);
+        }, SLOW_LOAD_NOTICE_MS);
         Promise.all([this.deferredModules(), gameplay ? this.gameplayAssets() : null])
             .then(
                 ([m]) => {
@@ -776,9 +785,9 @@ export class Game {
         this.toolbar.resize(w, this.toolbar.h);
         this.toasts.layout(w);
         this.volume.resize(w, h);
-        this.fps.position.set(w - 8, h - 8);
+        this.fps.position.set(w - FPS_COUNTER_MARGIN, h - FPS_COUNTER_MARGIN);
         // The skinned menu cursor takes its gameplay size (a playfield unit is h / 480).
-        this.cursor.menuPlayfieldScale = h / 480;
+        this.cursor.menuPlayfieldScale = h / VIRTUAL_SCREEN_HEIGHT;
     }
 
     private update(dt: number): void {

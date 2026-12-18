@@ -13,12 +13,55 @@ import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from "@/beatm
 import { clamp01 } from "@/core/math";
 import { partitionPoint } from "@/core/search";
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 const DIFFICULTY_MULTIPLIER = 0.0675;
 const SECTION_LENGTH = 400;
 const DECAY_WEIGHT = 0.9;
 const NORMALIZED_RADIUS = 52;
 const MIN_DELTA_TIME = 50;
+/** Star ratings are rounded to hundredths: multiplied by this, rounded, then divided by it. */
+const STAR_RATING_ROUNDING_SCALE = 100;
+
+/** A lazy cursor follows a slider ball only once the ball is this many circle radii away. */
+const LAZY_FOLLOW_RADII = 3;
+/** Floor for a slider span's duration when turning event times into progress (ms), so a 0 ms span can't divide by 0. */
+const MIN_SPAN_DURATION = 1e-6;
+/**
+ * Small-circle bonus: below this radius (osu! px) jumps are scaled up by 1 + min(threshold − radius, cap) / divisor.
+ */
+const SMALL_RADIUS_THRESHOLD = 30;
+const SMALL_RADIUS_BONUS_CAP = 5;
+const SMALL_RADIUS_BONUS_DIVISOR = 50;
+/** Shortest slider travel time the lazy cursor is credited with (ms, rate-adjusted). */
+const MIN_TRAVEL_TIME = 25;
+/** Distances are raised to this power before they become strain, so long jumps count slightly less than linearly. */
+const DIMINISH_EXPONENT = 0.99;
+
+/** Aim: its wide-angle bonus applies above π / this (60°), and is scaled by the multiplier. */
+const AIM_ANGLE_BONUS_PI_DIVISOR = 3;
+const AIM_ANGLE_BONUS_MULTIPLIER = 1.5;
+/** Speed: its angle bonus applies below this many sixths of π (5π/6, 150°). */
+const SPEED_ANGLE_BONUS_SIXTHS_OF_PI = 5;
+const SIXTHS_PER_PI = 6;
+/** Speed's angle bonus curve, 1 + sin(frequency × (begin − angle))² / divisor, before the sharp-angle cases. */
+const SPEED_ANGLE_BONUS_FREQUENCY = 1.5;
+const SPEED_ANGLE_BONUS_DIVISOR = 3.57;
+/** Speed's bonus for angles under 90°, eased back toward 1 for objects closer than the distance below (osu! px). */
+const SPEED_RIGHT_ANGLE_BONUS = 1.28;
+const SPEED_ANGLE_BONUS_DISTANCE = 90;
+/** Below π / this (45°), speed's sharp-angle bonus eases out with distance alone. */
+const SPEED_SHARP_ANGLE_PI_DIVISOR = 4;
+/** Speed strain: (1 + (bonus − 1) × share) × angle bonus × (base + bonus × spacing^exponent). */
+const SPEED_BONUS_SHARE = 0.75;
+const SPEED_SPACING_BASE = 0.95;
+const SPEED_SPACING_EXPONENT = 3.5;
+
+/** Per-skill strain multiplier and decay base (the fraction of strain left after a second). */
+const AIM_SKILL_MULTIPLIER = 26.25;
+const AIM_STRAIN_DECAY_BASE = 0.15;
+const SPEED_SKILL_MULTIPLIER = 1400;
+const SPEED_STRAIN_DECAY_BASE = 0.3;
 
 interface Vec {
     x: number;
@@ -56,12 +99,12 @@ interface LazySlider {
 function lazySlider(s: PlayableSlider, radius: number, cache: Map<PlayableSlider, LazySlider>): LazySlider {
     let r = cache.get(s);
     if (r) return r;
-    const follow = radius * 3;
+    const follow = radius * LAZY_FOLLOW_RADII;
     let end = { x: s.x, y: s.y };
     let travel = 0;
     for (let i = 1; i < s.events.length; i++) {
         const eventTime = elementAt(s.events, i).time;
-        let progress = (eventTime - s.time) / Math.max(1e-6, s.spanDuration);
+        let progress = (eventTime - s.time) / Math.max(MIN_SPAN_DURATION, s.spanDuration);
         progress = progress % 2 >= 1 ? 1 - (progress % 1) : progress % 1;
         const p = s.path.pointAt(progress);
         const dx = p.x - end.x,
@@ -83,7 +126,9 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
     const objs = beatmap.hitObjects;
     const radius = beatmap.difficulty.circleRadius;
     let scale = NORMALIZED_RADIUS / radius;
-    if (radius < 30) scale *= 1 + Math.min(30 - radius, 5) / 50;
+    if (radius < SMALL_RADIUS_THRESHOLD) {
+        scale *= 1 + Math.min(SMALL_RADIUS_THRESHOLD - radius, SMALL_RADIUS_BONUS_CAP) / SMALL_RADIUS_BONUS_DIVISOR;
+    }
     const cache = new Map<PlayableSlider, LazySlider>();
     const endPos = (h: PlayableHitObject): Vec =>
         h.kind === "slider" ? lazySlider(h, radius, cache).end : { x: h.x, y: h.y };
@@ -116,17 +161,17 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
             travelDistance,
             angle,
             selfTravel: own ? own.travel : 0,
-            travelTime: own ? Math.max(own.time / rate, 25) : 0,
+            travelTime: own ? Math.max(own.time / rate, MIN_TRAVEL_TIME) : 0,
         });
     }
     return out;
 }
 
-const diminish = (v: number): number => v ** 0.99;
+const diminish = (v: number): number => v ** DIMINISH_EXPONENT;
 
 function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true): number {
     if (cur.spinner) return 0;
-    const ANGLE_BONUS_BEGIN = Math.PI / 3;
+    const ANGLE_BONUS_BEGIN = Math.PI / AIM_ANGLE_BONUS_PI_DIVISOR;
     const TIMING_THRESHOLD = 107;
     let result = 0;
     if (prev && cur.angle !== null && cur.angle > ANGLE_BONUS_BEGIN) {
@@ -136,7 +181,9 @@ function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true)
                 Math.sin(cur.angle - ANGLE_BONUS_BEGIN) ** 2 *
                 Math.max(cur.jumpDistance - scale, 0)
         );
-        result = (1.5 * diminish(Math.max(0, angleBonus))) / Math.max(TIMING_THRESHOLD, prev.strainTime);
+        result =
+            (AIM_ANGLE_BONUS_MULTIPLIER * diminish(Math.max(0, angleBonus))) /
+            Math.max(TIMING_THRESHOLD, prev.strainTime);
     }
     const jump = diminish(cur.jumpDistance);
     const travel = withSliders ? diminish(cur.travelDistance) : 0;
@@ -147,7 +194,7 @@ function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true)
 function speedStrain(cur: DiffObject): number {
     if (cur.spinner) return 0;
     const SINGLE_SPACING = 125;
-    const ANGLE_BONUS_BEGIN = (5 * Math.PI) / 6;
+    const ANGLE_BONUS_BEGIN = (SPEED_ANGLE_BONUS_SIXTHS_OF_PI * Math.PI) / SIXTHS_PER_PI;
     const MIN_SPEED_BONUS = 75;
     const MAX_SPEED_BONUS = 45;
     const BALANCING = 40;
@@ -157,20 +204,24 @@ function speedStrain(cur: DiffObject): number {
     if (deltaTime < MIN_SPEED_BONUS) speedBonus = 1 + ((MIN_SPEED_BONUS - deltaTime) / BALANCING) ** 2;
     let angleBonus = 1;
     if (cur.angle !== null && cur.angle < ANGLE_BONUS_BEGIN) {
-        angleBonus = 1 + Math.sin(1.5 * (ANGLE_BONUS_BEGIN - cur.angle)) ** 2 / 3.57;
+        angleBonus =
+            1 +
+            Math.sin(SPEED_ANGLE_BONUS_FREQUENCY * (ANGLE_BONUS_BEGIN - cur.angle)) ** 2 / SPEED_ANGLE_BONUS_DIVISOR;
         if (cur.angle < Math.PI / 2) {
-            angleBonus = 1.28;
-            if (distance < 90 && cur.angle < Math.PI / 4)
-                angleBonus += (1 - angleBonus) * Math.min((90 - distance) / 10, 1);
-            else if (distance < 90)
+            angleBonus = SPEED_RIGHT_ANGLE_BONUS;
+            if (distance < SPEED_ANGLE_BONUS_DISTANCE && cur.angle < Math.PI / SPEED_SHARP_ANGLE_PI_DIVISOR)
+                angleBonus += (1 - angleBonus) * Math.min((SPEED_ANGLE_BONUS_DISTANCE - distance) / 10, 1);
+            else if (distance < SPEED_ANGLE_BONUS_DISTANCE)
                 angleBonus +=
                     (1 - angleBonus) *
-                    Math.min((90 - distance) / 10, 1) *
-                    Math.sin((Math.PI / 2 - cur.angle) / (Math.PI / 4));
+                    Math.min((SPEED_ANGLE_BONUS_DISTANCE - distance) / 10, 1) *
+                    Math.sin((Math.PI / 2 - cur.angle) / (Math.PI / SPEED_SHARP_ANGLE_PI_DIVISOR));
         }
     }
     return (
-        ((1 + (speedBonus - 1) * 0.75) * angleBonus * (0.95 + speedBonus * (distance / SINGLE_SPACING) ** 3.5)) /
+        ((1 + (speedBonus - 1) * SPEED_BONUS_SHARE) *
+            angleBonus *
+            (SPEED_SPACING_BASE + speedBonus * (distance / SINGLE_SPACING) ** SPEED_SPACING_EXPONENT)) /
         cur.strainTime
     );
 }
@@ -183,7 +234,7 @@ function skillValue(
     strainOf: (cur: DiffObject, prev: DiffObject | null) => number
 ): number {
     if (!objects.length) return 0;
-    const decay = (ms: number) => decayBase ** (ms / 1000);
+    const decay = (ms: number) => decayBase ** (ms / MILLISECONDS_PER_SECOND);
     const peaks: number[] = [];
     let strain = 0;
     let peak = 0;
@@ -221,10 +272,13 @@ export interface StarRating {
 /** Star rating of a processed beatmap (mods already applied) at a playback rate. */
 export function calculateDifficulty(beatmap: PlayableBeatmap, rate = 1): StarRating {
     const objects = buildObjects(beatmap, rate);
-    const aim = Math.sqrt(skillValue(objects, 26.25, 0.15, aimStrain)) * DIFFICULTY_MULTIPLIER;
-    const speed = Math.sqrt(skillValue(objects, 1400, 0.3, (cur) => speedStrain(cur))) * DIFFICULTY_MULTIPLIER;
+    const aim =
+        Math.sqrt(skillValue(objects, AIM_SKILL_MULTIPLIER, AIM_STRAIN_DECAY_BASE, aimStrain)) * DIFFICULTY_MULTIPLIER;
+    const speed =
+        Math.sqrt(skillValue(objects, SPEED_SKILL_MULTIPLIER, SPEED_STRAIN_DECAY_BASE, (cur) => speedStrain(cur))) *
+        DIFFICULTY_MULTIPLIER;
     const stars = aim + speed + Math.abs(aim - speed) / 2;
-    return { stars: Math.round(stars * 100) / 100, aim, speed };
+    return { stars: Math.round(stars * STAR_RATING_ROUNDING_SCALE) / STAR_RATING_ROUNDING_SCALE, aim, speed };
 }
 
 // ----------------------------------------------------------------------
@@ -277,6 +331,31 @@ const FL_HIDDEN_BONUS = 0.2;
 const FL_MIN_VELOCITY = 0.5;
 const FL_SLIDER_MULTIPLIER = 1.3;
 const FL_MIN_ANGLE_MULTIPLIER = 0.2;
+/** Flashlight strain multiplier and decay base; its section peaks are summed unweighted. */
+const FL_SKILL_MULTIPLIER = 0.05;
+const FL_STRAIN_DECAY_BASE = 0.15;
+/** Flashlight nerfs: jumps shorter than the first range and stacked objects closer than the second (osu! px). */
+const FL_SMALL_DISTANCE_RANGE = 75;
+const FL_STACK_RANGE = 25;
+/** Flashlight angle repeats: angles within this tolerance (radians) count, less by the falloff per object back. */
+const FL_ANGLE_REPEAT_TOLERANCE = 0.02;
+const FL_ANGLE_REPEAT_FALLOFF = 0.1;
+/** Flashlight slider bonus: (velocity above the minimum)^exponent × travel. */
+const FL_SLIDER_VELOCITY_EXPONENT = 0.5;
+
+/** CountTopWeightedStrains: scale × logistic(10 × (strain / consistent top − midpoint)). */
+const TOP_WEIGHTED_STRAIN_SCALE = 1.1;
+const TOP_WEIGHTED_STRAIN_MIDPOINT = 0.88;
+/** RelevantNoteCount: logistic(slope × strain / hardest − shift), so a strain at half the hardest counts half. */
+const RELEVANT_STRAIN_SLOPE = 12;
+const RELEVANT_STRAIN_SHIFT = 6;
+/** Timed attributes recompute their aggregate counts about this many times over a map. */
+const AGGREGATE_REFRESHES = 250;
+/** Relax and Autopilot difficulty multipliers (the skill each mod drops is zeroed instead). */
+const RELAX_AIM_MULTIPLIER = 0.9;
+const RELAX_FLASHLIGHT_MULTIPLIER = 0.7;
+const AUTOPILOT_SPEED_MULTIPLIER = 0.5;
+const AUTOPILOT_FLASHLIGHT_MULTIPLIER = 0.4;
 
 /** lazer's OsuDifficultyHitObject.OpacityAt: how visible `obj` is at `time` (Hidden fades it out early). */
 function opacityAt(obj: PlayableHitObject, time: number, hidden: boolean, preempt: number, fadeIn: number): number {
@@ -300,7 +379,7 @@ function flashlightStrain(
 ): number {
     const current = elementAt(objects, k);
     if (current.spinner) return 0;
-    const scaling = 52 / radius;
+    const scaling = NORMALIZED_RADIUS / radius;
     let smallDistNerf = 1;
     let cumulative = 0;
     let result = 0;
@@ -312,13 +391,17 @@ function flashlightStrain(
         if (!previous.spinner) {
             const end = endOf(previous.base);
             const jump = Math.hypot(current.base.x - end.x, current.base.y - end.y);
-            if (i === 0) smallDistNerf = Math.min(1, jump / 75);
-            const stackNerf = Math.min(1, previous.jumpDistance / scaling / 25);
+            if (i === 0) smallDistNerf = Math.min(1, jump / FL_SMALL_DISTANCE_RANGE);
+            const stackNerf = Math.min(1, previous.jumpDistance / scaling / FL_STACK_RANGE);
             const opacityBonus =
                 1 + FL_MAX_OPACITY_BONUS * (1 - opacityAt(current.base, previous.base.time, hidden, preempt, fadeIn));
             result += (stackNerf * opacityBonus * scaling * jump) / cumulative;
-            if (previous.angle !== null && current.angle !== null && Math.abs(previous.angle - current.angle) < 0.02)
-                angleRepeat += Math.max(1 - 0.1 * i, 0);
+            if (
+                previous.angle !== null &&
+                current.angle !== null &&
+                Math.abs(previous.angle - current.angle) < FL_ANGLE_REPEAT_TOLERANCE
+            )
+                angleRepeat += Math.max(1 - FL_ANGLE_REPEAT_FALLOFF * i, 0);
         }
         last = previous;
     }
@@ -328,7 +411,8 @@ function flashlightStrain(
     let sliderBonus = 0;
     if (current.base.kind === "slider") {
         const travel = current.selfTravel;
-        sliderBonus = Math.max(0, travel / current.travelTime - FL_MIN_VELOCITY) ** 0.5 * travel;
+        sliderBonus =
+            Math.max(0, travel / current.travelTime - FL_MIN_VELOCITY) ** FL_SLIDER_VELOCITY_EXPONENT * travel;
         if (current.base.slides > 1) sliderBonus /= current.base.slides;
     }
     return result + sliderBonus * FL_SLIDER_MULTIPLIER;
@@ -365,7 +449,7 @@ class IncrementalSkill {
     ) {}
 
     private decay(ms: number): number {
-        return this.decayBase ** (ms / 1000);
+        return this.decayBase ** (ms / MILLISECONDS_PER_SECOND);
     }
 
     process(cur: DiffObject, value: number): number {
@@ -411,7 +495,9 @@ class IncrementalSkill {
         const consistentTop = difficulty / 10;
         if (consistentTop === 0) return this.strains.length;
         let sum = 0;
-        for (const s of this.strains) sum += 1.1 / (1 + Math.exp(-10 * (s / consistentTop - 0.88)));
+        for (const s of this.strains) {
+            sum += TOP_WEIGHTED_STRAIN_SCALE / (1 + Math.exp(-10 * (s / consistentTop - TOP_WEIGHTED_STRAIN_MIDPOINT)));
+        }
         return sum;
     }
 }
@@ -420,7 +506,7 @@ class IncrementalSkill {
 function relevantCount(strains: readonly number[], max: number): number {
     if (!strains.length || max === 0) return 0;
     let sum = 0;
-    for (const s of strains) sum += logistic((s / max) * 12 - 6);
+    for (const s of strains) sum += logistic((s / max) * RELEVANT_STRAIN_SLOPE - RELEVANT_STRAIN_SHIFT);
     return sum;
 }
 
@@ -443,10 +529,10 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
     const objs = beatmap.hitObjects;
     const d = beatmap.difficulty;
     const objects = buildObjects(beatmap, rate);
-    const aim = new IncrementalSkill(26.25, 0.15);
-    const aimNoSliders = new IncrementalSkill(26.25, 0.15);
-    const speed = new IncrementalSkill(1400, 0.3);
-    const fl = new IncrementalSkill(0.05, 0.15, false);
+    const aim = new IncrementalSkill(AIM_SKILL_MULTIPLIER, AIM_STRAIN_DECAY_BASE);
+    const aimNoSliders = new IncrementalSkill(AIM_SKILL_MULTIPLIER, AIM_STRAIN_DECAY_BASE);
+    const speed = new IncrementalSkill(SPEED_SKILL_MULTIPLIER, SPEED_STRAIN_DECAY_BASE);
+    const fl = new IncrementalSkill(FL_SKILL_MULTIPLIER, FL_STRAIN_DECAY_BASE, false);
     const sliderStrains: number[] = [];
     let maxSliderStrain = 0;
 
@@ -461,7 +547,7 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
         mehHitWindow: d.hitWindows.meh / rate,
     };
     const out: OsuDifficultyAttributes[] = [];
-    const stride = Math.max(1, Math.ceil(objs.length / 250));
+    const stride = Math.max(1, Math.ceil(objs.length / AGGREGATE_REFRESHES));
     let counts = { circles: 0, sliders: 0, spinners: 0, combo: 0 };
     let aggregates = { speedNotes: 0, difficultSliders: 0, aimStrains: 0, speedStrains: 0 };
     for (let i = 0; i < objs.length; i++) {
@@ -505,16 +591,16 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
         // Classic star rating, before the mod adjustments (as calculateDifficulty).
         const stars = aimRating + speedRating + Math.abs(aimRating - speedRating) / 2;
         if (opts.relax) {
-            aimRating *= 0.9;
+            aimRating *= RELAX_AIM_MULTIPLIER;
             speedRating = 0;
-            flRating *= 0.7;
+            flRating *= RELAX_FLASHLIGHT_MULTIPLIER;
         } else if (opts.autopilot) {
-            speedRating *= 0.5;
+            speedRating *= AUTOPILOT_SPEED_MULTIPLIER;
             aimRating = 0;
-            flRating *= 0.4;
+            flRating *= AUTOPILOT_FLASHLIGHT_MULTIPLIER;
         }
         out.push({
-            starRating: Math.round(stars * 100) / 100,
+            starRating: Math.round(stars * STAR_RATING_ROUNDING_SCALE) / STAR_RATING_ROUNDING_SCALE,
             aimDifficulty: aimRating,
             speedDifficulty: speedRating,
             flashlightDifficulty: flRating,

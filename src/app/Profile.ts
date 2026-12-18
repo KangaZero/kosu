@@ -21,6 +21,8 @@ import {
 
 const AVATAR_KEY = "profile.avatar";
 const COVER_KEY = "profile.cover";
+/** Encoder quality (0–1) for lossy picture formats. */
+const ENCODE_QUALITY = 0.9;
 
 /**
  * The local player's profile (lazer's local user, offline): the display
@@ -135,8 +137,8 @@ async function renderCrop(image: ImageBitmap, crop: CropRect, maxW: number, maxH
         ctx.fillRect(0, 0, w, h);
     }
     ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);
-    if ("convertToBlob" in canvas) return canvas.convertToBlob({ type, quality: 0.9 });
+    if ("convertToBlob" in canvas) return canvas.convertToBlob({ type, quality: ENCODE_QUALITY });
     return new Promise((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), type, 0.9)
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), type, ENCODE_QUALITY)
     );
 }

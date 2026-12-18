@@ -8,6 +8,13 @@
  */
 import { mulberry32 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+
+/** Calendar lengths for the weekly pick's week of the year: milliseconds per day, and days per week. */
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * MILLISECONDS_PER_SECOND;
+const DAYS_PER_WEEK = 7;
+/** The weekly seed is year × this + week of the year (weeks never reach it, so every week's seed differs). */
+const YEAR_SEED_SCALE = 100;
 
 export interface BundledSet {
     sid: number;
@@ -41,8 +48,8 @@ export const BUNDLED_COUNT = 5;
 /** The sets to download, in order. `now` only picks the week. */
 export function bundledSelection(now: Date = new Date(), count = BUNDLED_COUNT): BundledSet[] {
     const start = Date.UTC(now.getUTCFullYear(), 0, 1);
-    const dayOfYear = Math.floor((now.getTime() - start) / 86_400_000);
-    const rand = mulberry32(now.getUTCFullYear() * 100 + Math.floor(dayOfYear / 7));
+    const dayOfYear = Math.floor((now.getTime() - start) / MILLISECONDS_PER_DAY);
+    const rand = mulberry32(now.getUTCFullYear() * YEAR_SEED_SCALE + Math.floor(dayOfYear / DAYS_PER_WEEK));
     const pool = [...POOL];
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));

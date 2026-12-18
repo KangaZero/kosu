@@ -10,6 +10,7 @@
 import { Easing } from "@/core/easing";
 import { clamp } from "@/core/math";
 import { elementAt, isOneOf } from "@/core/typeHelpers";
+import { PERCENT_PER_UNIT } from "@/core/units";
 
 export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
 export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
@@ -22,6 +23,29 @@ export interface Origin {
 
 /** Where a sprite is anchored when its origin is missing or unknown. */
 const CENTRE_ORIGIN: Origin = { x: 0.5, y: 0.5 };
+/** A sample's volume (percent) when its row gives none, which is also the most it may have. */
+const FULL_SAMPLE_VOLUME = 100;
+/** Where a sprite without a valid position sits: the centre of the 640 × 480 storyboard space. */
+const STORYBOARD_CENTRE_X = 320;
+const STORYBOARD_CENTRE_Y = 240;
+/** Command rows list type, easing, start and end before their values. */
+const FIRST_VALUE_FIELD = 4;
+
+/** Easing table: InOut curves switch halves at t = 0.5, where they reach progress 0.5. */
+const IN_OUT_MIDPOINT = 0.5;
+const QUARTIC_POWER = 4;
+const QUINTIC_POWER = 5;
+/** The elastic sine is shifted by a quarter of its period. */
+const QUARTERS_PER_PERIOD = 4;
+/** Elastic periods (in t): In and Out, OutHalf, OutQuarter and InOut. */
+const ELASTIC_PERIOD = 0.3;
+const ELASTIC_OUT_HALF_PERIOD = 0.6;
+const ELASTIC_OUT_QUARTER_PERIOD = 1.2;
+const ELASTIC_IN_OUT_PERIOD = 0.45;
+/** Back easing's overshoot, and InOut Back's scale on it. */
+const BACK_OVERSHOOT = 1.70158;
+const BACK_IN_OUT_OVERSHOOT_SCALE = 1.525;
+
 /** Parameter (`P`) commands: horizontal flip, vertical flip, additive blending, stored as their index. */
 const PARAMETER_KINDS = ["H", "V", "A"] as const;
 const ORIGINS: Record<string, Origin> = {
@@ -181,12 +205,12 @@ function parseSource(text: string, sprites: StoryboardSprite[], samples: Storybo
                 const layer = parseLayer(f[2]);
                 const time = Number(f[1]);
                 if (layer && Number.isFinite(time) && f[3]) {
-                    const vol = f[4] !== undefined ? Number(f[4]) : 100;
+                    const vol = f[4] !== undefined ? Number(f[4]) : FULL_SAMPLE_VOLUME;
                     samples.push({
                         time,
                         layer,
                         path: unquote(f[3]),
-                        volume: Number.isFinite(vol) ? clamp(vol, 0, 100) / 100 : 1,
+                        volume: Number.isFinite(vol) ? clamp(vol, 0, FULL_SAMPLE_VOLUME) / PERCENT_PER_UNIT : 1,
                     });
                 }
             }
@@ -245,8 +269,8 @@ function makeSprite(kind: "sprite" | "animation", f: string[]): StoryboardSprite
         layer,
         origin: ORIGINS[originName ?? ""] ?? CENTRE_ORIGIN,
         path: unquote(f[3]),
-        x: Number.isFinite(x) ? x : 320,
-        y: Number.isFinite(y) ? y : 240,
+        x: Number.isFinite(x) ? x : STORYBOARD_CENTRE_X,
+        y: Number.isFinite(y) ? y : STORYBOARD_CENTRE_Y,
         frameCount: 1,
         frameDelay: 0,
         loopForever: true,
@@ -283,7 +307,7 @@ function parseCommand(f: string[]): StoryboardCommand[] | null {
         const code = PARAMETER_KINDS.indexOf(parameter);
         return [{ type, easing: 0, start, end, from: [code], to: [code] }];
     }
-    const values = f.slice(4).map(Number);
+    const values = f.slice(FIRST_VALUE_FIELD).map(Number);
     if (values.length < n || values.slice(0, n).some((v) => !Number.isFinite(v))) return null;
     const sets: number[][] = [];
     for (let i = 0; i + n <= values.length; i += n) sets.push(values.slice(i, i + n));
@@ -358,25 +382,25 @@ export const STORYBOARD_EASINGS: ((t: number) => number)[] = (() => {
     const inOut =
         (inF: (t: number) => number) =>
         (t: number): number =>
-            t < 0.5 ? inF(2 * t) / 2 : 1 - inF(2 - 2 * t) / 2;
+            t < IN_OUT_MIDPOINT ? inF(2 * t) / 2 : 1 - inF(2 - 2 * t) / 2;
     const out =
         (inF: (t: number) => number) =>
         (t: number): number =>
             1 - inF(1 - t);
     const quad = (t: number) => t * t,
         cubic = (t: number) => t * t * t,
-        quart = (t: number) => t ** 4,
-        quint = (t: number) => t ** 5;
+        quart = (t: number) => t ** QUARTIC_POWER,
+        quint = (t: number) => t ** QUINTIC_POWER;
     const sine = (t: number) => 1 - Math.cos((t * Math.PI) / 2);
     const expo = (t: number) => (t === 0 ? 0 : 2 ** (10 * (t - 1)));
     const circ = (t: number) => 1 - Math.sqrt(1 - t * t);
     const outElastic = (t: number, period: number) =>
-        2 ** (-10 * t) * Math.sin(((t - period / 4) * (2 * Math.PI)) / period) + 1;
-    const inElastic = (t: number) => 1 - outElastic(1 - t, 0.3);
-    const back = (t: number) => t * t * ((1.70158 + 1) * t - 1.70158);
+        2 ** (-10 * t) * Math.sin(((t - period / QUARTERS_PER_PERIOD) * (2 * Math.PI)) / period) + 1;
+    const inElastic = (t: number) => 1 - outElastic(1 - t, ELASTIC_PERIOD);
+    const back = (t: number) => t * t * ((BACK_OVERSHOOT + 1) * t - BACK_OVERSHOOT);
     const backInOut = (t: number) => {
-        const s = 1.70158 * 1.525;
-        return t < 0.5
+        const s = BACK_OVERSHOOT * BACK_IN_OUT_OVERSHOOT_SCALE;
+        return t < IN_OUT_MIDPOINT
             ? ((2 * t) ** 2 * ((s + 1) * 2 * t - s)) / 2
             : ((2 * t - 2) ** 2 * ((s + 1) * (t * 2 - 2) + s) + 2) / 2;
     };
@@ -407,16 +431,19 @@ export const STORYBOARD_EASINGS: ((t: number) => number)[] = (() => {
         out(circ),
         inOut(circ), // 21-23 Circ
         inElastic,
-        (t) => outElastic(t, 0.3),
-        (t) => outElastic(t, 0.6),
-        (t) => outElastic(t, 1.2), // 24 In, 25 Out, 26 OutHalf, 27 OutQuarter (framework: half/quarter frequency)
-        (t) => (t < 0.5 ? (1 - outElastic(1 - 2 * t, 0.45)) / 2 : outElastic(2 * t - 1, 0.45) / 2 + 0.5), // 28 InOut
+        (t) => outElastic(t, ELASTIC_PERIOD),
+        (t) => outElastic(t, ELASTIC_OUT_HALF_PERIOD),
+        (t) => outElastic(t, ELASTIC_OUT_QUARTER_PERIOD), // 24 In, 25 Out, 26 OutHalf, 27 OutQuarter (framework: half/quarter frequency)
+        (t) =>
+            t < IN_OUT_MIDPOINT
+                ? (1 - outElastic(1 - 2 * t, ELASTIC_IN_OUT_PERIOD)) / 2
+                : outElastic(2 * t - 1, ELASTIC_IN_OUT_PERIOD) / 2 + IN_OUT_MIDPOINT, // 28 InOut
         back,
         out(back),
         backInOut, // 29-31 Back
         inBounce,
         outBounce,
-        (t) => (t < 0.5 ? inBounce(2 * t) / 2 : outBounce(2 * t - 1) / 2 + 0.5), // 32-34 Bounce
+        (t) => (t < IN_OUT_MIDPOINT ? inBounce(2 * t) / 2 : outBounce(2 * t - 1) / 2 + IN_OUT_MIDPOINT), // 32-34 Bounce
     ];
 })();
 

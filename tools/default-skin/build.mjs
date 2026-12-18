@@ -21,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
 
+const BYTES_PER_KIBIBYTE = 1024;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const [outArg, preset = "clean", json = "{}"] = process.argv.slice(2);
 const out = path.resolve(outArg ?? path.join(root, "dist", "wosu-skin", preset));
@@ -38,5 +39,5 @@ fs.mkdirSync(out, { recursive: true });
 for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(path.join(out, name), bytes);
 const size = Object.values(files).reduce((n, b) => n + b.length, 0);
 console.log(
-    `${Object.keys(files).length} files (${(size / 1024).toFixed(0)} kB) in ${path.relative(process.cwd(), out)} [${(performance.now() - t0).toFixed(0)} ms]`
+    `${Object.keys(files).length} files (${(size / BYTES_PER_KIBIBYTE).toFixed(0)} kB) in ${path.relative(process.cwd(), out)} [${(performance.now() - t0).toFixed(0)} ms]`
 );

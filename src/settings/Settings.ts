@@ -1,6 +1,7 @@
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { clamp01 } from "@/core/math";
 import { isRecord } from "@/core/typeHelpers";
+import { PERCENT_PER_UNIT } from "@/core/units";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
@@ -82,6 +83,41 @@ function structuredShape(key: string): ((value: unknown) => boolean) | undefined
 }
 
 const STORAGE_KEY = "webosu.settings.v2";
+/** Settings are written this long after the last change (ms), so a dragged slider saves once. */
+const SAVE_DEBOUNCE_MS = 300;
+
+/** Steps of the number settings: scales move by 5%, fractions and fine multipliers by 1%. */
+const SCALE_STEP = 0.05;
+const PERCENT_STEP = 0.01;
+/** Scale setting ranges (1 is 100%). */
+const MIN_RESOLUTION_SCALE = 0.5;
+const MIN_UI_SCALE = 0.8;
+const MAX_UI_SCALE = 1.6;
+const MIN_HUD_SCALE = 0.5;
+const MAX_HUD_SCALE = 1.6;
+/** Default background dim (0–1). */
+const DEFAULT_BACKGROUND_DIM = 0.7;
+/** Hold-to-confirm activation time: default, maximum and step (ms). */
+const DEFAULT_HOLD_TO_CONFIRM_MS = 200;
+const MAX_HOLD_TO_CONFIRM_MS = 1000;
+const HOLD_TO_CONFIRM_STEP_MS = 50;
+/** Default master volume (0–1). */
+const DEFAULT_MASTER_VOLUME = 0.6;
+/** The audio offset runs this far either way (ms). */
+const MAX_AUDIO_OFFSET_MS = 300;
+/** Smallest menu and gameplay cursor sizes (multipliers; both go up to 2). */
+const MIN_MENU_CURSOR_SIZE = 0.5;
+const MIN_CURSOR_SIZE = 0.1;
+
+/** The old site's blur setting ran from 0 to this. */
+const LEGACY_MAX_BLUR = 8;
+/** Legacy KeyboardEvent.keyCode ranges: letters A–Z, digits 0–9, and numpad 0–9. */
+const KEY_CODE_A = 65;
+const KEY_CODE_Z = 90;
+const KEY_CODE_DIGIT_0 = 48;
+const KEY_CODE_DIGIT_9 = 57;
+const KEY_CODE_NUMPAD_0 = 96;
+const KEY_CODE_NUMPAD_9 = 105;
 
 /**
  * Every user preference as a Bindable. UI controls bind to these and game
@@ -91,8 +127,8 @@ const STORAGE_KEY = "webosu.settings.v2";
 export class GameSettings {
     // Graphics
     readonly renderer = new Bindable<RendererPreference>("auto");
-    readonly resolutionScale = new BindableNumber(1, 0.5, 1, 0.05);
-    readonly uiScale = new BindableNumber(1, 0.8, 1.6, 0.05);
+    readonly resolutionScale = new BindableNumber(1, MIN_RESOLUTION_SCALE, 1, SCALE_STEP);
+    readonly uiScale = new BindableNumber(1, MIN_UI_SCALE, MAX_UI_SCALE, SCALE_STEP);
     /** 0 = VSync, > 0 a fixed fps, < 0 a mode (2× / 4× / 8× refresh, unlimited); see app/frameLimit. */
     readonly frameLimit = new Bindable<number>(0);
     /** Let the frame limiter go above the refresh rate in menus too (else only during gameplay). */
@@ -104,10 +140,15 @@ export class GameSettings {
     readonly parallax = new Bindable(true);
 
     // Gameplay
-    readonly backgroundDim = new BindableNumber(0.7, 0, 1, 0.01);
+    readonly backgroundDim = new BindableNumber(DEFAULT_BACKGROUND_DIM, 0, 1, PERCENT_STEP);
     /** lazer's "Hold-to-confirm activation time" (ms): hold to pause / quick retry. */
-    readonly holdToConfirmMs = new BindableNumber(200, 0, 1000, 50);
-    readonly backgroundBlur = new BindableNumber(0, 0, 1, 0.01);
+    readonly holdToConfirmMs = new BindableNumber(
+        DEFAULT_HOLD_TO_CONFIRM_MS,
+        0,
+        MAX_HOLD_TO_CONFIRM_MS,
+        HOLD_TO_CONFIRM_STEP_MS
+    );
+    readonly backgroundBlur = new BindableNumber(0, 0, 1, PERCENT_STEP);
     readonly snakingIn = new Bindable(true);
     readonly snakingOut = new Bindable(true);
     readonly kiaiFlash = new Bindable(false);
@@ -122,7 +163,7 @@ export class GameSettings {
 
     // HUD (lazer's HUD settings, plus per-element toggles)
     readonly hudVisibility = new Bindable<HudVisibility>("always");
-    readonly hudScale = new BindableNumber(1, 0.5, 1.6, 0.05);
+    readonly hudScale = new BindableNumber(1, MIN_HUD_SCALE, MAX_HUD_SCALE, SCALE_STEP);
     readonly hudScore = new Bindable(true);
     readonly hudAccuracy = new Bindable(true);
     readonly hudCombo = new Bindable(true);
@@ -151,10 +192,10 @@ export class GameSettings {
     readonly fullscreenOnPlay = new Bindable(false);
 
     // Audio
-    readonly masterVolume = new BindableNumber(0.6, 0, 1, 0.01);
-    readonly musicVolume = new BindableNumber(1, 0, 1, 0.01);
-    readonly effectsVolume = new BindableNumber(1, 0, 1, 0.01);
-    readonly audioOffset = new BindableNumber(0, -300, 300, 1);
+    readonly masterVolume = new BindableNumber(DEFAULT_MASTER_VOLUME, 0, 1, PERCENT_STEP);
+    readonly musicVolume = new BindableNumber(1, 0, 1, PERCENT_STEP);
+    readonly effectsVolume = new BindableNumber(1, 0, 1, PERCENT_STEP);
+    readonly audioOffset = new BindableNumber(0, -MAX_AUDIO_OFFSET_MS, MAX_AUDIO_OFFSET_MS, 1);
     /** The audio clock `audioOffset` was set against (audio/offsetMigration; 0 = before the 2026-11 sync fix). */
     readonly audioClockVersion = new Bindable<number>(0);
     readonly uiSounds = new Bindable(true);
@@ -173,7 +214,7 @@ export class GameSettings {
     /** lazer's "Cursor sensitivity" (only applies with high precision mouse). */
     /** High precision mouse ignores OS mouse acceleration (osu!stable's "Raw input"). */
     readonly rawInput = new Bindable(true);
-    readonly cursorSensitivity = new BindableNumber(1, SENSITIVITY_MIN, SENSITIVITY_MAX, 0.01);
+    readonly cursorSensitivity = new BindableNumber(1, SENSITIVITY_MIN, SENSITIVITY_MAX, PERCENT_STEP);
     /** lazer's "Confine mouse cursor to window" (pointer lock while playing, or always). */
     readonly confineMouse = new Bindable<ConfineMouseMode>("never");
     /** Changed global action bindings only (`{ action: ["Ctrl+KeyO", …] }`; see input/bindings resolveBindings). */
@@ -182,9 +223,9 @@ export class GameSettings {
     // Skin / cursor (defaults and ranges are lazer's)
     /** Selected imported skin's id ('' = wosu!'s default skin); lazer's OsuSetting.Skin. */
     readonly skin = new Bindable<string>("");
-    readonly menuCursorSize = new BindableNumber(1, 0.5, 2, 0.01);
+    readonly menuCursorSize = new BindableNumber(1, MIN_MENU_CURSOR_SIZE, 2, PERCENT_STEP);
     /** Gameplay cursor size (lazer's GameplayCursorSize). */
-    readonly cursorSize = new BindableNumber(1, 0.1, 2, 0.01);
+    readonly cursorSize = new BindableNumber(1, MIN_CURSOR_SIZE, 2, PERCENT_STEP);
     readonly autoCursorSize = new Bindable(false);
     readonly cursorTrail = new Bindable(true);
     /** lazer's ShowCursorRipples: a ripple under the cursor on every gameplay press. */
@@ -306,7 +347,7 @@ export class GameSettings {
 
     private queueSave(): void {
         if (this.saveTimer) return;
-        this.saveTimer = setTimeout(() => this.saveNow(), 300);
+        this.saveTimer = setTimeout(() => this.saveNow(), SAVE_DEBOUNCE_MS);
     }
 
     saveNow(): void {
@@ -329,11 +370,11 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
     const out: Record<string, unknown> = {};
     const pct = (k: string, dst: string) => {
         const n = num(k);
-        if (n !== undefined) out[dst] = clamp01(n / 100);
+        if (n !== undefined) out[dst] = clamp01(n / PERCENT_PER_UNIT);
     };
     pct("dim", "backgroundDim");
     const blur = num("blur");
-    if (blur !== undefined) out.backgroundBlur = clamp01(blur / 8);
+    if (blur !== undefined) out.backgroundBlur = clamp01(blur / LEGACY_MAX_BLUR);
     const cs = num("cursorsize");
     if (cs !== undefined) out.cursorSize = cs;
     pct("mastervolume", "masterVolume");
@@ -385,9 +426,9 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
 /** Legacy keyCode → KeyboardEvent.code for the keys people bind. */
 export function keyCodeToCode(keyCode: number | undefined): string | null {
     if (keyCode === undefined) return null;
-    if (keyCode >= 65 && keyCode <= 90) return `Key${String.fromCharCode(keyCode)}`;
-    if (keyCode >= 48 && keyCode <= 57) return `Digit${String.fromCharCode(keyCode)}`;
-    if (keyCode >= 96 && keyCode <= 105) return `Numpad${keyCode - 96}`;
+    if (keyCode >= KEY_CODE_A && keyCode <= KEY_CODE_Z) return `Key${String.fromCharCode(keyCode)}`;
+    if (keyCode >= KEY_CODE_DIGIT_0 && keyCode <= KEY_CODE_DIGIT_9) return `Digit${String.fromCharCode(keyCode)}`;
+    if (keyCode >= KEY_CODE_NUMPAD_0 && keyCode <= KEY_CODE_NUMPAD_9) return `Numpad${keyCode - KEY_CODE_NUMPAD_0}`;
     const special: Record<number, string> = {
         32: "Space",
         16: "ShiftLeft",

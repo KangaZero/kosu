@@ -28,13 +28,24 @@ import {
     boundsOf,
     type CapsuleQuads,
     capsuleQuads,
+    FLOATS_PER_QUAD,
+    INDICES_PER_QUAD,
     partialPoints,
+    QUAD_TRIANGLE_CORNERS,
     type SliderProfile,
     sliderLutData,
 } from "@/graphics/slider/sliderGeometry";
 
 /** Coverage textures never exceed this size (huge sliders on 4K screens). */
 const MAX_RT_DIM = 2048;
+/** A path range (t) narrower than this draws nothing. */
+const MIN_VISIBLE_RANGE = 1e-6;
+/** Decimal places of fromT / toT in the cached geometry's key: finer snaking steps reuse the geometry. */
+const RANGE_KEY_DECIMALS = 5;
+/** Floor for the bounds' width and height (osu! px) when mapping them to texture pixels. */
+const MIN_BOUNDS_SIZE = 1e-6;
+/** Offset to the centre of a LUT texel row, as a fraction of a row. */
+const TEXEL_CENTRE = 0.5;
 
 /**
  * Per-beatmap shared GPU state: compiled programs (both GL and WGSL) and
@@ -148,13 +159,19 @@ export class SliderBody extends Container {
         // Snaking rewrites these every frame: WebGPU only accepts writes to
         // buffers created with COPY_DST.
         const vertices = () =>
-            new Buffer({ data: new Float32Array(this.quadCap * 8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+            new Buffer({
+                data: new Float32Array(this.quadCap * FLOATS_PER_QUAD),
+                usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
+            });
         const g = new Geometry();
         g.addAttribute("aPosition", { buffer: vertices(), format: "float32x2" });
         g.addAttribute("aSegA", { buffer: vertices(), format: "float32x2" });
         g.addAttribute("aSegB", { buffer: vertices(), format: "float32x2" });
         g.addIndex(
-            new Buffer({ data: new Uint32Array(this.quadCap * 6), usage: BufferUsage.INDEX | BufferUsage.COPY_DST })
+            new Buffer({
+                data: new Uint32Array(this.quadCap * INDICES_PER_QUAD),
+                usage: BufferUsage.INDEX | BufferUsage.COPY_DST,
+            })
         );
         this.prepassGeom = g;
         this.upload(full);
@@ -185,10 +202,13 @@ export class SliderBody extends Container {
      */
     sync(pixelsPerUnit: number): void {
         if (this.destroyed) return;
-        const visible = this.toT > this.fromT + 1e-6;
+        const visible = this.toT > this.fromT + MIN_VISIBLE_RANGE;
         if (this.composite) this.composite.visible = visible;
         if (!visible) return;
-        const key = this.fromT <= 0 && this.toT >= 1 ? "full" : `${this.fromT.toFixed(5)},${this.toT.toFixed(5)}`;
+        const key =
+            this.fromT <= 0 && this.toT >= 1
+                ? "full"
+                : `${this.fromT.toFixed(RANGE_KEY_DECIMALS)},${this.toT.toFixed(RANGE_KEY_DECIMALS)}`;
         if (key !== this.geoKey) {
             const pts = key === "full" ? this.points : partialPoints(this.points, this.fromT, this.toT);
             const out = capsuleQuads(pts, this.radius);
@@ -242,8 +262,8 @@ export class SliderBody extends Container {
         this.rtW = w;
         this.rtH = h;
         // Map bounds → texture pixels for the prepass.
-        const sx = w / Math.max(1e-6, b.x1 - b.x0);
-        const sy = h / Math.max(1e-6, b.y1 - b.y0);
+        const sx = w / Math.max(MIN_BOUNDS_SIZE, b.x1 - b.x0);
+        const sy = h / Math.max(MIN_BOUNDS_SIZE, b.y1 - b.y0);
         this.prepassRoot.scale.set(sx, sy);
         this.prepassRoot.position.set(-b.x0 * sx, -b.y0 * sy);
         this.buildComposite(target);
@@ -262,9 +282,9 @@ export class SliderBody extends Container {
         // Texel centre of this slider's LUT row (linear filtering would
         // otherwise bleed half into the neighbouring combo colour). A vertex
         // attribute rather than a uniform: identical on WebGL and WebGPU.
-        const row = (this.colorIndex + 0.5) / this.res.rows;
+        const row = (this.colorIndex + TEXEL_CENTRE) / this.res.rows;
         g.addAttribute("aRow", { buffer: new Float32Array([row, row, row, row]), format: "float32" });
-        g.addIndex(new Uint32Array([0, 1, 2, 2, 1, 3]));
+        g.addIndex(new Uint32Array(QUAD_TRIANGLE_CORNERS));
         const p = SliderResources.programs();
         const lut = this.res.lut;
         this.compositeShader = new Shader({
