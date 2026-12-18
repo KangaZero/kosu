@@ -1,4 +1,4 @@
-import { Signal } from './Signal';
+import { Signal } from "./Signal";
 
 /**
  * Observable value with a default, in the spirit of osu-framework's
@@ -59,8 +59,8 @@ export class Bindable<T> {
         this.bound.push(other);
         other.bound.push(this);
         return () => {
-            this.bound = this.bound.filter(b => b !== other);
-            other.bound = other.bound.filter(b => b !== this);
+            this.bound = this.bound.filter((b) => b !== other);
+            other.bound = other.bound.filter((b) => b !== this);
         };
     }
 
@@ -82,7 +82,12 @@ export class Bindable<T> {
 
 /** Numeric bindable with range and step, used by sliders. */
 export class BindableNumber extends Bindable<number> {
-    constructor(defaultValue: number, readonly min = -Infinity, readonly max = Infinity, readonly precision = 0) {
+    constructor(
+        defaultValue: number,
+        readonly min = -Infinity,
+        readonly max = Infinity,
+        readonly precision = 0
+    ) {
         super(defaultValue);
     }
 

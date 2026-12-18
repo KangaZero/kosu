@@ -19,7 +19,7 @@ export function milestoneOrdinal(combo: number): number {
     return 2 + (combo - 100) / 50;
 }
 
-export type BurstSide = 'left' | 'right';
+export type BurstSide = "left" | "right";
 
 export interface BurstEvent {
     /** Which comboburst image (index into the skin's comboburst-N set), or -1 for none. */
@@ -65,7 +65,7 @@ export class ComboBurstSchedule {
         if (ordinal < 0 || this.o.images <= 0) return null;
         const n = this.o.images;
         const image = this.o.random ? Math.floor(this.rng() * n) % n : ordinal % n;
-        const side: BurstSide = this.bursts++ % 2 === 0 ? 'right' : 'left';
+        const side: BurstSide = this.bursts++ % 2 === 0 ? "right" : "left";
         return { image, side };
     }
 

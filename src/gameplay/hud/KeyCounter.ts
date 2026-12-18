@@ -1,12 +1,12 @@
-import { Container, Graphics, Sprite, type BitmapText } from 'pixi.js';
-import { Easing } from '../../core/easing';
-import { damp } from '../../core/math';
-import type { KeyOverlayStyle } from '../../settings/Settings';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { counterText } from '../../ui/text';
-import { fallbackBackgroundTexture, fallbackKeyTexture } from './keyOverlayFallback';
-import type { GameplayButton } from '../input/GameplayInput';
+import { Container, Graphics, Sprite, type BitmapText } from "pixi.js";
+import { Easing } from "../../core/easing";
+import { damp } from "../../core/math";
+import type { KeyOverlayStyle } from "../../settings/Settings";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { counterText } from "../../ui/text";
+import { fallbackBackgroundTexture, fallbackKeyTexture } from "./keyOverlayFallback";
+import type { GameplayButton } from "../input/GameplayInput";
 
 const SIZE = 40;
 const GAP = 6;
@@ -23,16 +23,16 @@ interface KeyDef {
 /** Counter layouts: stable shows every physical button, lazer one per action. */
 const LAYOUTS: Record<KeyOverlayStyle, KeyDef[]> = {
     stable: [
-        { name: 'K1', buttons: ['K1'], color: KEY_COLOR },
-        { name: 'K2', buttons: ['K2'], color: KEY_COLOR },
-        { name: 'M1', buttons: ['M1'], color: MOUSE_COLOR },
-        { name: 'M2', buttons: ['M2'], color: MOUSE_COLOR },
+        { name: "K1", buttons: ["K1"], color: KEY_COLOR },
+        { name: "K2", buttons: ["K2"], color: KEY_COLOR },
+        { name: "M1", buttons: ["M1"], color: MOUSE_COLOR },
+        { name: "M2", buttons: ["M2"], color: MOUSE_COLOR },
     ],
     // lazer's RulesetInputManager attaches one counter per OsuAction, so Z
     // and left mouse both drive the first one, X and right mouse the second.
     lazer: [
-        { name: 'K1', buttons: ['K1', 'M1'], color: KEY_COLOR },
-        { name: 'K2', buttons: ['K2', 'M2'], color: KEY_COLOR },
+        { name: "K1", buttons: ["K1", "M1"], color: KEY_COLOR },
+        { name: "K2", buttons: ["K2", "M2"], color: KEY_COLOR },
     ],
 };
 
@@ -55,22 +55,23 @@ class KeyTracker {
         this.defs.forEach((k, i) => {
             if (!this.primed) {
                 // (Re)built mid-play: start from the totals so far.
-                this.counts[i] = k.buttons.length === 1 ? counts[k.buttons[0]] : Math.max(...k.buttons.map(b => counts[b]));
+                this.counts[i] =
+                    k.buttons.length === 1 ? counts[k.buttons[0]] : Math.max(...k.buttons.map((b) => counts[b]));
                 return;
             }
-            const presses = Math.max(0, ...k.buttons.map(b => counts[b] - (this.lastCounts[b] ?? counts[b])));
-            const held = k.buttons.some(b => this.lastDown[b]);
+            const presses = Math.max(0, ...k.buttons.map((b) => counts[b] - (this.lastCounts[b] ?? counts[b])));
+            const held = k.buttons.some((b) => this.lastDown[b]);
             if (presses > 0) this.counts[i] += held && k.buttons.length > 1 ? presses - 1 : presses;
         });
         this.primed = true;
-        for (const b of ['K1', 'K2', 'M1', 'M2'] as const) {
+        for (const b of ["K1", "K2", "M1", "M2"] as const) {
             this.lastCounts[b] = counts[b];
             this.lastDown[b] = down[b];
         }
     }
 
     isDown(i: number, down: Record<GameplayButton, boolean>): boolean {
-        return this.defs[i].buttons.some(b => down[b]);
+        return this.defs[i].buttons.some((b) => down[b]);
     }
 }
 
@@ -104,9 +105,9 @@ export class KeyCounter extends Container implements KeyOverlay {
     private tracker!: KeyTracker;
     private style: KeyOverlayStyle | null = null;
 
-    constructor(style: KeyOverlayStyle = 'lazer') {
+    constructor(style: KeyOverlayStyle = "lazer") {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.setStyle(style);
     }
 
@@ -158,7 +159,8 @@ export class KeyCounter extends Container implements KeyOverlay {
             if (!changed) return;
             const scale = 1 - 0.08 * lit;
             const inset = (SIZE * (1 - scale)) / 2;
-            k.box.clear()
+            k.box
+                .clear()
                 .roundRect(inset, inset, SIZE * scale, SIZE * scale, 6)
                 .fill({ color: lit > 0.01 ? k.color : 0x000000, alpha: 0.35 + 0.5 * lit })
                 .roundRect(inset, inset, SIZE * scale, SIZE * scale, 6)
@@ -217,18 +219,23 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
      * are wosu!'s stand-ins.
      */
     static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout = false): LegacyKeyCounter | null {
-        let key = chain.texture('inputoverlay-key');
-        let bg = chain.texture('inputoverlay-background');
+        let key = chain.texture("inputoverlay-key");
+        let bg = chain.texture("inputoverlay-background");
         if (legacyLayout) {
             key ??= fallbackKeyTexture();
             bg ??= fallbackBackgroundTexture();
         }
-        return key && bg ? new LegacyKeyCounter(key, bg, style, chain.config('inputOverlayText')) : null;
+        return key && bg ? new LegacyKeyCounter(key, bg, style, chain.config("inputOverlayText")) : null;
     }
 
-    private constructor(private readonly keyTex: SkinTexture, bg: SkinTexture, style: KeyOverlayStyle, private readonly textColour: number) {
+    private constructor(
+        private readonly keyTex: SkinTexture,
+        bg: SkinTexture,
+        style: KeyOverlayStyle,
+        private readonly textColour: number
+    ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.bgSprite.texture = bg.texture;
         this.bgSprite.scale.set(1.05 * bg.scale, bg.scale);
         this.bgSprite.rotation = Math.PI / 2;
@@ -252,15 +259,29 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
             sprite.anchor.set(0.5);
             sprite.scale.set(this.keyTex.scale);
             const name = counterText(def.name, { size: 15, color: this.textColour });
-            const count = counterText('0', { size: 15, color: this.textColour });
+            const count = counterText("0", { size: 15, color: this.textColour });
             name.anchor.set(0.5);
             count.anchor.set(0.5);
             count.alpha = 0;
             holder.addChild(sprite, name, count);
             this.flow.addChild(holder);
-            const active = def.buttons.every(b => b === 'M1' || b === 'M2') || (style === 'stable' && i >= 2)
-                ? LEGACY_ACTIVE_BOTTOM : LEGACY_ACTIVE_TOP;
-            return { holder, sprite, name, count, down: false, activatedOnce: false, from: 1, to: 1, at: -1e9, textAt: -1e9, active };
+            const active =
+                def.buttons.every((b) => b === "M1" || b === "M2") || (style === "stable" && i >= 2)
+                    ? LEGACY_ACTIVE_BOTTOM
+                    : LEGACY_ACTIVE_TOP;
+            return {
+                holder,
+                sprite,
+                name,
+                count,
+                down: false,
+                activatedOnce: false,
+                from: 1,
+                to: 1,
+                at: -1e9,
+                textAt: -1e9,
+                active,
+            };
         });
     }
 

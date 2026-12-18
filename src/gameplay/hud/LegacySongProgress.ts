@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics } from "pixi.js";
 
 export interface SongProgressState {
     /** 0..1 through the intro (`intro`) or through the hit objects. */
@@ -52,9 +52,13 @@ export class LegacySongProgress extends Container {
     private shownAngle = NaN;
     private shownIntro: boolean | null = null;
 
-    constructor(private readonly introStart: number, private readonly firstHit: number, private readonly lastHit: number) {
+    constructor(
+        private readonly introStart: number,
+        private readonly firstHit: number,
+        private readonly lastHit: number
+    ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         const ring = new Graphics()
             .circle(-PIE_SIZE / 2, 0, PIE_SIZE / 2 - BORDER / 2)
             .stroke({ width: BORDER, color: 0xffffff })

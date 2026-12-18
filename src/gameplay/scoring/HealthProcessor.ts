@@ -1,8 +1,8 @@
-import { Signal } from '../../core/Signal';
-import { difficultyRange } from '../../core/math';
-import type { BreakPeriod, PlayableHitObject } from '../../beatmap/types';
-import { BONUS_SPINS_GAP, DEFAULT_MECHANICS, lazerSpinnerSpins, type GameplayMechanics } from './mechanics';
-import type { HitResult, NestedKind } from './ScoreProcessor';
+import { Signal } from "../../core/Signal";
+import { difficultyRange } from "../../core/math";
+import type { BreakPeriod, PlayableHitObject } from "../../beatmap/types";
+import { BONUS_SPINS_GAP, DEFAULT_MECHANICS, lazerSpinnerSpins, type GameplayMechanics } from "./mechanics";
+import type { HitResult, NestedKind } from "./ScoreProcessor";
 
 export interface HealthOptions {
     /** HP drain rate, after mods. */
@@ -34,7 +34,10 @@ const COMBO_PERFECT = 0;
 const COMBO_GOOD = 1;
 const COMBO_NONE = 2;
 
-interface Period { start: number; end: number }
+interface Period {
+    start: number;
+    end: number;
+}
 
 /**
  * Health in the two clients' rules (lazer's ports are the reference for both):
@@ -98,36 +101,38 @@ export class HealthProcessor {
             const next = objects[i + 1];
             // lazer's UpdateComboInformation: spinners never start a combo,
             // and an object starting one marks its predecessor last in combo.
-            this.newCombo.push(h.kind !== 'spinner' && h.newCombo);
-            this.lastInCombo.push(!!next && next.kind !== 'spinner' && (next.newCombo || h.kind === 'spinner'));
+            this.newCombo.push(h.kind !== "spinner" && h.newCombo);
+            this.lastInCombo.push(!!next && next.kind !== "spinner" && (next.newCombo || h.kind === "spinner"));
         }
 
-        if (this.mechanics === 'stable') {
-            const r = objects.length > 0
-                ? computeLegacyDrain(objects, o.breaks, o.drainStart, hp, o.od ?? 5)
-                : { drop: 0, multiplier: 1 };
+        if (this.mechanics === "stable") {
+            const r =
+                objects.length > 0
+                    ? computeLegacyDrain(objects, o.breaks, o.drainStart, hp, o.od ?? 5)
+                    : { drop: 0, multiplier: 1 };
             this.drainRate = o.drainRate ?? r.drop;
             this.hpMultiplier = r.multiplier;
         } else {
-            this.drainRate = o.drainRate ?? (objects.length > 0 ? computeLazerDrain(objects, o.breaks, o.drainStart, hp) : 0);
+            this.drainRate =
+                o.drainRate ?? (objects.length > 0 ? computeLazerDrain(objects, o.breaks, o.drainStart, hp) : 0);
             this.hpMultiplier = 1;
         }
     }
 
     isDraining(time: number): boolean {
         if (time < this.drainStart || time > this.drainEnd) return false;
-        return !this.noDrain.some(p => time >= p.start && time <= p.end);
+        return !this.noDrain.some((p) => time >= p.start && time <= p.end);
     }
 
     /** Apply passive drain for the interval (time − dt, time] (lazer's DrainingHealthProcessor.Update). */
     drain(time: number, dt: number): void {
         if (this.failed || dt <= 0) return;
-        if (this.noDrain.some(p => time >= p.start && time <= p.end)) return;
+        if (this.noDrain.some((p) => time >= p.start && time <= p.end)) return;
         const last = Math.min(this.drainEnd, Math.max(this.drainStart, time - dt));
         const current = Math.min(this.drainEnd, Math.max(this.drainStart, time));
         if (current <= last) return;
         // lazer only fails on a judgement; stable fails the moment health runs out.
-        this.change(-this.drainRate * (current - last), this.mechanics === 'stable');
+        this.change(-this.drainRate * (current - last), this.mechanics === "stable");
     }
 
     /**
@@ -135,20 +140,20 @@ export class HealthProcessor {
      * spinner. `index` is the object's index (for lazer's combo bonus).
      */
     applyMain(result: HitResult, index = -1): void {
-        if (this.mechanics === 'stable') {
+        if (this.mechanics === "stable") {
             this.change(this.mainIncrease(result));
             return;
         }
         // lazer: a slider's own judgement is IgnoreHit / IgnoreMiss (no health
         // of its own, can't fail you when hit), but it carries the combo bonus.
-        const isSlider = index >= 0 && this.o.objects?.[index]?.kind === 'slider';
+        const isSlider = index >= 0 && this.o.objects?.[index]?.kind === "slider";
         if (index >= 0 && this.newCombo[index]) this.comboResult = COMBO_PERFECT;
         if (!isSlider) this.trackCombo(result);
         let delta = isSlider ? 0 : this.mainIncrease(result);
-        if (index >= 0 && this.lastInCombo[index] && result !== 'miss') {
+        if (index >= 0 && this.lastInCombo[index] && result !== "miss") {
             delta += this.comboResult === COMBO_PERFECT ? 0.07 : this.comboResult === COMBO_GOOD ? 0.05 : 0.03;
         }
-        this.change(delta, !(isSlider && result !== 'miss'));
+        this.change(delta, !(isSlider && result !== "miss"));
     }
 
     /**
@@ -156,9 +161,9 @@ export class HealthProcessor {
      * lazer judges the head like a hit circle; stable like a tick.
      */
     applyNested(kind: NestedKind, hit: boolean, headResult?: HitResult): void {
-        if (this.mechanics === 'lazer') {
-            if (kind === 'head') {
-                const r: HitResult = hit ? headResult ?? 'great' : 'miss';
+        if (this.mechanics === "lazer") {
+            if (kind === "head") {
+                const r: HitResult = hit ? (headResult ?? "great") : "miss";
                 this.trackCombo(r);
                 this.change(this.mainIncrease(r));
                 return;
@@ -166,13 +171,13 @@ export class HealthProcessor {
             if (!hit) {
                 // Tick/repeat: LargeTickMiss. Tail: IgnoreMiss (no health), but it spoils the combo bonus.
                 this.comboResult = Math.max(this.comboResult, COMBO_GOOD);
-                this.change(kind === 'tail' ? 0 : -this.tickPenalty);
+                this.change(kind === "tail" ? 0 : -this.tickPenalty);
                 return;
             }
-            this.change(kind === 'tick' ? 0.015 : 0.02);
+            this.change(kind === "tick" ? 0.015 : 0.02);
             return;
         }
-        if (hit) this.change((kind === 'tick' ? 0.015 : 0.02) * this.hpMultiplier);
+        if (hit) this.change((kind === "tick" ? 0.015 : 0.02) * this.hpMultiplier);
         else this.change(-this.tickPenalty);
     }
 
@@ -191,17 +196,21 @@ export class HealthProcessor {
 
     private mainIncrease(result: HitResult): number {
         switch (result) {
-            case 'great': return 0.03 * this.hpMultiplier;
-            case 'ok': return 0.011 * this.hpMultiplier;
-            case 'meh': return 0.002 * this.hpMultiplier;
-            case 'miss': return -this.missPenalty;
+            case "great":
+                return 0.03 * this.hpMultiplier;
+            case "ok":
+                return 0.011 * this.hpMultiplier;
+            case "meh":
+                return 0.002 * this.hpMultiplier;
+            case "miss":
+                return -this.missPenalty;
         }
     }
 
     /** lazer's setComboResult for a judgement's type. */
     private trackCombo(result: HitResult): void {
-        if (result === 'ok') this.comboResult = Math.max(this.comboResult, COMBO_GOOD);
-        else if (result === 'meh' || result === 'miss') this.comboResult = COMBO_NONE;
+        if (result === "ok") this.comboResult = Math.max(this.comboResult, COMBO_GOOD);
+        else if (result === "meh" || result === "miss") this.comboResult = COMBO_NONE;
     }
 
     private change(delta: number, canFail = true): void {
@@ -225,8 +234,8 @@ export class HealthProcessor {
  * last object before it and on to the start of the first object after it.
  */
 function noDrainPeriods(breaks: readonly BreakPeriod[], objects: readonly PlayableHitObject[]): Period[] {
-    if (objects.length === 0) return breaks.map(b => ({ start: b.startTime, end: b.endTime }));
-    return breaks.map(b => {
+    if (objects.length === 0) return breaks.map((b) => ({ start: b.startTime, end: b.endTime }));
+    return breaks.map((b) => {
         let start = -Infinity;
         for (const h of objects) if (h.endTime <= b.startTime) start = h.endTime;
         let end = Infinity;
@@ -244,11 +253,20 @@ function noDrainPeriods(breaks: readonly BreakPeriod[], objects: readonly Playab
  * lazer DrainingHealthProcessor.ComputeDrainRate over a simulated perfect
  * play (OsuHealthProcessor's increases; bonus results are left out).
  */
-export function computeLazerDrain(objects: readonly PlayableHitObject[], breaks: readonly BreakPeriod[], drainStart: number, hp: number): number {
+export function computeLazerDrain(
+    objects: readonly PlayableHitObject[],
+    breaks: readonly BreakPeriod[],
+    drainStart: number,
+    hp: number
+): number {
     const increases: { time: number; amount: number }[] = [];
     for (const h of objects) {
-        if (h.kind === 'slider') {
-            for (const ev of h.events) increases.push({ time: ev.time, amount: ev.kind === 'head' ? 0.03 : ev.kind === 'tick' ? 0.015 : 0.02 });
+        if (h.kind === "slider") {
+            for (const ev of h.events)
+                increases.push({
+                    time: ev.time,
+                    amount: ev.kind === "head" ? 0.03 : ev.kind === "tick" ? 0.015 : 0.02,
+                });
             // The slider itself: IgnoreHit, recorded at its end with no health.
             increases.push({ time: h.endTime, amount: 0 });
         } else {
@@ -294,16 +312,16 @@ export function computeLegacyDrain(
     breaks: readonly BreakPeriod[],
     drainStart: number,
     hp: number,
-    od: number,
+    od: number
 ): { drop: number; multiplier: number } {
     const lowestHpEver = difficultyRange(hp, 0.975, 0.8, 0.3);
     const lowestHpEnd = difficultyRange(hp, 0.99, 0.9, 0.4);
     const hpRecoveryAvailable = difficultyRange(hp, 0.04, 0.02, 0);
     // Nested increases per object, before the multiplier: slider parts, and
     // a spinner's non-bonus spins (lazer's SpinsRequired + the bonus gap).
-    const nested = objects.map(h => {
-        if (h.kind === 'slider') return h.events.map(ev => (ev.kind === 'tick' ? 0.015 : 0.02));
-        if (h.kind === 'spinner') {
+    const nested = objects.map((h) => {
+        if (h.kind === "slider") return h.events.map((ev) => (ev.kind === "tick" ? 0.015 : 0.02));
+        if (h.kind === "spinner") {
             const n = lazerSpinnerSpins(od, h.endTime - h.time).spinsRequired + BONUS_SPINS_GAP;
             return new Array<number>(n).fill(0.0085);
         }

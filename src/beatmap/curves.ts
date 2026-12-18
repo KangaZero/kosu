@@ -7,8 +7,8 @@
  * renderer emits one capsule per segment, so fewer, exact vertices mean
  * less geometry and kinks that land precisely on a vertex.
  */
-import type { Vec2 } from '../core/math';
-import type { CurveType, PathPoint, SliderPath } from './types';
+import type { Vec2 } from "../core/math";
+import type { CurveType, PathPoint, SliderPath } from "./types";
 
 const BEZIER_TOLERANCE = 0.25;
 const CATMULL_DETAIL = 50;
@@ -21,7 +21,7 @@ const FLOAT_EPSILON = 1e-3;
 // ---------------------------------------------------------------------------
 
 export function approximateLinear(points: readonly Vec2[]): Vec2[] {
-    return points.map(p => ({ x: p.x, y: p.y }));
+    return points.map((p) => ({ x: p.x, y: p.y }));
 }
 
 /** Adaptive Bézier subdivision (de Casteljau) until each piece is flat. */
@@ -30,7 +30,7 @@ export function approximateBezier(points: readonly Vec2[]): Vec2[] {
     if (n < 2) return n === 0 ? [] : [{ x: points[0].x, y: points[0].y }];
     const output: Vec2[] = [];
     const count = n;
-    const toFlatten: Vec2[][] = [points.map(p => ({ x: p.x, y: p.y }))];
+    const toFlatten: Vec2[][] = [points.map((p) => ({ x: p.x, y: p.y }))];
     const freeBuffers: Vec2[][] = [];
     const buf1 = newBuffer(count);
     const buf2 = newBuffer(count * 2 - 1);
@@ -135,8 +135,18 @@ function catmullPoint(v1: Vec2, v2: Vec2, v3: Vec2, v4: Vec2, t: number): Vec2 {
     const t2 = t * t;
     const t3 = t * t2;
     return {
-        x: 0.5 * (2 * v2.x + (-v1.x + v3.x) * t + (2 * v1.x - 5 * v2.x + 4 * v3.x - v4.x) * t2 + (-v1.x + 3 * v2.x - 3 * v3.x + v4.x) * t3),
-        y: 0.5 * (2 * v2.y + (-v1.y + v3.y) * t + (2 * v1.y - 5 * v2.y + 4 * v3.y - v4.y) * t2 + (-v1.y + 3 * v2.y - 3 * v3.y + v4.y) * t3),
+        x:
+            0.5 *
+            (2 * v2.x +
+                (-v1.x + v3.x) * t +
+                (2 * v1.x - 5 * v2.x + 4 * v3.x - v4.x) * t2 +
+                (-v1.x + 3 * v2.x - 3 * v3.x + v4.x) * t3),
+        y:
+            0.5 *
+            (2 * v2.y +
+                (-v1.y + v3.y) * t +
+                (2 * v1.y - 5 * v2.y + 4 * v3.y - v4.y) * t2 +
+                (-v1.y + 3 * v2.y - 3 * v3.y + v4.y) * t3),
     };
 }
 
@@ -150,7 +160,14 @@ export interface CircularArcProperties {
 }
 
 export function circularArcProperties(cp: readonly Vec2[]): CircularArcProperties {
-    const invalid: CircularArcProperties = { valid: false, thetaStart: 0, thetaRange: 0, direction: 1, radius: 0, centre: { x: 0, y: 0 } };
+    const invalid: CircularArcProperties = {
+        valid: false,
+        thetaStart: 0,
+        thetaRange: 0,
+        direction: 1,
+        radius: 0,
+        centre: { x: 0, y: 0 },
+    };
     if (cp.length !== 3) return invalid;
     const [a, b, c] = cp;
     // Degenerate triangle: fall back to a numerically stable method.
@@ -163,8 +180,10 @@ export function circularArcProperties(cp: readonly Vec2[]): CircularArcPropertie
         x: (aSq * (b.y - c.y) + bSq * (c.y - a.y) + cSq * (a.y - b.y)) / d,
         y: (aSq * (c.x - b.x) + bSq * (a.x - c.x) + cSq * (b.x - a.x)) / d,
     };
-    const dAx = a.x - centre.x, dAy = a.y - centre.y;
-    const dCx = c.x - centre.x, dCy = c.y - centre.y;
+    const dAx = a.x - centre.x,
+        dAy = a.y - centre.y;
+    const dCx = c.x - centre.x,
+        dCy = c.y - centre.y;
     const radius = Math.hypot(dAx, dAy);
     const thetaStart = Math.atan2(dAy, dAx);
     let thetaEnd = Math.atan2(dCy, dCx);
@@ -207,9 +226,9 @@ function isCollinear(cp: readonly Vec2[]): boolean {
 /** One path segment, following lazer SliderPath.calculateSubPath rules. */
 function approximateSegment(type: CurveType, cp: readonly Vec2[]): Vec2[] {
     switch (type) {
-        case 'L':
+        case "L":
             return approximateLinear(cp);
-        case 'P': {
+        case "P": {
             if (cp.length !== 3) break;
             // Stable special-cased collinear perfect curves to a line.
             if (isCollinear(cp)) return approximateLinear(cp);
@@ -221,7 +240,7 @@ function approximateSegment(type: CurveType, cp: readonly Vec2[]): Vec2[] {
             if (arc.length === 0) break;
             return arc;
         }
-        case 'C':
+        case "C":
             return approximateCatmull(cp);
         default:
             break;
@@ -258,7 +277,7 @@ export function calculatePath(head: Vec2, curveType: CurveType, controlPoints: r
     for (const p of controlPoints) vertices.push({ x: p.x, y: p.y });
     if (vertices.length < 2) return vertices;
     // Linear paths are a single segment: duplicates just vanish later.
-    const segments = curveType === 'L' ? [vertices] : splitSegments(vertices);
+    const segments = curveType === "L" ? [vertices] : splitSegments(vertices);
     const path: Vec2[] = [];
     for (const seg of segments) {
         const sub = approximateSegment(curveType, seg);
@@ -334,17 +353,25 @@ function unit(a: Vec2, b: Vec2): Vec2 | null {
 }
 
 function degeneratePath(head: Vec2): SliderPath {
-    return new PolylinePath([
-        { x: head.x, y: head.y, t: 0 },
-        { x: head.x, y: head.y, t: 1 },
-    ], 0);
+    return new PolylinePath(
+        [
+            { x: head.x, y: head.y, t: 0 },
+            { x: head.x, y: head.y, t: 1 },
+        ],
+        0
+    );
 }
 
 /**
  * Build a slider path. `pixelLength` <= 0 means "use the natural length"
  * (lazer treats a zero expected distance as unset).
  */
-export function createSliderPath(head: Vec2, curveType: CurveType, controlPoints: readonly Vec2[], pixelLength: number): SliderPath {
+export function createSliderPath(
+    head: Vec2,
+    curveType: CurveType,
+    controlPoints: readonly Vec2[],
+    pixelLength: number
+): SliderPath {
     const path = calculatePath(head, curveType, controlPoints);
     if (path.length < 2) return degeneratePath(head);
 
@@ -400,6 +427,6 @@ export function createSliderPath(head: Vec2, curveType: CurveType, controlPoints
 /** A copy of `path` translated by (dx, dy) (stack offsets). */
 export function offsetSliderPath(path: SliderPath, dx: number, dy: number): SliderPath {
     if (dx === 0 && dy === 0) return path;
-    const pts: PathPoint[] = path.points.map(p => ({ x: p.x + dx, y: p.y + dy, t: p.t }));
+    const pts: PathPoint[] = path.points.map((p) => ({ x: p.x + dx, y: p.y + dy, t: p.t }));
     return new PolylinePath(pts, path.length);
 }

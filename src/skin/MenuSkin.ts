@@ -1,7 +1,7 @@
-import { Bindable } from '../core/Bindable';
-import type { ModAcronym } from '../gameplay/mods';
-import type { LegacySkin, SkinTexture } from './LegacySkin';
-import { modIconElement } from './modIcons';
+import { Bindable } from "../core/Bindable";
+import type { ModAcronym } from "../gameplay/mods";
+import type { LegacySkin, SkinTexture } from "./LegacySkin";
+import { modIconElement } from "./modIcons";
 
 /**
  * The osu! skin the menus draw from, like osu!stable (where a skin also

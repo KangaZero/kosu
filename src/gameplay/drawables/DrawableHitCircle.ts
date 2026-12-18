@@ -1,7 +1,14 @@
-import { Container } from 'pixi.js';
-import type { PlayableCircle } from '../../beatmap/types';
-import type { CircleState } from '../GameplayRules';
-import { ApproachCircle, CirclePiece, approachAlpha, comboColor, hitAnimationShown, type DrawableContext } from './context';
+import { Container } from "pixi.js";
+import type { PlayableCircle } from "../../beatmap/types";
+import type { CircleState } from "../GameplayRules";
+import {
+    ApproachCircle,
+    CirclePiece,
+    approachAlpha,
+    comboColor,
+    hitAnimationShown,
+    type DrawableContext,
+} from "./context";
 
 /** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */
 export function shakeOffset(time: number, shakeAt: number): number {
@@ -22,7 +29,11 @@ export class DrawableHitCircle extends Container implements Drawable {
     private readonly approach: ApproachCircle;
     private lastAlpha = 1;
 
-    constructor(private readonly ctx: DrawableContext, private readonly h: PlayableCircle, private readonly hiddenApplies: boolean) {
+    constructor(
+        private readonly ctx: DrawableContext,
+        private readonly h: PlayableCircle,
+        private readonly hiddenApplies: boolean
+    ) {
         super();
         this.index = h.index;
         this.position.set(h.x, h.y);
@@ -30,11 +41,12 @@ export class DrawableHitCircle extends Container implements Drawable {
         this.addChild(this.piece);
         this.approach = new ApproachCircle(ctx, comboColor(ctx, h));
         if (!(ctx.hideApproachCircles && hiddenApplies)) ctx.approachLayer.addChild(this.approach);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     updateAt(time: number): boolean {
-        const ctx = this.ctx, h = this.h;
+        const ctx = this.ctx,
+            h = this.h;
         const s = ctx.rules.states[h.index] as CircleState;
         this.x = h.x + shakeOffset(time, s.shakeAt);
         if (s.result === null || time < s.judgedAt) {
@@ -46,7 +58,7 @@ export class DrawableHitCircle extends Container implements Drawable {
         }
         const dt = time - s.judgedAt;
         this.approach.visible = false;
-        if (s.result === 'miss') return this.piece.showMiss(dt, this.lastAlpha) || dt < 100;
+        if (s.result === "miss") return this.piece.showMiss(dt, this.lastAlpha) || dt < 100;
         if (!hitAnimationShown(time, s.judgedAt, ctx.instafadeCircles)) {
             this.piece.visible = false;
             return false;

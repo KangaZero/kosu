@@ -18,20 +18,38 @@
  */
 
 export type Anchor =
-    | 'TopLeft' | 'TopCentre' | 'TopRight'
-    | 'CentreLeft' | 'Centre' | 'CentreRight'
-    | 'BottomLeft' | 'BottomCentre' | 'BottomRight';
+    | "TopLeft"
+    | "TopCentre"
+    | "TopRight"
+    | "CentreLeft"
+    | "Centre"
+    | "CentreRight"
+    | "BottomLeft"
+    | "BottomCentre"
+    | "BottomRight";
 
 export const ANCHORS: readonly Anchor[] = [
-    'TopLeft', 'TopCentre', 'TopRight',
-    'CentreLeft', 'Centre', 'CentreRight',
-    'BottomLeft', 'BottomCentre', 'BottomRight',
+    "TopLeft",
+    "TopCentre",
+    "TopRight",
+    "CentreLeft",
+    "Centre",
+    "CentreRight",
+    "BottomLeft",
+    "BottomCentre",
+    "BottomRight",
 ];
 
 const FACTORS: Record<Anchor, { x: number; y: number }> = {
-    TopLeft: { x: 0, y: 0 }, TopCentre: { x: 0.5, y: 0 }, TopRight: { x: 1, y: 0 },
-    CentreLeft: { x: 0, y: 0.5 }, Centre: { x: 0.5, y: 0.5 }, CentreRight: { x: 1, y: 0.5 },
-    BottomLeft: { x: 0, y: 1 }, BottomCentre: { x: 0.5, y: 1 }, BottomRight: { x: 1, y: 1 },
+    TopLeft: { x: 0, y: 0 },
+    TopCentre: { x: 0.5, y: 0 },
+    TopRight: { x: 1, y: 0 },
+    CentreLeft: { x: 0, y: 0.5 },
+    Centre: { x: 0.5, y: 0.5 },
+    CentreRight: { x: 1, y: 0.5 },
+    BottomLeft: { x: 0, y: 1 },
+    BottomCentre: { x: 0.5, y: 1 },
+    BottomRight: { x: 1, y: 1 },
 };
 
 /** Where an anchor sits in a box, as fractions of its width and height. */
@@ -47,28 +65,28 @@ export function anchorFromFactors(fx: number, fy: number): Anchor {
 
 /** lazer's Anchor names, spaced ("Top left"). */
 export function anchorLabel(a: Anchor): string {
-    return a.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/ ([A-Z])/g, (_m, c: string) => ' ' + c.toLowerCase());
+    return a.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])/g, (_m, c: string) => " " + c.toLowerCase());
 }
 
 /** Built-in layouts: wosu!'s own (default skin) and lazer's legacy one (imported skins). */
-export type LayoutKind = 'default' | 'legacy';
+export type LayoutKind = "default" | "legacy";
 
 export type HudComponentType =
-    | 'score'
-    | 'accuracy'
-    | 'combo'
-    | 'health'
-    | 'songProgress'
-    | 'legacySongProgress'
-    | 'hitErrorMeter'
-    | 'legacyHitErrorMeter'
-    | 'keyCounter'
-    | 'leaderboard'
-    | 'beatmapInfo'
-    | 'unstableRate'
-    | 'performancePoints'
-    | 'judgementCounter'
-    | 'modDisplay';
+    | "score"
+    | "accuracy"
+    | "combo"
+    | "health"
+    | "songProgress"
+    | "legacySongProgress"
+    | "hitErrorMeter"
+    | "legacyHitErrorMeter"
+    | "keyCounter"
+    | "leaderboard"
+    | "beatmapInfo"
+    | "unstableRate"
+    | "performancePoints"
+    | "judgementCounter"
+    | "modDisplay";
 
 export interface HudComponentInfo {
     type: HudComponentType;
@@ -78,31 +96,57 @@ export interface HudComponentInfo {
 
 /** The skin editor's toolbox, in display order. */
 export const HUD_COMPONENTS: readonly HudComponentInfo[] = [
-    { type: 'score', name: 'Score', description: 'The score, in the skin\'s score font.' },
-    { type: 'accuracy', name: 'Accuracy', description: 'Accuracy so far, in the skin\'s score font.' },
-    { type: 'combo', name: 'Combo counter', description: 'The current combo, in the skin\'s combo font.' },
-    { type: 'health', name: 'Health bar', description: 'The skin\'s health bar (scorebar).' },
-    { type: 'songProgress', name: 'Song progress bar', description: 'Elapsed / remaining time across the screen, with the difficulty graph.' },
-    { type: 'legacySongProgress', name: 'Song progress pie', description: 'osu!stable\'s progress pie.' },
-    { type: 'hitErrorMeter', name: 'Hit error meter', description: 'wosu!\'s hit error meter: the timing windows with a tick per hit.' },
-    { type: 'legacyHitErrorMeter', name: 'Hit error bar (stable)', description: 'osu!stable\'s hit error bar.' },
-    { type: 'keyCounter', name: 'Key overlay', description: 'Key and mouse button presses.' },
-    { type: 'leaderboard', name: 'Gameplay leaderboard', description: 'Your local scores on this difficulty, live.' },
-    { type: 'beatmapInfo', name: 'Beatmap info', description: 'Artist, title, difficulty, mapper, star rating and mods.' },
-    { type: 'unstableRate', name: 'Unstable rate', description: 'Hit timing consistency: 10 × the standard deviation of your hit errors (lower is better).' },
-    { type: 'performancePoints', name: 'Performance points (pp)', description: 'A live estimate of the pp for what you have played so far (osu!standard formula, wosu!\'s own difficulty calculation).' },
-    { type: 'judgementCounter', name: 'Judgement counter', description: 'How many 300s, 100s, 50s and misses so far.' },
-    { type: 'modDisplay', name: 'Mod display', description: 'The mods in play: the skin\'s selection-mod icons where it has them, otherwise wosu!\'s mod badges.' },
+    { type: "score", name: "Score", description: "The score, in the skin's score font." },
+    { type: "accuracy", name: "Accuracy", description: "Accuracy so far, in the skin's score font." },
+    { type: "combo", name: "Combo counter", description: "The current combo, in the skin's combo font." },
+    { type: "health", name: "Health bar", description: "The skin's health bar (scorebar)." },
+    {
+        type: "songProgress",
+        name: "Song progress bar",
+        description: "Elapsed / remaining time across the screen, with the difficulty graph.",
+    },
+    { type: "legacySongProgress", name: "Song progress pie", description: "osu!stable's progress pie." },
+    {
+        type: "hitErrorMeter",
+        name: "Hit error meter",
+        description: "wosu!'s hit error meter: the timing windows with a tick per hit.",
+    },
+    { type: "legacyHitErrorMeter", name: "Hit error bar (stable)", description: "osu!stable's hit error bar." },
+    { type: "keyCounter", name: "Key overlay", description: "Key and mouse button presses." },
+    { type: "leaderboard", name: "Gameplay leaderboard", description: "Your local scores on this difficulty, live." },
+    {
+        type: "beatmapInfo",
+        name: "Beatmap info",
+        description: "Artist, title, difficulty, mapper, star rating and mods.",
+    },
+    {
+        type: "unstableRate",
+        name: "Unstable rate",
+        description: "Hit timing consistency: 10 × the standard deviation of your hit errors (lower is better).",
+    },
+    {
+        type: "performancePoints",
+        name: "Performance points (pp)",
+        description:
+            "A live estimate of the pp for what you have played so far (osu!standard formula, wosu!'s own difficulty calculation).",
+    },
+    { type: "judgementCounter", name: "Judgement counter", description: "How many 300s, 100s, 50s and misses so far." },
+    {
+        type: "modDisplay",
+        name: "Mod display",
+        description:
+            "The mods in play: the skin's selection-mod icons where it has them, otherwise wosu!'s mod badges.",
+    },
 ];
 
-const INFO = new Map(HUD_COMPONENTS.map(c => [c.type, c]));
+const INFO = new Map(HUD_COMPONENTS.map((c) => [c.type, c]));
 
 export function componentInfo(type: HudComponentType): HudComponentInfo {
-    return INFO.get(type) ?? { type, name: type, description: '' };
+    return INFO.get(type) ?? { type, name: type, description: "" };
 }
 
 export function isComponentType(v: unknown): v is HudComponentType {
-    return typeof v === 'string' && INFO.has(v as HudComponentType);
+    return typeof v === "string" && INFO.has(v as HudComponentType);
 }
 
 /**
@@ -111,9 +155,29 @@ export function isComponentType(v: unknown): v is HudComponentType {
  * (lazer's TopRightElements sit over the skinnable components).
  */
 export function builtInComponents(kind: LayoutKind): HudComponentType[] {
-    return kind === 'legacy'
-        ? ['legacySongProgress', 'legacyHitErrorMeter', 'keyCounter', 'leaderboard', 'score', 'accuracy', 'combo', 'health', 'modDisplay']
-        : ['songProgress', 'hitErrorMeter', 'keyCounter', 'leaderboard', 'score', 'accuracy', 'combo', 'health', 'modDisplay'];
+    return kind === "legacy"
+        ? [
+              "legacySongProgress",
+              "legacyHitErrorMeter",
+              "keyCounter",
+              "leaderboard",
+              "score",
+              "accuracy",
+              "combo",
+              "health",
+              "modDisplay",
+          ]
+        : [
+              "songProgress",
+              "hitErrorMeter",
+              "keyCounter",
+              "leaderboard",
+              "score",
+              "accuracy",
+              "combo",
+              "health",
+              "modDisplay",
+          ];
 }
 
 export interface HudElementLayout {
@@ -202,7 +266,12 @@ export interface Placement {
 /** Where a laid-out element is drawn. */
 export function resolvePlacement(el: HudElementLayout, area: Area, unit: number): Placement {
     const a = anchorPoint(el.anchor, area);
-    return { x: a.x + el.x * unit, y: a.y + el.y * unit, scale: el.scale * unit, rotation: (el.rotation * Math.PI) / 180 };
+    return {
+        x: a.x + el.x * unit,
+        y: a.y + el.y * unit,
+        scale: el.scale * unit,
+        rotation: (el.rotation * Math.PI) / 180,
+    };
 }
 
 /** A component-unit point of the element's box, in area pixels. */
@@ -211,12 +280,18 @@ export function toArea(el: HudElementLayout, box: Rect, p: Point, area: Area, un
     const o = originPoint(box, el.origin);
     const dx = (p.x - o.x) * pl.scale;
     const dy = (p.y - o.y) * pl.scale;
-    const c = Math.cos(pl.rotation), s = Math.sin(pl.rotation);
+    const c = Math.cos(pl.rotation),
+        s = Math.sin(pl.rotation);
     return { x: pl.x + dx * c - dy * s, y: pl.y + dx * s + dy * c };
 }
 
 /** The box's corners in area pixels: top-left, top-right, bottom-right, bottom-left. */
-export function elementCorners(el: HudElementLayout, box: Rect, area: Area, unit: number): [Point, Point, Point, Point] {
+export function elementCorners(
+    el: HudElementLayout,
+    box: Rect,
+    area: Area,
+    unit: number
+): [Point, Point, Point, Point] {
     return [
         toArea(el, box, { x: box.x, y: box.y }, area, unit),
         toArea(el, box, { x: box.x + box.w, y: box.y }, area, unit),
@@ -227,7 +302,10 @@ export function elementCorners(el: HudElementLayout, box: Rect, area: Area, unit
 
 /** Axis-aligned bounds of some points. */
 export function boundsOf(points: readonly Point[]): Rect {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    let x0 = Infinity,
+        y0 = Infinity,
+        x1 = -Infinity,
+        y1 = -Infinity;
     for (const p of points) {
         x0 = Math.min(x0, p.x);
         y0 = Math.min(y0, p.y);
@@ -245,7 +323,8 @@ export function elementBounds(el: HudElementLayout, box: Rect, area: Area, unit:
 export function quadContains(q: readonly Point[], p: Point): boolean {
     let sign = 0;
     for (let i = 0; i < q.length; i++) {
-        const a = q[i], b = q[(i + 1) % q.length];
+        const a = q[i],
+            b = q[(i + 1) % q.length];
         const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
         if (Math.abs(cross) < 1e-9) continue;
         const s = Math.sign(cross);
@@ -262,7 +341,14 @@ export function quadContains(q: readonly Point[], p: Point): boolean {
  * layout units. Applying the result draws it in exactly the same place.
  */
 export function captureElement(
-    id: string, type: HudComponentType, pos: Point, pixelScale: number, box: Rect, area: Area, unit: number, visible = true,
+    id: string,
+    type: HudComponentType,
+    pos: Point,
+    pixelScale: number,
+    box: Rect,
+    area: Area,
+    unit: number,
+    visible = true
 ): HudElementLayout {
     const x = pos.x + box.x * pixelScale;
     const y = pos.y + box.y * pixelScale;
@@ -272,7 +358,11 @@ export function captureElement(
     const f = FACTORS[anchor];
     const a = anchorPoint(anchor, area);
     return {
-        id, type, anchor, origin: anchor, fixedAnchor: false,
+        id,
+        type,
+        anchor,
+        origin: anchor,
+        fixedAnchor: false,
         x: (x + w * f.x - a.x) / unit,
         y: (y + h * f.y - a.y) / unit,
         scale: pixelScale / unit,
@@ -290,7 +380,13 @@ export function withAnchor(el: HudElementLayout, anchor: Anchor, area: Area, uni
 }
 
 /** A new origin, keeping the element where it is (the box stays put). */
-export function withOrigin(el: HudElementLayout, origin: Anchor, box: Rect, area: Area, unit: number): HudElementLayout {
+export function withOrigin(
+    el: HudElementLayout,
+    origin: Anchor,
+    box: Rect,
+    area: Area,
+    unit: number
+): HudElementLayout {
     if (origin === el.origin) return el;
     const p = toArea(el, box, originPoint(box, origin), area, unit);
     const a = anchorPoint(el.anchor, area);
@@ -316,7 +412,14 @@ export function movedBy(el: HudElementLayout, dx: number, dy: number, unit: numb
  * the corner opposite the dragged handle): the new scale, keeping that
  * point where it is on screen.
  */
-export function scaledAbout(el: HudElementLayout, scale: number, fixed: Point, box: Rect, area: Area, unit: number): HudElementLayout {
+export function scaledAbout(
+    el: HudElementLayout,
+    scale: number,
+    fixed: Point,
+    box: Rect,
+    area: Area,
+    unit: number
+): HudElementLayout {
     const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
     const before = toArea(el, box, fixed, area, unit);
     const next = { ...el, scale: s };
@@ -355,12 +458,17 @@ export function snapBox(b: Rect, area: Area, threshold: number): Snap {
     };
     const sx = axis(b.x, b.w, area.w);
     const sy = axis(b.y, b.h, area.h);
-    return { dx: sx.d, dy: sy.d, guidesX: sx.line === null ? [] : [sx.line], guidesY: sy.line === null ? [] : [sy.line] };
+    return {
+        dx: sx.d,
+        dy: sy.d,
+        guidesX: sx.line === null ? [] : [sx.line],
+        guidesY: sy.line === null ? [] : [sy.line],
+    };
 }
 
 /** An id for another component of `type` (the type itself first, then `type-2`, `type-3`…). */
 export function newElementId(type: HudComponentType, existing: readonly { id: string }[]): string {
-    const taken = new Set(existing.map(e => e.id));
+    const taken = new Set(existing.map((e) => e.id));
     if (!taken.has(type)) return type;
     for (let n = 2; ; n++) if (!taken.has(`${type}-${n}`)) return `${type}-${n}`;
 }
@@ -371,26 +479,37 @@ export function newElementId(type: HudComponentType, existing: readonly { id: st
  * built-in layouts; others start in the middle of the screen.
  */
 const NEW_PLACEMENT: Partial<Record<HudComponentType, { anchor: Anchor; x: number; y: number }>> = {
-    performancePoints: { anchor: 'TopRight', x: -10, y: 100 },
-    unstableRate: { anchor: 'BottomCentre', x: 0, y: -72 },
-    beatmapInfo: { anchor: 'TopCentre', x: 0, y: 36 },
-    judgementCounter: { anchor: 'CentreRight', x: -10, y: 120 },
-    modDisplay: { anchor: 'TopRight', x: -10, y: 130 },
+    performancePoints: { anchor: "TopRight", x: -10, y: 100 },
+    unstableRate: { anchor: "BottomCentre", x: 0, y: -72 },
+    beatmapInfo: { anchor: "TopCentre", x: 0, y: 36 },
+    judgementCounter: { anchor: "CentreRight", x: -10, y: 120 },
+    modDisplay: { anchor: "TopRight", x: -10, y: 130 },
 };
 
 /** A component added from the toolbox (another copy of a type goes a little lower, so it doesn't hide the first). */
-export function newElement(type: HudComponentType, existing: readonly { id: string; type?: HudComponentType }[]): HudElementLayout {
-    const spot = NEW_PLACEMENT[type] ?? { anchor: 'Centre' as Anchor, x: 0, y: 0 };
-    const copies = existing.filter(e => e.type === type).length;
+export function newElement(
+    type: HudComponentType,
+    existing: readonly { id: string; type?: HudComponentType }[]
+): HudElementLayout {
+    const spot = NEW_PLACEMENT[type] ?? { anchor: "Centre" as Anchor, x: 0, y: 0 };
+    const copies = existing.filter((e) => e.type === type).length;
     const f = FACTORS[spot.anchor];
     return {
-        id: newElementId(type, existing), type, anchor: spot.anchor, origin: spot.anchor, fixedAnchor: false,
-        x: spot.x, y: spot.y + copies * 40 * (f.y === 1 ? -1 : 1), scale: 1, rotation: 0, visible: true,
+        id: newElementId(type, existing),
+        type,
+        anchor: spot.anchor,
+        origin: spot.anchor,
+        fixedAnchor: false,
+        x: spot.x,
+        y: spot.y + copies * 40 * (f.y === 1 ? -1 : 1),
+        scale: 1,
+        rotation: 0,
+        visible: true,
     };
 }
 
 export function cloneLayout(l: HudLayout): HudLayout {
-    return { version: 1, kind: l.kind, elements: l.elements.map(e => ({ ...e })) };
+    return { version: 1, kind: l.kind, elements: l.elements.map((e) => ({ ...e })) };
 }
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
@@ -399,16 +518,22 @@ export function serialiseLayout(l: HudLayout): string {
     return JSON.stringify({
         version: 1,
         kind: l.kind,
-        elements: l.elements.map(e => ({ ...e, x: round(e.x), y: round(e.y), scale: round(e.scale), rotation: round(e.rotation) })),
+        elements: l.elements.map((e) => ({
+            ...e,
+            x: round(e.x),
+            y: round(e.y),
+            scale: round(e.scale),
+            rotation: round(e.rotation),
+        })),
     });
 }
 
 function num(v: unknown, fallback: number): number {
-    return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+    return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 
 function isAnchor(v: unknown): v is Anchor {
-    return typeof v === 'string' && (ANCHORS as readonly string[]).includes(v);
+    return typeof v === "string" && (ANCHORS as readonly string[]).includes(v);
 }
 
 /** Wrap degrees into (-180, 180]. */
@@ -424,25 +549,25 @@ export function normaliseDegrees(d: number): number {
  */
 export function parseLayout(raw: unknown): HudLayout | null {
     let v = raw;
-    if (typeof v === 'string') {
+    if (typeof v === "string") {
         try {
             v = JSON.parse(v);
         } catch {
             return null;
         }
     }
-    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return null;
     const o = v as Record<string, unknown>;
     if (o.version !== 1 || !Array.isArray(o.elements)) return null;
-    const kind: LayoutKind = o.kind === 'legacy' ? 'legacy' : 'default';
+    const kind: LayoutKind = o.kind === "legacy" ? "legacy" : "default";
     const elements: HudElementLayout[] = [];
     for (const item of o.elements) {
-        if (!item || typeof item !== 'object') continue;
+        if (!item || typeof item !== "object") continue;
         const e = item as Record<string, unknown>;
         if (!isComponentType(e.type)) continue;
-        const anchor = isAnchor(e.anchor) ? e.anchor : 'Centre';
-        let id = typeof e.id === 'string' && e.id ? e.id.slice(0, 64) : e.type;
-        if (elements.some(x => x.id === id)) id = newElementId(e.type, elements);
+        const anchor = isAnchor(e.anchor) ? e.anchor : "Centre";
+        let id = typeof e.id === "string" && e.id ? e.id.slice(0, 64) : e.type;
+        if (elements.some((x) => x.id === id)) id = newElementId(e.type, elements);
         elements.push({
             id,
             type: e.type,

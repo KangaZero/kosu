@@ -1,10 +1,10 @@
-import { Graphics, type Text, type Texture } from 'pixi.js';
-import type { Game } from '../../../app/Game';
-import { label, fitText } from '../../../ui/text';
-import { Colors, starColor } from '../../../ui/theme';
-import { UIComponent } from '../../../ui/UIComponent';
-import type { FilterEntry } from '../filter';
-import { coverFill, setThumbnail, shadeGradient } from '../visuals';
+import { Graphics, type Text, type Texture } from "pixi.js";
+import type { Game } from "../../../app/Game";
+import { label, fitText } from "../../../ui/text";
+import { Colors, starColor } from "../../../ui/theme";
+import { UIComponent } from "../../../ui/UIComponent";
+import type { FilterEntry } from "../filter";
+import { coverFill, setThumbnail, shadeGradient } from "../visuals";
 
 export const SET_HEIGHT = 80;
 const RADIUS = 10;
@@ -40,14 +40,24 @@ export class SetPanel extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.title = label('', { size: 21, weight: '700', shadow: true });
-        this.artist = label('', { size: 15, weight: '600', shadow: true });
-        this.mapper = label('', { size: 12, weight: '500', color: Colors.grayC, shadow: true });
-        this.badge = label('VIDEO', { size: 10, weight: '800', color: 0x000000 });
+        this.title = label("", { size: 21, weight: "700", shadow: true });
+        this.artist = label("", { size: 15, weight: "600", shadow: true });
+        this.mapper = label("", { size: 12, weight: "500", color: Colors.grayC, shadow: true });
+        this.badge = label("VIDEO", { size: 10, weight: "800", color: 0x000000 });
         this.hoverWash.alpha = 0;
-        this.addChild(this.glow, this.bg, this.hoverWash, this.border, this.title, this.artist, this.mapper, this.dots, this.badge);
+        this.addChild(
+            this.glow,
+            this.bg,
+            this.hoverWash,
+            this.border,
+            this.title,
+            this.artist,
+            this.mapper,
+            this.dots,
+            this.badge
+        );
         // osu!stable skins: menuclick when hovering beatmaps (instead of click-short).
-        this.makeInteractive({ skinSounds: { hover: ['menuclick'] } });
+        this.makeInteractive({ skinSounds: { hover: ["menuclick"] } });
         this.resize(500, SET_HEIGHT);
     }
 
@@ -60,7 +70,7 @@ export class SetPanel extends UIComponent {
             const set = entry.set;
             this.texture = null;
             const token = ++this.loadToken;
-            setThumbnail(this.game, set).then(tex => {
+            setThumbnail(this.game, set).then((tex) => {
                 if (token !== this.loadToken || this.destroyed) return;
                 this.texture = tex;
                 this.drawBg();
@@ -75,7 +85,8 @@ export class SetPanel extends UIComponent {
 
     /** Redraw the dots if `dotStars` changed since they were drawn. */
     commitDots(): void {
-        const a = this.dotStars, b = this.drawnDots;
+        const a = this.dotStars,
+            b = this.drawnDots;
         let same = a.length === b.length;
         for (let i = 0; same && i < a.length; i++) same = a[i] === b[i];
         if (!same) this.drawDots();
@@ -113,7 +124,8 @@ export class SetPanel extends UIComponent {
 
     private drawBg(): void {
         if (!this.bg) return;
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         const g = this.bg;
         g.clear();
         if (this.texture) g.roundRect(0, 0, w, h, RADIUS).fill(coverFill(this.texture, 0, 0, w, h));
@@ -153,13 +165,17 @@ export class SetPanel extends UIComponent {
         const p = Math.round(this.selectProgress * 20) / 20;
         if (p === this.drawnSelect) return;
         this.drawnSelect = p;
-        const w = this._w, h = this._h;
-        this.border.clear().roundRect(1, 1, w - 2, h - 2, RADIUS)
+        const w = this._w,
+            h = this._h;
+        this.border
+            .clear()
+            .roundRect(1, 1, w - 2, h - 2, RADIUS)
             .stroke({ width: 1 + 2 * p, color: p > 0 ? Colors.yellow : 0xffffff, alpha: 0.18 + 0.82 * p });
         this.glow.clear();
         if (p > 0) {
             for (let i = 1; i <= 3; i++) {
-                this.glow.roundRect(-i * 3, -i * 3, w + i * 6, h + i * 6, RADIUS + i * 3)
+                this.glow
+                    .roundRect(-i * 3, -i * 3, w + i * 6, h + i * 6, RADIUS + i * 3)
                     .stroke({ width: 3, color: Colors.yellow, alpha: (0.18 / i) * p });
             }
         }

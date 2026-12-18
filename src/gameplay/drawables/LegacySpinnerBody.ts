@@ -1,7 +1,7 @@
-import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { clamp01, ease, sprite } from './context';
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { clamp01, ease, sprite } from "./context";
 
 /**
  * The two osu! spinner bodies, ported from lazer's LegacyNewStyleSpinner
@@ -20,7 +20,7 @@ export const SPINNER_Y_CENTRE = SPINNER_TOP_OFFSET + 219;
 /** Local y of the window-space area's top edge (the area sits 8px above the spinner centre). */
 export const WINDOW_TOP = -SPINNER_Y_CENTRE;
 
-export type SpinnerStyle = 'new' | 'old';
+export type SpinnerStyle = "new" | "old";
 
 /** What a body draws from at one song time (all derived from rules state). */
 export interface SpinnerFrame {
@@ -52,10 +52,10 @@ export function spinnerStyle(chain: SkinChain): SpinnerStyle | null {
     for (const l of chain.layers) {
         if (!l.skin || l.textures === false) continue;
         const s = l.skin;
-        if (s.texture('spinner-background')) return 'old';
+        if (s.texture("spinner-background")) return "old";
         const version = s.config.version;
-        if (version !== undefined && version < 2 && s.texture('spinner-circle')) return 'old';
-        if (s.texture('spinner-top')) return 'new';
+        if (version !== undefined && version < 2 && s.texture("spinner-circle")) return "old";
+        if (s.texture("spinner-top")) return "new";
     }
     return null;
 }
@@ -69,11 +69,11 @@ export class SpinnerApproachCircle extends Sprite {
     private readonly base: number;
 
     constructor(chain: SkinChain) {
-        const t = chain.texture('spinner-approachcircle');
+        const t = chain.texture("spinner-approachcircle");
         super(t?.texture ?? Texture.EMPTY);
         this.base = t?.scale ?? 1;
         this.anchor.set(0.5);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     update(f: SpinnerFrame): void {
@@ -104,15 +104,15 @@ export class LegacyNewStyleSpinner extends Container implements SpinnerBody {
 
     constructor(chain: SkinChain) {
         super();
-        this.eventMode = 'none';
-        this.glow = skinSprite(chain.texture('spinner-glow'));
-        this.glow.blendMode = 'add';
+        this.eventMode = "none";
+        this.glow = skinSprite(chain.texture("spinner-glow"));
+        this.glow.blendMode = "add";
         this.glow.tint = rgb(GLOW_COLOUR.r, GLOW_COLOUR.g, GLOW_COLOUR.b);
-        this.bottom = skinSprite(chain.texture('spinner-bottom'));
-        this.top = skinSprite(chain.texture('spinner-top'));
-        const middle2 = chain.texture('spinner-middle2');
+        this.bottom = skinSprite(chain.texture("spinner-bottom"));
+        this.top = skinSprite(chain.texture("spinner-top"));
+        const middle2 = chain.texture("spinner-middle2");
         this.middle2 = skinSprite(middle2);
-        this.middle = skinSprite(chain.texture('spinner-middle'));
+        this.middle = skinSprite(chain.texture("spinner-middle"));
         this.turnRatio = middle2 ? 0.5 : 1;
         this.scaleContainer.addChild(this.glow, this.bottom, this.top, this.middle2, this.middle);
         // lazer adds this only when spinner-top comes from a user skin rather than
@@ -131,9 +131,10 @@ export class LegacyNewStyleSpinner extends Container implements SpinnerBody {
         // Bonus ticks flash the glow white, fading back over 200ms (FlashColour).
         const flash = 1 - clamp01((f.time - f.bonusAt) / 200);
         const c = GLOW_COLOUR;
-        this.glow.tint = f.time >= f.bonusAt && flash > 0
-            ? rgb(c.r + (255 - c.r) * flash, c.g + (255 - c.g) * flash, c.b + (255 - c.b) * flash)
-            : rgb(c.r, c.g, c.b);
+        this.glow.tint =
+            f.time >= f.bonusAt && flash > 0
+                ? rgb(c.r + (255 - c.r) * flash, c.g + (255 - c.g) * flash, c.b + (255 - c.b) * flash)
+                : rgb(c.r, c.g, c.b);
 
         // Fixed middle: white until the start, then white → red over the duration.
         const red = f.time < f.start ? 0 : clamp01((f.time - f.start) / Math.max(1, f.end - f.start));
@@ -177,12 +178,12 @@ export class LegacyOldStyleSpinner extends Container implements SpinnerBody {
 
     constructor(chain: SkinChain) {
         super();
-        this.eventMode = 'none';
-        this.blink = !chain.config('spinnerNoBlink');
-        const background = skinSprite(chain.texture('spinner-background'), SPRITE_SCALE);
-        background.tint = chain.config('spinnerBackground') ?? rgb(100, 100, 100);
-        this.disc = skinSprite(chain.texture('spinner-circle'), SPRITE_SCALE);
-        this.metreTexture = chain.texture('spinner-metre');
+        this.eventMode = "none";
+        this.blink = !chain.config("spinnerNoBlink");
+        const background = skinSprite(chain.texture("spinner-background"), SPRITE_SCALE);
+        background.tint = chain.config("spinnerBackground") ?? rgb(100, 100, 100);
+        this.disc = skinSprite(chain.texture("spinner-circle"), SPRITE_SCALE);
+        this.metreTexture = chain.texture("spinner-metre");
         this.metre = sprite(Texture.EMPTY, SPRITE_SCALE * (this.metreTexture?.scale ?? 1), 0);
         // "this anchor makes no sense, but that's what stable uses": the window area's top-left.
         this.metre.x = -320;
@@ -228,7 +229,7 @@ export class LegacyOldStyleSpinner extends Container implements SpinnerBody {
         return out;
     }
 
-    override destroy(options?: Parameters<Container['destroy']>[0]): void {
+    override destroy(options?: Parameters<Container["destroy"]>[0]): void {
         for (const t of this.metreFrames.values()) t?.destroy(false);
         this.metreFrames.clear();
         super.destroy(options);

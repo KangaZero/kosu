@@ -1,7 +1,7 @@
-import { Particle, ParticleContainer, Rectangle, Texture } from 'pixi.js';
-import type { SkinChain } from '../../skin/SkinChain';
-import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, SmokeTrail, type SmokeQuad } from '../SmokeSegment';
-import { PLAYFIELD_H, PLAYFIELD_W } from './Playfield';
+import { Particle, ParticleContainer, Rectangle, Texture } from "pixi.js";
+import type { SkinChain } from "../../skin/SkinChain";
+import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, SmokeTrail, type SmokeQuad } from "../SmokeSegment";
+import { PLAYFIELD_H, PLAYFIELD_W } from "./Playfield";
 
 /**
  * Cursor smoke (lazer's SmokeContainer with Legacy/DefaultSmokeSegment):
@@ -21,9 +21,9 @@ export class SmokeLayer extends ParticleContainer {
 
     constructor(skin: SkinChain) {
         super({ dynamicProperties: { position: true, vertex: true, rotation: true, color: true, uvs: false } });
-        this.eventMode = 'none';
-        this.blendMode = 'add';
-        const t = skin.texture('cursor-smoke');
+        this.eventMode = "none";
+        this.blendMode = "add";
+        const t = skin.texture("cursor-smoke");
         this.tex = t?.texture ?? Texture.WHITE;
         // SmokeSegment.width / height: the texture's display size × 0.165 (half extents).
         const hw = t ? this.tex.width * t.scale * SMOKE_SIZE_FACTOR : SMOKE_FALLBACK_SIZE;

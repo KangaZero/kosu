@@ -1,14 +1,14 @@
-import { Container, Graphics, Sprite, type BitmapText, type Text } from 'pixi.js';
-import { Bindable } from '../core/Bindable';
-import { formatTime } from '../core/math';
-import { tween } from '../core/Tweener';
-import type { Game } from '../app/Game';
-import { icon, type IconName } from '../ui/icons';
-import { Avatar } from '../ui/Avatar';
-import { drawRulesetIcon } from '../ui/RulesetIcon';
-import { counterText, label, fitText } from '../ui/text';
-import { Colors, Metrics } from '../ui/theme';
-import { UIComponent } from '../ui/UIComponent';
+import { Container, Graphics, Sprite, type BitmapText, type Text } from "pixi.js";
+import { Bindable } from "../core/Bindable";
+import { formatTime } from "../core/math";
+import { tween } from "../core/Tweener";
+import type { Game } from "../app/Game";
+import { icon, type IconName } from "../ui/icons";
+import { Avatar } from "../ui/Avatar";
+import { drawRulesetIcon } from "../ui/RulesetIcon";
+import { counterText, label, fitText } from "../ui/text";
+import { Colors, Metrics } from "../ui/theme";
+import { UIComponent } from "../ui/UIComponent";
 
 /** One toolbar slot: icon (+ optional caption), hover wash, active bar. */
 class ToolbarButton extends UIComponent {
@@ -22,21 +22,25 @@ class ToolbarButton extends UIComponent {
         this.hoverBg.alpha = 0;
         this.activeBar.alpha = 0;
         this.glyph = icon(iconName, 17, 0xffffff);
-        this.caption = captionText !== null ? label(captionText, { size: 14, weight: '600' }) : null;
+        this.caption = captionText !== null ? label(captionText, { size: 14, weight: "600" }) : null;
         this.addChild(this.hoverBg, this.activeBar, this.glyph);
         if (this.caption) {
             this.caption.anchor.set(0, 0.5);
             this.addChild(this.caption);
         }
         this.tooltip = tooltip;
-        this.makeInteractive({ sounds: 'toolbar' });
-        if (active) this.disposer.add(active.bind(v => tween(this.activeBar, { alpha: v ? 1 : 0 }, { duration: 200 }), true));
+        this.makeInteractive({ sounds: "toolbar" });
+        if (active)
+            this.disposer.add(active.bind((v) => tween(this.activeBar, { alpha: v ? 1 : 0 }, { duration: 200 }), true));
         this.resize(this.caption ? 48 + this.caption.width : Metrics.toolbarHeight + 4, Metrics.toolbarHeight);
     }
 
     protected override onResize(w: number, h: number): void {
         this.hoverBg.clear().rect(0, 0, w, h).fill(0xffffff);
-        this.activeBar.clear().rect(4, h - 3, w - 8, 3).fill(Colors.pink);
+        this.activeBar
+            .clear()
+            .rect(4, h - 3, w - 8, 3)
+            .fill(Colors.pink);
         if (this.caption) {
             this.glyph.position.set(22, h / 2);
             this.caption.position.set(38, h / 2);
@@ -50,7 +54,11 @@ class ToolbarButton extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.glyph, { scale: pressed ? 0.85 : 1 }, { duration: pressed ? 150 : 600, ease: pressed ? 'OutQuint' : 'OutElastic' });
+        tween(
+            this.glyph,
+            { scale: pressed ? 0.85 : 1 },
+            { duration: pressed ? 150 : 600, ease: pressed ? "OutQuint" : "OutElastic" }
+        );
     }
 }
 
@@ -60,29 +68,35 @@ class NotificationButton extends ToolbarButton {
     private readonly count: BitmapText;
 
     constructor(game: Game) {
-        super('bell', 'notifications (Ctrl+N)', null, game.notificationOverlay.state);
-        this.count = counterText('', { size: 10 });
+        super("bell", "notifications (Ctrl+N)", null, game.notificationOverlay.state);
+        this.count = counterText("", { size: 10 });
         this.count.anchor.set(0.5);
         this.addChild(this.badge, this.count);
         this.onActivate = () => game.notificationOverlay.toggle();
-        this.disposer.add(game.notifications.unread.bind(n => {
-            this.count.text = n > 99 ? '99+' : String(n);
-            const show = n > 0;
-            this.badge.visible = this.count.visible = show;
-            if (show) {
-                this.badge.scale.set(1.4);
-                tween(this.badge, { scale: 1 }, { duration: 500, ease: 'OutElastic' });
-            }
-            this.drawBadge();
-        }, true));
+        this.disposer.add(
+            game.notifications.unread.bind((n) => {
+                this.count.text = n > 99 ? "99+" : String(n);
+                const show = n > 0;
+                this.badge.visible = this.count.visible = show;
+                if (show) {
+                    this.badge.scale.set(1.4);
+                    tween(this.badge, { scale: 1 }, { duration: 500, ease: "OutElastic" });
+                }
+                this.drawBadge();
+            }, true)
+        );
     }
 
     private drawBadge(): void {
         // Runs from the base constructor's first resize, before fields exist.
         if (!this.count) return;
         const w = Math.max(16, this.count.width + 8);
-        const x = this._w / 2 + 6, y = 9;
-        this.badge.clear().roundRect(-w / 2, -8, w, 16, 8).fill(Colors.red);
+        const x = this._w / 2 + 6,
+            y = 9;
+        this.badge
+            .clear()
+            .roundRect(-w / 2, -8, w, 16, 8)
+            .fill(Colors.red);
         this.badge.position.set(x + w / 2 - 6, y);
         this.count.position.set(x + w / 2 - 6, y);
     }
@@ -101,7 +115,7 @@ class RulesetButton extends ToolbarButton {
     private readonly mark = new Graphics();
 
     constructor() {
-        super('circle', 'osu!standard', null, new Bindable(true));
+        super("circle", "osu!standard", null, new Bindable(true));
         this.glyph.visible = false;
         drawRulesetIcon(this.mark, 0, 0, 19);
         this.addChild(this.mark);
@@ -114,7 +128,11 @@ class RulesetButton extends ToolbarButton {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.mark, { scale: pressed ? 0.85 : 1 }, { duration: pressed ? 150 : 600, ease: pressed ? 'OutQuint' : 'OutElastic' });
+        tween(
+            this.mark,
+            { scale: pressed ? 0.85 : 1 },
+            { duration: pressed ? 150 : 600, ease: pressed ? "OutQuint" : "OutElastic" }
+        );
     }
 }
 
@@ -126,11 +144,11 @@ class ToolbarClock extends UIComponent {
 
     constructor(private readonly startedAt: number) {
         super();
-        this.timeText = counterText('00:00:00', { size: 14 });
-        this.runningText = counterText('', { size: 10, light: true, color: Colors.grayA });
+        this.timeText = counterText("00:00:00", { size: 14 });
+        this.runningText = counterText("", { size: 10, light: true, color: Colors.grayA });
         this.addChild(this.timeText, this.runningText);
         this.resize(80, Metrics.toolbarHeight);
-        this.onFrame(dt => this.tick(dt));
+        this.onFrame((dt) => this.tick(dt));
     }
 
     protected override onResize(_w: number, _h: number): void {
@@ -143,7 +161,7 @@ class ToolbarClock extends UIComponent {
         if (this.accum < 500) return;
         this.accum = 0;
         const d = new Date();
-        const p = (n: number) => String(n).padStart(2, '0');
+        const p = (n: number) => String(n).padStart(2, "0");
         this.timeText.text = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
         this.runningText.text = `running ${formatTime(Date.now() - this.startedAt)}`;
     }
@@ -154,14 +172,16 @@ class UserButton extends ToolbarButton {
     private readonly avatar: Avatar;
 
     constructor(game: Game) {
-        super('user', 'your profile', game.profile.name.value, game.profileOverlay.state);
+        super("user", "your profile", game.profile.name.value, game.profileOverlay.state);
         this.glyph.visible = false;
         this.avatar = new Avatar(26, game.profile.avatar, { radius: 6 });
         this.addChildAt(this.avatar, 2);
-        this.disposer.add(game.profile.name.bind(name => {
-            if (this.caption) fitText(this.caption, 140, name);
-            this.resize(48 + (this.caption?.width ?? 0) + 8, this._h);
-        }));
+        this.disposer.add(
+            game.profile.name.bind((name) => {
+                if (this.caption) fitText(this.caption, 140, name);
+                this.resize(48 + (this.caption?.width ?? 0) + 8, this._h);
+            })
+        );
         this.onActivate = () => game.profileOverlay.toggle();
         this.relayout();
     }
@@ -190,22 +210,22 @@ export class Toolbar extends UIComponent {
 
     constructor(game: Game) {
         super();
-        this.shadow = new Sprite(game.skin.tex('fadeDown'));
+        this.shadow = new Sprite(game.skin.tex("fadeDown"));
         this.shadow.tint = 0x000000;
         this.shadow.alpha = 0.5;
         this.addChild(this.shadow, this.bg, this.left, this.right);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
 
-        const settings = new ToolbarButton('gear', 'settings (Ctrl+O)', null, game.settingsOverlay.state);
+        const settings = new ToolbarButton("gear", "settings (Ctrl+O)", null, game.settingsOverlay.state);
         settings.onActivate = () => game.settingsOverlay.toggle();
-        const home = new ToolbarButton('home', 'home');
+        const home = new ToolbarButton("home", "home");
         home.onActivate = () => game.goHome();
         const mode = new RulesetButton();
         this.leftButtons.push(settings, home, mode);
 
-        const listing = new ToolbarButton('download', 'beatmap listing (Ctrl+D)', null, game.listing.state);
+        const listing = new ToolbarButton("download", "beatmap listing (Ctrl+D)", null, game.listing.state);
         listing.onActivate = () => game.listing.toggle();
-        const music = new ToolbarButton('music', 'now playing (F6)', null, game.nowPlaying.state);
+        const music = new ToolbarButton("music", "now playing (F6)", null, game.nowPlaying.state);
         music.onActivate = () => game.nowPlaying.toggle();
         const notifications = new NotificationButton(game);
         const user = new UserButton(game);
@@ -217,9 +237,9 @@ export class Toolbar extends UIComponent {
         for (const b of this.leftButtons) this.left.addChild(b);
         for (const b of this.rightButtons) this.right.addChild(b);
 
-        game.toolbarVisible.bind(v => {
-            tween(this, { y: v ? 0 : -Metrics.toolbarHeight - 10 }, { duration: 500, ease: 'OutQuint' });
-            this.eventMode = v ? 'passive' : 'none';
+        game.toolbarVisible.bind((v) => {
+            tween(this, { y: v ? 0 : -Metrics.toolbarHeight - 10 }, { duration: 500, ease: "OutQuint" });
+            this.eventMode = v ? "passive" : "none";
         }, true);
         this.resize(1, Metrics.toolbarHeight);
     }

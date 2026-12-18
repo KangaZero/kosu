@@ -1,7 +1,7 @@
-import { Container, Sprite } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { STABLE_MAGIC_SCALE } from './CursorSkin';
-import { ParticleSpewer, particleAt, spewDirection, type FallingParticle } from './particleSpewer';
+import { Container, Sprite } from "pixi.js";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { STABLE_MAGIC_SCALE } from "./CursorSkin";
+import { ParticleSpewer, particleAt, spewDirection, type FallingParticle } from "./particleSpewer";
 
 /** What the particles draw from (see CursorSkin.particles). */
 export interface ParticleSkin {
@@ -48,7 +48,7 @@ export class CursorParticles extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     setSkin(skin: ParticleSkin | null): void {
@@ -86,7 +86,7 @@ export class CursorParticles extends Container {
             sp.moveTo(x, y, step);
             sp.update(this.time, unit);
         }
-        const base = (skin.texture.scale / STABLE_MAGIC_SCALE);
+        const base = skin.texture.scale / STABLE_MAGIC_SCALE;
         let n = 0;
         n = this.draw(this.breakSpewer.particles, skin.breakTint, base, n);
         n = this.draw(this.kiaiSpewer.particles, 0xffffff, base, n);
@@ -113,8 +113,8 @@ export class CursorParticles extends Container {
     private makeSprite(): Sprite {
         const s = new Sprite(this.skin!.texture.texture);
         s.anchor.set(0.5);
-        s.blendMode = 'add';
-        s.eventMode = 'none';
+        s.blendMode = "add";
+        s.eventMode = "none";
         this.sprites.push(s);
         this.addChild(s);
         return s;

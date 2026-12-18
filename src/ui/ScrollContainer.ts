@@ -1,9 +1,9 @@
-import { Container, Graphics, Rectangle, type FederatedPointerEvent, type FederatedWheelEvent } from 'pixi.js';
-import { Signal } from '../core/Signal';
-import { clamp, damp } from '../core/math';
-import { tween } from '../core/Tweener';
-import { UIComponent } from './UIComponent';
-import { gesture } from './UIContext';
+import { Container, Graphics, Rectangle, type FederatedPointerEvent, type FederatedWheelEvent } from "pixi.js";
+import { Signal } from "../core/Signal";
+import { clamp, damp } from "../core/math";
+import { tween } from "../core/Tweener";
+import { UIComponent } from "./UIComponent";
+import { gesture } from "./UIContext";
 
 const DRAG_THRESHOLD = 6;
 
@@ -53,11 +53,11 @@ export class ScrollContainer extends UIComponent {
         this.addChild(this.content, this.maskG, this.bar);
         this.content.mask = this.maskG;
         this.bar.alpha = 0;
-        this.eventMode = 'static';
+        this.eventMode = "static";
         this.hitArea = new Rectangle(0, 0, 0, 0);
-        this.on('wheel', this.onWheel, this);
-        this.on('pointerdown', this.onDown, this);
-        this.onFrame(dt => this.update(dt));
+        this.on("wheel", this.onWheel, this);
+        this.on("pointerdown", this.onDown, this);
+        this.onFrame((dt) => this.update(dt));
     }
 
     get contentHeight(): number {
@@ -110,7 +110,10 @@ export class ScrollContainer extends UIComponent {
         if (this.shear > 0) {
             // Top edge spans [h·shear, w], bottom edge [0, w − h·shear].
             const s = h * this.shear;
-            this.maskG.clear().poly([s, 0, w, 0, w - s, h, 0, h]).fill(0xffffff);
+            this.maskG
+                .clear()
+                .poly([s, 0, w, 0, w - s, h, 0, h])
+                .fill(0xffffff);
         } else {
             this.maskG.clear().rect(0, 0, w, h).fill(0xffffff);
         }
@@ -143,9 +146,9 @@ export class ScrollContainer extends UIComponent {
         this.lastMoveTime = performance.now();
         this.velocity = 0;
         this.target = this.current;
-        this.on('globalpointermove', this.onMove, this);
-        this.once('pointerup', this.onUp, this);
-        this.once('pointerupoutside', this.onUp, this);
+        this.on("globalpointermove", this.onMove, this);
+        this.once("pointerup", this.onUp, this);
+        this.once("pointerupoutside", this.onUp, this);
     }
 
     private onMove(e: FederatedPointerEvent): void {
@@ -173,9 +176,9 @@ export class ScrollContainer extends UIComponent {
     }
 
     private onUp(): void {
-        this.off('globalpointermove', this.onMove, this);
-        this.off('pointerup', this.onUp, this);
-        this.off('pointerupoutside', this.onUp, this);
+        this.off("globalpointermove", this.onMove, this);
+        this.off("pointerup", this.onUp, this);
+        this.off("pointerupoutside", this.onUp, this);
         this.dragArmed = false;
         if (this.dragging) {
             this.dragging = false;
@@ -205,7 +208,8 @@ export class ScrollContainer extends UIComponent {
                 this.velocity = 0;
             }
             this.target = clamp(this.target, 0, max);
-            this.current = Math.abs(this.current - this.target) < 0.05 ? this.target : damp(this.current, this.target, 45, dt);
+            this.current =
+                Math.abs(this.current - this.target) < 0.05 ? this.target : damp(this.current, this.target, 45, dt);
         }
         const y = Math.round(this.current * 2) / 2;
         if (this.content.y !== -y) {
@@ -228,15 +232,22 @@ export class ScrollContainer extends UIComponent {
         const y = t * (h - barH);
         if (this.shear > 0) {
             // Slanted bar hugging the leaning right edge (x = w − y·shear).
-            const k = this.shear, w = this._w;
-            const y0 = y + 2, y1 = y + barH - 2;
+            const k = this.shear,
+                w = this._w;
+            const y0 = y + 2,
+                y1 = y + barH - 2;
             const pts = [
-                { x: w - y0 * k - 6, y: y0 }, { x: w - y0 * k - 2, y: y0 },
-                { x: w - y1 * k - 2, y: y1 }, { x: w - y1 * k - 6, y: y1 },
+                { x: w - y0 * k - 6, y: y0 },
+                { x: w - y0 * k - 2, y: y0 },
+                { x: w - y1 * k - 2, y: y1 },
+                { x: w - y1 * k - 6, y: y1 },
             ];
             this.bar.clear().roundShape(pts, 2).fill(0xffffff);
         } else {
-            this.bar.clear().roundRect(this._w - 6, y + 2, 4, barH - 4, 2).fill(0xffffff);
+            this.bar
+                .clear()
+                .roundRect(this._w - 6, y + 2, 4, barH - 4, 2)
+                .fill(0xffffff);
         }
     }
 

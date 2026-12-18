@@ -1,4 +1,4 @@
-import type { OnlineSet } from './providers';
+import type { OnlineSet } from "./providers";
 
 /**
  * Re-ranks beatmap search results. The mirrors return matches in their
@@ -10,16 +10,16 @@ import type { OnlineSet } from './providers';
 
 /** Lowercase, accents stripped, punctuation as spaces ("FREEDOM DiVE↓" → "freedom dive"). */
 export function normalizeText(s: string | undefined): string {
-    return (s ?? '')
-        .normalize('NFKD')
-        .replace(/[̀-ͯ]/g, '')
+    return (s ?? "")
+        .normalize("NFKD")
+        .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim();
 }
 
 function tokens(s: string): string[] {
-    return s ? s.split(' ').filter(Boolean) : [];
+    return s ? s.split(" ").filter(Boolean) : [];
 }
 
 /** How much of `query` a field covers: the share of query words that start a word in it. */
@@ -27,7 +27,7 @@ function coverage(words: readonly string[], field: string): number {
     if (!words.length || !field) return 0;
     const fieldWords = tokens(field);
     let hit = 0;
-    for (const w of words) if (fieldWords.some(f => f.startsWith(w))) hit++;
+    for (const w of words) if (fieldWords.some((f) => f.startsWith(w))) hit++;
     return hit / words.length;
 }
 
@@ -38,8 +38,8 @@ export function textRelevance(set: OnlineSet, query: string): number {
     const q = normalizeText(query);
     const words = tokens(q);
     if (!words.length) return 0;
-    const title = normalizeText(`${set.title} ${set.titleUnicode ?? ''}`);
-    const artist = normalizeText(`${set.artist} ${set.artistUnicode ?? ''}`);
+    const title = normalizeText(`${set.title} ${set.titleUnicode ?? ""}`);
+    const artist = normalizeText(`${set.artist} ${set.artistUnicode ?? ""}`);
     const main = `${title} ${artist}`;
     const any = `${main} ${normalizeText(set.creator)} ${normalizeText(set.source)} ${normalizeText(set.tags)}`;
     let score = 2 * coverage(words, main) + coverage(words, any);
@@ -47,7 +47,7 @@ export function textRelevance(set: OnlineSet, query: string): number {
     // "camellia" as the artist): artist searches rank like title searches.
     if (` ${title} `.includes(` ${q} `) || ` ${artist} `.includes(` ${q} `)) score += 1;
     // …and the title or artist being exactly it, ignoring a trailing "(Cut Ver.)"-style note.
-    const bare = (v: string) => normalizeText(v.replace(/\s*[([].*[)\]]\s*$/, ''));
+    const bare = (v: string) => normalizeText(v.replace(/\s*[([].*[)\]]\s*$/, ""));
     if (bare(set.title) === q || bare(set.artist) === q || normalizeText(set.artistUnicode) === q) score += 0.5;
     // Mapper searches ("sotarks") should surface that mapper's sets.
     if (normalizeText(set.creator) === q) score += 1.5;
@@ -75,5 +75,5 @@ export function rankSearchResults<T extends OnlineSet>(sets: readonly T[], query
     return sets
         .map((s, i) => ({ s, i, score: searchScore(s, query) }))
         .sort((a, b) => b.score - a.score || a.i - b.i)
-        .map(e => e.s);
+        .map((e) => e.s);
 }

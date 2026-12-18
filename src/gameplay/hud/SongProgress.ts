@@ -1,7 +1,7 @@
-import { Container, Graphics, type BitmapText } from 'pixi.js';
-import type { PlayableBeatmap } from '../../beatmap/types';
-import { formatTime } from '../../core/math';
-import { counterText } from '../../ui/text';
+import { Container, Graphics, type BitmapText } from "pixi.js";
+import type { PlayableBeatmap } from "../../beatmap/types";
+import { formatTime } from "../../core/math";
+import { counterText } from "../../ui/text";
 
 const COLUMNS = 100;
 const GRAPH_H = 36;
@@ -30,7 +30,7 @@ export class SongProgress extends Container {
 
     constructor(beatmap: PlayableBeatmap) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.start = beatmap.startTime;
         this.end = Math.max(beatmap.endTime, this.start + 1);
         const counts = new Array<number>(COLUMNS).fill(0);
@@ -40,10 +40,10 @@ export class SongProgress extends Container {
             for (let c = Math.max(0, a); c <= Math.min(COLUMNS - 1, b); c++) counts[c]++;
         }
         const max = Math.max(1, ...counts);
-        this.density = counts.map(c => c / max);
-        this.elapsed = counterText('0:00', { size: 14 });
-        this.percent = counterText('0%', { size: 14 });
-        this.remaining = counterText('0:00', { size: 14 });
+        this.density = counts.map((c) => c / max);
+        this.elapsed = counterText("0:00", { size: 14 });
+        this.percent = counterText("0%", { size: 14 });
+        this.remaining = counterText("0:00", { size: 14 });
         this.percent.anchor.set(0.5, 1);
         this.elapsed.anchor.set(0, 1);
         this.remaining.anchor.set(1, 1);
@@ -88,7 +88,10 @@ export class SongProgress extends Container {
             const cw = this.w / COLUMNS;
             for (let i = 0; i < COLUMNS; i++) {
                 const hgt = Math.max(1, this.density[i] * GRAPH_H);
-                g.rect(i * cw + 0.5, -BAR_H - hgt, Math.max(1, cw - 1), hgt).fill({ color: i < col ? 0x99eeff : 0xffffff, alpha: i < col ? 0.5 : 0.15 });
+                g.rect(i * cw + 0.5, -BAR_H - hgt, Math.max(1, cw - 1), hgt).fill({
+                    color: i < col ? 0x99eeff : 0xffffff,
+                    alpha: i < col ? 0.5 : 0.15,
+                });
             }
         }
         // Redraw the bar only when its fill moves by half a unit (each rebuild allocates geometry).

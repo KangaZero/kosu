@@ -1,8 +1,8 @@
-import { Container, type Text } from 'pixi.js';
-import { tween } from '../core/Tweener';
-import { Box } from './Box';
-import { label } from './text';
-import type { TooltipHost } from './UIContext';
+import { Container, type Text } from "pixi.js";
+import { tween } from "../core/Tweener";
+import { Box } from "./Box";
+import { label } from "./text";
+import type { TooltipHost } from "./UIContext";
 
 /**
  * Single shared tooltip (lazer's TooltipContainer): appears after a short
@@ -16,13 +16,16 @@ export class TooltipLayer extends Container implements TooltipHost {
     private clock = 0;
     private shown = false;
 
-    constructor(private readonly pointer: () => { x: number; y: number }, private readonly viewport: () => { width: number; height: number }) {
+    constructor(
+        private readonly pointer: () => { x: number; y: number },
+        private readonly viewport: () => { width: number; height: number }
+    ) {
         super();
-        this.text = label('', { size: 13, weight: '600' });
+        this.text = label("", { size: 13, weight: "600" });
         this.addChild(this.bg, this.text);
         this.alpha = 0;
         this.visible = false;
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     show(content: string, owner: object): void {
@@ -49,7 +52,7 @@ export class TooltipLayer extends Container implements TooltipHost {
         }
         // The owner was hidden without a pointer-out (its overlay closed).
         const o = this.owner as { isOnScreen?: () => boolean };
-        if (typeof o.isOnScreen === 'function' && !o.isOnScreen()) {
+        if (typeof o.isOnScreen === "function" && !o.isOnScreen()) {
             this.hide(this.owner);
             return;
         }
@@ -59,8 +62,10 @@ export class TooltipLayer extends Container implements TooltipHost {
         }
         const p = this.pointer();
         const vp = this.viewport();
-        const w = this.bg.w, h = this.bg.h;
-        let x = p.x + 14, y = p.y + 22;
+        const w = this.bg.w,
+            h = this.bg.h;
+        let x = p.x + 14,
+            y = p.y + 22;
         if (x + w > vp.width - 4) x = vp.width - w - 4;
         if (y + h > vp.height - 4) y = p.y - h - 10;
         this.position.set(Math.round(x), Math.round(y));

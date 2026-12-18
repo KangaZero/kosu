@@ -1,31 +1,31 @@
-import { Graphics, type Text } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import { Bindable } from '../../core/Bindable';
-import { collections } from '../../storage/Collections';
-import { formatNumber } from '../../core/math';
-import type { SongSort } from '../../settings/Settings';
-import { Dropdown, type DropdownItem } from '../../ui/Dropdown';
-import { SHEAR } from '../../ui/ShearedButton';
-import { label } from '../../ui/text';
-import { TextBox } from '../../ui/TextBox';
-import { Colors } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
-import { EDGE_HIDE, WEDGE_RADIUS } from './visuals';
+import { Graphics, type Text } from "pixi.js";
+import type { Game } from "../../app/Game";
+import { Bindable } from "../../core/Bindable";
+import { collections } from "../../storage/Collections";
+import { formatNumber } from "../../core/math";
+import type { SongSort } from "../../settings/Settings";
+import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
+import { SHEAR } from "../../ui/ShearedButton";
+import { label } from "../../ui/text";
+import { TextBox } from "../../ui/TextBox";
+import { Colors } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
+import { EDGE_HIDE, WEDGE_RADIUS } from "./visuals";
 
 export const FILTER_HEIGHT = 96;
 
 /** lazer's ManageCollectionsFilterMenuItem: never selected, opens the dialog. */
-const MANAGE_ITEM = '\u0000manage';
+const MANAGE_ITEM = "\u0000manage";
 
 const SORT_ITEMS: DropdownItem<SongSort>[] = [
-    { value: 'title', label: 'Title' },
-    { value: 'artist', label: 'Artist' },
-    { value: 'creator', label: 'Author' },
-    { value: 'difficulty', label: 'Difficulty' },
-    { value: 'length', label: 'Length' },
-    { value: 'bpm', label: 'BPM' },
-    { value: 'dateAdded', label: 'Date Added' },
-    { value: 'lastPlayed', label: 'Last Played' },
+    { value: "title", label: "Title" },
+    { value: "artist", label: "Artist" },
+    { value: "creator", label: "Author" },
+    { value: "difficulty", label: "Difficulty" },
+    { value: "length", label: "Length" },
+    { value: "bpm", label: "BPM" },
+    { value: "dateAdded", label: "Date Added" },
+    { value: "lastPlayed", label: "Last Played" },
 ];
 
 /**
@@ -38,8 +38,8 @@ export class SearchTextBox extends TextBox {
 
     override onSpecialKey(e: KeyboardEvent): boolean {
         const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
-        if (plain && this.onArrow && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-            this.onArrow(e.key === 'ArrowLeft' ? -1 : 1);
+        if (plain && this.onArrow && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+            this.onArrow(e.key === "ArrowLeft" ? -1 : 1);
             return true;
         }
         return super.onSpecialKey(e);
@@ -55,7 +55,7 @@ export class FilterControl extends UIComponent {
     private readonly sort: Dropdown<SongSort>;
     /** lazer's CollectionDropdown: "All beatmaps", each collection, "Manage collections…". */
     private readonly collection: Dropdown<string>;
-    private readonly collectionValue = new Bindable<string>('');
+    private readonly collectionValue = new Bindable<string>("");
     /** Picked "Manage collections…" in the collection dropdown. */
     onManageCollections: (() => void) | null = null;
     private readonly bg = new Graphics();
@@ -72,8 +72,8 @@ export class FilterControl extends UIComponent {
     constructor(game: Game) {
         super();
         this.search = new SearchTextBox({
-            placeholder: 'type to search',
-            icon: 'search',
+            placeholder: "type to search",
+            icon: "search",
             color: 0x000000,
             alpha: 0.55,
             keepFocusOnCommit: true,
@@ -83,24 +83,26 @@ export class FilterControl extends UIComponent {
         this.sort = new Dropdown(SORT_ITEMS, game.settings.songSort, Colors.blue, { shear: SHEAR });
         const store = collections();
         this.collection = new Dropdown(this.collectionItems(), this.collectionValue, Colors.blue, { shear: SHEAR });
-        this.disposer.add(store.filter.bind(v => (this.collectionValue.value = v), true));
-        this.disposer.add(this.collectionValue.bind((v, prev) => {
-            if (v === MANAGE_ITEM) {
-                // Roll back like lazer, then open the dialog.
-                this.collectionValue.value = prev === MANAGE_ITEM ? '' : prev;
-                this.onManageCollections?.();
-                return;
-            }
-            store.filter.value = v;
-        }));
+        this.disposer.add(store.filter.bind((v) => (this.collectionValue.value = v), true));
+        this.disposer.add(
+            this.collectionValue.bind((v, prev) => {
+                if (v === MANAGE_ITEM) {
+                    // Roll back like lazer, then open the dialog.
+                    this.collectionValue.value = prev === MANAGE_ITEM ? "" : prev;
+                    this.onManageCollections?.();
+                    return;
+                }
+                store.filter.value = v;
+            })
+        );
         this.disposer.add(store.changed.add(() => this.collection.setItems(this.collectionItems())));
-        this.sortCaption = label('sort by', { size: 13, weight: '700', color: Colors.blueLight });
+        this.sortCaption = label("sort by", { size: 13, weight: "700", color: Colors.blueLight });
         this.sortCaption.anchor.set(0, 0.5);
-        this.count = label('', { size: 13, weight: '600', color: Colors.grayC });
+        this.count = label("", { size: 13, weight: "600", color: Colors.grayC });
         this.count.anchor.set(1, 0.5);
         this.addChild(this.bg, this.search, this.sortCaption, this.sort, this.collection, this.count);
         // Clicks on the backdrop shouldn't fall through to the carousel.
-        this.eventMode = 'static';
+        this.eventMode = "static";
         this.resize(600, FILTER_HEIGHT);
     }
 
@@ -113,9 +115,9 @@ export class FilterControl extends UIComponent {
 
     private collectionItems(): DropdownItem<string>[] {
         return [
-            { value: '', label: 'All beatmaps' },
-            ...collections().all.map(c => ({ value: c.id, label: c.name })),
-            { value: MANAGE_ITEM, label: 'Manage collections…' },
+            { value: "", label: "All beatmaps" },
+            ...collections().all.map((c) => ({ value: c.id, label: c.name })),
+            { value: MANAGE_ITEM, label: "Manage collections…" },
         ];
     }
 
@@ -127,7 +129,7 @@ export class FilterControl extends UIComponent {
 
     /** `shown`: difficulties currently listed; `filtered`: a query is active. */
     setCount(shown: number, filtered: boolean): void {
-        this.count.text = `${formatNumber(shown)} ${filtered ? (shown === 1 ? 'match' : 'matches') : shown === 1 ? 'beatmap' : 'beatmaps'}`;
+        this.count.text = `${formatNumber(shown)} ${filtered ? (shown === 1 ? "match" : "matches") : shown === 1 ? "beatmap" : "beatmaps"}`;
     }
 
     protected override onResize(w: number, h: number): void {
@@ -136,12 +138,15 @@ export class FilterControl extends UIComponent {
         if (this.fullWidth) {
             g.rect(-EDGE_HIDE, 0, w + EDGE_HIDE * 2, h);
         } else {
-            g.roundShape([
-                { x: skew + EDGE_HIDE * SHEAR, y: -EDGE_HIDE, radius: 0 },
-                { x: w + EDGE_HIDE, y: -EDGE_HIDE, radius: 0 },
-                { x: w + EDGE_HIDE, y: h, radius: 0 },
-                { x: 0, y: h, radius: WEDGE_RADIUS },
-            ], 0);
+            g.roundShape(
+                [
+                    { x: skew + EDGE_HIDE * SHEAR, y: -EDGE_HIDE, radius: 0 },
+                    { x: w + EDGE_HIDE, y: -EDGE_HIDE, radius: 0 },
+                    { x: w + EDGE_HIDE, y: h, radius: 0 },
+                    { x: 0, y: h, radius: WEDGE_RADIUS },
+                ],
+                0
+            );
         }
         g.fill({ color: 0x000000, alpha: 0.6 });
         this.hitArea = { contains: (x: number, y: number) => y >= 0 && y <= h && x >= skew * (1 - y / h) && x <= w };

@@ -1,6 +1,6 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { Easing } from '../../core/easing';
-import { Colors } from '../../ui/theme';
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Easing } from "../../core/easing";
+import { Colors } from "../../ui/theme";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR. */
 const MAGIC = 1.6;
@@ -36,9 +36,13 @@ export class LegacyBarHitErrorMeter extends Container {
     private arrowTo = 0;
     private arrowAt = -1e9;
 
-    constructor(private readonly w300: number, private readonly w100: number, private readonly w50: number) {
+    constructor(
+        private readonly w300: number,
+        private readonly w100: number,
+        private readonly w50: number
+    ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         const max = Math.max(1, w300, w100, w50);
         const width = max * MAGIC;
         this.halfWidth = width / 2;
@@ -46,7 +50,11 @@ export class LegacyBarHitErrorMeter extends Container {
         g.rect(-width / 2, -HEIGHT, width, HEIGHT).fill({ color: 0x000000, alpha: 0.6 });
         // Widest first, so the narrower windows draw on top (lazer's window order).
         const barH = BAR_HEIGHT * MAGIC;
-        for (const [w, colour] of [[w50, Colors.meh], [w100, Colors.ok], [w300, Colors.great]] as const) {
+        for (const [w, colour] of [
+            [w50, Colors.meh],
+            [w100, Colors.ok],
+            [w300, Colors.great],
+        ] as const) {
             g.rect((-w * MAGIC) / 2, -HEIGHT / 2 - barH / 2, w * MAGIC, barH).fill(colour);
         }
         g.rect(-0.75 * MAGIC, -HEIGHT, 1.5 * MAGIC, HEIGHT).fill(0xffffff);
@@ -56,7 +64,7 @@ export class LegacyBarHitErrorMeter extends Container {
             s.anchor.set(0.5);
             s.setSize(3, HEIGHT);
             s.y = -HEIGHT / 2;
-            s.blendMode = 'add';
+            s.blendMode = "add";
             s.visible = false;
             this.lines.push({ sprite: s, at: -1e9 });
             this.addChild(s);

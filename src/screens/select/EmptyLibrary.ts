@@ -1,9 +1,9 @@
-import { Container, Graphics, type Text, type Texture } from 'pixi.js';
-import { Button } from '../../ui/Button';
-import { icon } from '../../ui/icons';
-import { label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+import { Container, Graphics, type Text, type Texture } from "pixi.js";
+import { Button } from "../../ui/Button";
+import { icon } from "../../ui/icons";
+import { label } from "../../ui/text";
+import { Colors } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 
 /**
  * Shown instead of the carousel while the library has no beatmaps (every
@@ -23,21 +23,56 @@ export class EmptyLibraryState extends UIComponent {
 
     constructor(triangles: Texture) {
         super();
-        this.glyph = icon('music', 34, 0xffffff);
-        this.ring.circle(0, 0, 46).fill({ color: Colors.pink, alpha: 0.2 }).circle(0, 0, 46).stroke({ width: 3, color: Colors.pink });
-        this.title = label('Your library is empty', { size: 32, weight: '700', align: 'center' });
-        this.body = label('Download beatmaps from the online listing,\nor import .osz files you already have.', {
-            size: 17, weight: '500', color: Colors.grayD, align: 'center', lineHeight: 26,
+        this.glyph = icon("music", 34, 0xffffff);
+        this.ring
+            .circle(0, 0, 46)
+            .fill({ color: Colors.pink, alpha: 0.2 })
+            .circle(0, 0, 46)
+            .stroke({ width: 3, color: Colors.pink });
+        this.title = label("Your library is empty", { size: 32, weight: "700", align: "center" });
+        this.body = label("Download beatmaps from the online listing,\nor import .osz files you already have.", {
+            size: 17,
+            weight: "500",
+            color: Colors.grayD,
+            align: "center",
+            lineHeight: 26,
         });
-        this.browse = new Button('Browse beatmaps', { color: Colors.purple, icon: 'download', width: 260, height: 54, fontSize: 18, triangles });
-        this.importFiles = new Button('Import .osz', { color: Colors.blueDarker, icon: 'fileImport', width: 260, height: 54, fontSize: 18, triangles });
-        this.hintIcon = icon('upload', 14, Colors.grayA);
-        this.hint = label('Tip: drag and drop .osz files anywhere onto this window to import them.', { size: 14, weight: '500', color: Colors.grayA });
+        this.browse = new Button("Browse beatmaps", {
+            color: Colors.purple,
+            icon: "download",
+            width: 260,
+            height: 54,
+            fontSize: 18,
+            triangles,
+        });
+        this.importFiles = new Button("Import .osz", {
+            color: Colors.blueDarker,
+            icon: "fileImport",
+            width: 260,
+            height: 54,
+            fontSize: 18,
+            triangles,
+        });
+        this.hintIcon = icon("upload", 14, Colors.grayA);
+        this.hint = label("Tip: drag and drop .osz files anywhere onto this window to import them.", {
+            size: 14,
+            weight: "500",
+            color: Colors.grayA,
+        });
         for (const t of [this.title, this.body]) t.anchor.set(0.5, 0);
         this.hint.anchor.set(0, 0.5);
-        this.content.addChild(this.ring, this.glyph, this.title, this.body, this.browse, this.importFiles, this.hintIcon, this.hint);
+        this.content.addChild(
+            this.ring,
+            this.glyph,
+            this.title,
+            this.body,
+            this.browse,
+            this.importFiles,
+            this.hintIcon,
+            this.hint
+        );
         this.addChild(this.content);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.resize(800, 500);
     }
 

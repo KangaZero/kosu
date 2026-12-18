@@ -37,7 +37,10 @@ interface OffsetSettings {
  * Migrate `settings` once (call with the audio context running, so the
  * output latency is known). Returns the change when the offset moved.
  */
-export function migrateAudioOffsetSetting(settings: OffsetSettings, outputLatencyMs: number): { from: number; to: number } | null {
+export function migrateAudioOffsetSetting(
+    settings: OffsetSettings,
+    outputLatencyMs: number
+): { from: number; to: number } | null {
     if (settings.audioClockVersion.value >= AUDIO_CLOCK_VERSION) return null;
     settings.audioClockVersion.value = AUDIO_CLOCK_VERSION;
     const from = settings.audioOffset.value;

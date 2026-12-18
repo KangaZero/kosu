@@ -1,4 +1,4 @@
-import { adjustDifficulty, sanitizeMods, type ModAcronym, type ModSettingsMap } from '../../gameplay/mods';
+import { adjustDifficulty, sanitizeMods, type ModAcronym, type ModSettingsMap } from "../../gameplay/mods";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
 
@@ -27,7 +27,9 @@ export interface ErrorStats {
 }
 
 export function errorStats(errors: readonly number[]): ErrorStats {
-    let sum = 0, early = 0, late = 0;
+    let sum = 0,
+        early = 0,
+        late = 0;
     for (const e of errors) {
         sum += e;
         if (e < 0) early++;
@@ -41,7 +43,11 @@ export function errorStats(errors: readonly number[]): ErrorStats {
  * middle bin is exactly "on time". Range covers the 50 window (or the
  * largest error when it exceeds that).
  */
-export function timingHistogram(errors: readonly number[], range: number, bins = 51): { counts: number[]; binWidth: number; range: number } {
+export function timingHistogram(
+    errors: readonly number[],
+    range: number,
+    bins = 51
+): { counts: number[]; binWidth: number; range: number } {
     let r = Math.max(1, range);
     for (const e of errors) if (Math.abs(e) > r) r = Math.abs(e);
     r = Math.ceil(r / 5) * 5;
@@ -54,11 +60,11 @@ export function timingHistogram(errors: readonly number[], range: number, bins =
     return { counts, binWidth, range: r };
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function formatDate(ms: number): string {
     const d = new Date(ms);
-    const p = (n: number) => String(n).padStart(2, '0');
+    const p = (n: number) => String(n).padStart(2, "0");
     return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
@@ -77,12 +83,20 @@ export const GRADE_SPACING = 2 / 360;
 /** The rank band (in gauge units) a grade letter belongs to. */
 export function gradeBand(grade: string): [number, number] {
     switch (grade) {
-        case 'X': case 'XH': return [1 - VIRTUAL_SS, 1];
-        case 'S': case 'SH': return [RANK_CUTOFFS.S, 1 - VIRTUAL_SS];
-        case 'A': return [RANK_CUTOFFS.A, RANK_CUTOFFS.S];
-        case 'B': return [RANK_CUTOFFS.B, RANK_CUTOFFS.A];
-        case 'C': return [RANK_CUTOFFS.C, RANK_CUTOFFS.B];
-        default: return [0, RANK_CUTOFFS.C];
+        case "X":
+        case "XH":
+            return [1 - VIRTUAL_SS, 1];
+        case "S":
+        case "SH":
+            return [RANK_CUTOFFS.S, 1 - VIRTUAL_SS];
+        case "A":
+            return [RANK_CUTOFFS.A, RANK_CUTOFFS.S];
+        case "B":
+            return [RANK_CUTOFFS.B, RANK_CUTOFFS.A];
+        case "C":
+            return [RANK_CUTOFFS.C, RANK_CUTOFFS.B];
+        default:
+            return [0, RANK_CUTOFFS.C];
     }
 }
 
@@ -95,7 +109,7 @@ export function gradeBand(grade: string): [number, number] {
  */
 export function gaugeTarget(accuracy: number, grade: string, passed: boolean): number {
     const acc = Number.isFinite(accuracy) ? clamp01(accuracy) : 0;
-    if (passed && (grade === 'X' || grade === 'XH')) return 1;
+    if (passed && (grade === "X" || grade === "XH")) return 1;
     const half = GRADE_SPACING / 2;
     if (!passed) return Math.min(acc, 1 - VIRTUAL_SS - half);
     const [lo, hi] = gradeBand(grade);

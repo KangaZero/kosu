@@ -1,15 +1,15 @@
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent, type Text } from 'pixi.js';
-import { tween } from '../../core/Tweener';
-import { lerpColor, scaleColor } from '../../core/math';
-import { hasSettings, type ModInfo } from '../../gameplay/mods';
-import { menuModIcon, menuSkin } from '../../skin/MenuSkin';
-import { icon } from '../../ui/icons';
-import { drawSheared, SHEAR, shearedHitArea } from '../../ui/ShearedButton';
-import { label, fitText } from '../../ui/text';
-import { ColorProvider } from '../../ui/theme';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { uiSounds } from '../../ui/UIContext';
-import { modCategoryColor } from './ModIcon';
+import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent, type Text } from "pixi.js";
+import { tween } from "../../core/Tweener";
+import { lerpColor, scaleColor } from "../../core/math";
+import { hasSettings, type ModInfo } from "../../gameplay/mods";
+import { menuModIcon, menuSkin } from "../../skin/MenuSkin";
+import { icon } from "../../ui/icons";
+import { drawSheared, SHEAR, shearedHitArea } from "../../ui/ShearedButton";
+import { label, fitText } from "../../ui/text";
+import { ColorProvider } from "../../ui/theme";
+import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { uiSounds } from "../../ui/UIContext";
+import { modCategoryColor } from "./ModIcon";
 
 export const MOD_PANEL_HEIGHT = 44;
 const RADIUS = 7;
@@ -20,7 +20,7 @@ const SKIN_ICON_W = 46;
 const SKIN_ICON_H = 36;
 
 /** lazer's mod select uses the green overlay palette. */
-export const modColors = new ColorProvider('green');
+export const modColors = new ColorProvider("green");
 
 /**
  * lazer's ModPanel: a sheared row whose left "switch" strip lights up in
@@ -55,24 +55,33 @@ export class ModPanel extends UIComponent {
     constructor(readonly mod: ModInfo) {
         super();
         this.accent = modCategoryColor(mod.category);
-        this.acronym = label(mod.acronym, { size: 12, weight: '800', color: 0xffffff });
+        this.acronym = label(mod.acronym, { size: 12, weight: "800", color: 0xffffff });
         this.acronym.anchor.set(0.5);
-        this.title = label(mod.name, { size: 16, weight: '700', color: 0xffffff });
-        this.desc = label('', { size: 12, weight: '500', color: 0xffffff });
-        this.extended = label('', { size: 13, weight: '700', color: 0xffffff });
+        this.title = label(mod.name, { size: 16, weight: "700", color: 0xffffff });
+        this.desc = label("", { size: 12, weight: "500", color: 0xffffff });
+        this.extended = label("", { size: 13, weight: "700", color: 0xffffff });
         this.skinIcon.anchor.set(0.5);
-        this.body.addChild(this.switchBg, this.mainBg, this.pill, this.acronym, this.skinIcon, this.title, this.extended, this.desc);
+        this.body.addChild(
+            this.switchBg,
+            this.mainBg,
+            this.pill,
+            this.acronym,
+            this.skinIcon,
+            this.title,
+            this.extended,
+            this.desc
+        );
         if (hasSettings(mod.acronym)) {
-            const gear = (this.gear = icon('gear', 14, 0xffffff));
+            const gear = (this.gear = icon("gear", 14, 0xffffff));
             gear.anchor.set(0.5);
             gear.alpha = 0;
             gear.visible = false;
-            gear.eventMode = 'static';
-            gear.cursor = 'pointer';
+            gear.eventMode = "static";
+            gear.cursor = "pointer";
             gear.hitArea = { contains: (x: number, y: number) => Math.abs(x) <= 14 && Math.abs(y) <= 14 };
             const stop = (e: FederatedPointerEvent) => e.stopPropagation();
-            gear.on('pointerdown', stop);
-            gear.on('pointertap', (e: FederatedPointerEvent) => {
+            gear.on("pointerdown", stop);
+            gear.on("pointertap", (e: FederatedPointerEvent) => {
                 e.stopPropagation();
                 if (this.active) this.onCustomise?.();
             });
@@ -108,7 +117,9 @@ export class ModPanel extends UIComponent {
             this.incompatible = incompatible;
             tween(this, { alpha: incompatible ? 0.55 : 1 }, { duration: 200 });
         }
-        this.tooltip = incompatible ? `${this.mod.description}\nIncompatible with ${incompatibleWith}` : this.mod.description;
+        this.tooltip = incompatible
+            ? `${this.mod.description}\nIncompatible with ${incompatibleWith}`
+            : this.mod.description;
         if (active === this.active) return;
         this.active = active;
         if (this.gear) {
@@ -131,7 +142,11 @@ export class ModPanel extends UIComponent {
         this.body.position.set(w / 2, h / 2);
         drawSheared(this.switchBg.clear(), 0, 0, w, h, RADIUS).fill(0xffffff);
         // Truncate for the expanded strip so the text fits in both states.
-        fitText(this.desc, w - this.textX(SWITCH_EXPANDED) - h * SHEAR - 10 - (this.gear ? 26 : 0), this.mod.description);
+        fitText(
+            this.desc,
+            w - this.textX(SWITCH_EXPANDED) - h * SHEAR - 10 - (this.gear ? 26 : 0),
+            this.mod.description
+        );
         this.drawMain();
     }
 
@@ -141,11 +156,13 @@ export class ModPanel extends UIComponent {
 
     /** Inner slab, pill, acronym and text follow the (animated) switch width. */
     private drawMain(): void {
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         const shear = h * SHEAR;
         drawSheared(this.mainBg.clear(), this.switchW, 0, w - this.switchW, h, RADIUS).fill(0xffffff);
         const cx = (this.switchW + shear) / 2;
-        const pw = 34, ph = 18;
+        const pw = 34,
+            ph = 18;
         drawSheared(this.pill.clear(), cx - pw / 2, h / 2 - ph / 2, pw, ph, 5, ph * SHEAR).fill(0xffffff);
         this.acronym.position.set(cx, h / 2);
         this.skinIcon.position.set(cx, h / 2);
@@ -160,17 +177,21 @@ export class ModPanel extends UIComponent {
     private animateSwitch(): void {
         const proxy = { w: this.switchW };
         const target = this.active || this.hovered ? SWITCH_EXPANDED : SWITCH_IDLE;
-        tween(proxy, { w: target }, {
-            owner: this,
-            duration: 300,
-            ease: 'OutQuint',
-            onUpdate: () => {
-                // The proxy outlives the panel; never redraw destroyed graphics.
-                if (this.destroyed) return;
-                this.switchW = proxy.w;
-                this.drawMain();
-            },
-        });
+        tween(
+            proxy,
+            { w: target },
+            {
+                owner: this,
+                duration: 300,
+                ease: "OutQuint",
+                onUpdate: () => {
+                    // The proxy outlives the panel; never redraw destroyed graphics.
+                    if (this.destroyed) return;
+                    this.switchW = proxy.w;
+                    this.drawMain();
+                },
+            }
+        );
     }
 
     private applyColors(duration: number): void {
@@ -202,7 +223,11 @@ export class ModPanel extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.body, { scale: pressed ? 0.98 : 1 }, { duration: pressed ? 300 : 500, ease: pressed ? 'OutQuint' : 'OutElastic' });
+        tween(
+            this.body,
+            { scale: pressed ? 0.98 : 1 },
+            { duration: pressed ? 300 : 500, ease: pressed ? "OutQuint" : "OutElastic" }
+        );
     }
 
     protected override onClick(): void {

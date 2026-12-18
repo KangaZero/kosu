@@ -1,6 +1,6 @@
-import { Graphics, type Text } from 'pixi.js';
-import { BindableNumber } from '../../core/Bindable';
-import { tween } from '../../core/Tweener';
+import { Graphics, type Text } from "pixi.js";
+import { BindableNumber } from "../../core/Bindable";
+import { tween } from "../../core/Tweener";
 import {
     BEATMAP_OFFSET_MAX,
     BEATMAP_OFFSET_MIN,
@@ -11,13 +11,13 @@ import {
     formatBeatmapOffset,
     suggestOffset,
     type OffsetSuggestion,
-} from '../../gameplay/offsetCalibration';
-import { beatmapOffsets } from '../../storage/BeatmapOffsets';
-import { Button } from '../../ui/Button';
-import { Slider } from '../../ui/Slider';
-import { fitText, label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+} from "../../gameplay/offsetCalibration";
+import { beatmapOffsets } from "../../storage/BeatmapOffsets";
+import { Button } from "../../ui/Button";
+import { Slider } from "../../ui/Slider";
+import { fitText, label } from "../../ui/text";
+import { Colors } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 
 const SLIDER_H = 52;
 const GRAPH_H = 34;
@@ -50,24 +50,32 @@ export class BeatmapOffsetControl extends UIComponent {
         super();
         const store = beatmapOffsets();
         this.current.value = store.get(key);
-        this.slider = new Slider('Beatmap offset', this.current, { format: formatBeatmapOffset, keyStep: 1 });
-        this.slider.tooltip = 'This difficulty only. Positive values delay hit timing (hit objects appear later).';
-        this.disposer.add(this.current.bind(v => store.set(key, v)));
-        this.disposer.add(store.changed.add((k, v) => {
-            if (k === key) this.current.value = v;
-        }));
-        this.heading = label('Previous play:', { size: 13, weight: '600', color: Colors.grayC });
-        this.verdict = label('', { size: 13, weight: '700' });
+        this.slider = new Slider("Beatmap offset", this.current, { format: formatBeatmapOffset, keyStep: 1 });
+        this.slider.tooltip = "This difficulty only. Positive values delay hit timing (hit objects appear later).";
+        this.disposer.add(this.current.bind((v) => store.set(key, v)));
+        this.disposer.add(
+            store.changed.add((k, v) => {
+                if (k === key) this.current.value = v;
+            })
+        );
+        this.heading = label("Previous play:", { size: 13, weight: "600", color: Colors.grayC });
+        this.verdict = label("", { size: 13, weight: "700" });
         this.verdict.anchor.set(1, 0);
-        this.calibrate = new Button('Calibrate using last play', { color: Colors.pinkDark, height: BUTTON_H, fontSize: 13 });
+        this.calibrate = new Button("Calibrate using last play", {
+            color: Colors.pinkDark,
+            height: BUTTON_H,
+            fontSize: 13,
+        });
         this.calibrate.onActivate = () => {
             if (this.suggestion) this.current.value = this.suggestion.offset;
         };
         this.addChild(this.slider, this.heading, this.verdict, this.graph, this.calibrate);
         this.disposer.add(this.current.bind(() => this.updateButton()));
-        this.disposer.add(store.played.add(k => {
-            if (k === key) this.refreshReference();
-        }));
+        this.disposer.add(
+            store.played.add((k) => {
+                if (k === key) this.refreshReference();
+            })
+        );
         this.refreshReference(false);
     }
 
@@ -131,7 +139,7 @@ export class BeatmapOffsetControl extends UIComponent {
         const g = this.graph.clear();
         if (!this.suggestion) return;
         // Errors in real ms, like the suggestion.
-        const real = this.errors.map(e => e / this.rate);
+        const real = this.errors.map((e) => e / this.rate);
         const bins = errorHistogram(real, GRAPH_RANGE, GRAPH_BINS);
         const bw = w / GRAPH_BINS;
         g.roundRect(0, y, w, GRAPH_H, 4).fill({ color: 0x000000, alpha: 0.25 });

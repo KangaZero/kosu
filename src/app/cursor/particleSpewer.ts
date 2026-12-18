@@ -14,7 +14,7 @@ export const PARTICLE_GRAVITY = 240;
 const VELOCITY_FRAME = 15;
 
 /** Which way the break spewer throws particles: from the buttons held (left, right, both = omni). */
-export type SpewDirection = 'none' | 'left' | 'right' | 'omni';
+export type SpewDirection = "none" | "left" | "right" | "omni";
 
 export interface FallingParticle {
     startTime: number;
@@ -45,12 +45,17 @@ export interface ParticleFrame {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** FallingParticle's state `t` ms after it spawned (null once gone or before it exists). */
-export function particleAt(p: FallingParticle, t: number, maxDuration = PARTICLE_DURATION_MAX, gravity = PARTICLE_GRAVITY): ParticleFrame | null {
+export function particleAt(
+    p: FallingParticle,
+    t: number,
+    maxDuration = PARTICLE_DURATION_MAX,
+    gravity = PARTICLE_GRAVITY
+): ParticleFrame | null {
     if (t < 0 || p.duration <= 0) return null;
     const progress = Math.min(1, t / p.duration);
     const alpha = 1 - progress;
     if (alpha <= 0) return null;
-    const g = (gravity * p.duration / maxDuration) * progress;
+    const g = ((gravity * p.duration) / maxDuration) * progress;
     const k = (t / maxDuration) * p.unit;
     return {
         x: p.x + p.vx * k,
@@ -65,16 +70,20 @@ export function particleAt(p: FallingParticle, t: number, maxDuration = PARTICLE
 export function spewVelocity(direction: SpewDirection, random: () => number): { x: number; y: number } {
     const between = (a: number, b: number) => a + (b - a) * random();
     switch (direction) {
-        case 'left': return { x: between(-460, 0), y: between(-40, 40) };
-        case 'right': return { x: between(0, 460), y: between(-40, 40) };
-        case 'omni': return { x: between(-460, 460), y: between(-160, 160) };
-        default: return { x: 0, y: 0 };
+        case "left":
+            return { x: between(-460, 0), y: between(-40, 40) };
+        case "right":
+            return { x: between(0, 460), y: between(-40, 40) };
+        case "omni":
+            return { x: between(-460, 460), y: between(-160, 160) };
+        default:
+            return { x: 0, y: 0 };
     }
 }
 
 /** The break spewer's direction from the gameplay buttons held (LegacyCursorParticles.handleInput). */
 export function spewDirection(left: boolean, right: boolean): SpewDirection {
-    return left && right ? 'omni' : left ? 'left' : right ? 'right' : 'none';
+    return left && right ? "omni" : left ? "left" : right ? "right" : "none";
 }
 
 /**
@@ -85,7 +94,7 @@ export function spewDirection(left: boolean, right: boolean): SpewDirection {
  */
 export class ParticleSpewer {
     readonly particles: (FallingParticle | null)[];
-    direction: SpewDirection = 'none';
+    direction: SpewDirection = "none";
     private active = false;
     private lastAdded: number | null = null;
     private index = 0;
@@ -96,7 +105,11 @@ export class ParticleSpewer {
     private frameLength = 0;
     private diff = { x: 0, y: 0 };
 
-    constructor(readonly perSecond: number, private readonly random: () => number = Math.random, readonly maxDuration = PARTICLE_DURATION_MAX) {
+    constructor(
+        readonly perSecond: number,
+        private readonly random: () => number = Math.random,
+        readonly maxDuration = PARTICLE_DURATION_MAX
+    ) {
         this.particles = new Array<FallingParticle | null>(perSecond * Math.ceil(maxDuration / 1000)).fill(null);
         this.between = 1000 / perSecond;
     }

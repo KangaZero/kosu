@@ -1,4 +1,4 @@
-import type { MusicTrack } from '../audio/MusicTrack';
+import type { MusicTrack } from "../audio/MusicTrack";
 
 /**
  * Song-time clock for a play (lazer's GameplayClockContainer, minus the
@@ -15,7 +15,10 @@ export class GameplayClock {
     private started = false;
     private stopped = false;
 
-    constructor(private readonly track: MusicTrack, readonly startTime: number) {
+    constructor(
+        private readonly track: MusicTrack,
+        readonly startTime: number
+    ) {
         this._frameTime = startTime;
     }
 

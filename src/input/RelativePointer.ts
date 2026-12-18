@@ -58,7 +58,8 @@ export class RelativePointer {
  */
 export function movementSteps(total: Delta, coalesced: readonly Delta[]): Delta[] {
     if (coalesced.length > 1) {
-        let sx = 0, sy = 0;
+        let sx = 0,
+            sy = 0;
         for (const c of coalesced) {
             sx += c.x;
             sy += c.y;

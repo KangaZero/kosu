@@ -6,7 +6,7 @@
  * dropped) but nothing is derived — slider paths, stacking and combo
  * numbering live in processing.ts so they can be recomputed per mod set.
  */
-import type { Vec2 } from '../core/math';
+import type { Vec2 } from "../core/math";
 import type {
     BeatmapData,
     BeatmapDifficulty,
@@ -19,7 +19,7 @@ import type {
     HitSampleInfo,
     SampleSet,
     TimingPoint,
-} from './types';
+} from "./types";
 
 const LATEST_FORMAT = 14;
 
@@ -31,7 +31,7 @@ export function parseOsu(text: string): BeatmapData {
     const lines = text.split(/\r\n|\r|\n/);
 
     let formatVersion = LATEST_FORMAT;
-    let section = '';
+    let section = "";
     const general: Record<string, string> = {};
     const metadata: Record<string, string> = {};
     const difficulty: Record<string, string> = {};
@@ -45,7 +45,7 @@ export function parseOsu(text: string): BeatmapData {
         // Storyboard commands are indented; trimming the start would turn
         // them into events, but they never match the rows we care about.
         const line = raw.trim();
-        if (!line || line.startsWith('//')) continue;
+        if (!line || line.startsWith("//")) continue;
         if (!sawHeader) {
             sawHeader = true;
             const m = /^osu file format v(\d+)/i.exec(line);
@@ -54,32 +54,32 @@ export function parseOsu(text: string): BeatmapData {
                 continue;
             }
         }
-        if (line.startsWith('[') && line.endsWith(']')) {
+        if (line.startsWith("[") && line.endsWith("]")) {
             section = line.slice(1, -1);
             continue;
         }
         switch (section) {
-            case 'General':
+            case "General":
                 readKeyValue(line, general);
                 break;
-            case 'Metadata':
+            case "Metadata":
                 readKeyValue(line, metadata);
                 break;
-            case 'Difficulty':
+            case "Difficulty":
                 readKeyValue(line, difficulty);
                 break;
-            case 'Events':
+            case "Events":
                 eventRows.push(line);
                 break;
-            case 'TimingPoints':
+            case "TimingPoints":
                 timingRows.push(line);
                 break;
-            case 'Colours': {
-                const i = line.indexOf(':');
+            case "Colours": {
+                const i = line.indexOf(":");
                 if (i > 0) colourRows.push([line.slice(0, i).trim(), line.slice(i + 1).trim()]);
                 break;
             }
-            case 'HitObjects':
+            case "HitObjects":
                 objectRows.push(line);
                 break;
             default:
@@ -117,13 +117,13 @@ export function parseOsu(text: string): BeatmapData {
 }
 
 function readKeyValue(line: string, into: Record<string, string>): void {
-    const i = line.indexOf(':');
+    const i = line.indexOf(":");
     if (i <= 0) return;
     into[line.slice(0, i).trim()] = line.slice(i + 1).trim();
 }
 
 function num(v: string | undefined, fallback: number): number {
-    if (v === undefined || v.trim() === '') return fallback;
+    if (v === undefined || v.trim() === "") return fallback;
     const n = Number(v);
     return Number.isFinite(n) ? n : fallback;
 }
@@ -137,11 +137,11 @@ function toSampleSet(n: number): SampleSet {
 }
 
 function parseGeneral(g: Record<string, string>): BeatmapGeneral {
-    const set = (g.SampleSet ?? '').toLowerCase();
-    const sampleSet: SampleSet = set === 'soft' ? 2 : set === 'drum' ? 3 : 1;
+    const set = (g.SampleSet ?? "").toLowerCase();
+    const sampleSet: SampleSet = set === "soft" ? 2 : set === "drum" ? 3 : 1;
     const leniency = num(g.StackLeniency, 0.7);
     return {
-        audioFilename: g.AudioFilename ?? '',
+        audioFilename: g.AudioFilename ?? "",
         audioLeadIn: Math.max(0, num(g.AudioLeadIn, 0)),
         previewTime: num(g.PreviewTime, -1),
         countdown: num(g.Countdown, 1),
@@ -149,23 +149,23 @@ function parseGeneral(g: Record<string, string>): BeatmapGeneral {
         sampleSet,
         stackLeniency: clamp(leniency, 0, 1),
         mode: Math.trunc(num(g.Mode, 0)),
-        letterboxInBreaks: g.LetterboxInBreaks === '1',
-        widescreenStoryboard: g.WidescreenStoryboard === '1',
+        letterboxInBreaks: g.LetterboxInBreaks === "1",
+        widescreenStoryboard: g.WidescreenStoryboard === "1",
     };
 }
 
 function parseMetadata(m: Record<string, string>): BeatmapMetadata {
-    const title = m.Title ?? '';
-    const artist = m.Artist ?? '';
+    const title = m.Title ?? "";
+    const artist = m.Artist ?? "";
     return {
         title,
         titleUnicode: m.TitleUnicode || title,
         artist,
         artistUnicode: m.ArtistUnicode || artist,
-        creator: m.Creator ?? '',
-        version: m.Version ?? '',
-        source: m.Source ?? '',
-        tags: m.Tags ?? '',
+        creator: m.Creator ?? "",
+        version: m.Version ?? "",
+        source: m.Source ?? "",
+        tags: m.Tags ?? "",
         beatmapId: Math.trunc(num(m.BeatmapID, 0)),
         beatmapSetId: Math.trunc(num(m.BeatmapSetID, -1)),
     };
@@ -187,18 +187,18 @@ function parseDifficulty(d: Record<string, string>): BeatmapDifficulty {
 
 /** CSV split that keeps quoted fields (event filenames may hold commas). */
 function splitCsv(line: string): string[] {
-    if (line.indexOf('"') === -1) return line.split(',');
+    if (line.indexOf('"') === -1) return line.split(",");
     const out: string[] = [];
-    let cur = '';
+    let cur = "";
     let quoted = false;
     for (let i = 0; i < line.length; i++) {
         const ch = line[i];
         if (ch === '"') {
             quoted = !quoted;
             cur += ch;
-        } else if (ch === ',' && !quoted) {
+        } else if (ch === "," && !quoted) {
             out.push(cur);
-            cur = '';
+            cur = "";
         } else {
             cur += ch;
         }
@@ -210,7 +210,7 @@ function splitCsv(line: string): string[] {
 function unquote(s: string): string {
     s = s.trim();
     if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') s = s.slice(1, -1);
-    return s.replace(/\\/g, '/');
+    return s.replace(/\\/g, "/");
 }
 
 function parseEvents(rows: string[]): BeatmapEvents {
@@ -220,13 +220,13 @@ function parseEvents(rows: string[]): BeatmapEvents {
     for (const row of rows) {
         const f = splitCsv(row);
         const type = f[0].trim();
-        if ((type === '0' || type === 'Background') && backgroundFile === null && f.length >= 3) {
+        if ((type === "0" || type === "Background") && backgroundFile === null && f.length >= 3) {
             const file = unquote(f[2]);
             if (file) backgroundFile = file;
-        } else if ((type === '1' || type === 'Video') && video === null && f.length >= 3) {
+        } else if ((type === "1" || type === "Video") && video === null && f.length >= 3) {
             const file = unquote(f[2]);
             if (file) video = { filename: file, offset: num(f[1], 0) };
-        } else if ((type === '2' || type === 'Break') && f.length >= 3) {
+        } else if ((type === "2" || type === "Break") && f.length >= 3) {
             const start = Number(f[1]);
             const end = Number(f[2]);
             if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
@@ -239,8 +239,8 @@ function parseEvents(rows: string[]): BeatmapEvents {
 }
 
 function parseColour(v: string): number | null {
-    const p = v.split(',').map(s => Number(s.trim()));
-    if (p.length < 3 || p.slice(0, 3).some(n => !Number.isFinite(n))) return null;
+    const p = v.split(",").map((s) => Number(s.trim()));
+    if (p.length < 3 || p.slice(0, 3).some((n) => !Number.isFinite(n))) return null;
     const c = (i: number) => clamp(Math.round(p[i]), 0, 255);
     return (c(0) << 16) | (c(1) << 8) | c(2);
 }
@@ -256,25 +256,25 @@ function parseColours(rows: [string, string][]): {
     for (const [key, value] of rows) {
         const color = parseColour(value);
         if (color === null) continue;
-        if (key === 'SliderTrackOverride') trackOverride = color;
-        else if (key === 'SliderBorder') border = color;
+        if (key === "SliderTrackOverride") trackOverride = color;
+        else if (key === "SliderBorder") border = color;
         else {
             const m = /^Combo(\d+)$/i.exec(key);
             if (m) combos.push({ n: Number(m[1]), color });
         }
     }
     combos.sort((a, b) => a.n - b.n);
-    return { combo: combos.map(c => c.color), trackOverride, border };
+    return { combo: combos.map((c) => c.color), trackOverride, border };
 }
 
 function parseTimingPoint(row: string): TimingPoint | null {
-    const p = row.split(',');
+    const p = row.split(",");
     if (p.length < 2) return null;
     const time = Number(p[0]);
     let beatLength = Number(p[1]);
     // Column 7 decides; old two-column maps are always uninherited. A
     // negative beat length can only mean an inherited (SV) point.
-    let uninherited = p.length >= 7 ? p[6].trim() !== '0' : true;
+    let uninherited = p.length >= 7 ? p[6].trim() !== "0" : true;
     // lazer: a NaN inherited point keeps SV 1 but turns slider ticks off
     // (a mapping trick); a NaN red line is rejected.
     const noTicks = Number.isNaN(beatLength) && !uninherited;
@@ -300,13 +300,13 @@ function parseTimingPoint(row: string): TimingPoint | null {
 }
 
 function parseHitSample(s: string | undefined): HitSampleInfo {
-    const p = (s ?? '').split(':');
+    const p = (s ?? "").split(":");
     return {
         normalSet: toSampleSet(num(p[0], 0)),
         additionSet: toSampleSet(num(p[1], 0)),
         index: Math.trunc(num(p[2], 0)),
         volume: clamp(num(p[3], 0), 0, 100),
-        filename: (p[4] ?? '').trim(),
+        filename: (p[4] ?? "").trim(),
     };
 }
 
@@ -317,18 +317,18 @@ const TYPE_SPINNER = 8;
 const TYPE_HOLD = 128;
 
 function parseHitObject(row: string): HitObjectData | null {
-    const p = row.split(',');
+    const p = row.split(",");
     if (p.length < 4) return null;
     const x = Number(p[0]);
     const y = Number(p[1]);
     const time = Number(p[2]);
     const type = Math.trunc(num(p[3], 0));
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(time)) {
-        console.warn('[parse] dropping hit object with non-finite x/y/time:', row);
+        console.warn("[parse] dropping hit object with non-finite x/y/time:", row);
         return null;
     }
     if (Math.abs(x) > MAX_COORDINATE || Math.abs(y) > MAX_COORDINATE) {
-        console.warn('[parse] dropping hit object with out-of-range position:', row);
+        console.warn("[parse] dropping hit object with out-of-range position:", row);
         return null;
     }
     const base = {
@@ -341,13 +341,13 @@ function parseHitObject(row: string): HitObjectData | null {
     };
 
     if (type & TYPE_CIRCLE) {
-        return { kind: 'circle', ...base, hitSample: parseHitSample(p[5]) };
+        return { kind: "circle", ...base, hitSample: parseHitSample(p[5]) };
     }
 
     if (type & TYPE_SLIDER) {
         if (p.length < 6) return null;
-        const pathParts = (p[5] ?? '').split('|');
-        let curveType: CurveType = 'B';
+        const pathParts = (p[5] ?? "").split("|");
+        let curveType: CurveType = "B";
         const controlPoints: Vec2[] = [];
         for (let i = 0; i < pathParts.length; i++) {
             const part = pathParts[i].trim();
@@ -356,14 +356,14 @@ function parseHitObject(row: string): HitObjectData | null {
                 curveType = part.toUpperCase() as CurveType;
                 continue;
             }
-            const xy = part.split(':');
+            const xy = part.split(":");
             const px = Number(xy[0]);
             const py = Number(xy[1]);
             if (Number.isFinite(px) && Number.isFinite(py)) controlPoints.push({ x: px, y: py });
         }
         let slides = Math.trunc(num(p[6], 1));
         if (!(slides >= 1)) {
-            console.warn('[parse] clamping bad slider repeat:', row);
+            console.warn("[parse] clamping bad slider repeat:", row);
             slides = 1;
         }
         // Absurd repeat counts freeze event generation; stable caps too.
@@ -372,32 +372,32 @@ function parseHitObject(row: string): HitObjectData | null {
         if (pixelLength > MAX_COORDINATE) {
             // lazer's length parse limit: the line fails and the object is
             // dropped (Aspire maps use such sliders as instant decorations).
-            console.warn('[parse] dropping slider with out-of-range length:', row.slice(0, 80));
+            console.warn("[parse] dropping slider with out-of-range length:", row.slice(0, 80));
             return null;
         }
         if (!(pixelLength >= 0)) {
-            console.warn('[parse] clamping bad slider length:', row);
+            console.warn("[parse] clamping bad slider length:", row);
             pixelLength = 0;
         }
         const hitSample = parseHitSample(p[10]);
         const nodes = slides + 1;
         const edgeSounds: number[] = [];
-        const soundParts = p[8] ? p[8].split('|') : [];
+        const soundParts = p[8] ? p[8].split("|") : [];
         for (let i = 0; i < nodes; i++) {
             edgeSounds.push(i < soundParts.length ? Math.trunc(num(soundParts[i], 0)) & 15 : base.hitSound);
         }
         const edgeSets: { normalSet: SampleSet; additionSet: SampleSet }[] = [];
-        const setParts = p[9] ? p[9].split('|') : [];
+        const setParts = p[9] ? p[9].split("|") : [];
         for (let i = 0; i < nodes; i++) {
             if (i < setParts.length) {
-                const s = setParts[i].split(':');
+                const s = setParts[i].split(":");
                 edgeSets.push({ normalSet: toSampleSet(num(s[0], 0)), additionSet: toSampleSet(num(s[1], 0)) });
             } else {
                 edgeSets.push({ normalSet: hitSample.normalSet, additionSet: hitSample.additionSet });
             }
         }
         return {
-            kind: 'slider',
+            kind: "slider",
             ...base,
             hitSample,
             curveType,
@@ -412,14 +412,14 @@ function parseHitObject(row: string): HitObjectData | null {
     if (type & TYPE_SPINNER) {
         let endTime = Number(p[5]);
         if (!Number.isFinite(endTime)) {
-            console.warn('[parse] dropping spinner with bad endTime:', row);
+            console.warn("[parse] dropping spinner with bad endTime:", row);
             return null;
         }
         if (endTime < time) endTime = time + 1;
-        return { kind: 'spinner', ...base, endTime, hitSample: parseHitSample(p[6]) };
+        return { kind: "spinner", ...base, endTime, hitSample: parseHitSample(p[6]) };
     }
 
-    if (!(type & TYPE_HOLD)) console.warn('[parse] unknown hit object type', type, row);
+    if (!(type & TYPE_HOLD)) console.warn("[parse] unknown hit object type", type, row);
     return null;
 }
 

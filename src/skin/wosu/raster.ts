@@ -26,7 +26,10 @@ export class Raster {
     /** Display scale as an osu! skin image: 0.5 for @2x (the default), 1 for a normal-resolution image. */
     scale = 0.5;
 
-    constructor(readonly width: number, readonly height: number) {
+    constructor(
+        readonly width: number,
+        readonly height: number
+    ) {
         this.data = new Float32Array(width * height * 4);
     }
 
@@ -36,11 +39,16 @@ export class Raster {
      * `coverage` and `paint` get pixel-centre coordinates.
      */
     fill(coverage: (x: number, y: number) => number, paint: Paint, alpha = 1, box?: Box, erase = false): void {
-        const w = this.width, d = this.data;
-        const x0 = Math.max(0, Math.floor(box?.x0 ?? 0)), y0 = Math.max(0, Math.floor(box?.y0 ?? 0));
-        const x1 = Math.min(w, Math.ceil(box?.x1 ?? w)), y1 = Math.min(this.height, Math.ceil(box?.y1 ?? this.height));
-        const solid = typeof paint === 'number';
-        let r = 0, g = 0, b = 0;
+        const w = this.width,
+            d = this.data;
+        const x0 = Math.max(0, Math.floor(box?.x0 ?? 0)),
+            y0 = Math.max(0, Math.floor(box?.y0 ?? 0));
+        const x1 = Math.min(w, Math.ceil(box?.x1 ?? w)),
+            y1 = Math.min(this.height, Math.ceil(box?.y1 ?? this.height));
+        const solid = typeof paint === "number";
+        let r = 0,
+            g = 0,
+            b = 0;
         if (solid) [r, g, b] = rgb(paint);
         for (let y = y0; y < y1; y++) {
             const py = y + 0.5;
@@ -83,17 +91,23 @@ export class Raster {
      * (1 − d / radius)² over `radius` pixels outside.
      */
     glow(sdf: Sdf, paint: Paint, alpha: number, radius: number, box?: Box): void {
-        this.fill((x, y) => {
-            const dist = sdf(x, y);
-            if (dist <= 0) return 1;
-            const t = 1 - dist / radius;
-            return t > 0 ? t * t : 0;
-        }, paint, alpha, box);
+        this.fill(
+            (x, y) => {
+                const dist = sdf(x, y);
+                if (dist <= 0) return 1;
+                const t = 1 - dist / radius;
+                return t > 0 ? t * t : 0;
+            },
+            paint,
+            alpha,
+            box
+        );
     }
 
     /** 8-bit RGBA: premultiplied (for the GPU) or straight (for PNG files). */
     rgba8(premultiplied: boolean): Uint8Array {
-        const d = this.data, out = new Uint8Array(d.length);
+        const d = this.data,
+            out = new Uint8Array(d.length);
         for (let i = 0; i < d.length; i += 4) {
             const a = d[i + 3];
             const k = premultiplied || a <= 0 ? 255 : 255 / a;
@@ -126,10 +140,16 @@ export function mix(a: number, b: number, t: number): number {
 // Shapes (pixel coordinates)
 // ---------------------------------------------------------------------------
 
-export const circle = (cx: number, cy: number, r: number): Sdf => (x, y) => len(x - cx, y - cy) - r;
+export const circle =
+    (cx: number, cy: number, r: number): Sdf =>
+    (x, y) =>
+        len(x - cx, y - cy) - r;
 
 /** A ring of width `w` centred on radius `r`. */
-export const ring = (cx: number, cy: number, r: number, w: number): Sdf => (x, y) => Math.abs(len(x - cx, y - cy) - r) - w / 2;
+export const ring =
+    (cx: number, cy: number, r: number, w: number): Sdf =>
+    (x, y) =>
+        Math.abs(len(x - cx, y - cy) - r) - w / 2;
 
 /** An ellipse (approximate distance, exact on the axes: fine for glows and soft shapes). */
 export const ellipse = (cx: number, cy: number, rx: number, ry: number): Sdf => {
@@ -139,7 +159,8 @@ export const ellipse = (cx: number, cy: number, rx: number, ry: number): Sdf => 
 
 /** Distance from (x, y) to the segment a–b. */
 export function segmentDistance(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-    const dx = bx - ax, dy = by - ay;
+    const dx = bx - ax,
+        dy = by - ay;
     const l2 = dx * dx + dy * dy;
     let t = l2 > 0 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -157,15 +178,17 @@ export interface Arc {
 
 /** Distance from (x, y) to an arc. */
 export function arcDistance(x: number, y: number, a: Arc): number {
-    const dx = x - a.cx, dy = y - a.cy;
-    const lo = Math.min(a.a0, a.a1), hi = Math.max(a.a0, a.a1);
+    const dx = x - a.cx,
+        dy = y - a.cy;
+    const lo = Math.min(a.a0, a.a1),
+        hi = Math.max(a.a0, a.a1);
     if (hi - lo >= 2 * Math.PI) return Math.abs(len(dx, dy) - a.r);
     let t = Math.atan2(dy, dx);
     t = lo + ((((t - lo) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
     if (t <= hi) return Math.abs(len(dx, dy) - a.r);
     return Math.min(
         len(x - (a.cx + a.r * Math.cos(a.a0)), y - (a.cy + a.r * Math.sin(a.a0))),
-        len(x - (a.cx + a.r * Math.cos(a.a1)), y - (a.cy + a.r * Math.sin(a.a1))),
+        len(x - (a.cx + a.r * Math.cos(a.a1)), y - (a.cy + a.r * Math.sin(a.a1)))
     );
 }
 
@@ -198,12 +221,21 @@ export function strokes(paths: readonly StrokePath[], w: number): Sdf {
 
 /** A rounded rectangle. */
 export const roundRect = (x0: number, y0: number, x1: number, y1: number, r: number): Sdf => {
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hx = (x1 - x0) / 2 - r, hy = (y1 - y0) / 2 - r;
+    const cx = (x0 + x1) / 2,
+        cy = (y0 + y1) / 2,
+        hx = (x1 - x0) / 2 - r,
+        hy = (y1 - y0) / 2 - r;
     return (x, y) => {
-        const qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy;
+        const qx = Math.abs(x - cx) - hx,
+            qy = Math.abs(y - cy) - hy;
         return len(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
     };
 };
 
 /** The box around a circle of radius r (plus a margin). */
-export const around = (cx: number, cy: number, r: number): Box => ({ x0: cx - r - 1, y0: cy - r - 1, x1: cx + r + 1, y1: cy + r + 1 });
+export const around = (cx: number, cy: number, r: number): Box => ({
+    x0: cx - r - 1,
+    y0: cy - r - 1,
+    x1: cx + r + 1,
+    y1: cy + r + 1,
+});

@@ -1,14 +1,14 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import type { Bindable } from '../core/Bindable';
-import { tween } from '../core/Tweener';
-import { Box } from './Box';
-import { icon } from './icons';
-import { label, fitText } from './text';
-import { Colors } from './theme';
-import { UIComponent } from './UIComponent';
-import { ui, uiSounds } from './UIContext';
-import { ScrollContainer } from './ScrollContainer';
-import { drawSheared, shearedHitArea } from './ShearedButton';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import type { Bindable } from "../core/Bindable";
+import { tween } from "../core/Tweener";
+import { Box } from "./Box";
+import { icon } from "./icons";
+import { label, fitText } from "./text";
+import { Colors } from "./theme";
+import { UIComponent } from "./UIComponent";
+import { ui, uiSounds } from "./UIContext";
+import { ScrollContainer } from "./ScrollContainer";
+import { drawSheared, shearedHitArea } from "./ShearedButton";
 
 export interface DropdownItem<T> {
     value: T;
@@ -43,19 +43,20 @@ export class Dropdown<T> extends UIComponent {
     private readonly valueText: Text;
     private readonly chevron: Text;
     private menu: DropdownMenu<T> | null = null;
-    static popupHook: { open(menu: UIComponent, close: () => void): void; close(menu: UIComponent): void } | null = null;
+    static popupHook: { open(menu: UIComponent, close: () => void): void; close(menu: UIComponent): void } | null =
+        null;
 
     constructor(
         private items: DropdownItem<T>[],
         private readonly bindable: Bindable<T>,
         private readonly accent: number = Colors.pink,
-        opts: DropdownOptions = {},
+        opts: DropdownOptions = {}
     ) {
         super();
         this.shear = opts.shear ?? 0;
-        this.valueText = label('', { size: 14, weight: '600' });
+        this.valueText = label("", { size: 14, weight: "600" });
         this.valueText.anchor.set(0, 0.5);
-        this.chevron = icon('chevronDown', 11, 0xffffff);
+        this.chevron = icon("chevronDown", 11, 0xffffff);
         if (this.shear > 0) {
             this.shBg = new Graphics();
             this.shBg.tint = 0x000000;
@@ -79,7 +80,7 @@ export class Dropdown<T> extends UIComponent {
     }
 
     private currentLabel(): string {
-        return this.items.find(i => Object.is(i.value, this.bindable.value))?.label ?? String(this.bindable.value);
+        return this.items.find((i) => Object.is(i.value, this.bindable.value))?.label ?? String(this.bindable.value);
     }
 
     private refresh(): void {
@@ -96,7 +97,11 @@ export class Dropdown<T> extends UIComponent {
         const lean = h * this.shear;
         if (this.shBg && this.shBorder) {
             drawSheared(this.shBg.clear(), 0, 0, w, h, 5, lean).fill(0xffffff);
-            drawSheared(this.shBorder.clear(), 1, 1, w - 2, h - 2, 4, (h - 2) * this.shear).stroke({ width: 2, color: this.accent, alpha: 0.6 });
+            drawSheared(this.shBorder.clear(), 1, 1, w - 2, h - 2, 4, (h - 2) * this.shear).stroke({
+                width: 2,
+                color: this.accent,
+                alpha: 0.6,
+            });
         }
         this.header?.resize(w, h);
         this.valueText.position.set(lean / 2 + 12, h / 2);
@@ -120,11 +125,17 @@ export class Dropdown<T> extends UIComponent {
             this.closeMenu();
             return;
         }
-        uiSounds()?.play('UI/dropdown-open');
-        const menu = new DropdownMenu(this.items, this.bindable.value, v => {
-            this.bindable.value = v;
-            this.closeMenu();
-        }, this.accent, this.shear);
+        uiSounds()?.play("UI/dropdown-open");
+        const menu = new DropdownMenu(
+            this.items,
+            this.bindable.value,
+            (v) => {
+                this.bindable.value = v;
+                this.closeMenu();
+            },
+            this.accent,
+            this.shear
+        );
         const k = this.shear;
         const layer = ui().popupLayer;
         const vp = ui().viewport();
@@ -153,13 +164,13 @@ export class Dropdown<T> extends UIComponent {
         const m = this.menu;
         if (!m) return;
         this.menu = null;
-        uiSounds()?.play('UI/dropdown-close');
+        uiSounds()?.play("UI/dropdown-close");
         tween(this.chevron, { rotation: 0 }, { duration: 200 });
         if (Dropdown.popupHook) Dropdown.popupHook.close(m);
         m.fadeOut(150).finished.then(() => m.destroy());
     }
 
-    override destroy(options?: Parameters<UIComponent['destroy']>[0]): void {
+    override destroy(options?: Parameters<UIComponent["destroy"]>[0]): void {
         this.closeMenu();
         super.destroy(options);
     }
@@ -170,25 +181,35 @@ class DropdownMenu<T> extends UIComponent {
     private readonly scroll: ScrollContainer;
     private readonly rows: { item: DropdownItem<T>; row: Container; hl: Graphics; text: Text }[] = [];
 
-    constructor(items: DropdownItem<T>[], selected: T, onPick: (v: T) => void, accent: number, private readonly shear = 0) {
+    constructor(
+        items: DropdownItem<T>[],
+        selected: T,
+        onPick: (v: T) => void,
+        accent: number,
+        private readonly shear = 0
+    ) {
         super();
         this.scroll = new ScrollContainer({ shear });
         this.bg.tint = 0x1a1a1a;
         this.bg.alpha = 0.97;
         this.addChild(this.bg, this.scroll);
-        this.eventMode = 'static';
+        this.eventMode = "static";
         for (const item of items) {
             const row = new Container();
-            row.eventMode = 'static';
-            row.cursor = 'pointer';
+            row.eventMode = "static";
+            row.cursor = "pointer";
             const hl = new Graphics();
             hl.alpha = 0;
-            const text = label(item.label, { size: 14, weight: Object.is(item.value, selected) ? '700' : '500', color: Object.is(item.value, selected) ? accent : 0xffffff });
+            const text = label(item.label, {
+                size: 14,
+                weight: Object.is(item.value, selected) ? "700" : "500",
+                color: Object.is(item.value, selected) ? accent : 0xffffff,
+            });
             text.anchor.set(0, 0.5);
             row.addChild(hl, text);
-            row.on('pointerover', () => tween(hl, { alpha: 0.12 }, { duration: 100 }));
-            row.on('pointerout', () => tween(hl, { alpha: 0 }, { duration: 300 }));
-            row.on('pointertap', () => onPick(item.value));
+            row.on("pointerover", () => tween(hl, { alpha: 0.12 }, { duration: 100 }));
+            row.on("pointerout", () => tween(hl, { alpha: 0 }, { duration: 300 }));
+            row.on("pointertap", () => onPick(item.value));
             this.scroll.content.addChild(row);
             this.rows.push({ item, row, hl, text });
         }
@@ -223,7 +244,10 @@ class DropdownMenu<T> extends UIComponent {
                 drawSheared(r.hl.clear(), 4, 1, rowW - 8, ROW_H - 2, 4, (ROW_H - 2) * k).fill(0xffffff);
             } else {
                 r.row.hitArea = new Rectangle(0, 0, w, ROW_H);
-                r.hl.clear().roundRect(4, 1, w - 8, ROW_H - 2, 4).fill(0xffffff);
+                r.hl
+                    .clear()
+                    .roundRect(4, 1, w - 8, ROW_H - 2, 4)
+                    .fill(0xffffff);
             }
             r.text.position.set(14 + rowLean / 2, ROW_H / 2);
             fitText(r.text, inner - 28, r.item.label);

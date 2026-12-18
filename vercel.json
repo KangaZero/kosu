@@ -1,45 +1,45 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npx --yes pnpm@12.9.0 build",
-  "framework": "vite",
-  "headers": [
-    {
-      "headers": [
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "npx --yes pnpm@12.9.0 build",
+    "framework": "vite",
+    "headers": [
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ],
-      "source": "/assets/packs/(.*)"
-    },
-    {
-      "headers": [
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=31536000, immutable"
+                }
+            ],
+            "source": "/assets/packs/(.*)"
+        },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ],
-      "source": "/assets/([^/]+)\\.(js|css|woff2)"
-    },
-    {
-      "headers": [
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=31536000, immutable"
+                }
+            ],
+            "source": "/assets/([^/]+)\\.(js|css|woff2)"
+        },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
-        }
-      ],
-      "source": "/assets/(skins|samples|skin|fonts)/(.*)"
-    },
-    {
-      "headers": [
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=86400, stale-while-revalidate=604800"
+                }
+            ],
+            "source": "/assets/(skins|samples|skin|fonts)/(.*)"
+        },
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=86400, stale-while-revalidate=604800"
+            "headers": [
+                {
+                    "key": "Cache-Control",
+                    "value": "public, max-age=86400, stale-while-revalidate=604800"
+                }
+            ],
+            "source": "/vendor/(.*)"
         }
-      ],
-      "source": "/vendor/(.*)"
-    }
-  ],
-  "installCommand": "npx --yes pnpm@12.9.0 install --frozen-lockfile",
-  "outputDirectory": "dist"
+    ],
+    "installCommand": "npx --yes pnpm@12.9.0 install --frozen-lockfile",
+    "outputDirectory": "dist"
 }

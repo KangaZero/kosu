@@ -1,9 +1,9 @@
-import { Container, Rectangle, type DestroyOptions, type FederatedPointerEvent } from 'pixi.js';
-import { Disposer } from '../core/Signal';
-import { tweener, type TweenOptions, type Tween } from '../core/Tweener';
-import { lerpColor } from '../core/math';
-import { gesture, ui, uiSounds, type UISampleSet } from './UIContext';
-import { frame, scene } from '../core/frame';
+import { Container, Rectangle, type DestroyOptions, type FederatedPointerEvent } from "pixi.js";
+import { Disposer } from "../core/Signal";
+import { tweener, type TweenOptions, type Tween } from "../core/Tweener";
+import { lerpColor } from "../core/math";
+import { gesture, ui, uiSounds, type UISampleSet } from "./UIContext";
+import { frame, scene } from "../core/frame";
 
 export interface InteractiveOptions {
     /** Play hover/click UI sounds (default true), or which lazer sample set to use. */
@@ -69,14 +69,14 @@ export class UIComponent extends Container {
 
     protected makeInteractive(opts: InteractiveOptions = {}): void {
         this.interactiveOpts = opts;
-        this.eventMode = 'static';
+        this.eventMode = "static";
         if (opts.rectHitArea !== false) this.updateHitArea();
-        this.on('pointerover', this.handleOver, this);
-        this.on('pointerout', this.handleOut, this);
-        this.on('pointerdown', this.handleDown, this);
-        this.on('pointerup', this.handleUp, this);
-        this.on('pointerupoutside', this.handleUpOutside, this);
-        this.on('pointertap', this.handleTap, this);
+        this.on("pointerover", this.handleOver, this);
+        this.on("pointerout", this.handleOut, this);
+        this.on("pointerdown", this.handleDown, this);
+        this.on("pointerup", this.handleUp, this);
+        this.on("pointerupoutside", this.handleUpOutside, this);
+        this.on("pointertap", this.handleTap, this);
     }
 
     protected updateHitArea(): void {
@@ -112,7 +112,8 @@ export class UIComponent extends Container {
     private handleOver(): void {
         if (!this._enabled) return;
         this.hovered = true;
-        if (this.interactiveOpts?.sounds !== false) uiSounds()?.hover(this.sampleSet, this.interactiveOpts?.skinSounds?.hover);
+        if (this.interactiveOpts?.sounds !== false)
+            uiSounds()?.hover(this.sampleSet, this.interactiveOpts?.skinSounds?.hover);
         if (this._tooltip) ui().tooltips.show(this._tooltip, this);
         this.onHoverChange(true);
     }
@@ -144,7 +145,7 @@ export class UIComponent extends Container {
 
     private get sampleSet(): UISampleSet {
         const s = this.interactiveOpts?.sounds;
-        return typeof s === 'string' ? s : 'default';
+        return typeof s === "string" ? s : "default";
     }
 
     private handleTap(e: FederatedPointerEvent): void {
@@ -179,9 +180,11 @@ export class UIComponent extends Container {
      * it (or an ancestor) is hidden or detached. Unsubscribes on destroy.
      */
     protected onFrame(fn: (dt: number) => void): void {
-        this.disposer.add(frame.add(dt => {
-            if (this.isOnScreen()) fn(dt);
-        }));
+        this.disposer.add(
+            frame.add((dt) => {
+                if (this.isOnScreen()) fn(dt);
+            })
+        );
     }
 
     /** Visible, non-transparent and attached all the way up the tree. */
@@ -232,20 +235,24 @@ export function tweenTint(
     target: { tint: number; destroyed?: boolean },
     to: number,
     duration: number,
-    opts: TweenOptions = {},
+    opts: TweenOptions = {}
 ): Tween {
     const from = Number(target.tint) & 0xffffff;
     const proxy = tintProxies.get(target) ?? { t: 0 };
     tintProxies.set(target, proxy);
     proxy.t = 0;
-    return tweener.to(proxy, { t: 1 }, {
-        duration,
-        ...opts,
-        onUpdate: p => {
-            if (!target.destroyed) target.tint = lerpColor(from, to, Math.min(1, proxy.t));
-            opts.onUpdate?.(p);
-        },
-    });
+    return tweener.to(
+        proxy,
+        { t: 1 },
+        {
+            duration,
+            ...opts,
+            onUpdate: (p) => {
+                if (!target.destroyed) target.tint = lerpColor(from, to, Math.min(1, proxy.t));
+                opts.onUpdate?.(p);
+            },
+        }
+    );
 }
 
 const tintProxies = new WeakMap<object, { t: number }>();

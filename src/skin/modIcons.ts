@@ -1,4 +1,4 @@
-import type { ModAcronym } from '../gameplay/mods';
+import type { ModAcronym } from "../gameplay/mods";
 
 /**
  * osu!stable's mod icon images (selection-mod-*.png), by mod. Mods stable
@@ -6,20 +6,20 @@ import type { ModAcronym } from '../gameplay/mods';
  * Autopilot is "relax2" in stable's naming.
  */
 export const MOD_ICON_ELEMENTS: Readonly<Partial<Record<ModAcronym, string>>> = {
-    EZ: 'selection-mod-easy',
-    NF: 'selection-mod-nofail',
-    HT: 'selection-mod-halftime',
-    HR: 'selection-mod-hardrock',
-    SD: 'selection-mod-suddendeath',
-    PF: 'selection-mod-perfect',
-    DT: 'selection-mod-doubletime',
-    NC: 'selection-mod-nightcore',
-    HD: 'selection-mod-hidden',
-    FL: 'selection-mod-flashlight',
-    RX: 'selection-mod-relax',
-    AP: 'selection-mod-relax2',
-    SO: 'selection-mod-spunout',
-    AT: 'selection-mod-autoplay',
+    EZ: "selection-mod-easy",
+    NF: "selection-mod-nofail",
+    HT: "selection-mod-halftime",
+    HR: "selection-mod-hardrock",
+    SD: "selection-mod-suddendeath",
+    PF: "selection-mod-perfect",
+    DT: "selection-mod-doubletime",
+    NC: "selection-mod-nightcore",
+    HD: "selection-mod-hidden",
+    FL: "selection-mod-flashlight",
+    RX: "selection-mod-relax",
+    AP: "selection-mod-relax2",
+    SO: "selection-mod-spunout",
+    AT: "selection-mod-autoplay",
 };
 
 /** The selection-mod-* images wosu! reads from a skin (only its own mods' icons get decoded). */

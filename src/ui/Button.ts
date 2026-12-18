@@ -1,19 +1,19 @@
-import { Container, Graphics, type Text, type Texture } from 'pixi.js';
-import { tween } from '../core/Tweener';
-import { lerpColor } from '../core/math';
-import { Box, drawRoundedRect } from './Box';
-import { icon, Icons, type IconName } from './icons';
-import { label, fitText } from './text';
-import { Colors } from './theme';
-import { Triangles } from './Triangles';
-import { UIComponent, tweenTint } from './UIComponent';
+import { Container, Graphics, type Text, type Texture } from "pixi.js";
+import { tween } from "../core/Tweener";
+import { lerpColor } from "../core/math";
+import { Box, drawRoundedRect } from "./Box";
+import { icon, Icons, type IconName } from "./icons";
+import { label, fitText } from "./text";
+import { Colors } from "./theme";
+import { Triangles } from "./Triangles";
+import { UIComponent, tweenTint } from "./UIComponent";
 
 export interface ButtonOptions {
     color?: number;
     textColor?: number;
     radius?: number;
     fontSize?: number;
-    weight?: '400' | '500' | '600' | '700' | '800';
+    weight?: "400" | "500" | "600" | "700" | "800";
     icon?: IconName;
     /** Texture for lazer-style drifting triangles (pass skin.tex('triangle')). */
     triangles?: Texture;
@@ -38,7 +38,10 @@ export class Button extends UIComponent {
     private baseColor: number;
     private fullText: string;
 
-    constructor(content: string, protected opts: ButtonOptions = {}) {
+    constructor(
+        content: string,
+        protected opts: ButtonOptions = {}
+    ) {
         super();
         this.fullText = content;
         this.baseColor = opts.color ?? Colors.pink;
@@ -58,7 +61,7 @@ export class Button extends UIComponent {
         this.body.addChild(this.flash);
         this.text = label(content, {
             size: opts.fontSize ?? 15,
-            weight: opts.weight ?? '700',
+            weight: opts.weight ?? "700",
             color: opts.textColor ?? 0xffffff,
         });
         this.text.anchor.set(0.5);
@@ -68,7 +71,7 @@ export class Button extends UIComponent {
             this.body.addChild(this.iconText);
         }
         this.addChild(this.body);
-        this.makeInteractive({ sounds: 'button', selectSample: opts.selectSample });
+        this.makeInteractive({ sounds: "button", selectSample: opts.selectSample });
         this.resize(opts.width ?? 140, opts.height ?? 40);
     }
 
@@ -112,9 +115,11 @@ export class Button extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.body, { scale: pressed ? 0.95 : 1 }, pressed
-            ? { duration: 1000, ease: 'OutQuint' }
-            : { duration: 600, ease: 'OutElastic' });
+        tween(
+            this.body,
+            { scale: pressed ? 0.95 : 1 },
+            pressed ? { duration: 1000, ease: "OutQuint" } : { duration: 600, ease: "OutElastic" }
+        );
     }
 
     protected override onClick(): void {
@@ -124,7 +129,7 @@ export class Button extends UIComponent {
 
     protected override onEnabledChange(enabled: boolean): void {
         tween(this, { alpha: enabled ? 1 : 0.5 }, { duration: 200 });
-        this.eventMode = enabled ? 'static' : 'none';
+        this.eventMode = enabled ? "static" : "none";
     }
 }
 
@@ -136,7 +141,14 @@ export class IconButton extends UIComponent {
 
     constructor(
         name: IconName,
-        private readonly opts: { size?: number; iconSize?: number; color?: number; hoverColor?: number; circle?: boolean; activeColor?: number } = {},
+        private readonly opts: {
+            size?: number;
+            iconSize?: number;
+            color?: number;
+            hoverColor?: number;
+            circle?: boolean;
+            activeColor?: number;
+        } = {}
     ) {
         super();
         const size = opts.size ?? 36;
@@ -174,12 +186,16 @@ export class IconButton extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.glyph, { scale: pressed ? 0.85 : 1 }, { duration: pressed ? 200 : 500, ease: pressed ? 'OutQuint' : 'OutElastic' });
+        tween(
+            this.glyph,
+            { scale: pressed ? 0.85 : 1 },
+            { duration: pressed ? 200 : 500, ease: pressed ? "OutQuint" : "OutElastic" }
+        );
     }
 
     protected override onEnabledChange(enabled: boolean): void {
         this.alpha = enabled ? 1 : 0.4;
-        this.eventMode = enabled ? 'static' : 'none';
+        this.eventMode = enabled ? "static" : "none";
     }
 }
 
@@ -197,13 +213,13 @@ export class BackButton extends UIComponent {
     constructor() {
         super();
         this.addChild(this.shape);
-        this.arrow = icon('chevronLeft', 18, 0xffffff);
-        this.caption = label('back', { size: 18, weight: '600' });
+        this.arrow = icon("chevronLeft", 18, 0xffffff);
+        this.caption = label("back", { size: 18, weight: "600" });
         this.caption.anchor.set(0, 0.5);
         this.content.addChild(this.arrow, this.caption);
         this.addChild(this.content);
         // osu!stable skins have the back button's own sounds.
-        this.makeInteractive({ skinSounds: { hover: ['back-button-hover'], select: ['back-button-click'] } });
+        this.makeInteractive({ skinSounds: { hover: ["back-button-hover"], select: ["back-button-click"] } });
         this.resize(140, 50);
     }
 
@@ -225,13 +241,17 @@ export class BackButton extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         // One animated value drives the shape and the label, so they never drift apart.
-        tween(this, { extend: hovered ? 20 : 0 }, {
-            duration: 400,
-            ease: 'OutElastic',
-            onUpdate: () => {
-                this.content.x = this.extend / 2;
-                this.redraw();
-            },
-        });
+        tween(
+            this,
+            { extend: hovered ? 20 : 0 },
+            {
+                duration: 400,
+                ease: "OutElastic",
+                onUpdate: () => {
+                    this.content.x = this.extend / 2;
+                    this.redraw();
+                },
+            }
+        );
     }
 }

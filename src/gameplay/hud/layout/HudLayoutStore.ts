@@ -4,17 +4,17 @@
  * No entry means the skin uses its built-in layout. Layouts live in
  * localStorage (small, and read synchronously when a play starts).
  */
-import { Signal } from '../../../core/Signal';
-import { parseLayout, serialiseLayout, type HudLayout } from './HudLayout';
+import { Signal } from "../../../core/Signal";
+import { parseLayout, serialiseLayout, type HudLayout } from "./HudLayout";
 
-const STORAGE_KEY = 'wosu.hudLayouts.v1';
+const STORAGE_KEY = "wosu.hudLayouts.v1";
 
 export class HudLayoutStore {
     /** A skin's layout was saved or reset (skin id). */
     readonly changed = new Signal<[skinId: string]>();
     private layouts: Record<string, HudLayout> | null = null;
 
-    constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeStorage()) {}
+    constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage()) {}
 
     private load(): Record<string, HudLayout> {
         if (this.layouts) return this.layouts;
@@ -22,7 +22,7 @@ export class HudLayoutStore {
         try {
             const raw = this.storage?.getItem(STORAGE_KEY);
             const v: unknown = raw ? JSON.parse(raw) : null;
-            if (v && typeof v === 'object' && !Array.isArray(v)) {
+            if (v && typeof v === "object" && !Array.isArray(v)) {
                 for (const [id, l] of Object.entries(v as Record<string, unknown>)) {
                     const layout = parseLayout(l);
                     if (layout) out[id] = layout;
@@ -51,7 +51,12 @@ export class HudLayoutStore {
         else if (all[skinId]) delete all[skinId];
         else return;
         try {
-            this.storage?.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, l]) => [k, JSON.parse(serialiseLayout(l))]))));
+            this.storage?.setItem(
+                STORAGE_KEY,
+                JSON.stringify(
+                    Object.fromEntries(Object.entries(all).map(([k, l]) => [k, JSON.parse(serialiseLayout(l))]))
+                )
+            );
         } catch {
             /* private mode / quota: kept for this session */
         }

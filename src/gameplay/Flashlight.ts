@@ -1,6 +1,6 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { FLASHLIGHT_SMOOTHNESS, FlashlightState, type FlashlightFrame } from './FlashlightState';
-import type { FlashlightSettings } from './mods';
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { FLASHLIGHT_SMOOTHNESS, FlashlightState, type FlashlightFrame } from "./FlashlightState";
+import type { FlashlightSettings } from "./mods";
 
 /** Texture radius (px) of the hole's outer edge, where the field becomes opaque. */
 const TEX_OUTER = 255;
@@ -15,9 +15,9 @@ let holeTexture: Texture | null = null;
 function flashlightTexture(): Texture {
     if (holeTexture && !holeTexture.destroyed) return holeTexture;
     const size = (TEX_OUTER + 1) * 2;
-    const canvas = document.createElement('canvas');
+    const canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext("2d");
     if (!ctx) return Texture.WHITE;
     const img = ctx.createImageData(size, size);
     const inner = TEX_OUTER / FLASHLIGHT_SMOOTHNESS;
@@ -56,7 +56,7 @@ export class Flashlight extends Container {
         this.hole.anchor.set(0.5);
         this.dimLayer.alpha = 0;
         this.addChild(this.hole, this.fill, this.dimLayer);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     resize(w: number, h: number): void {
@@ -70,7 +70,12 @@ export class Flashlight extends Container {
      * to screen px (lazer scales the size by the playfield's draw scale) and
      * `toScreen` maps a playfield position.
      */
-    update(dt: number, frame: FlashlightFrame, scale: number, toScreen: (x: number, y: number) => { x: number; y: number }): void {
+    update(
+        dt: number,
+        frame: FlashlightFrame,
+        scale: number,
+        toScreen: (x: number, y: number) => { x: number; y: number }
+    ): void {
         const s = this.state;
         s.update(dt, frame);
         const p = toScreen(s.x, s.y);
@@ -79,14 +84,23 @@ export class Flashlight extends Container {
         hole.position.set(p.x, p.y);
         hole.scale.set(outer / TEX_OUTER);
         const half = (TEX_OUTER + 1) * hole.scale.x;
-        const w = this.w, h = this.h;
-        const x0 = p.x - half, x1 = p.x + half, y0 = p.y - half, y1 = p.y + half;
+        const w = this.w,
+            h = this.h;
+        const x0 = p.x - half,
+            x1 = p.x + half,
+            y0 = p.y - half,
+            y1 = p.y + half;
         // Overlapping by a pixel hides seams between the sprite and the field.
-        this.fill.clear()
-            .rect(0, 0, w, Math.max(0, y0 + 1)).fill(0x000000)
-            .rect(0, y1 - 1, w, Math.max(0, h - y1 + 1)).fill(0x000000)
-            .rect(0, y0, Math.max(0, x0 + 1), y1 - y0).fill(0x000000)
-            .rect(x1 - 1, y0, Math.max(0, w - x1 + 1), y1 - y0).fill(0x000000);
+        this.fill
+            .clear()
+            .rect(0, 0, w, Math.max(0, y0 + 1))
+            .fill(0x000000)
+            .rect(0, y1 - 1, w, Math.max(0, h - y1 + 1))
+            .fill(0x000000)
+            .rect(0, y0, Math.max(0, x0 + 1), y1 - y0)
+            .fill(0x000000)
+            .rect(x1 - 1, y0, Math.max(0, w - x1 + 1), y1 - y0)
+            .fill(0x000000);
         // sh_Flashlight.h: mix(colour, opaque black, dim) = the hole's alpha a
         // composited under a black layer of alpha `dim`: a + dim × (1 − a).
         this.dimLayer.alpha = s.dim;

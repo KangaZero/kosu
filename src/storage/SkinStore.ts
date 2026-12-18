@@ -7,8 +7,8 @@
  * Skins live in their own database so the app database's schema (and
  * version) stays untouched.
  */
-import { Signal } from '../core/Signal';
-import { openDatabase, type Database, type KeyValueStore, type StoreSchema } from './idb';
+import { Signal } from "../core/Signal";
+import { openDatabase, type Database, type KeyValueStore, type StoreSchema } from "./idb";
 
 export interface StoredSkin {
     /** Derived from name + author (see skinId): re-importing replaces. */
@@ -21,12 +21,9 @@ export interface StoredSkin {
     sizeBytes: number;
 }
 
-export const SKIN_DB_NAME = 'wosu-skins';
+export const SKIN_DB_NAME = "wosu-skins";
 export const SKIN_DB_VERSION = 1;
-export const SKIN_STORES: readonly StoreSchema[] = [
-    { name: 'skins', keyPath: 'id' },
-    { name: 'files' },
-];
+export const SKIN_STORES: readonly StoreSchema[] = [{ name: "skins", keyPath: "id" }, { name: "files" }];
 
 export function openSkinDatabase(): Promise<Database> {
     return openDatabase(SKIN_DB_NAME, SKIN_DB_VERSION, SKIN_STORES);
@@ -34,14 +31,16 @@ export function openSkinDatabase(): Promise<Database> {
 
 /** Case-insensitive by name (lazer's skin dropdown order), then author. */
 export function compareSkins(a: StoredSkin, b: StoredSkin): number {
-    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-        || a.author.localeCompare(b.author, undefined, { sensitivity: 'base' })
-        || a.id.localeCompare(b.id);
+    return (
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+        a.author.localeCompare(b.author, undefined, { sensitivity: "base" }) ||
+        a.id.localeCompare(b.id)
+    );
 }
 
 function isStoredSkin(v: unknown): v is StoredSkin {
     const s = v as StoredSkin;
-    return !!s && typeof s.id === 'string' && typeof s.name === 'string';
+    return !!s && typeof s.id === "string" && typeof s.name === "string";
 }
 
 export class SkinStore {
@@ -65,14 +64,14 @@ export class SkinStore {
     private async load(): Promise<void> {
         const db = await this.dbSource;
         this.persistent = db.persistent;
-        this.rows = db.store<string, StoredSkin>('skins');
-        this.files = db.store<string, Blob>('files');
+        this.rows = db.store<string, StoredSkin>("skins");
+        this.files = db.store<string, Blob>("files");
         try {
             for (const row of await this.rows.getAll()) {
                 if (isStoredSkin(row)) this.byId.set(row.id, row);
             }
         } catch (e) {
-            console.warn('[skins] load failed', e);
+            console.warn("[skins] load failed", e);
         }
         this.resort();
         this.changed.emit();

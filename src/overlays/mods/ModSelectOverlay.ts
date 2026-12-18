@@ -1,18 +1,28 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import { Overlay } from '../../app/Overlay';
-import { tween, tweener } from '../../core/Tweener';
-import { extendedModInfo, MODS, modInfo, NO_MODS, scoreMultiplier, toggleMod, withModSetting, type ModCategory, type ModSet } from '../../gameplay/mods';
-import type { Action } from '../../input/bindings';
-import { BackButton } from '../../ui/Button';
-import { drawSheared, SHEAR, ShearedButton } from '../../ui/ShearedButton';
-import { label } from '../../ui/text';
-import { Metrics } from '../../ui/theme';
-import { tweenTint } from '../../ui/UIComponent';
-import { ModColumn, MOD_COLUMN_SPAN } from './ModColumn';
-import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from './ModCustomisationPanel';
-import { modCategoryColor } from './ModIcon';
-import { modColors, ModPanel } from './ModPanel';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import type { Game } from "../../app/Game";
+import { Overlay } from "../../app/Overlay";
+import { tween, tweener } from "../../core/Tweener";
+import {
+    extendedModInfo,
+    MODS,
+    modInfo,
+    NO_MODS,
+    scoreMultiplier,
+    toggleMod,
+    withModSetting,
+    type ModCategory,
+    type ModSet,
+} from "../../gameplay/mods";
+import type { Action } from "../../input/bindings";
+import { BackButton } from "../../ui/Button";
+import { drawSheared, SHEAR, ShearedButton } from "../../ui/ShearedButton";
+import { label } from "../../ui/text";
+import { Metrics } from "../../ui/theme";
+import { tweenTint } from "../../ui/UIComponent";
+import { ModColumn, MOD_COLUMN_SPAN } from "./ModColumn";
+import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "./ModCustomisationPanel";
+import { modCategoryColor } from "./ModIcon";
+import { modColors, ModPanel } from "./ModPanel";
 
 const HEADER = 78;
 const FOOTER = Metrics.footerHeight;
@@ -20,9 +30,9 @@ const COLUMN_GAP = 14;
 /** Space between the last mod row and the footer. */
 const COLUMN_FOOTER_GAP = 14;
 /** lazer's column order (Fun isn't in wosu!); Conversion has no hotkey row. */
-const CATEGORIES: ModCategory[] = ['reduction', 'increase', 'automation', 'conversion'];
+const CATEGORIES: ModCategory[] = ["reduction", "increase", "automation", "conversion"];
 /** lazer's sequential hotkeys: one keyboard row per column. */
-const HOTKEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const HOTKEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 
 /**
  * lazer's ModSelectOverlay: slides up over song select with a header,
@@ -35,8 +45,8 @@ const HOTKEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
  * dim and a click anywhere else closes it.
  */
 export class ModSelectOverlay extends Overlay {
-    protected override readonly popInSample = 'SongSelect/mod-column-pop-in';
-    protected override readonly popOutSample = 'SongSelect/mod-select-overlay-pop-out';
+    protected override readonly popInSample = "SongSelect/mod-column-pop-in";
+    protected override readonly popOutSample = "SongSelect/mod-select-overlay-pop-out";
     override readonly exclusive = false;
     private readonly headerLayer = new Container();
     private readonly headerBg = new Graphics();
@@ -60,15 +70,21 @@ export class ModSelectOverlay extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = 0.5;
-        this.title = label('Mod Select', { size: 26, weight: '700' });
+        this.title = label("Mod Select", { size: 26, weight: "700" });
         this.description = label(
-            'Mods provide different ways to enjoy gameplay. Some have an effect on the score you can achieve. Others are just for fun.',
-            { size: 13, weight: '500', color: modColors.content2 },
+            "Mods provide different ways to enjoy gameplay. Some have an effect on the score you can achieve. Others are just for fun.",
+            { size: 13, weight: "500", color: modColors.content2 }
         );
         this.headerLayer.addChild(this.headerBg, this.title, this.description, this.multiplier);
-        this.headerLayer.eventMode = 'static';
+        this.headerLayer.eventMode = "static";
 
-        this.columns = CATEGORIES.map(c => new ModColumn(c, MODS.filter(m => m.category === c)));
+        this.columns = CATEGORIES.map(
+            (c) =>
+                new ModColumn(
+                    c,
+                    MODS.filter((m) => m.category === c)
+                )
+        );
         this.columns.forEach((col, ci) => {
             this.columnLayer.addChild(col);
             col.panels.forEach((p, pi) => {
@@ -79,33 +95,46 @@ export class ModSelectOverlay extends Overlay {
                 this.panels.push(p);
             });
         });
-        this.columnLayer.eventMode = 'passive';
+        this.columnLayer.eventMode = "passive";
 
         this.back.onActivate = () => {
             this.hide();
         };
-        this.deselect = new ShearedButton('Deselect All', { color: modColors.background3, height: 38, width: 190, fontSize: 15 });
+        this.deselect = new ShearedButton("Deselect All", {
+            color: modColors.background3,
+            height: 38,
+            width: 190,
+            fontSize: 15,
+        });
         this.deselect.onActivate = () => (this.game.mods.value = NO_MODS);
         this.footerLayer.addChild(this.footerBg, this.back, this.deselect);
-        this.footerLayer.eventMode = 'passive';
-        this.footerBg.eventMode = 'static';
+        this.footerLayer.eventMode = "passive";
+        this.footerBg.eventMode = "static";
 
         this.customisation.onSettingChanged = (a, key, v) => {
             this.game.mods.value = withModSetting(this.game.mods.value, a, key, v);
         };
-        this.customisation.onStateChanged = state => {
-            const open = state !== 'collapsed';
-            this.customisationBlocker.eventMode = open ? 'static' : 'none';
+        this.customisation.onStateChanged = (state) => {
+            const open = state !== "collapsed";
+            this.customisationBlocker.eventMode = open ? "static" : "none";
             // lazer fades the columns to Gray(0.5) behind the expanded panel.
             tweenTint(this.columnLayer, open ? 0x808080 : 0xffffff, 400);
         };
-        this.customisationBlocker.eventMode = 'none';
-        this.customisationBlocker.on('pointertap', () => (this.customisation.state = 'collapsed'));
+        this.customisationBlocker.eventMode = "none";
+        this.customisationBlocker.on("pointertap", () => (this.customisation.state = "collapsed"));
 
-        this.addChild(this.columnLayer, this.customisationBlocker, this.customisation, this.headerLayer, this.footerLayer);
-        this.disposer.add(game.mods.bind(m => this.sync(m), true));
+        this.addChild(
+            this.columnLayer,
+            this.customisationBlocker,
+            this.customisation,
+            this.headerLayer,
+            this.footerLayer
+        );
+        this.disposer.add(game.mods.bind((m) => this.sync(m), true));
         // Difficulty Adjust's sliders show the selected beatmap's values until changed.
-        this.disposer.add(game.selection.bind(sel => this.customisation.setBeatmapDifficulty(sel?.diff ?? null), true));
+        this.disposer.add(
+            game.selection.bind((sel) => this.customisation.setBeatmapDifficulty(sel?.diff ?? null), true)
+        );
     }
 
     private togglePanel(p: ModPanel): void {
@@ -120,9 +149,11 @@ export class ModSelectOverlay extends Overlay {
         for (const p of this.panels) {
             const a = p.mod.acronym;
             const active = mods.has(a);
-            const clashes = active ? [] : [...mods].filter(m => p.mod.incompatible.includes(m) || modInfo(m).incompatible.includes(a));
-            p.setState(active, clashes.length > 0, clashes.map(m => modInfo(m).name).join(', '));
-            p.setExtended(active ? extendedModInfo(a, mods.settings) : '');
+            const clashes = active
+                ? []
+                : [...mods].filter((m) => p.mod.incompatible.includes(m) || modInfo(m).incompatible.includes(a));
+            p.setState(active, clashes.length > 0, clashes.map((m) => modInfo(m).name).join(", "));
+            p.setExtended(active ? extendedModInfo(a, mods.settings) : "");
         }
         this.customisation.sync(mods);
         this.multiplier.setValue(scoreMultiplier(mods));
@@ -134,8 +165,12 @@ export class ModSelectOverlay extends Overlay {
     protected layout(w: number, h: number): void {
         const top = this.game.toolbarOffset;
         const margin = w < 1000 ? 24 : 50;
-        this.headerBg.clear().rect(0, top, w, HEADER).fill(modColors.background6)
-            .rect(0, top + HEADER, w, 2).fill({ color: 0x000000, alpha: 0.3 });
+        this.headerBg
+            .clear()
+            .rect(0, top, w, HEADER)
+            .fill(modColors.background6)
+            .rect(0, top + HEADER, w, 2)
+            .fill({ color: 0x000000, alpha: 0.3 });
         this.title.position.set(margin, top + 12);
         this.description.position.set(margin, top + 48);
         this.multiplier.position.set(w - margin - this.multiplier.w, top + (HEADER - this.multiplier.h) / 2);
@@ -158,7 +193,7 @@ export class ModSelectOverlay extends Overlay {
         const availH = availBottom - availTop;
         const behind = h - availBottom; // screen px hidden behind the footer
         const n = this.columns.length;
-        const heights = this.columns.map(c => c.contentHeight);
+        const heights = this.columns.map((c) => c.contentHeight);
         const colH = Math.max(...heights);
         const stackH = heights.reduce((a, b) => a + b, 0) + (n - 1) * COLUMN_GAP;
         // The lean (and so the width) depends on the extension, which is
@@ -184,7 +219,10 @@ export class ModSelectOverlay extends Overlay {
                 y += c.h + COLUMN_GAP;
             });
             this.columnLayer.scale.set(stackScale);
-            this.columnLayer.position.set(Math.round((w - stackW * stackScale) / 2), Math.round(availBottom - stackH * stackScale));
+            this.columnLayer.position.set(
+                Math.round((w - stackW * stackScale) / 2),
+                Math.round(availBottom - stackH * stackScale)
+            );
         } else {
             const ext = behind / wideScale;
             this.columns.forEach((c, i) => {
@@ -193,56 +231,63 @@ export class ModSelectOverlay extends Overlay {
                 this.columnY.push(0);
             });
             this.columnLayer.scale.set(wideScale);
-            this.columnLayer.position.set(Math.round((w - wideWidth(wideScale) * wideScale) / 2), Math.round(availBottom - colH * wideScale));
+            this.columnLayer.position.set(
+                Math.round((w - wideWidth(wideScale) * wideScale) / 2),
+                Math.round(availBottom - colH * wideScale)
+            );
         }
         this.columns.forEach((c, i) => {
-            if (!tweener.isTweening(c, 'y')) c.y = this.columnY[i];
+            if (!tweener.isTweening(c, "y")) c.y = this.columnY[i];
         });
 
-        this.footerBg.clear().rect(0, h - FOOTER, w, FOOTER).fill(modColors.background6)
-            .rect(0, h - FOOTER - 2, w, 2).fill({ color: 0x000000, alpha: 0.3 });
+        this.footerBg
+            .clear()
+            .rect(0, h - FOOTER, w, FOOTER)
+            .fill(modColors.background6)
+            .rect(0, h - FOOTER - 2, w, 2)
+            .fill({ color: 0x000000, alpha: 0.3 });
         this.back.position.set(0, h - FOOTER);
         this.deselect.position.set(170, h - FOOTER + (FOOTER - this.deselect.h) / 2);
     }
 
     protected popIn(): void {
         this.relayout();
-        this.customisation.state = 'collapsed';
+        this.customisation.state = "collapsed";
         this.customisation.alpha = 0;
-        tween(this.customisation, { alpha: 1 }, { duration: 300, ease: 'OutQuint' });
+        tween(this.customisation, { alpha: 1 }, { duration: 300, ease: "OutQuint" });
         this.headerLayer.y = -HEADER;
         this.headerLayer.alpha = 0;
-        tween(this.headerLayer, { y: 0, alpha: 1 }, { duration: 400, ease: 'OutQuint' });
+        tween(this.headerLayer, { y: 0, alpha: 1 }, { duration: 400, ease: "OutQuint" });
         this.footerLayer.y = FOOTER;
-        tween(this.footerLayer, { y: 0 }, { duration: 400, ease: 'OutQuint' });
+        tween(this.footerLayer, { y: 0 }, { duration: 400, ease: "OutQuint" });
         this.columnLayer.alpha = 1;
         this.columns.forEach((c, i) => {
             c.y = this.columnY[i] + 120;
             c.alpha = 0;
-            tween(c, { y: this.columnY[i], alpha: 1 }, { duration: 500, delay: i * 40, ease: 'OutQuint' });
+            tween(c, { y: this.columnY[i], alpha: 1 }, { duration: 500, delay: i * 40, ease: "OutQuint" });
         });
     }
 
     protected async popOut(): Promise<void> {
-        tween(this.headerLayer, { y: -HEADER, alpha: 0 }, { duration: 300, ease: 'OutQuint' });
-        tween(this.footerLayer, { y: FOOTER }, { duration: 300, ease: 'OutQuint' });
-        this.customisation.state = 'collapsed';
-        tween(this.customisation, { alpha: 0 }, { duration: 300, ease: 'OutQuint' });
-        this.columns.forEach((c, i) => tween(c, { y: this.columnY[i] + 120 }, { duration: 300, ease: 'OutQuint' }));
-        await tween(this.columnLayer, { alpha: 0 }, { duration: 250, ease: 'OutQuint' }).finished;
+        tween(this.headerLayer, { y: -HEADER, alpha: 0 }, { duration: 300, ease: "OutQuint" });
+        tween(this.footerLayer, { y: FOOTER }, { duration: 300, ease: "OutQuint" });
+        this.customisation.state = "collapsed";
+        tween(this.customisation, { alpha: 0 }, { duration: 300, ease: "OutQuint" });
+        this.columns.forEach((c, i) => tween(c, { y: this.columnY[i] + 120 }, { duration: 300, ease: "OutQuint" }));
+        await tween(this.columnLayer, { alpha: 0 }, { duration: 250, ease: "OutQuint" }).finished;
     }
 
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
         if (this.customisation.expanded) {
             // lazer: the expanded panel takes Back (collapse) and blocks every other key.
-            if (action === 'back') this.customisation.state = 'collapsed';
+            if (action === "back") this.customisation.state = "collapsed";
             return true;
         }
-        if (action === 'back' || action === 'select' || this.game.input.matches(e, 'toggleMods')) {
+        if (action === "back" || action === "select" || this.game.input.matches(e, "toggleMods")) {
             this.hide();
             return true;
         }
-        if (this.game.input.matches(e, 'deselectAllMods')) {
+        if (this.game.input.matches(e, "deselectAllMods")) {
             this.game.mods.value = NO_MODS;
             return true;
         }
@@ -269,9 +314,9 @@ class MultiplierDisplay extends Container {
 
     constructor() {
         super();
-        this.caption = label('Score Multiplier', { size: 14, weight: '700', color: 0xffffff });
+        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: 0xffffff });
         this.caption.anchor.set(0, 0.5);
-        this.value = label('1.00x', { size: 16, weight: '800', color: 0xffffff });
+        this.value = label("1.00x", { size: 16, weight: "800", color: 0xffffff });
         this.value.anchor.set(0.5);
         drawSheared(this.bg, 0, 0, this.w, this.h, 8).fill(modColors.background4);
         const pw = 82;
@@ -279,12 +324,12 @@ class MultiplierDisplay extends Container {
         this.caption.position.set(this.h * SHEAR + 12, this.h / 2);
         this.value.position.set(this.w - pw / 2 - 6 - 2, this.h / 2);
         this.addChild(this.bg, this.pill, this.caption, this.value);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     setValue(m: number): void {
         this.value.text = `${m.toFixed(2)}x`;
-        const color = m > 1.0001 ? modCategoryColor('increase') : m < 0.9999 ? modCategoryColor('reduction') : 0xffffff;
+        const color = m > 1.0001 ? modCategoryColor("increase") : m < 0.9999 ? modCategoryColor("reduction") : 0xffffff;
         tweenTint(this.value, color, 200);
     }
 }

@@ -1,11 +1,11 @@
-import { Container, Graphics, Sprite, type Text } from 'pixi.js';
-import { lerpColor, scaleColor } from '../../../core/math';
-import type { LegacySkin, SkinTexture } from '../../../skin/LegacySkin';
-import type { Grade } from '../../../storage/ScoreStore';
-import { rankingGradeElements } from '../../results/rankingLayout';
-import { SHEAR } from '../../../ui/ShearedButton';
-import { label } from '../../../ui/text';
-import { gradeColor, gradeLabel } from '../../../ui/theme';
+import { Container, Graphics, Sprite, type Text } from "pixi.js";
+import { lerpColor, scaleColor } from "../../../core/math";
+import type { LegacySkin, SkinTexture } from "../../../skin/LegacySkin";
+import type { Grade } from "../../../storage/ScoreStore";
+import { rankingGradeElements } from "../../results/rankingLayout";
+import { SHEAR } from "../../../ui/ShearedButton";
+import { label } from "../../../ui/text";
+import { gradeColor, gradeLabel } from "../../../ui/theme";
 
 export const RANK_BADGE_W = 38;
 export const RANK_BADGE_H = 17;
@@ -36,12 +36,12 @@ export class RankBadge extends Container {
 
     constructor() {
         super();
-        this.text = label('', { size: 12, weight: '800', italic: true, color: 0xffffff });
+        this.text = label("", { size: 12, weight: "800", italic: true, color: 0xffffff });
         this.text.anchor.set(0.5);
         this.image.anchor.set(0.5);
         this.image.visible = false;
         this.addChild(this.g, this.text, this.image);
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.visible = false;
     }
 
@@ -67,10 +67,11 @@ export class RankBadge extends Container {
     }
 
     private draw(grade: Grade): void {
-        const w = RANK_BADGE_W, h = RANK_BADGE_H;
+        const w = RANK_BADGE_W,
+            h = RANK_BADGE_H;
         const s = h * SHEAR;
-        const silver = grade === 'XH' || grade === 'SH';
-        const ss = grade === 'X' || grade === 'XH';
+        const silver = grade === "XH" || grade === "SH";
+        const ss = grade === "X" || grade === "XH";
         const color = gradeColor(grade);
         const light = lerpColor(color, 0xffffff, 0.45);
         // Parallelogram leaning like the rest of wosu!'s sheared chrome.
@@ -85,13 +86,34 @@ export class RankBadge extends Container {
         g.poly(shape(1 + s / 2, 1, w - 1, h * 0.48)).fill({ color: 0xffffff, alpha: silver ? 0.4 : 0.22 });
         if (silver) {
             // Brushed metal: two thin diagonal glints.
-            for (const x of [w * 0.62, w * 0.74]) g.poly([x, 0, x + 3, 0, x + 3 - h * 0.45, h, x - h * 0.45, h]).fill({ color: 0xffffff, alpha: 0.35 });
+            for (const x of [w * 0.62, w * 0.74])
+                g.poly([x, 0, x + 3, 0, x + 3 - h * 0.45, h, x - h * 0.45, h]).fill({ color: 0xffffff, alpha: 0.35 });
         }
         g.poly(shape(0, 0, w, h)).stroke({ width: 1, color: light, alpha: 0.9 });
         if (ss) {
             // Four-point sparkle on the top-right corner.
-            const cx = w - 1, cy = 0, r = 5, t = 1.3;
-            g.poly([cx, cy - r, cx + t, cy - t, cx + r, cy, cx + t, cy + t, cx, cy + r, cx - t, cy + t, cx - r, cy, cx - t, cy - t]).fill(0xffffff);
+            const cx = w - 1,
+                cy = 0,
+                r = 5,
+                t = 1.3;
+            g.poly([
+                cx,
+                cy - r,
+                cx + t,
+                cy - t,
+                cx + r,
+                cy,
+                cx + t,
+                cy + t,
+                cx,
+                cy + r,
+                cx - t,
+                cy + t,
+                cx - r,
+                cy,
+                cx - t,
+                cy - t,
+            ]).fill(0xffffff);
         }
         this.text.text = gradeLabel(grade);
         this.text.tint = silver ? 0x34343f : scaleColor(color, 0.3);

@@ -1,13 +1,13 @@
-import { CanvasTextMetrics, Container, Graphics, type FederatedPointerEvent, type Text } from 'pixi.js';
-import { Signal } from '../core/Signal';
-import { clamp } from '../core/math';
-import { tween } from '../core/Tweener';
-import { Box } from './Box';
-import { icon, type IconName } from './icons';
-import { label, textStyle } from './text';
-import { Colors } from './theme';
-import { UIComponent } from './UIComponent';
-import { ui, uiSounds, type TextSink } from './UIContext';
+import { CanvasTextMetrics, Container, Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
+import { Signal } from "../core/Signal";
+import { clamp } from "../core/math";
+import { tween } from "../core/Tweener";
+import { Box } from "./Box";
+import { icon, type IconName } from "./icons";
+import { label, textStyle } from "./text";
+import { Colors } from "./theme";
+import { UIComponent } from "./UIComponent";
+import { ui, uiSounds, type TextSink } from "./UIContext";
 
 export interface TextBoxOptions {
     placeholder?: string;
@@ -42,7 +42,7 @@ export class TextBox extends UIComponent implements TextSink {
     private readonly placeholderText: Text;
     private readonly iconText: Text | null = null;
 
-    private _value = '';
+    private _value = "";
     /** Moving end of the selection (where the caret is drawn). */
     private caretPos = 0;
     /** Fixed end of the selection; equal to caretPos when nothing is selected. */
@@ -63,8 +63,12 @@ export class TextBox extends UIComponent implements TextSink {
         super();
         this.fontSize = opts.fontSize ?? 16;
         this.bg = new Box({ color: opts.color ?? 0x000000, alpha: opts.alpha ?? 0.5, radius: 5 });
-        this.display = label('', { size: this.fontSize, weight: '500' });
-        this.placeholderText = label(opts.placeholder ?? '', { size: this.fontSize, weight: '500', color: Colors.gray8 });
+        this.display = label("", { size: this.fontSize, weight: "500" });
+        this.placeholderText = label(opts.placeholder ?? "", {
+            size: this.fontSize,
+            weight: "500",
+            color: Colors.gray8,
+        });
         this.inner.addChild(this.selection, this.display, this.caret);
         this.clip.addChild(this.inner, this.clipMask);
         this.clip.mask = this.clipMask;
@@ -75,8 +79,8 @@ export class TextBox extends UIComponent implements TextSink {
         }
         this.caret.alpha = 0;
         this.makeInteractive({ sounds: false });
-        this.on('pointerdown', this.onPointerDown, this);
-        this.onFrame(dt => this.tick(dt));
+        this.on("pointerdown", this.onPointerDown, this);
+        this.onFrame((dt) => this.tick(dt));
         this.resize(300, 40);
     }
 
@@ -137,27 +141,27 @@ export class TextBox extends UIComponent implements TextSink {
         if (!s) return;
         if (value !== this._value) {
             if (value.length >= this._value.length) s.typed();
-            else s.play('Keyboard/key-delete', { throttle: 15 });
+            else s.play("Keyboard/key-delete", { throttle: 15 });
             return;
         }
         const hadSel = this.anchor !== this.caretPos;
         const hasSel = anchor !== caret;
-        if (hasSel && Math.abs(anchor - caret) === value.length && value.length > 1) s.play('Keyboard/select-all');
-        else if (hasSel) s.play('Keyboard/select-char', { throttle: 15 });
-        else if (hadSel) s.play('Keyboard/deselect');
-        else if (caret !== this.caretPos) s.play('Keyboard/key-movement', { throttle: 15 });
+        if (hasSel && Math.abs(anchor - caret) === value.length && value.length > 1) s.play("Keyboard/select-all");
+        else if (hasSel) s.play("Keyboard/select-char", { throttle: 15 });
+        else if (hadSel) s.play("Keyboard/deselect");
+        else if (caret !== this.caretPos) s.play("Keyboard/key-movement", { throttle: 15 });
     }
 
     onSpecialKey(e: KeyboardEvent): boolean {
-        if (e.key === 'Enter') {
-            uiSounds()?.play('Keyboard/key-confirm');
+        if (e.key === "Enter") {
+            uiSounds()?.play("Keyboard/key-confirm");
             this.committed.emit(this._value);
             if (!this.opts.keepFocusOnCommit) this.blur();
             return true;
         }
-        if (e.key === 'Escape') {
+        if (e.key === "Escape") {
             if (this._value) {
-                this.setValue('');
+                this.setValue("");
                 return true;
             }
             this.blur();
@@ -190,7 +194,10 @@ export class TextBox extends UIComponent implements TextSink {
         this.bg.resize(w, h);
         const ty = Math.round((h - this.display.height) / 2);
         this.clip.position.set(this.textLeft, 0);
-        this.clipMask.clear().rect(0, 0, Math.max(0, this.textRight - this.textLeft), h).fill(0xffffff);
+        this.clipMask
+            .clear()
+            .rect(0, 0, Math.max(0, this.textRight - this.textLeft), h)
+            .fill(0xffffff);
         this.display.y = ty;
         this.placeholderText.position.set(this.textLeft, ty);
         if (this.iconText) this.iconText.position.set(w - 18, h / 2);
@@ -199,7 +206,7 @@ export class TextBox extends UIComponent implements TextSink {
 
     private measure(s: string): number {
         if (!s) return 0;
-        return CanvasTextMetrics.measureText(s, textStyle({ size: this.fontSize, weight: '500' })).width;
+        return CanvasTextMetrics.measureText(s, textStyle({ size: this.fontSize, weight: "500" })).width;
     }
 
     private render(): void {
@@ -214,14 +221,19 @@ export class TextBox extends UIComponent implements TextSink {
         this.scrollX = Math.max(0, Math.min(this.scrollX, Math.max(0, this.display.width - visibleW + 4)));
         this.inner.x = -this.scrollX;
         const ch = this.fontSize + 6;
-        this.caret.clear().rect(caretX, (h - ch) / 2, 2, ch).fill(0xffffff);
+        this.caret
+            .clear()
+            .rect(caretX, (h - ch) / 2, 2, ch)
+            .fill(0xffffff);
         this.selection.clear();
         if (this.focusedState && this.anchor !== this.caretPos) {
             const a = Math.min(this.caretPos, this.anchor);
             const b = Math.max(this.caretPos, this.anchor);
             const x0 = this.measure(this._value.slice(0, a));
             const x1 = this.measure(this._value.slice(0, b));
-            this.selection.rect(x0, (h - ch) / 2, x1 - x0, ch).fill({ color: this.opts.accent ?? Colors.yellow, alpha: 0.4 });
+            this.selection
+                .rect(x0, (h - ch) / 2, x1 - x0, ch)
+                .fill({ color: this.opts.accent ?? Colors.yellow, alpha: 0.4 });
         }
     }
 
@@ -231,18 +243,20 @@ export class TextBox extends UIComponent implements TextSink {
             return;
         }
         this.blinkClock += dt;
-        this.caret.alpha = this.anchor !== this.caretPos ? 0 : (Math.floor(this.blinkClock / 500) % 2 === 0 ? 1 : 0.15);
+        this.caret.alpha = this.anchor !== this.caretPos ? 0 : Math.floor(this.blinkClock / 500) % 2 === 0 ? 1 : 0.15;
     }
 
     private indexAt(localX: number): number {
         const x = localX - this.textLeft + this.scrollX;
         const v = this._value;
-        let lo = 0, hi = v.length;
+        let lo = 0,
+            hi = v.length;
         while (lo < hi) {
             const mid = (lo + hi) >> 1;
             const a = this.measure(v.slice(0, mid));
             const b = this.measure(v.slice(0, mid + 1));
-            if (x < (a + b) / 2) hi = mid; else lo = mid + 1;
+            if (x < (a + b) / 2) hi = mid;
+            else lo = mid + 1;
         }
         return lo;
     }
@@ -256,7 +270,8 @@ export class TextBox extends UIComponent implements TextSink {
         ui().textInput.holdFocus();
         const idx = this.indexAt(local.x);
         const now = performance.now();
-        this.clickCount = now - this.lastDownAt < 400 && Math.abs(local.x - this.lastDownX) < 6 ? this.clickCount + 1 : 1;
+        this.clickCount =
+            now - this.lastDownAt < 400 && Math.abs(local.x - this.lastDownX) < 6 ? this.clickCount + 1 : 1;
         this.lastDownAt = now;
         this.lastDownX = local.x;
         if (this.clickCount >= 3) {
@@ -275,9 +290,9 @@ export class TextBox extends UIComponent implements TextSink {
         }
         if (!this.dragging) {
             this.dragging = true;
-            this.on('globalpointermove', this.onDragMove, this);
-            this.on('pointerup', this.endDrag, this);
-            this.on('pointerupoutside', this.endDrag, this);
+            this.on("globalpointermove", this.onDragMove, this);
+            this.on("pointerup", this.endDrag, this);
+            this.on("pointerupoutside", this.endDrag, this);
         }
     }
 
@@ -304,9 +319,9 @@ export class TextBox extends UIComponent implements TextSink {
     private endDrag(): void {
         if (!this.dragging) return;
         this.dragging = false;
-        this.off('globalpointermove', this.onDragMove, this);
-        this.off('pointerup', this.endDrag, this);
-        this.off('pointerupoutside', this.endDrag, this);
+        this.off("globalpointermove", this.onDragMove, this);
+        this.off("pointerup", this.endDrag, this);
+        this.off("pointerupoutside", this.endDrag, this);
     }
 
     /** Select from `anchor` to `caret` (equal = plain caret). */
@@ -330,19 +345,25 @@ export class TextBox extends UIComponent implements TextSink {
         const isWord = (c: string) => /[\p{L}\p{N}_]/u.test(c);
         // Prefer the character after the caret, else the one before it.
         const at = i < v.length ? i : v.length - 1;
-        const kind = isWord(v[at]) ? 1 : v[at] === ' ' ? 2 : 3;
-        const same = (c: string) => (kind === 1 ? isWord(c) : kind === 2 ? c === ' ' : !isWord(c) && c !== ' ');
-        let a = at, b = at + 1;
+        const kind = isWord(v[at]) ? 1 : v[at] === " " ? 2 : 3;
+        const same = (c: string) => (kind === 1 ? isWord(c) : kind === 2 ? c === " " : !isWord(c) && c !== " ");
+        let a = at,
+            b = at + 1;
         while (a > 0 && same(v[a - 1])) a--;
         while (b < v.length && same(v[b])) b++;
         return [a, b];
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.focusedState) tween(this.bg.g, { alpha: hovered ? (this.opts.alpha ?? 0.5) + 0.15 : this.opts.alpha ?? 0.5 }, { duration: 200 });
+        if (!this.focusedState)
+            tween(
+                this.bg.g,
+                { alpha: hovered ? (this.opts.alpha ?? 0.5) + 0.15 : (this.opts.alpha ?? 0.5) },
+                { duration: 200 }
+            );
     }
 
-    override destroy(options?: Parameters<UIComponent['destroy']>[0]): void {
+    override destroy(options?: Parameters<UIComponent["destroy"]>[0]): void {
         this.blur();
         super.destroy(options);
     }

@@ -1,11 +1,11 @@
-import { Graphics, type FederatedPointerEvent, type Text } from 'pixi.js';
-import type { BindableNumber } from '../core/Bindable';
-import { clamp } from '../core/math';
-import { tween } from '../core/Tweener';
-import { label, fitText } from './text';
-import { Colors } from './theme';
-import { UIComponent } from './UIComponent';
-import { ui, uiSounds } from './UIContext';
+import { Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
+import type { BindableNumber } from "../core/Bindable";
+import { clamp } from "../core/math";
+import { tween } from "../core/Tweener";
+import { label, fitText } from "./text";
+import { Colors } from "./theme";
+import { UIComponent } from "./UIComponent";
+import { ui, uiSounds } from "./UIContext";
 
 export interface SliderOptions {
     format?: (v: number) => string;
@@ -30,15 +30,19 @@ export class Slider extends UIComponent {
     private keyOff: (() => void) | null = null;
     static keyHook: ((fn: (e: KeyboardEvent) => boolean) => () => void) | null = null;
 
-    constructor(caption: string, private readonly bindable: BindableNumber, private readonly opts: SliderOptions = {}) {
+    constructor(
+        caption: string,
+        private readonly bindable: BindableNumber,
+        private readonly opts: SliderOptions = {}
+    ) {
         super();
         this.fullCaption = caption;
-        this.caption = label(caption, { size: 15, weight: '500' });
-        this.valueText = label('', { size: 13, weight: '600', color: Colors.grayC });
+        this.caption = label(caption, { size: 15, weight: "500" });
+        this.valueText = label("", { size: 13, weight: "600", color: Colors.grayC });
         this.valueText.anchor.set(1, 0);
         this.addChild(this.caption, this.valueText, this.bar, this.nub);
         this.makeInteractive({ sounds: false });
-        this.on('pointerdown', this.onDown, this);
+        this.on("pointerdown", this.onDown, this);
         this.disposer.add(bindable.bind(() => this.draw()));
         this.resize(300, 52);
     }
@@ -68,10 +72,14 @@ export class Slider extends UIComponent {
         const g = this.bar;
         g.clear();
         if (x > 2) g.roundRect(0, y - 2, x - 2, 4, 2).fill(accent);
-        if (x + nubW + 2 < w) g.roundRect(x + nubW + 2, y - 2, w - x - nubW - 2, 4, 2).fill({ color: accent, alpha: 0.35 });
+        if (x + nubW + 2 < w)
+            g.roundRect(x + nubW + 2, y - 2, w - x - nubW - 2, 4, 2).fill({ color: accent, alpha: 0.35 });
         // Drawn around its own origin and placed on the track centre, so the
         // hover scale grows symmetrically instead of pushing the nub down.
-        this.nub.clear().roundRect(-nubW / 2, -6, nubW, 12, 6).fill(this.dragging || this.hovered ? 0xffffff : accent);
+        this.nub
+            .clear()
+            .roundRect(-nubW / 2, -6, nubW, 12, 6)
+            .fill(this.dragging || this.hovered ? 0xffffff : accent);
         this.nub.position.set(x + nubW / 2, y);
     }
 
@@ -99,17 +107,17 @@ export class Slider extends UIComponent {
         if (e.button > 0 || !this.enabled) return;
         this.dragging = true;
         this.setFromPointer(e);
-        this.on('globalpointermove', this.setFromPointer, this);
+        this.on("globalpointermove", this.setFromPointer, this);
         const up = () => {
             this.dragging = false;
-            this.off('globalpointermove', this.setFromPointer, this);
-            this.off('pointerup', up);
-            this.off('pointerupoutside', up);
+            this.off("globalpointermove", this.setFromPointer, this);
+            this.off("pointerup", up);
+            this.off("pointerupoutside", up);
             ui().tooltips.hide(this);
             this.draw();
         };
-        this.on('pointerup', up);
-        this.on('pointerupoutside', up);
+        this.on("pointerup", up);
+        this.on("pointerupoutside", up);
     }
 
     /** Disabled sliders are greyed out (lazer dims disabled settings). */
@@ -121,7 +129,7 @@ export class Slider extends UIComponent {
         tween(this.nub, { scaleY: hovered ? 1.1 : 1 }, { duration: 200 });
         this.draw();
         if (hovered && Slider.keyHook) {
-            this.keyOff = Slider.keyHook(e => this.onKey(e));
+            this.keyOff = Slider.keyHook((e) => this.onKey(e));
         } else {
             this.keyOff?.();
             this.keyOff = null;
@@ -129,18 +137,18 @@ export class Slider extends UIComponent {
     }
 
     private onKey(e: KeyboardEvent): boolean {
-        if (e.code !== 'ArrowLeft' && e.code !== 'ArrowRight') return false;
+        if (e.code !== "ArrowLeft" && e.code !== "ArrowRight") return false;
         // A hover can outlive its panel (closed without the pointer moving).
         if (!this.isOnScreen()) return false;
         const b = this.bindable;
         const range = Number.isFinite(b.max - b.min) ? b.max - b.min : 100;
         const step = this.opts.keyStep ?? (b.precision > 0 ? b.precision : range / 100);
-        b.value += e.code === 'ArrowLeft' ? -step : step;
+        b.value += e.code === "ArrowLeft" ? -step : step;
         this.tick();
         return true;
     }
 
-    override destroy(options?: Parameters<UIComponent['destroy']>[0]): void {
+    override destroy(options?: Parameters<UIComponent["destroy"]>[0]): void {
         this.keyOff?.();
         super.destroy(options);
     }

@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import type { MusicTrack } from '../../src/audio/MusicTrack';
-import { GameplayClock } from '../../src/gameplay/GameplayClock';
+import { describe, expect, it } from "vitest";
+import type { MusicTrack } from "../../src/audio/MusicTrack";
+import { GameplayClock } from "../../src/gameplay/GameplayClock";
 
 /** A track whose clock the test advances by hand. */
 function fakeTrack(durationMs = 10000) {
@@ -9,22 +9,34 @@ function fakeTrack(durationMs = 10000) {
         playing: false,
         playbackRate: 1,
         volume: 0,
-        get isPlaying() { return this.playing; },
-        get currentTime() { return this.time; },
-        stop() { this.playing = false; this.time = 0; },
+        get isPlaying() {
+            return this.playing;
+        },
+        get currentTime() {
+            return this.time;
+        },
+        stop() {
+            this.playing = false;
+            this.time = 0;
+        },
         seek(ms: number) {
             if (ms >= durationMs) return false;
             this.time = ms;
             return true;
         },
-        play() { this.playing = true; },
-        pause() { this.playing = false; return true; },
+        play() {
+            this.playing = true;
+        },
+        pause() {
+            this.playing = false;
+            return true;
+        },
     };
     return t;
 }
 
-describe('GameplayClock', () => {
-    it('starts from a negative lead-in and follows the track', () => {
+describe("GameplayClock", () => {
+    it("starts from a negative lead-in and follows the track", () => {
         const track = fakeTrack();
         const clock = new GameplayClock(track as unknown as MusicTrack, -1500);
         expect(clock.now).toBe(-1500);
@@ -35,7 +47,7 @@ describe('GameplayClock', () => {
         expect(clock.tick(16)).toBe(-1000);
     });
 
-    it('never runs backwards on small audio clock jitter', () => {
+    it("never runs backwards on small audio clock jitter", () => {
         const track = fakeTrack();
         const clock = new GameplayClock(track as unknown as MusicTrack, 0);
         clock.start();
@@ -47,7 +59,7 @@ describe('GameplayClock', () => {
         expect(clock.tick(16)).toBe(300);
     });
 
-    it('freezes while paused and resumes the track', () => {
+    it("freezes while paused and resumes the track", () => {
         const track = fakeTrack();
         const clock = new GameplayClock(track as unknown as MusicTrack, 0);
         clock.start();
@@ -60,7 +72,7 @@ describe('GameplayClock', () => {
         expect(track.playing).toBe(true);
     });
 
-    it('keeps time flowing on the wall clock after the song ends', () => {
+    it("keeps time flowing on the wall clock after the song ends", () => {
         const track = fakeTrack();
         const clock = new GameplayClock(track as unknown as MusicTrack, 0);
         clock.start();
@@ -71,7 +83,7 @@ describe('GameplayClock', () => {
         expect(clock.tick(100)).toBeCloseTo(10190);
     });
 
-    it('stops advancing once frozen (fail)', () => {
+    it("stops advancing once frozen (fail)", () => {
         const track = fakeTrack();
         const clock = new GameplayClock(track as unknown as MusicTrack, 0);
         clock.start();

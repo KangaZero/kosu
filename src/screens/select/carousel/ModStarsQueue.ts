@@ -1,8 +1,8 @@
-import type { Game } from '../../../app/Game';
-import type { LibrarySet } from '../../../beatmap/Library';
-import type { DifficultySummary } from '../../../beatmap/types';
-import { modsKey, type ModSet } from '../../../gameplay/mods';
-import { modAdjustedStars, ratingMods } from '../modStars';
+import type { Game } from "../../../app/Game";
+import type { LibrarySet } from "../../../beatmap/Library";
+import type { DifficultySummary } from "../../../beatmap/types";
+import { modsKey, type ModSet } from "../../../gameplay/mods";
+import { modAdjustedStars, ratingMods } from "../modStars";
 
 /** Panel kinds, most important first: the expanded set's difficulty panels, then set panels' dots. */
 export const StarPriority = { Difficulty: 0, SetDot: 1 } as const;
@@ -35,7 +35,7 @@ export class ModStarsQueue {
     pending = false;
     private mods: ModSet | null = null;
     private relevant: ModSet | null = null;
-    private key = '';
+    private key = "";
     private tick = 0;
     private running = false;
     private readonly wanted = new Map<string, Request>();
@@ -50,7 +50,7 @@ export class ModStarsQueue {
         if (mods !== this.mods) {
             this.mods = mods;
             this.relevant = ratingMods(mods);
-            const key = this.relevant ? modsKey(this.relevant) : '';
+            const key = this.relevant ? modsKey(this.relevant) : "";
             if (key !== this.key) {
                 this.key = key;
                 this.wanted.clear();
@@ -99,12 +99,14 @@ export class ModStarsQueue {
         this.wanted.delete(k);
         this.running = true;
         const mods = this.mods;
-        void modAdjustedStars(this.game, req.set, req.diff, mods).then(stars => {
-            this.results.set(k, stars);
-            if (this.results.size > RESULT_LIMIT) this.results.delete(this.results.keys().next().value as string);
-            this.version++;
-        }).finally(() => {
-            this.running = false;
-        });
+        void modAdjustedStars(this.game, req.set, req.diff, mods)
+            .then((stars) => {
+                this.results.set(k, stars);
+                if (this.results.size > RESULT_LIMIT) this.results.delete(this.results.keys().next().value as string);
+                this.version++;
+            })
+            .finally(() => {
+                this.running = false;
+            });
     }
 }

@@ -1,13 +1,13 @@
-import { Container, Sprite } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { SKIN_DEFAULTS } from '../../skin/SkinIni';
+import { Container, Sprite } from "pixi.js";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { SKIN_DEFAULTS } from "../../skin/SkinIni";
 
 /** lazer's LegacyFont (the two HUD fonts). */
-export type LegacyFontKind = 'score' | 'combo';
+export type LegacyFontKind = "score" | "combo";
 
 /** Characters a fixed-width font keeps at their own width (lazer's FixedWidthExcludeCharacters). */
-const FIXED_WIDTH_EXCLUDE = new Set([',', '.', '%', 'x']);
+const FIXED_WIDTH_EXCLUDE = new Set([",", ".", "%", "x"]);
 
 /**
  * A skin's score or combo font (lazer's LegacyGlyphStore + GetFontPrefix /
@@ -22,9 +22,12 @@ export class LegacyFont {
     readonly overlap: number;
     private readonly cache = new Map<string, SkinTexture | null>();
 
-    constructor(private readonly chain: SkinChain, readonly kind: LegacyFontKind) {
-        const prefixKey = kind === 'score' ? 'scorePrefix' : 'comboPrefix';
-        const overlapKey = kind === 'score' ? 'scoreOverlap' : 'comboOverlap';
+    constructor(
+        private readonly chain: SkinChain,
+        readonly kind: LegacyFontKind
+    ) {
+        const prefixKey = kind === "score" ? "scorePrefix" : "comboPrefix";
+        const overlapKey = kind === "score" ? "scoreOverlap" : "comboOverlap";
         this.prefix = chain.config(prefixKey);
         let overlap = SKIN_DEFAULTS[overlapKey];
         for (const l of chain.layers) {
@@ -40,7 +43,7 @@ export class LegacyFont {
     glyph(ch: string): SkinTexture | null {
         let g = this.cache.get(ch);
         if (g === undefined) {
-            g = this.chain.glyph(this.kind === 'score' ? 'scorePrefix' : 'comboPrefix', ch);
+            g = this.chain.glyph(this.kind === "score" ? "scorePrefix" : "comboPrefix", ch);
             this.cache.set(ch, g);
         }
         return g;
@@ -69,10 +72,13 @@ export class LegacySpriteText extends Container {
     textHeight = 0;
     private readonly fixed: number;
 
-    constructor(readonly font: LegacyFont, private readonly opts: { fixedWidth?: boolean; alignRight?: boolean } = {}) {
+    constructor(
+        readonly font: LegacyFont,
+        private readonly opts: { fixedWidth?: boolean; alignRight?: boolean } = {}
+    ) {
         super();
-        this.eventMode = 'none';
-        this.fixed = opts.fixedWidth ? font.width('5') : 0;
+        this.eventMode = "none";
+        this.fixed = opts.fixedWidth ? font.width("5") : 0;
     }
 
     /** Size `s` would have, without changing the text. */
@@ -129,6 +135,6 @@ export class LegacySpriteText extends Container {
     }
 
     get text(): string {
-        return this.current ?? '';
+        return this.current ?? "";
     }
 }

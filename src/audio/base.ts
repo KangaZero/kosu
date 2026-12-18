@@ -6,19 +6,19 @@
  * would otherwise resolve relative paths against the bundle chunk's URL.
  */
 export function assetBase(): string {
-    let base = '/';
+    let base = "/";
     try {
         const env = (import.meta as { env?: { BASE_URL?: string } }).env;
-        if (env && typeof env.BASE_URL === 'string') base = env.BASE_URL;
+        if (env && typeof env.BASE_URL === "string") base = env.BASE_URL;
     } catch {
         // import.meta.env is unavailable outside Vite; keep '/'
     }
-    return base.endsWith('/') ? base : base + '/';
+    return base.endsWith("/") ? base : base + "/";
 }
 
 /** Absolute URL for a path under the public asset base. */
 export function resolveAssetUrl(path: string): string {
-    const rel = assetBase() + path.replace(/^\//, '');
+    const rel = assetBase() + path.replace(/^\//, "");
     const g = globalThis as { document?: { baseURI?: string }; location?: { href?: string } };
     const docBase = g.document?.baseURI ?? g.location?.href;
     if (!docBase) return rel;
@@ -31,7 +31,7 @@ export function resolveAssetUrl(path: string): string {
 
 /** Set an AudioParam smoothly when supported, else assign directly (stubs, old engines). */
 export function setParam(param: AudioParam, value: number, now: number, timeConstant = 0.015): void {
-    if (typeof param.setTargetAtTime === 'function' && typeof param.cancelScheduledValues === 'function') {
+    if (typeof param.setTargetAtTime === "function" && typeof param.cancelScheduledValues === "function") {
         param.cancelScheduledValues(now);
         param.setTargetAtTime(value, now, timeConstant);
     } else {
@@ -41,8 +41,8 @@ export function setParam(param: AudioParam, value: number, now: number, timeCons
 
 /** Linear ramp from the current value, falling back to direct assignment. */
 export function rampParam(param: AudioParam, value: number, now: number, durationSec: number): void {
-    if (durationSec <= 0 || typeof param.linearRampToValueAtTime !== 'function') {
-        if (typeof param.cancelScheduledValues === 'function') param.cancelScheduledValues(now);
+    if (durationSec <= 0 || typeof param.linearRampToValueAtTime !== "function") {
+        if (typeof param.cancelScheduledValues === "function") param.cancelScheduledValues(now);
         param.value = value;
         return;
     }

@@ -1,17 +1,17 @@
-import { OszArchive } from '../beatmap/archive';
-import { Bindable } from '../core/Bindable';
-import { Signal } from '../core/Signal';
-import type { NotificationManager } from '../overlays/notifications/Notifications';
-import { SkinStore, type StoredSkin } from '../storage/SkinStore';
-import { LegacySkin } from './LegacySkin';
-import { SkinChain, type SkinLayer } from './SkinChain';
-import type { SkinConfig } from './SkinIni';
-import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from './SkinImport';
-import { WosuSkinGenerator } from './wosu/generate';
-import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from './wosu/options';
+import { OszArchive } from "../beatmap/archive";
+import { Bindable } from "../core/Bindable";
+import { Signal } from "../core/Signal";
+import type { NotificationManager } from "../overlays/notifications/Notifications";
+import { SkinStore, type StoredSkin } from "../storage/SkinStore";
+import { LegacySkin } from "./LegacySkin";
+import { SkinChain, type SkinLayer } from "./SkinChain";
+import type { SkinConfig } from "./SkinIni";
+import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "./SkinImport";
+import { WosuSkinGenerator } from "./wosu/generate";
+import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "./wosu/options";
 
 /** Where the default skin's hitsounds are (its images are drawn in code: src/skin/wosu). */
-export const DEFAULT_SKIN_URL = 'assets/skins/default/';
+export const DEFAULT_SKIN_URL = "assets/skins/default/";
 
 /**
  * The colours an imported skin falls back to when its skin.ini has none:
@@ -29,7 +29,7 @@ const REGENERATE_DELAY = 120;
 /** What the skin manager needs from the game (Game satisfies it). */
 export interface SkinHost {
     readonly settings: { readonly skin: Bindable<string>; readonly wosuSkin?: Bindable<Readonly<WosuSkinOptions>> };
-    readonly notifications: Pick<NotificationManager, 'progress' | 'error'>;
+    readonly notifications: Pick<NotificationManager, "progress" | "error">;
     readonly audio: { readonly context: BaseAudioContext };
     readonly screens: {
         readonly screens: readonly { readonly showMenuCursor: boolean }[];
@@ -63,7 +63,7 @@ export class SkinManager {
      * intro draws nothing from it); gameplay, the skin editor and skinned
      * cursors do.
      */
-    readonly ready = new Promise<void>(resolve => (this.resolveReady = resolve));
+    readonly ready = new Promise<void>((resolve) => (this.resolveReady = resolve));
     /** The selected skin (imported .osk), or null for wosu!'s default. */
     readonly current = new Bindable<LegacySkin | null>(null);
     /** Stored metadata of the selected skin (null = default). */
@@ -90,7 +90,7 @@ export class SkinManager {
     constructor(readonly store: SkinStore = new SkinStore()) {}
 
     get default(): LegacySkin {
-        if (!this.defaultSkin) throw new Error('default skin not loaded');
+        if (!this.defaultSkin) throw new Error("default skin not loaded");
         return this.defaultSkin;
     }
 
@@ -109,13 +109,16 @@ export class SkinManager {
      * SampleBank loads. Idempotent; a failed load can be retried.
      */
     loadDefault(): Promise<void> {
-        this.defaultLoad ??= this.readDefault(this.defaultOptions).then(skin => {
-            this.defaultSkin = skin;
-            this.resolveReady();
-        }, e => {
-            this.defaultLoad = null;
-            throw e;
-        });
+        this.defaultLoad ??= this.readDefault(this.defaultOptions).then(
+            (skin) => {
+                this.defaultSkin = skin;
+                this.resolveReady();
+            },
+            (e) => {
+                this.defaultLoad = null;
+                throw e;
+            }
+        );
         return this.defaultLoad;
     }
 
@@ -144,7 +147,7 @@ export class SkinManager {
         try {
             skin = await this.readDefault(this.defaultOptions);
         } catch (e) {
-            console.warn('[skins] redrawing the default skin failed', e);
+            console.warn("[skins] redrawing the default skin failed", e);
             return;
         }
         if (token !== this.generation) {
@@ -169,7 +172,11 @@ export class SkinManager {
         // Under an imported skin, the default only fills in missing images: its colours stay the
         // ones every osu! skin fell back to before, whatever the wosu! skin options say.
         const base = this.default;
-        layers.push(user ? { skin: base, samples: false, config: { ...base.config, ...FALLBACK_COLOURS } } : { skin: base, samples: false });
+        layers.push(
+            user
+                ? { skin: base, samples: false, config: { ...base.config, ...FALLBACK_COLOURS } }
+                : { skin: base, samples: false }
+        );
         return new SkinChain(layers);
     }
 
@@ -187,7 +194,7 @@ export class SkinManager {
         const options = host.settings.wosuSkin;
         if (options) {
             this.defaultOptions = sanitizeWosuSkin(options.value);
-            options.changed.add(v => {
+            options.changed.add((v) => {
                 this.defaultOptions = sanitizeWosuSkin(v);
                 this.scheduleRegenerate();
             });
@@ -195,16 +202,16 @@ export class SkinManager {
         try {
             await this.store.init();
         } catch (e) {
-            console.warn('[skins] store unavailable', e);
+            console.warn("[skins] store unavailable", e);
         }
         host.screens.changed.add(() => this.scheduleFlush());
         // A deleted skin can't stay selected.
         this.store.changed.add(() => {
             const id = host.settings.skin.value;
-            if (id && !this.store.get(id)) host.settings.skin.value = '';
+            if (id && !this.store.get(id)) host.settings.skin.value = "";
             else if (id && this.currentInfo.value?.id === id) this.currentInfo.value = this.store.get(id) ?? null;
         });
-        host.settings.skin.bind(id => void this.select(id), true);
+        host.settings.skin.bind((id) => void this.select(id), true);
     }
 
     /** Select a stored skin by id ('' = default). Persists through settings. */
@@ -214,8 +221,8 @@ export class SkinManager {
 
     /** lazer's SelectRandomSkin: any other skin, the default included. */
     selectRandom(): void {
-        const cur = this.host?.settings.skin.value ?? '';
-        const options = ['', ...this.store.list.map(s => s.id)].filter(id => id !== cur);
+        const cur = this.host?.settings.skin.value ?? "";
+        const options = ["", ...this.store.list.map((s) => s.id)].filter((id) => id !== cur);
         if (options.length) this.selectId(options[Math.floor(Math.random() * options.length)]);
     }
 
@@ -238,14 +245,14 @@ export class SkinManager {
             // After this change has reached every listener: resetting it from inside the
             // notification let later listeners see the stale id and bounce it back (a loop).
             queueMicrotask(() => {
-                if (host.settings.skin.value === id) host.settings.skin.value = '';
+                if (host.settings.skin.value === id) host.settings.skin.value = "";
             });
             return;
         }
         this.loading.value = true;
         try {
             const blob = await this.store.blob(id);
-            if (!blob) throw new Error('its files are missing');
+            if (!blob) throw new Error("its files are missing");
             const archive = await OszArchive.open(blob);
             const skin = await LegacySkin.load(archive, host.audio.context);
             if (token !== this.loadToken) {
@@ -257,7 +264,7 @@ export class SkinManager {
             if (token !== this.loadToken) return;
             console.warn(`[skins] loading "${info.name}" failed`, e);
             host.notifications.error(`Couldn't load the skin "${info.name}", so the default skin is used instead.`);
-            host.settings.skin.value = '';
+            host.settings.skin.value = "";
         } finally {
             if (token === this.loadToken) this.loading.value = false;
         }
@@ -279,7 +286,7 @@ export class SkinManager {
 
     /** A gameplay screen (draws its own cursor) is anywhere in the stack, e.g. paused under settings. */
     private get gameplayActive(): boolean {
-        return this.host?.screens.screens.some(s => !s.showMenuCursor) ?? false;
+        return this.host?.screens.screens.some((s) => !s.showMenuCursor) ?? false;
     }
 
     private scheduleFlush(): void {
@@ -316,7 +323,7 @@ export class SkinManager {
             else if (/\.zip$/i.test(f.name)) {
                 let skin = false;
                 try {
-                    skin = classifyArchive((await OszArchive.open(f)).files, f.name) === 'skin';
+                    skin = classifyArchive((await OszArchive.open(f)).files, f.name) === "skin";
                 } catch {
                     /* the beatmap importer reports broken zips */
                 }
@@ -329,14 +336,17 @@ export class SkinManager {
     /** Store one skin archive; the same skin imported again replaces the stored copy. */
     async importSkin(data: Blob, filename: string): Promise<StoredSkin> {
         const { meta } = await readSkinArchive(data, filename);
-        const info = await this.store.put({
-            id: skinId(meta),
-            name: meta.name,
-            author: meta.author,
-            filename,
-            addedAt: Date.now(),
-            sizeBytes: data.size,
-        }, data);
+        const info = await this.store.put(
+            {
+                id: skinId(meta),
+                name: meta.name,
+                author: meta.author,
+                filename,
+                addedAt: Date.now(),
+                sizeBytes: data.size,
+            },
+            data
+        );
         // Re-imported over the selected skin: load the new files.
         if (this.host?.settings.skin.value === info.id) void this.select(info.id, true);
         return info;
@@ -345,7 +355,7 @@ export class SkinManager {
     /** Import with notifications (lazer's "Imported X! Click to view.", which selects it). */
     async importFiles(files: readonly File[]): Promise<StoredSkin[]> {
         const notes = this.host?.notifications;
-        const n = notes?.progress(`Importing ${files.length} skin${files.length > 1 ? 's' : ''}…`);
+        const n = notes?.progress(`Importing ${files.length} skin${files.length > 1 ? "s" : ""}…`);
         if (n) n.progress.value = NaN;
         const ok: StoredSkin[] = [];
         const failed: { name: string; error: string }[] = [];
@@ -362,10 +372,12 @@ export class SkinManager {
             if (ok.length) {
                 const text = failed.length
                     ? `Imported ${ok.length} of ${files.length} skins.`
-                    : ok.length > 1 ? `Imported ${ok.length} skins!` : `Imported ${ok[0].name}!`;
+                    : ok.length > 1
+                      ? `Imported ${ok.length} skins!`
+                      : `Imported ${ok[0].name}!`;
                 n.complete(`${text} Click to view.`, () => this.selectId(ok[0].id));
             } else {
-                n.fail('Skin import failed.');
+                n.fail("Skin import failed.");
             }
         }
         for (const f of failed) notes?.error(`${f.name}: ${f.error}`);
@@ -376,9 +388,9 @@ export class SkinManager {
     async exportSkin(id: string): Promise<void> {
         const info = this.store.get(id);
         const blob = info ? await this.store.blob(id) : null;
-        if (!info || !blob) throw new Error('The skin files are missing');
-        const url = URL.createObjectURL(new Blob([blob], { type: 'application/x-osu-skin' }));
-        const a = document.createElement('a');
+        if (!info || !blob) throw new Error("The skin files are missing");
+        const url = URL.createObjectURL(new Blob([blob], { type: "application/x-osu-skin" }));
+        const a = document.createElement("a");
         a.href = url;
         a.download = exportFilename(info);
         a.click();
@@ -387,7 +399,7 @@ export class SkinManager {
 
     /** Delete a stored skin; the selected one switches to the default first (as lazer does). */
     async deleteSkin(id: string): Promise<void> {
-        if (this.host?.settings.skin.value === id) this.selectId('');
+        if (this.host?.settings.skin.value === id) this.selectId("");
         await this.store.delete(id);
     }
 }

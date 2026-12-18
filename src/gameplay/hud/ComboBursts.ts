@@ -1,8 +1,8 @@
-import { Container, Texture } from 'pixi.js';
-import type { LegacySkin, SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { ComboBurstSchedule, burstFrame, type BurstSide } from '../comboBurst';
-import { sprite } from '../drawables/context';
+import { Container, Texture } from "pixi.js";
+import type { LegacySkin, SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { ComboBurstSchedule, burstFrame, type BurstSide } from "../comboBurst";
+import { sprite } from "../drawables/context";
 
 /**
  * A skin's comboburst sounds: comboburst-0, comboburst-1… (or a lone
@@ -19,7 +19,7 @@ export function comboBurstSounds(skins: readonly (LegacySkin | null | undefined)
             out.push(s);
         }
         if (out.length) return out;
-        const single = skin.sample('comboburst');
+        const single = skin.sample("comboburst");
         if (single !== undefined) return [single];
     }
     return [];
@@ -40,7 +40,7 @@ export class ComboBursts extends Container {
     private readonly images: SkinTexture[];
     private readonly schedule: ComboBurstSchedule;
     private readonly burst = sprite(Texture.EMPTY, 1, 0);
-    private side: BurstSide = 'right';
+    private side: BurstSide = "right";
     private image: SkinTexture | null = null;
     /** ms since the current burst started (Infinity: none). */
     private elapsed = Infinity;
@@ -50,16 +50,16 @@ export class ComboBursts extends Container {
     constructor(
         chain: SkinChain,
         private readonly sounds: readonly (AudioBuffer | null)[],
-        private readonly play: (buffer: AudioBuffer) => void,
+        private readonly play: (buffer: AudioBuffer) => void
     ) {
         super();
-        this.eventMode = 'none';
-        this.images = chain.frames('comboburst');
+        this.eventMode = "none";
+        this.images = chain.frames("comboburst");
         this.schedule = new ComboBurstSchedule({
             images: this.images.length,
             sounds: sounds.length,
-            random: chain.config('comboBurstRandom'),
-            customSounds: chain.config('customComboBurstSounds'),
+            random: chain.config("comboBurstRandom"),
+            customSounds: chain.config("customComboBurstSounds"),
         });
         this.burst.anchor.set(0, 1);
         this.burst.visible = false;
@@ -103,7 +103,7 @@ export class ComboBursts extends Container {
         }
         const s = this.image.scale * (this.h / 768);
         const width = this.image.texture.width * s;
-        const left = this.side === 'left';
+        const left = this.side === "left";
         this.burst.visible = true;
         this.burst.alpha = f.alpha;
         // Mirrored on the right: anchored at its (flipped) left edge, which rests on the screen's right edge.

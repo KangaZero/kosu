@@ -55,19 +55,21 @@ export class GameplayLeaderboardModel {
     constructor(scores: readonly LeaderboardSource[], playerName: string, limit = Infinity) {
         const shown = scores.slice(0, limit);
         this.partial = shown.length < scores.length;
-        shown.forEach((s, i) => this.entries.push({
-            name: s.player || 'Guest',
-            score: s.score,
-            accuracy: s.accuracy,
-            combo: s.maxCombo,
-            tracked: false,
-            tiebreaker: s.date,
-            initialPosition: i + 1,
-            position: i + 1,
-            displayOrder: i + 1,
-        }));
+        shown.forEach((s, i) =>
+            this.entries.push({
+                name: s.player || "Guest",
+                score: s.score,
+                accuracy: s.accuracy,
+                combo: s.maxCombo,
+                tracked: false,
+                tiebreaker: s.date,
+                initialPosition: i + 1,
+                position: i + 1,
+                displayOrder: i + 1,
+            })
+        );
         this.tracked = {
-            name: playerName || 'Guest',
+            name: playerName || "Guest",
             score: 0,
             accuracy: 1,
             combo: 0,

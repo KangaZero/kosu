@@ -1,17 +1,17 @@
-import { Graphics, type Text } from 'pixi.js';
-import type { Bindable, BindableNumber } from '../../core/Bindable';
-import { tween } from '../../core/Tweener';
-import { Box } from '../../ui/Box';
-import { Button } from '../../ui/Button';
-import { Checkbox } from '../../ui/Checkbox';
-import { Dropdown, type DropdownItem } from '../../ui/Dropdown';
-import { icon, type IconName } from '../../ui/icons';
-import { KeyBindButton } from '../../ui/KeyBindButton';
-import { Slider } from '../../ui/Slider';
-import { label, textStyle } from '../../ui/text';
-import { TextBox } from '../../ui/TextBox';
-import { Colors } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+import { Graphics, type Text } from "pixi.js";
+import type { Bindable, BindableNumber } from "../../core/Bindable";
+import { tween } from "../../core/Tweener";
+import { Box } from "../../ui/Box";
+import { Button } from "../../ui/Button";
+import { Checkbox } from "../../ui/Checkbox";
+import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
+import { icon, type IconName } from "../../ui/icons";
+import { KeyBindButton } from "../../ui/KeyBindButton";
+import { Slider } from "../../ui/Slider";
+import { label, textStyle } from "../../ui/text";
+import { TextBox } from "../../ui/TextBox";
+import { Colors } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 
 /** Horizontal padding inside the settings content column. */
 export const ROW_PAD = 20;
@@ -29,7 +29,7 @@ interface Measurable {
 }
 
 function isMeasurable(c: unknown): c is Measurable {
-    return typeof (c as Measurable).preferredHeight === 'function';
+    return typeof (c as Measurable).preferredHeight === "function";
 }
 
 export interface RowOptions {
@@ -59,18 +59,25 @@ export class SettingsRow extends UIComponent {
     /** The panel hid: drop transient control state (open dropdown menu, slider key focus). */
     onPanelHide: (() => void) | null = null;
 
-    constructor(readonly control: UIComponent, keywords: string, private readonly bindable: Restorable | null, opts: RowOptions = {}) {
+    constructor(
+        readonly control: UIComponent,
+        keywords: string,
+        private readonly bindable: Restorable | null,
+        opts: RowOptions = {}
+    ) {
         super();
-        this.keywords = `${keywords} ${opts.keywords ?? ''} ${opts.description ?? ''}`.toLowerCase();
-        this.desc = opts.description ? label(opts.description, { size: 12, weight: '500', color: Colors.grayA, wrap: 300, lineHeight: 16 }) : null;
+        this.keywords = `${keywords} ${opts.keywords ?? ""} ${opts.description ?? ""}`.toLowerCase();
+        this.desc = opts.description
+            ? label(opts.description, { size: 12, weight: "500", color: Colors.grayA, wrap: 300, lineHeight: 16 })
+            : null;
         this.visibleWhen = opts.visibleWhen ?? null;
         if (opts.tooltip) control.tooltip = opts.tooltip;
         this.restore.alpha = 0;
-        this.restore.eventMode = 'none';
-        this.restore.cursor = 'pointer';
-        this.restore.on('pointertap', () => this.bindable?.setDefault());
-        this.restore.on('pointerover', () => tween(this.restore, { scaleX: 1.6 }, { duration: 200 }));
-        this.restore.on('pointerout', () => tween(this.restore, { scaleX: 1 }, { duration: 200 }));
+        this.restore.eventMode = "none";
+        this.restore.cursor = "pointer";
+        this.restore.on("pointertap", () => this.bindable?.setDefault());
+        this.restore.on("pointerover", () => tween(this.restore, { scaleX: 1.6 }, { duration: 200 }));
+        this.restore.on("pointerout", () => tween(this.restore, { scaleX: 1 }, { duration: 200 }));
         this.addChild(this.restore, control);
         if (this.desc) this.addChild(this.desc);
         if (bindable) this.disposer.add(bindable.changed.add(() => this.updateRestore()));
@@ -92,7 +99,7 @@ export class SettingsRow extends UIComponent {
 
     private updateRestore(instant = false): void {
         const show = !!this.bindable && !this.bindable.isDefault;
-        this.restore.eventMode = show ? 'static' : 'none';
+        this.restore.eventMode = show ? "static" : "none";
         if (instant) this.restore.alpha = show ? 1 : 0;
         else tween(this.restore, { alpha: show ? 1 : 0 }, { duration: 200 });
     }
@@ -104,7 +111,7 @@ export class SettingsRow extends UIComponent {
         this.control.resize(cw, ch);
         let h = ch;
         if (this.desc) {
-            this.desc.style = textStyle({ size: 12, weight: '500', color: Colors.grayA, wrap: cw, lineHeight: 16 });
+            this.desc.style = textStyle({ size: 12, weight: "500", color: Colors.grayA, wrap: cw, lineHeight: 16 });
             this.desc.position.set(ROW_PAD, ch + 2);
             h += this.desc.height + 4;
         }
@@ -115,7 +122,10 @@ export class SettingsRow extends UIComponent {
     protected override onResize(_w: number, h: number): void {
         this.control.position.set(ROW_PAD, 4);
         const barH = Math.min(this.control.h, h - 8) - 8;
-        this.restore.clear().roundRect(-2, -barH / 2, 4, Math.max(8, barH), 2).fill(Colors.yellow);
+        this.restore
+            .clear()
+            .roundRect(-2, -barH / 2, 4, Math.max(8, barH), 2)
+            .fill(Colors.yellow);
         this.restore.position.set(8, 4 + this.control.h / 2);
     }
 }
@@ -128,9 +138,13 @@ export class SettingsRow extends UIComponent {
 class Captioned extends UIComponent {
     private readonly caption: Text;
 
-    constructor(text: string, private readonly inner: UIComponent, private readonly innerH: number) {
+    constructor(
+        text: string,
+        private readonly inner: UIComponent,
+        private readonly innerH: number
+    ) {
         super();
-        this.caption = label(text, { size: 15, weight: '500' });
+        this.caption = label(text, { size: 15, weight: "500" });
         this.addChild(this.caption, inner);
         this.resize(300, 24 + innerH);
     }
@@ -145,9 +159,13 @@ class Captioned extends UIComponent {
 export class TextBlock extends UIComponent implements Measurable {
     private readonly text: Text;
 
-    constructor(content: string, private readonly color: number = Colors.grayC, private readonly size = 13) {
+    constructor(
+        content: string,
+        private readonly color: number = Colors.grayC,
+        private readonly size = 13
+    ) {
         super();
-        this.text = label(content, { size, weight: '500', color, wrap: 300, lineHeight: size + 6 });
+        this.text = label(content, { size, weight: "500", color, wrap: 300, lineHeight: size + 6 });
         this.addChild(this.text);
     }
 
@@ -156,7 +174,13 @@ export class TextBlock extends UIComponent implements Measurable {
     }
 
     preferredHeight(width: number): number {
-        this.text.style = textStyle({ size: this.size, weight: '500', color: this.color, wrap: width, lineHeight: this.size + 6 });
+        this.text.style = textStyle({
+            size: this.size,
+            weight: "500",
+            color: this.color,
+            wrap: width,
+            lineHeight: this.size + 6,
+        });
         return Math.ceil(this.text.height) + 2;
     }
 }
@@ -172,7 +196,7 @@ export class NoticeBox extends UIComponent implements Measurable {
         super();
         this.bg = new Box({ color, alpha: 0.18, radius: 6, border: { width: 1, color, alpha: 0.6 } });
         this.glyph = icon(iconName, 16, color);
-        this.text = label(content, { size: 13, weight: '600', wrap: 300, lineHeight: 18 });
+        this.text = label(content, { size: 13, weight: "600", wrap: 300, lineHeight: 18 });
         this.addChild(this.bg, this.glyph, this.text);
         this.button = action ? new Button(action.text, { color, height: 30, width: 120, fontSize: 13 }) : null;
         if (this.button && action) {
@@ -182,7 +206,7 @@ export class NoticeBox extends UIComponent implements Measurable {
     }
 
     preferredHeight(width: number): number {
-        this.text.style = textStyle({ size: 13, weight: '600', wrap: width - 48, lineHeight: 18 });
+        this.text.style = textStyle({ size: 13, weight: "600", wrap: width - 48, lineHeight: 18 });
         return Math.ceil(this.text.height) + 20 + (this.button ? 38 : 0);
     }
 
@@ -204,7 +228,12 @@ export function checkboxRow(caption: string, b: Bindable<boolean>, opts: RowOpti
     return new SettingsRow(c, caption, b, opts);
 }
 
-export function sliderRow(caption: string, b: BindableNumber, format: (v: number) => string, opts: RowOptions = {}): SettingsRow {
+export function sliderRow(
+    caption: string,
+    b: BindableNumber,
+    format: (v: number) => string,
+    opts: RowOptions = {}
+): SettingsRow {
     const slider = new Slider(caption, b, { format });
     const row = new SettingsRow(slider, caption, b, opts);
     // A hovered slider takes the arrow keys; without a pointer move after
@@ -217,9 +246,14 @@ export function sliderRow(caption: string, b: BindableNumber, format: (v: number
     return row;
 }
 
-export function dropdownRow<T>(caption: string, items: DropdownItem<T>[], b: Bindable<T>, opts: RowOptions = {}): SettingsRow {
+export function dropdownRow<T>(
+    caption: string,
+    items: DropdownItem<T>[],
+    b: Bindable<T>,
+    opts: RowOptions = {}
+): SettingsRow {
     const d = new Dropdown(items, b);
-    const words = items.map(i => i.label).join(' ');
+    const words = items.map((i) => i.label).join(" ");
     const row = new SettingsRow(new Captioned(caption, d, 36), `${caption} ${words}`, b, opts);
     row.onPanelHide = () => d.closeMenu();
     return row;
@@ -233,33 +267,49 @@ export function keyBindRow(caption: string, b: Bindable<string>, opts: RowOption
     return row;
 }
 
-export function textBoxRow(caption: string, b: Bindable<string>, opts: RowOptions & { placeholder?: string; maxLength?: number } = {}): SettingsRow {
+export function textBoxRow(
+    caption: string,
+    b: Bindable<string>,
+    opts: RowOptions & { placeholder?: string; maxLength?: number } = {}
+): SettingsRow {
     const box = new TextBox({ placeholder: opts.placeholder, maxLength: opts.maxLength, fontSize: 15 });
     box.setValue(b.value, false);
-    box.changed.add(v => (b.value = v));
-    const off = b.bind(v => {
+    box.changed.add((v) => (b.value = v));
+    const off = b.bind((v) => {
         if (!box.isFocused && box.value !== v) box.setValue(v, false);
     });
     const row = new SettingsRow(new Captioned(caption, box, 38), caption, b, opts);
-    row.on('destroyed', off);
+    row.on("destroyed", off);
     return row;
 }
 
-export function buttonRow(text: string, onClick: () => void, opts: RowOptions & { color?: number; icon?: IconName } = {}): SettingsRow {
+export function buttonRow(
+    text: string,
+    onClick: () => void,
+    opts: RowOptions & { color?: number; icon?: IconName } = {}
+): SettingsRow {
     const btn = new Button(text, { color: opts.color ?? Colors.pinkDark, height: 38, icon: opts.icon, fontSize: 14 });
     btn.onActivate = onClick;
     return new SettingsRow(btn, text, null, opts);
 }
 
-export function textRow(content: string, opts: RowOptions & { color?: number; size?: number } = {}): { row: SettingsRow; block: TextBlock } {
+export function textRow(
+    content: string,
+    opts: RowOptions & { color?: number; size?: number } = {}
+): { row: SettingsRow; block: TextBlock } {
     const block = new TextBlock(content, opts.color, opts.size);
     return { row: new SettingsRow(block, content, null, opts), block };
 }
 
-export function noticeRow(content: string, color: number, iconName: IconName, opts: RowOptions & { action?: { text: string; onClick: () => void } } = {}): SettingsRow {
+export function noticeRow(
+    content: string,
+    color: number,
+    iconName: IconName,
+    opts: RowOptions & { action?: { text: string; onClick: () => void } } = {}
+): SettingsRow {
     return new SettingsRow(new NoticeBox(content, color, iconName, opts.action), content, null, opts);
 }
 
 export const pct = (v: number): string => `${Math.round(v * 100)}%`;
 export const mult = (v: number): string => `${v.toFixed(2)}x`;
-export const ms = (v: number): string => `${v > 0 ? '+' : ''}${Math.round(v)}ms`;
+export const ms = (v: number): string => `${v > 0 ? "+" : ""}${Math.round(v)}ms`;

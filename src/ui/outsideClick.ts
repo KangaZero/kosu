@@ -1,5 +1,5 @@
-import type { Container } from 'pixi.js';
-import { virtualCanvasPoint } from '../input/PointerLock';
+import type { Container } from "pixi.js";
+import { virtualCanvasPoint } from "../input/PointerLock";
 
 /**
  * Call `fn` for every pointer press that lands outside all `targets`
@@ -10,7 +10,7 @@ import { virtualCanvasPoint } from '../input/PointerLock';
 export function onPointerDownOutside(
     canvas: HTMLCanvasElement,
     targets: () => readonly (Container | null | undefined)[],
-    fn: () => void,
+    fn: () => void
 ): () => void {
     const handler = (e: PointerEvent) => {
         const rect = canvas.getBoundingClientRect();
@@ -23,6 +23,6 @@ export function onPointerDownOutside(
         }
         fn();
     };
-    window.addEventListener('pointerdown', handler, true);
-    return () => window.removeEventListener('pointerdown', handler, true);
+    window.addEventListener("pointerdown", handler, true);
+    return () => window.removeEventListener("pointerdown", handler, true);
 }

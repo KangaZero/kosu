@@ -2,62 +2,62 @@ name: ci
 run-name: Verify (lint, typecheck, test, build)
 
 on:
-  push:
-    branches: ["main", "refactor"]
-  pull_request:
-    branches: ["main", "refactor"]
+    push:
+        branches: ["main", "refactor"]
+    pull_request:
+        branches: ["main", "refactor"]
 
 # Least privilege: the job only reads the repository.
 permissions:
-  contents: read
+    contents: read
 
 # A newer push to the same branch/PR supersedes the running check.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Every `run:` step executes inside the flake's dev shell, so CI uses the
-    # exact Node, pnpm and just that flake.lock pins for local dev and the hooks.
-    defaults:
-      run:
-        shell: nix develop --command bash -euo pipefail {0}
-    steps:
-      # Actions are pinned to full commit SHAs (tags are mutable).
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+    verify:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        # Every `run:` step executes inside the flake's dev shell, so CI uses the
+        # exact Node, pnpm and just that flake.lock pins for local dev and the hooks.
+        defaults:
+            run:
+                shell: nix develop --command bash -euo pipefail {0}
+        steps:
+            # Actions are pinned to full commit SHAs (tags are mutable).
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          # Authenticated GitHub fetches for flake inputs (avoids API rate limits).
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+            - name: Install Nix
+              uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+              with:
+                  # Authenticated GitHub fetches for flake inputs (avoids API rate limits).
+                  github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Locate pnpm store
-        id: pnpm-store
-        run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+            - name: Locate pnpm store
+              id: pnpm-store
+              run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
 
-      - name: Cache pnpm store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'flake.lock') }}
-          restore-keys: pnpm-store-${{ runner.os }}-
+            - name: Cache pnpm store
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ steps.pnpm-store.outputs.path }}
+                  key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'flake.lock') }}
+                  restore-keys: pnpm-store-${{ runner.os }}-
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
 
-      # One gate for CI, the pre-push hook and local runs: lint typecheck test build.
-      - name: Verify
-        run: just verify
+            # One gate for CI, the pre-push hook and local runs: lint typecheck test build.
+            - name: Verify
+              run: just verify
 
-      # Reproducible package build (package.nix). Fails when pnpm-lock.yaml
-      # changed without regenerating the `pnpmDeps` hash.
-      - name: Nix package build
-        shell: bash
-        run: nix build .#default --print-build-logs --no-link
+            # Reproducible package build (package.nix). Fails when pnpm-lock.yaml
+            # changed without regenerating the `pnpmDeps` hash.
+            - name: Nix package build
+              shell: bash
+              run: nix build .#default --print-build-logs --no-link

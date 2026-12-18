@@ -73,7 +73,7 @@ export class TimedSounds {
     constructor(
         private readonly clock: SoundTimeline,
         /** The audio context's current time (s). */
-        private readonly now: () => number,
+        private readonly now: () => number
     ) {}
 
     /** Context time (s) the music reaches song time `ms`. */

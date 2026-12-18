@@ -1,13 +1,19 @@
-import { Container, Texture, type Sprite } from 'pixi.js';
-import type { PlayableSpinner } from '../../beatmap/types';
-import type { SpinnerState } from '../GameplayRules';
-import { clamp01, ease, fromDefaultSkin, legacyVersion, sprite, type DrawableContext } from './context';
-import type { Drawable } from './DrawableHitCircle';
+import { Container, Texture, type Sprite } from "pixi.js";
+import type { PlayableSpinner } from "../../beatmap/types";
+import type { SpinnerState } from "../GameplayRules";
+import { clamp01, ease, fromDefaultSkin, legacyVersion, sprite, type DrawableContext } from "./context";
+import type { Drawable } from "./DrawableHitCircle";
 import {
-    LegacyNewStyleSpinner, LegacyOldStyleSpinner, SPINNER_TOP_OFFSET, SPRITE_SCALE, spinnerStyle, WINDOW_TOP,
-    type SpinnerBody, type SpinnerFrame,
-} from './LegacySpinnerBody';
-import { LegacySpriteText } from './LegacySpriteText';
+    LegacyNewStyleSpinner,
+    LegacyOldStyleSpinner,
+    SPINNER_TOP_OFFSET,
+    SPRITE_SCALE,
+    spinnerStyle,
+    WINDOW_TOP,
+    type SpinnerBody,
+    type SpinnerFrame,
+} from "./LegacySpinnerBody";
+import { LegacySpriteText } from "./LegacySpriteText";
 
 /** lazer DrawableSpinner.fade_out_duration, from the judgement. */
 const FADE_OUT = 240;
@@ -51,13 +57,16 @@ export class DrawableSpinner extends Container implements Drawable {
     private lastBonus = 0;
     private bonusAt = -Infinity;
 
-    constructor(private readonly ctx: DrawableContext, private readonly h: PlayableSpinner) {
+    constructor(
+        private readonly ctx: DrawableContext,
+        private readonly h: PlayableSpinner
+    ) {
         super();
         this.index = h.index;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.position.set(h.x, h.y);
         const chain = ctx.skin;
-        this.body = spinnerStyle(chain) === 'old' ? new LegacyOldStyleSpinner(chain) : new LegacyNewStyleSpinner(chain);
+        this.body = spinnerStyle(chain) === "old" ? new LegacyOldStyleSpinner(chain) : new LegacyNewStyleSpinner(chain);
         // HD hides the spinner's approach circle (lazer OsuModHidden.hideSpinner).
         if (this.body.approachCircle && ctx.hideApproachCircles) this.body.approachCircle.visible = false;
 
@@ -68,17 +77,17 @@ export class DrawableSpinner extends Container implements Drawable {
         // stable window-space y (below the spinner's top offset) → local y.
         const y = (stableY: number) => WINDOW_TOP + SPINNER_TOP_OFFSET + stableY;
 
-        this.bonusCounter = new LegacySpriteText(chain, 'scorePrefix');
+        this.bonusCounter = new LegacySpriteText(chain, "scorePrefix");
         this.bonusCounter.y = y(299);
         this.bonusCounter.alpha = 0;
-        this.spmBackground = skinSprite('spinner-rpm', 0);
+        this.spmBackground = skinSprite("spinner-rpm", 0);
         this.spmBackground.x = -87;
-        this.spmCounter = new LegacySpriteText(chain, 'scorePrefix', 1, 0);
+        this.spmCounter = new LegacySpriteText(chain, "scorePrefix", 1, 0);
         this.spmCounter.scale.set(SPRITE_SCALE * 0.9);
         this.spmCounter.x = 80;
-        this.spin = skinSprite('spinner-spin');
+        this.spin = skinSprite("spinner-spin");
         this.spin.y = y(335);
-        this.clear = skinSprite('spinner-clear');
+        this.clear = skinSprite("spinner-clear");
         this.clear.y = y(115);
         this.clearScale = this.clear.scale.x;
         // The shared parts sit in front of the body (Depth = float.MinValue).
@@ -87,8 +96,8 @@ export class DrawableSpinner extends Container implements Drawable {
         this.parts.addChild(this.body, front);
         this.addChild(this.parts);
         // stable: Version 1 skins only ("Beatmap skinnable if the player skin is using v1.0").
-        if (legacyVersion(chain) < 2 && chain.texture('spinner-osu') && !fromDefaultSkin(chain, 'spinner-osu')) {
-            this.osuText = skinSprite('spinner-osu');
+        if (legacyVersion(chain) < 2 && chain.texture("spinner-osu") && !fromDefaultSkin(chain, "spinner-osu")) {
+            this.osuText = skinSprite("spinner-osu");
             this.osuText.visible = false;
             this.addChild(this.osuText);
         }
@@ -97,13 +106,14 @@ export class DrawableSpinner extends Container implements Drawable {
     }
 
     updateAt(time: number): boolean {
-        const ctx = this.ctx, h = this.h;
+        const ctx = this.ctx,
+            h = this.h;
         const s = ctx.rules.states[h.index] as SpinnerState;
         const fadeIn = Math.max(1, ctx.fadeIn);
         // lazer's HitStateUpdateTime: the judgement, or the end time until then.
         const judged = s.result !== null ? s.judgedAt : h.endTime;
         const gone = judged + FADE_OUT;
-        const osuText = this.osuText && s.result !== null && s.result !== 'miss' ? this.osuText : null;
+        const osuText = this.osuText && s.result !== null && s.result !== "miss" ? this.osuText : null;
         if (time > gone + (osuText ? OSU_TEXT_FADE : 0)) {
             this.fadeAlpha = 0;
             return false;

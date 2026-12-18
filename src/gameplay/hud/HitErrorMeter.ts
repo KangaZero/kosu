@@ -1,5 +1,5 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { Colors } from '../../ui/theme';
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Colors } from "../../ui/theme";
 
 const POOL = 40;
 const TICK_LIFE = 3000;
@@ -25,9 +25,13 @@ export class HitErrorMeter extends Container {
     private pxPerMs = 1;
     private clock = 0;
 
-    constructor(private readonly w300: number, private readonly w100: number, private readonly w50: number) {
+    constructor(
+        private readonly w300: number,
+        private readonly w100: number,
+        private readonly w50: number
+    ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.addChild(this.bands);
         for (let i = 0; i < POOL; i++) {
             const s = new Sprite(Texture.WHITE);
@@ -50,12 +54,21 @@ export class HitErrorMeter extends Container {
         const g = this.bands;
         const h = 4 * unit;
         g.clear();
-        g.rect(-this.w50 * this.pxPerMs, -h / 2, this.w50 * 2 * this.pxPerMs, h).fill({ color: Colors.meh, alpha: 0.8 });
-        g.rect(-this.w100 * this.pxPerMs, -h / 2, this.w100 * 2 * this.pxPerMs, h).fill({ color: Colors.ok, alpha: 0.9 });
+        g.rect(-this.w50 * this.pxPerMs, -h / 2, this.w50 * 2 * this.pxPerMs, h).fill({
+            color: Colors.meh,
+            alpha: 0.8,
+        });
+        g.rect(-this.w100 * this.pxPerMs, -h / 2, this.w100 * 2 * this.pxPerMs, h).fill({
+            color: Colors.ok,
+            alpha: 0.9,
+        });
         g.rect(-this.w300 * this.pxPerMs, -h / 2, this.w300 * 2 * this.pxPerMs, h).fill({ color: Colors.great });
         g.rect(-1 * unit, -9 * unit, 2 * unit, 18 * unit).fill(0xffffff);
         for (const t of this.ticks) t.sprite.setSize(2 * unit, 16 * unit);
-        this.arrow.clear().poly([0, -10 * unit, -5 * unit, -17 * unit, 5 * unit, -17 * unit]).fill(0xffffff);
+        this.arrow
+            .clear()
+            .poly([0, -10 * unit, -5 * unit, -17 * unit, 5 * unit, -17 * unit])
+            .fill(0xffffff);
     }
 
     add(error: number): void {

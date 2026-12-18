@@ -10,7 +10,7 @@
  * Coordinates are osu! pixels (playfield 512x384), times are ms in the
  * song's own timeline (rate mods change the clock, never these values).
  */
-import type { Vec2 } from '../core/math';
+import type { Vec2 } from "../core/math";
 
 export type SampleSet = 0 | 1 | 2 | 3; // 0 = inherit, 1 = normal, 2 = soft, 3 = drum
 
@@ -18,7 +18,7 @@ export interface HitSampleInfo {
     normalSet: SampleSet;
     additionSet: SampleSet;
     index: number;
-    volume: number;   // 0 = inherit from timing point
+    volume: number; // 0 = inherit from timing point
     filename: string; // custom sample filename (unsupported, kept for completeness)
 }
 
@@ -62,9 +62,9 @@ export interface ControlPoint {
     generateTicks?: boolean;
 }
 
-export type CurveType = 'B' | 'L' | 'P' | 'C';
+export type CurveType = "B" | "L" | "P" | "C";
 
-export type HitObjectKind = 'circle' | 'slider' | 'spinner';
+export type HitObjectKind = "circle" | "slider" | "spinner";
 
 /** Raw [HitObjects] row, decoded but not processed. */
 export interface HitObjectData {
@@ -176,7 +176,7 @@ export interface PathPoint {
     t: number;
 }
 
-export type SliderEventKind = 'head' | 'tick' | 'repeat' | 'tail';
+export type SliderEventKind = "head" | "tick" | "repeat" | "tail";
 
 /** A judged point along a slider (lazer's nested hit objects). */
 export interface SliderEvent {
@@ -214,11 +214,11 @@ interface PlayableHitObjectBase {
 }
 
 export interface PlayableCircle extends PlayableHitObjectBase {
-    kind: 'circle';
+    kind: "circle";
 }
 
 export interface PlayableSlider extends PlayableHitObjectBase {
-    kind: 'slider';
+    kind: "slider";
     path: SliderPath;
     slides: number;
     /** Duration of one pass over the path. */
@@ -237,7 +237,7 @@ export interface PlayableSlider extends PlayableHitObjectBase {
 }
 
 export interface PlayableSpinner extends PlayableHitObjectBase {
-    kind: 'spinner';
+    kind: "spinner";
     duration: number;
 }
 
@@ -305,5 +305,5 @@ export interface DifficultySummary {
     /** Star rating if known (online lookup or estimate); null when unknown. */
     stars: number | null;
     /** Where `stars` came from: computed locally, or the mirror's official value. */
-    starSource?: 'local' | 'online';
+    starSource?: "local" | "online";
 }

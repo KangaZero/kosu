@@ -1,5 +1,5 @@
-import type { PlayableBeatmap, PlayableHitObject } from '../../beatmap/types';
-import { sliderBallPosition } from '../GameplayRules';
+import type { PlayableBeatmap, PlayableHitObject } from "../../beatmap/types";
+import { sliderBallPosition } from "../GameplayRules";
 
 export interface AutoPress {
     time: number;
@@ -32,13 +32,13 @@ export class AutoPlayer {
     }
 
     private startPosition(h: PlayableHitObject): { x: number; y: number } {
-        if (h.kind === 'spinner') return { x: CENTER.x, y: CENTER.y - SPIN_RADIUS };
+        if (h.kind === "spinner") return { x: CENTER.x, y: CENTER.y - SPIN_RADIUS };
         return { x: h.x, y: h.y };
     }
 
     private endPosition(h: PlayableHitObject): { x: number; y: number } {
-        if (h.kind === 'slider') return { x: h.endX, y: h.endY };
-        if (h.kind === 'spinner') return this.spinnerPos(h, h.endTime);
+        if (h.kind === "slider") return { x: h.endX, y: h.endY };
+        if (h.kind === "spinner") return this.spinnerPos(h, h.endTime);
         return { x: h.x, y: h.y };
     }
 
@@ -49,7 +49,9 @@ export class AutoPlayer {
 
     /** Index of the last object starting at or before `time` (binary search). */
     private indexAt(time: number): number {
-        let lo = 0, hi = this.objects.length - 1, ans = -1;
+        let lo = 0,
+            hi = this.objects.length - 1,
+            ans = -1;
         while (lo <= hi) {
             const mid = (lo + hi) >> 1;
             if (this.objects[mid].time <= time) {
@@ -70,8 +72,8 @@ export class AutoPlayer {
             const h = objs[i];
             const holdEnd = Math.max(h.endTime, h.time + 60);
             if (time <= holdEnd) {
-                if (h.kind === 'slider') return { ...sliderBallPosition(h, time), held: true };
-                if (h.kind === 'spinner') return { ...this.spinnerPos(h, time), held: true };
+                if (h.kind === "slider") return { ...sliderBallPosition(h, time), held: true };
+                if (h.kind === "spinner") return { ...this.spinnerPos(h, time), held: true };
                 return { x: h.x, y: h.y, held: true };
             }
         }

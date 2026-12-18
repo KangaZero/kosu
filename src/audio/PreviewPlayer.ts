@@ -8,9 +8,9 @@
  * crossOrigin load fails; we then retry unrouted and drive element.volume
  * ourselves (no visualiser data for that clip).
  */
-import { Signal } from '../core/Signal';
-import type { AudioEngine } from './AudioEngine';
-import { rampParam } from './base';
+import { Signal } from "../core/Signal";
+import type { AudioEngine } from "./AudioEngine";
+import { rampParam } from "./base";
 
 interface Clip {
     el: HTMLAudioElement;
@@ -34,7 +34,7 @@ type AudioCtor = new () => HTMLAudioElement;
 export class PreviewPlayer {
     readonly ended = new Signal<[]>();
     /** Factory for media elements; overridable for tests. */
-    createElement: () => HTMLAudioElement = () => new ((globalThis as unknown as { Audio: AudioCtor }).Audio)();
+    createElement: () => HTMLAudioElement = () => new (globalThis as unknown as { Audio: AudioCtor }).Audio();
 
     private readonly engine: AudioEngine;
     private current: Clip | null = null;
@@ -82,15 +82,15 @@ export class PreviewPlayer {
         try {
             clip = await this.startClip(url, true, gen);
         } catch (e) {
-            if (gen !== this.generation) throw new Error('preview superseded');
+            if (gen !== this.generation) throw new Error("preview superseded");
             // Likely a CORS failure on the routed attempt: retry unrouted.
-            clip = await this.startClip(url, false, gen).catch(err => {
+            clip = await this.startClip(url, false, gen).catch((err) => {
                 throw err instanceof Error ? err : new Error(String(e));
             });
         }
         if (gen !== this.generation) {
             this.disposeClip(clip);
-            throw new Error('preview superseded');
+            throw new Error("preview superseded");
         }
         this.current = clip;
         this.fadeClip(clip, volume, fadeInMs);
@@ -113,9 +113,9 @@ export class PreviewPlayer {
     private startClip(url: string, routed: boolean, gen: number): Promise<Clip> {
         const el = this.createElement();
         const clip: Clip = { el, url, source: null, gain: null, fadeTimer: null, level: 0, disposed: false };
-        el.preload = 'auto';
+        el.preload = "auto";
         if (routed) {
-            el.crossOrigin = 'anonymous';
+            el.crossOrigin = "anonymous";
             try {
                 const ctx = this.engine.context as AudioContext;
                 clip.source = ctx.createMediaElementSource(el);
@@ -129,7 +129,7 @@ export class PreviewPlayer {
             }
         }
         if (!clip.gain) el.volume = 0;
-        el.addEventListener('ended', () => {
+        el.addEventListener("ended", () => {
             if (this.current === clip) {
                 this.current = null;
                 this.disposeClip(clip);
@@ -143,8 +143,8 @@ export class PreviewPlayer {
                 this.disposeClip(clip);
                 reject(new Error(`preview failed to load: ${url}`));
             };
-            const cleanupListeners = (): void => el.removeEventListener('error', onError);
-            el.addEventListener('error', onError);
+            const cleanupListeners = (): void => el.removeEventListener("error", onError);
+            el.addEventListener("error", onError);
             el.src = url;
             let p: Promise<void> | undefined;
             try {
@@ -152,22 +152,25 @@ export class PreviewPlayer {
             } catch (e) {
                 cleanupListeners();
                 this.disposeClip(clip);
-                reject(e instanceof Error ? e : new Error('preview play failed'));
+                reject(e instanceof Error ? e : new Error("preview play failed"));
                 return;
             }
-            Promise.resolve(p).then(() => {
-                cleanupListeners();
-                if (gen !== this.generation) {
+            Promise.resolve(p).then(
+                () => {
+                    cleanupListeners();
+                    if (gen !== this.generation) {
+                        this.disposeClip(clip);
+                        reject(new Error("preview superseded"));
+                        return;
+                    }
+                    resolve(clip);
+                },
+                (err) => {
+                    cleanupListeners();
                     this.disposeClip(clip);
-                    reject(new Error('preview superseded'));
-                    return;
+                    reject(err instanceof Error ? err : new Error("preview play failed"));
                 }
-                resolve(clip);
-            }, err => {
-                cleanupListeners();
-                this.disposeClip(clip);
-                reject(err instanceof Error ? err : new Error('preview play failed'));
-            });
+            );
         });
     }
 
@@ -189,7 +192,11 @@ export class PreviewPlayer {
         const start = Date.now();
         const apply = (level: number): void => {
             clip.level = level;
-            try { clip.el.volume = Math.max(0, Math.min(1, level * this.busLevel())); } catch { /* ignore */ }
+            try {
+                clip.el.volume = Math.max(0, Math.min(1, level * this.busLevel()));
+            } catch {
+                /* ignore */
+            }
         };
         if (ms <= 0) {
             apply(target);
@@ -217,12 +224,26 @@ export class PreviewPlayer {
         if (clip.fadeTimer) clearInterval(clip.fadeTimer);
         clip.fadeTimer = null;
         const el = clip.el;
-        try { el.pause(); } catch { /* ignore */ }
         try {
-            el.removeAttribute('src');
+            el.pause();
+        } catch {
+            /* ignore */
+        }
+        try {
+            el.removeAttribute("src");
             el.load();
-        } catch { /* ignore */ }
-        try { clip.source?.disconnect(); } catch { /* ignore */ }
-        try { clip.gain?.disconnect(); } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
+        try {
+            clip.source?.disconnect();
+        } catch {
+            /* ignore */
+        }
+        try {
+            clip.gain?.disconnect();
+        } catch {
+            /* ignore */
+        }
     }
 }

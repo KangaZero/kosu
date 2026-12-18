@@ -29,7 +29,8 @@ export function makeSliderBallData(): { data: Uint8Array; width: number; height:
                 // specular sheen upper-left
                 const u = d / 96;
                 const dir = ((CENTER - y) / 96) * (1 - u * u) * 20;
-                const hx = x - (CENTER - 30), hy = y - (CENTER - 38);
+                const hx = x - (CENTER - 30),
+                    hy = y - (CENTER - 38);
                 const hd = Math.hypot(hx, hy) / 55;
                 const sheen = hd >= 1 ? 0 : 8 * (1 - hd * hd) * (1 - hd * hd);
                 rgb = Math.round(Math.min(255, Math.max(0, 255 - 18 * u * u + dir + sheen)));
@@ -50,9 +51,9 @@ export function makeSliderBallData(): { data: Uint8Array; width: number; height:
             }
             // premultiply (white/gray source: rgb >= alpha blend base)
             const o = (y * S + x) * 4;
-            buff[o] = Math.round(rgb * alpha / 255);
-            buff[o + 1] = Math.round(rgb * alpha / 255);
-            buff[o + 2] = Math.round(rgb * alpha / 255);
+            buff[o] = Math.round((rgb * alpha) / 255);
+            buff[o + 1] = Math.round((rgb * alpha) / 255);
+            buff[o + 2] = Math.round((rgb * alpha) / 255);
             buff[o + 3] = alpha;
         }
     }

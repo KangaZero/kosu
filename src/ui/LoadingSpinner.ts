@@ -1,18 +1,22 @@
-import { Graphics } from 'pixi.js';
-import { UIComponent } from './UIComponent';
+import { Graphics } from "pixi.js";
+import { UIComponent } from "./UIComponent";
 
 /** lazer-style loading spinner: a rotating arc with eased sweep. */
 export class LoadingSpinner extends UIComponent {
     private readonly g = new Graphics();
     private t = 0;
 
-    constructor(private readonly radius = 16, private readonly color = 0xffffff, private readonly thickness = 4) {
+    constructor(
+        private readonly radius = 16,
+        private readonly color = 0xffffff,
+        private readonly thickness = 4
+    ) {
         super();
         this.addChild(this.g);
         this.resize(radius * 2, radius * 2);
         this.g.position.set(radius, radius);
-        this.eventMode = 'none';
-        this.onFrame(dt => this.update(dt));
+        this.eventMode = "none";
+        this.onFrame((dt) => this.update(dt));
     }
 
     update(dt: number): void {
@@ -25,6 +29,6 @@ export class LoadingSpinner extends UIComponent {
         const start = (this.t / 600) * Math.PI;
         g.clear();
         g.arc(0, 0, this.radius - this.thickness / 2, start, start + sweep * Math.PI * 2);
-        g.stroke({ width: this.thickness, color: this.color, cap: 'round' });
+        g.stroke({ width: this.thickness, color: this.color, cap: "round" });
     }
 }

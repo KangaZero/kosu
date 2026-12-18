@@ -1,6 +1,6 @@
-import type { LegacySkin, SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain, SkinLayer } from '../../skin/SkinChain';
-import type { ParticleSkin } from './CursorParticles';
+import type { LegacySkin, SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain, SkinLayer } from "../../skin/SkinChain";
+import type { ParticleSkin } from "./CursorParticles";
 
 /**
  * LegacySkin.STABLE_MAGIC_SCALE_FACTOR: legacy cursor images are sized in
@@ -62,33 +62,33 @@ function provider(chain: SkinChain, name: string): SkinLayer | null {
  * built-in (non-legacy) cursor and trail, so they look as they always did.
  */
 export function resolveCursorSkin(chain: SkinChain, builtin: LegacySkin | null): CursorSkin {
-    const c = provider(chain, 'cursor');
+    const c = provider(chain, "cursor");
     const cs = c?.skin ?? null;
-    const t = provider(chain, 'cursortrail');
+    const t = provider(chain, "cursortrail");
     const ts = t?.skin ?? null;
     let trail: TrailSkin | null = null;
     if (ts) {
         const legacy = ts !== builtin;
         trail = {
-            texture: ts.texture('cursortrail')!,
+            texture: ts.texture("cursortrail")!,
             legacy,
             // Stable decides by where the cursor came from, not the trail.
-            disjoint: legacy && !cs?.texture('cursormiddle'),
+            disjoint: legacy && !cs?.texture("cursormiddle"),
             centre: ts.config.cursorCentre ?? true,
             rotate: legacy && (ts.config.cursorTrailRotate ?? true),
             fade: legacy ? undefined : ts.extras?.trailFade,
         };
     }
     return {
-        cursor: cs?.texture('cursor') ?? null,
-        middle: cs?.texture('cursormiddle') ?? null,
+        cursor: cs?.texture("cursor") ?? null,
+        middle: cs?.texture("cursormiddle") ?? null,
         legacy: !!cs && cs !== builtin,
         centre: cs?.config.cursorCentre ?? true,
         rotate: cs?.config.cursorRotate ?? true,
         // OsuCursor reads CursorExpand from the whole skin source, first skin that sets it.
-        expand: chain.config('cursorExpand'),
+        expand: chain.config("cursorExpand"),
         trail,
-        ripple: chain.frames('cursor-ripple', false)[0] ?? null,
+        ripple: chain.frames("cursor-ripple", false)[0] ?? null,
         particles: resolveParticles(chain, builtin),
     };
 }
@@ -101,8 +101,8 @@ export function resolveCursorSkin(chain: SkinChain, builtin: LegacySkin | null):
 function resolveParticles(chain: SkinChain, builtin: LegacySkin | null): ParticleSkin | null {
     for (const l of chain.layers) {
         if (!l.skin || l.textures === false || l.skin === builtin) continue;
-        const texture = l.skin.texture('star2');
-        if (texture) return { texture, breakTint: chain.config('starBreakAdditive') };
+        const texture = l.skin.texture("star2");
+        if (texture) return { texture, breakTint: chain.config("starBreakAdditive") };
     }
     return null;
 }

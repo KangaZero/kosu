@@ -5,11 +5,11 @@
  * once a downloaded set turns out to contain a video, its VIDEO badge
  * shows from then on regardless of the browsing provider.
  */
-import { Signal } from '../core/Signal';
-import { openAppDatabase, type AppDatabase } from './idb';
-import { migrateOnce, readLegacyData, toSetIds, type LegacySource } from './legacy';
+import { Signal } from "../core/Signal";
+import { openAppDatabase, type AppDatabase } from "./idb";
+import { migrateOnce, readLegacyData, toSetIds, type LegacySource } from "./legacy";
 
-const KEY = 'knownVideos';
+const KEY = "knownVideos";
 
 export class KnownVideos {
     readonly changed = new Signal<[]>();
@@ -18,7 +18,10 @@ export class KnownVideos {
     private ready: Promise<void> | null = null;
     private readonly legacySource: LegacySource;
 
-    constructor(private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(), options: { legacy?: LegacySource } = {}) {
+    constructor(
+        private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(),
+        options: { legacy?: LegacySource } = {}
+    ) {
         this.legacySource = options.legacy ?? readLegacyData;
     }
 
@@ -34,23 +37,28 @@ export class KnownVideos {
             const stored = await db.kv.get(KEY);
             if (Array.isArray(stored)) this.ids = new Set(toSetIds(stored));
         } catch (e) {
-            console.warn('[videos] load failed', e);
+            console.warn("[videos] load failed", e);
         }
-        await migrateOnce(db.kv, 'knownVideos', async (data) => {
-            let added = false;
-            for (const id of toSetIds(data.knownVideos)) {
-                if (!this.ids.has(id)) {
-                    this.ids.add(id);
-                    added = true;
+        await migrateOnce(
+            db.kv,
+            "knownVideos",
+            async (data) => {
+                let added = false;
+                for (const id of toSetIds(data.knownVideos)) {
+                    if (!this.ids.has(id)) {
+                        this.ids.add(id);
+                        added = true;
+                    }
                 }
-            }
-            if (added) await this.persist();
-        }, this.legacySource);
+                if (added) await this.persist();
+            },
+            this.legacySource
+        );
     }
 
     /** Accepts number or numeric-string ids (providers disagree). */
     has(sid: number | string | null | undefined): boolean {
-        if (sid === null || sid === undefined || sid === '') return false;
+        if (sid === null || sid === undefined || sid === "") return false;
         return this.ids.has(Number(sid));
     }
 
@@ -67,7 +75,7 @@ export class KnownVideos {
             const db = this.db ?? (await this.dbSource);
             await db.kv.put([...this.ids], KEY);
         } catch (e) {
-            console.warn('[videos] save failed', e);
+            console.warn("[videos] save failed", e);
         }
     }
 }

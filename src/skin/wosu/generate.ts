@@ -1,6 +1,6 @@
-import type { SkinConfig } from '../SkinIni';
-import { generateWosuSkin, type GeneratedSkin, type SkinCache, type WosuSkinExtras } from './elements';
-import type { WosuSkinOptions } from './options';
+import type { SkinConfig } from "../SkinIni";
+import { generateWosuSkin, type GeneratedSkin, type SkinCache, type WosuSkinExtras } from "./elements";
+import type { WosuSkinOptions } from "./options";
 
 /** One generated image, ready to upload: premultiplied RGBA bytes. */
 export interface PackedImage {
@@ -29,7 +29,13 @@ export function packSkin(skin: GeneratedSkin): PackedSkin {
     return {
         config: skin.config,
         extras: skin.extras,
-        images: [...skin.images].map(([name, r]) => ({ name, width: r.width, height: r.height, scale: r.scale, data: r.rgba8(true) })),
+        images: [...skin.images].map(([name, r]) => ({
+            name,
+            width: r.width,
+            height: r.height,
+            scale: r.scale,
+            data: r.rgba8(true),
+        })),
     };
 }
 
@@ -43,7 +49,10 @@ export class WosuSkinGenerator {
     private worker: Worker | null = null;
     private failed = false;
     private nextId = 1;
-    private readonly pending = new Map<number, { options: WosuSkinOptions; resolve: (s: PackedSkin) => void; reject: (e: Error) => void }>();
+    private readonly pending = new Map<
+        number,
+        { options: WosuSkinOptions; resolve: (s: PackedSkin) => void; reject: (e: Error) => void }
+    >();
     private readonly cache: SkinCache = new Map();
 
     generate(options: WosuSkinOptions): Promise<PackedSkin> {
@@ -58,22 +67,22 @@ export class WosuSkinGenerator {
 
     private ensureWorker(): Worker | null {
         if (this.worker || this.failed) return this.worker;
-        if (typeof Worker === 'undefined') {
+        if (typeof Worker === "undefined") {
             this.failed = true;
             return null;
         }
         try {
-            const w = new Worker(new URL('./skinWorker.ts', import.meta.url), { type: 'module', name: 'wosu-skin' });
+            const w = new Worker(new URL("./skinWorker.ts", import.meta.url), { type: "module", name: "wosu-skin" });
             w.onmessage = (e: MessageEvent<GenerateReply>) => {
                 const p = this.pending.get(e.data.id);
                 if (!p) return;
                 this.pending.delete(e.data.id);
-                if ('skin' in e.data) p.resolve(e.data.skin);
+                if ("skin" in e.data) p.resolve(e.data.skin);
                 else p.reject(new Error(e.data.error));
             };
             // A worker that can't start (blocked, unsupported): draw on the main thread from now on.
-            w.onerror = e => {
-                console.warn('[skins] skin worker failed; drawing on the main thread', e.message);
+            w.onerror = (e) => {
+                console.warn("[skins] skin worker failed; drawing on the main thread", e.message);
                 e.preventDefault();
                 this.failed = true;
                 this.worker = null;
@@ -90,7 +99,7 @@ export class WosuSkinGenerator {
             };
             this.worker = w;
         } catch (e) {
-            console.warn('[skins] no skin worker; drawing on the main thread', e);
+            console.warn("[skins] no skin worker; drawing on the main thread", e);
             this.failed = true;
         }
         return this.worker;

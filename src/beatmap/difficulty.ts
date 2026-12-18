@@ -8,7 +8,7 @@
  * win when available; this fills in local and offline imports, and is
  * close enough (usually within a few tenths) to rank difficulties.
  */
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from './types';
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider } from "./types";
 
 const DIFFICULTY_MULTIPLIER = 0.0675;
 const SECTION_LENGTH = 400;
@@ -60,7 +60,8 @@ function lazySlider(s: PlayableSlider, radius: number, cache: Map<PlayableSlider
         let progress = (t - s.time) / Math.max(1e-6, s.spanDuration);
         progress = progress % 2 >= 1 ? 1 - (progress % 1) : progress % 1;
         const p = s.path.pointAt(progress);
-        const dx = p.x - end.x, dy = p.y - end.y;
+        const dx = p.x - end.x,
+            dy = p.y - end.y;
         const dist = Math.hypot(dx, dy);
         if (dist > follow) {
             const move = dist - follow;
@@ -79,13 +80,16 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
     let scale = NORMALIZED_RADIUS / radius;
     if (radius < 30) scale *= 1 + Math.min(30 - radius, 5) / 50;
     const cache = new Map<PlayableSlider, LazySlider>();
-    const endPos = (h: PlayableHitObject): Vec => (h.kind === 'slider' ? lazySlider(h, radius, cache).end : { x: h.x, y: h.y });
+    const endPos = (h: PlayableHitObject): Vec =>
+        h.kind === "slider" ? lazySlider(h, radius, cache).end : { x: h.x, y: h.y };
     const out: DiffObject[] = [];
     for (let i = 1; i < objs.length; i++) {
-        const cur = objs[i], last = objs[i - 1], lastLast = i > 1 ? objs[i - 2] : null;
+        const cur = objs[i],
+            last = objs[i - 1],
+            lastLast = i > 1 ? objs[i - 2] : null;
         const deltaTime = (cur.time - last.time) / rate;
         const lastEnd = endPos(last);
-        const travelDistance = last.kind === 'slider' ? lazySlider(last, radius, cache).travel * scale : 0;
+        const travelDistance = last.kind === "slider" ? lazySlider(last, radius, cache).travel * scale : 0;
         const jumpDistance = Math.hypot((cur.x - lastEnd.x) * scale, (cur.y - lastEnd.y) * scale);
         let angle: number | null = null;
         if (lastLast) {
@@ -96,14 +100,14 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
             const det = v1.x * v2.y - v1.y * v2.x;
             angle = Math.abs(Math.atan2(det, dot));
         }
-        const own = cur.kind === 'slider' ? lazySlider(cur, radius, cache) : null;
+        const own = cur.kind === "slider" ? lazySlider(cur, radius, cache) : null;
         out.push({
             base: cur,
-            spinner: cur.kind === 'spinner',
+            spinner: cur.kind === "spinner",
             startTime: cur.time / rate,
             deltaTime,
             strainTime: Math.max(MIN_DELTA_TIME, deltaTime),
-            jumpDistance: cur.kind === 'spinner' ? 0 : jumpDistance,
+            jumpDistance: cur.kind === "spinner" ? 0 : jumpDistance,
             travelDistance,
             angle,
             selfTravel: own ? own.travel : 0,
@@ -124,8 +128,8 @@ function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true)
         const scale = 90;
         const angleBonus = Math.sqrt(
             Math.max(prev.jumpDistance - scale, 0) *
-            Math.pow(Math.sin(cur.angle - ANGLE_BONUS_BEGIN), 2) *
-            Math.max(cur.jumpDistance - scale, 0),
+                Math.pow(Math.sin(cur.angle - ANGLE_BONUS_BEGIN), 2) *
+                Math.max(cur.jumpDistance - scale, 0)
         );
         result = (1.5 * diminish(Math.max(0, angleBonus))) / Math.max(TIMING_THRESHOLD, prev.strainTime);
     }
@@ -151,15 +155,28 @@ function speedStrain(cur: DiffObject): number {
         angleBonus = 1 + Math.pow(Math.sin(1.5 * (ANGLE_BONUS_BEGIN - cur.angle)), 2) / 3.57;
         if (cur.angle < Math.PI / 2) {
             angleBonus = 1.28;
-            if (distance < 90 && cur.angle < Math.PI / 4) angleBonus += (1 - angleBonus) * Math.min((90 - distance) / 10, 1);
-            else if (distance < 90) angleBonus += (1 - angleBonus) * Math.min((90 - distance) / 10, 1) * Math.sin((Math.PI / 2 - cur.angle) / (Math.PI / 4));
+            if (distance < 90 && cur.angle < Math.PI / 4)
+                angleBonus += (1 - angleBonus) * Math.min((90 - distance) / 10, 1);
+            else if (distance < 90)
+                angleBonus +=
+                    (1 - angleBonus) *
+                    Math.min((90 - distance) / 10, 1) *
+                    Math.sin((Math.PI / 2 - cur.angle) / (Math.PI / 4));
         }
     }
-    return ((1 + (speedBonus - 1) * 0.75) * angleBonus * (0.95 + speedBonus * Math.pow(distance / SINGLE_SPACING, 3.5))) / cur.strainTime;
+    return (
+        ((1 + (speedBonus - 1) * 0.75) * angleBonus * (0.95 + speedBonus * Math.pow(distance / SINGLE_SPACING, 3.5))) /
+        cur.strainTime
+    );
 }
 
 /** Strain skill: peaks per 400 ms section, weighted hardest first. */
-function skillValue(objects: DiffObject[], multiplier: number, decayBase: number, strainOf: (cur: DiffObject, prev: DiffObject | null) => number): number {
+function skillValue(
+    objects: DiffObject[],
+    multiplier: number,
+    decayBase: number,
+    strainOf: (cur: DiffObject, prev: DiffObject | null) => number
+): number {
     if (!objects.length) return 0;
     const decay = (ms: number) => Math.pow(decayBase, ms / 1000);
     const peaks: number[] = [];
@@ -181,7 +198,8 @@ function skillValue(objects: DiffObject[], multiplier: number, decayBase: number
     }
     peaks.push(peak);
     peaks.sort((a, b) => b - a);
-    let total = 0, weight = 1;
+    let total = 0,
+        weight = 1;
     for (const p of peaks) {
         total += p * weight;
         weight *= DECAY_WEIGHT;
@@ -199,7 +217,7 @@ export interface StarRating {
 export function calculateDifficulty(beatmap: PlayableBeatmap, rate = 1): StarRating {
     const objects = buildObjects(beatmap, rate);
     const aim = Math.sqrt(skillValue(objects, 26.25, 0.15, aimStrain)) * DIFFICULTY_MULTIPLIER;
-    const speed = Math.sqrt(skillValue(objects, 1400, 0.3, cur => speedStrain(cur))) * DIFFICULTY_MULTIPLIER;
+    const speed = Math.sqrt(skillValue(objects, 1400, 0.3, (cur) => speedStrain(cur))) * DIFFICULTY_MULTIPLIER;
     const stars = aim + speed + Math.abs(aim - speed) / 2;
     return { stars: Math.round(stars * 100) / 100, aim, speed };
 }
@@ -266,10 +284,17 @@ function opacityAt(obj: PlayableHitObject, time: number, hidden: boolean, preemp
     return Math.min(fadedIn, 1 - clamp01((time - fadeOutStart) / (preempt * 0.3)));
 }
 
-const endOf = (h: PlayableHitObject): Vec => (h.kind === 'slider' ? { x: h.endX, y: h.endY } : { x: h.x, y: h.y });
+const endOf = (h: PlayableHitObject): Vec => (h.kind === "slider" ? { x: h.endX, y: h.endY } : { x: h.x, y: h.y });
 
 /** lazer's FlashlightEvaluator: memorising distant, faded and long-slider patterns. */
-function flashlightStrain(objects: readonly DiffObject[], k: number, hidden: boolean, radius: number, preempt: number, fadeIn: number): number {
+function flashlightStrain(
+    objects: readonly DiffObject[],
+    k: number,
+    hidden: boolean,
+    radius: number,
+    preempt: number,
+    fadeIn: number
+): number {
     const cur = objects[k];
     if (cur.spinner) return 0;
     const scaling = 52 / radius;
@@ -286,9 +311,11 @@ function flashlightStrain(objects: readonly DiffObject[], k: number, hidden: boo
             const jump = Math.hypot(cur.base.x - end.x, cur.base.y - end.y);
             if (i === 0) smallDistNerf = Math.min(1, jump / 75);
             const stackNerf = Math.min(1, prev.jumpDistance / scaling / 25);
-            const opacityBonus = 1 + FL_MAX_OPACITY_BONUS * (1 - opacityAt(cur.base, prev.base.time, hidden, preempt, fadeIn));
+            const opacityBonus =
+                1 + FL_MAX_OPACITY_BONUS * (1 - opacityAt(cur.base, prev.base.time, hidden, preempt, fadeIn));
             result += (stackNerf * opacityBonus * scaling * jump) / cumulative;
-            if (prev.angle !== null && cur.angle !== null && Math.abs(prev.angle - cur.angle) < 0.02) angleRepeat += Math.max(1 - 0.1 * i, 0);
+            if (prev.angle !== null && cur.angle !== null && Math.abs(prev.angle - cur.angle) < 0.02)
+                angleRepeat += Math.max(1 - 0.1 * i, 0);
         }
         last = prev;
     }
@@ -296,7 +323,7 @@ function flashlightStrain(objects: readonly DiffObject[], k: number, hidden: boo
     if (hidden) result *= 1 + FL_HIDDEN_BONUS;
     result *= FL_MIN_ANGLE_MULTIPLIER + (1 - FL_MIN_ANGLE_MULTIPLIER) / (angleRepeat + 1);
     let sliderBonus = 0;
-    if (cur.base.kind === 'slider') {
+    if (cur.base.kind === "slider") {
         const travel = cur.selfTravel;
         sliderBonus = Math.pow(Math.max(0, travel / cur.travelTime - FL_MIN_VELOCITY), 0.5) * travel;
         if (cur.base.slides > 1) sliderBonus /= cur.base.slides;
@@ -306,7 +333,8 @@ function flashlightStrain(objects: readonly DiffObject[], k: number, hidden: boo
 
 /** Insert into a descending array. */
 function insertDescending(a: number[], v: number): void {
-    let lo = 0, hi = a.length;
+    let lo = 0,
+        hi = a.length;
     while (lo < hi) {
         const mid = (lo + hi) >> 1;
         if (a[mid] >= v) lo = mid + 1;
@@ -330,7 +358,11 @@ class IncrementalSkill {
     private prevTime = NaN;
     private readonly peaks: number[] = [];
 
-    constructor(private readonly multiplier: number, private readonly decayBase: number, private readonly weighted = true) {}
+    constructor(
+        private readonly multiplier: number,
+        private readonly decayBase: number,
+        private readonly weighted = true
+    ) {}
 
     private decay(ms: number): number {
         return Math.pow(this.decayBase, ms / 1000);
@@ -393,7 +425,7 @@ function relevantCount(strains: readonly number[], max: number): number {
 }
 
 function comboOf(h: PlayableHitObject): number {
-    return h.kind === 'slider' ? h.events.length : 1;
+    return h.kind === "slider" ? h.events.length : 1;
 }
 
 /**
@@ -404,7 +436,10 @@ function comboOf(h: PlayableHitObject): number {
  * counts) are recomputed every `ceil(n / 250)` objects and at the end,
  * which keeps long maps fast; the last entry is the full map's.
  */
-export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: AttributeOptions = {}): OsuDifficultyAttributes[] {
+export function calculateTimedAttributes(
+    beatmap: PlayableBeatmap,
+    opts: AttributeOptions = {}
+): OsuDifficultyAttributes[] {
     const rate = opts.rate ?? 1;
     const hidden = !!opts.hidden;
     const flashlight = !!opts.flashlight;
@@ -435,9 +470,9 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
     for (let i = 0; i < objs.length; i++) {
         const h = objs[i];
         counts = {
-            circles: counts.circles + (h.kind === 'circle' ? 1 : 0),
-            sliders: counts.sliders + (h.kind === 'slider' ? 1 : 0),
-            spinners: counts.spinners + (h.kind === 'spinner' ? 1 : 0),
+            circles: counts.circles + (h.kind === "circle" ? 1 : 0),
+            sliders: counts.sliders + (h.kind === "slider" ? 1 : 0),
+            spinners: counts.spinners + (h.kind === "spinner" ? 1 : 0),
             combo: counts.combo + comboOf(h),
         };
         if (i > 0) {
@@ -445,7 +480,7 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
             const cur = objects[k];
             const prev = k > 0 ? objects[k - 1] : null;
             const a = aim.process(cur, aimStrain(cur, prev));
-            if (cur.base.kind === 'slider') {
+            if (cur.base.kind === "slider") {
                 sliderStrains.push(a);
                 if (a > maxSliderStrain) maxSliderStrain = a;
             }
@@ -500,7 +535,10 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
 }
 
 /** The whole map's attributes (the last timed entry). */
-export function calculateDifficultyAttributes(beatmap: PlayableBeatmap, opts: AttributeOptions = {}): OsuDifficultyAttributes | null {
+export function calculateDifficultyAttributes(
+    beatmap: PlayableBeatmap,
+    opts: AttributeOptions = {}
+): OsuDifficultyAttributes | null {
     const timed = calculateTimedAttributes(beatmap, opts);
     return timed.length ? timed[timed.length - 1] : null;
 }

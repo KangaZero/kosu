@@ -1,6 +1,6 @@
-import { BlurFilter, Container, Graphics, Sprite, Texture, type Renderer } from 'pixi.js';
-import { damp } from '../core/math';
-import { tween } from '../core/Tweener';
+import { BlurFilter, Container, Graphics, Sprite, Texture, type Renderer } from "pixi.js";
+import { damp } from "../core/math";
+import { tween } from "../core/Tweener";
 
 /** Blur levels pre-rendered on demand; intermediate values crossfade. */
 const BLUR_LEVELS = [0, 0.25, 0.5, 0.75, 1];
@@ -15,7 +15,12 @@ class BackgroundLayer extends Container {
     /** Screen scale of the sharp texture (blurred copies are smaller: scaled up to match). */
     private coverScale = 1;
 
-    constructor(readonly key: string, readonly texture: Texture, private readonly owned: boolean, private readonly renderer: Renderer) {
+    constructor(
+        readonly key: string,
+        readonly texture: Texture,
+        private readonly owned: boolean,
+        private readonly renderer: Renderer
+    ) {
         super();
         this.sharp = new Sprite(texture);
         this.addChild(this.sharp, this.lo, this.hi);
@@ -56,7 +61,8 @@ class BackgroundLayer extends Container {
         }
         let i = 0;
         while (i < BLUR_LEVELS.length - 2 && BLUR_LEVELS[i + 1] < amount) i++;
-        const a = BLUR_LEVELS[i], b = BLUR_LEVELS[i + 1];
+        const a = BLUR_LEVELS[i],
+            b = BLUR_LEVELS[i + 1];
         const t = Math.min(1, Math.max(0, (amount - a) / (b - a)));
         this.sharp.visible = a === 0;
         this.sharp.alpha = 1;
@@ -71,7 +77,8 @@ class BackgroundLayer extends Container {
     }
 
     cover(w: number, h: number, extraScale: number): void {
-        const tw = this.texture.width || 1, th = this.texture.height || 1;
+        const tw = this.texture.width || 1,
+            th = this.texture.height || 1;
         this.coverScale = Math.max(w / tw, h / th) * extraScale;
         this.sharp.scale.set(this.coverScale);
         this.scaleBlurred();
@@ -101,7 +108,7 @@ class BackgroundLayer extends Container {
  * transitions.
  */
 export class BackgroundManager {
-    readonly root = new Container({ label: 'background-root' });
+    readonly root = new Container({ label: "background-root" });
     private readonly content = new Container();
     private readonly dimRect = new Graphics();
     private layers: BackgroundLayer[] = [];
@@ -118,11 +125,14 @@ export class BackgroundManager {
     private readonly parallaxBlockers = new Set<object>();
     private requestSeq = 0;
     /** Names the default texture, so a different one (a skin's menu-background) crossfades in. */
-    defaultKey: () => string = () => 'default';
+    defaultKey: () => string = () => "default";
 
-    constructor(private readonly renderer: Renderer, private readonly defaultTexture: () => Texture) {
+    constructor(
+        private readonly renderer: Renderer,
+        private readonly defaultTexture: () => Texture
+    ) {
         this.root.addChild(this.content, this.dimRect);
-        this.root.eventMode = 'none';
+        this.root.eventMode = "none";
     }
 
     get currentKey(): string | null {
@@ -135,7 +145,7 @@ export class BackgroundManager {
 
     /** The default background (no beatmap's) is what's showing or fading in. */
     get showingDefault(): boolean {
-        return this.currentKey?.startsWith('default') ?? false;
+        return this.currentKey?.startsWith("default") ?? false;
     }
 
     /**
@@ -149,7 +159,7 @@ export class BackgroundManager {
         try {
             tex = await load();
         } catch (e) {
-            console.warn('background load failed', e);
+            console.warn("background load failed", e);
         }
         if (seq !== this.requestSeq) {
             tex?.destroy(true);
@@ -174,7 +184,7 @@ export class BackgroundManager {
         this.content.addChild(layer);
         this.layoutLayer(layer);
         layer.applyBlur(this.blur.v);
-        tween(layer, { alpha: 1 }, { duration: 800, ease: 'OutQuad' }).finished.then(() => {
+        tween(layer, { alpha: 1 }, { duration: 800, ease: "OutQuad" }).finished.then(() => {
             // Drop everything beneath the fully-opaque newest layer.
             const idx = this.layers.indexOf(layer);
             if (idx <= 0) return;
@@ -190,17 +200,21 @@ export class BackgroundManager {
     }
 
     setBlur(amount: number, duration = 500): void {
-        tween(this.blur, { v: Math.max(0, Math.min(1, amount)) }, {
-            duration,
-            ease: 'OutQuint',
-            onUpdate: () => {
-                for (const l of this.layers) l.applyBlur(this.blur.v);
-            },
-        });
+        tween(
+            this.blur,
+            { v: Math.max(0, Math.min(1, amount)) },
+            {
+                duration,
+                ease: "OutQuint",
+                onUpdate: () => {
+                    for (const l of this.layers) l.applyBlur(this.blur.v);
+                },
+            }
+        );
     }
 
     setDim(amount: number, duration = 500): void {
-        tween(this.dim, { v: Math.max(0, Math.min(1, amount)) }, { duration, ease: 'OutQuint' });
+        tween(this.dim, { v: Math.max(0, Math.min(1, amount)) }, { duration, ease: "OutQuint" });
     }
 
     get dimLevel(): number {
@@ -238,8 +252,8 @@ export class BackgroundManager {
 
     update(dt: number, pointer: { x: number; y: number }): void {
         const on = this.parallaxActive;
-        const tx = on ? -((pointer.x / Math.max(1, this.w)) - 0.5) * this.w * this.parallaxAmount : 0;
-        const ty = on ? -((pointer.y / Math.max(1, this.h)) - 0.5) * this.h * this.parallaxAmount : 0;
+        const tx = on ? -(pointer.x / Math.max(1, this.w) - 0.5) * this.w * this.parallaxAmount : 0;
+        const ty = on ? -(pointer.y / Math.max(1, this.h) - 0.5) * this.h * this.parallaxAmount : 0;
         this.parallaxX = damp(this.parallaxX, tx, 120, dt);
         this.parallaxY = damp(this.parallaxY, ty, 120, dt);
         this.content.position.set(this.parallaxX, this.parallaxY);

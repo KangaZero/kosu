@@ -1,6 +1,6 @@
-import { SKIN_DEFAULTS, type SkinConfig } from './SkinIni';
-import type { LegacySkin, SkinTexture } from './LegacySkin';
-import type { WosuSkinExtras } from './wosu/elements';
+import { SKIN_DEFAULTS, type SkinConfig } from "./SkinIni";
+import type { LegacySkin, SkinTexture } from "./LegacySkin";
+import type { WosuSkinExtras } from "./wosu/elements";
 
 /** One source in a chain, with what it may provide (lazer's beatmap skin toggles). */
 export interface SkinLayer {
@@ -45,7 +45,7 @@ export class SkinChain {
 
     /** ms per frame for an animation of `count` frames (skin.ini AnimationFramerate; -1 = all frames over a second). */
     frameDuration(count: number): number {
-        const fps = this.config('animationFramerate');
+        const fps = this.config("animationFramerate");
         if (fps > 0) return 1000 / fps;
         return 1000 / Math.max(1, count);
     }
@@ -85,9 +85,9 @@ export class SkinChain {
     }
 
     /** The skin's name of a font glyph ("score" + "3" → score-3, "." → score-dot). */
-    glyph(prefix: 'hitCirclePrefix' | 'scorePrefix' | 'comboPrefix', ch: string): SkinTexture | null {
+    glyph(prefix: "hitCirclePrefix" | "scorePrefix" | "comboPrefix", ch: string): SkinTexture | null {
         const p = this.config(prefix);
-        const suffix = ch === '.' ? 'dot' : ch === ',' ? 'comma' : ch === '%' ? 'percent' : ch;
+        const suffix = ch === "." ? "dot" : ch === "," ? "comma" : ch === "%" ? "percent" : ch;
         return this.texture(`${p}-${suffix}`);
     }
 }

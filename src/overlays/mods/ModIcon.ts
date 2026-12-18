@@ -1,7 +1,7 @@
-import { Container, Graphics, Sprite, type Text } from 'pixi.js';
-import { extendedModInfo, modInfo, type ModAcronym, type ModCategory, type ModSettingsMap } from '../../gameplay/mods';
-import { menuModIcon } from '../../skin/MenuSkin';
-import { label } from '../../ui/text';
+import { Container, Graphics, Sprite, type Text } from "pixi.js";
+import { extendedModInfo, modInfo, type ModAcronym, type ModCategory, type ModSettingsMap } from "../../gameplay/mods";
+import { menuModIcon } from "../../skin/MenuSkin";
+import { label } from "../../ui/text";
 
 /** A skin's selection-mod-* image is drawn this much taller than the row's badges (they are mostly glyph). */
 const SKIN_ICON_SCALE = 1.5;
@@ -9,10 +9,14 @@ const SKIN_ICON_SCALE = 1.5;
 /** lazer's OsuColour.ForModType. */
 export function modCategoryColor(category: ModCategory): number {
     switch (category) {
-        case 'reduction': return 0xb2ff66;
-        case 'increase': return 0xff6666;
-        case 'conversion': return 0x8c66ff;
-        case 'automation': return 0x66ccff;
+        case "reduction":
+            return 0xb2ff66;
+        case "increase":
+            return 0xff6666;
+        case "conversion":
+            return 0x8c66ff;
+        case "automation":
+            return 0x66ccff;
     }
 }
 
@@ -33,14 +37,18 @@ export class ModIcon extends Container {
     private readonly extendedText: Text | null = null;
     private readonly width_: number;
 
-    constructor(readonly acronym: ModAcronym, readonly size = 24, extended = '') {
+    constructor(
+        readonly acronym: ModAcronym,
+        readonly size = 24,
+        extended = ""
+    ) {
         super();
         const color = modColor(acronym);
         const w = Math.round(size * 1.6);
         const r = size * 0.35;
         let total = w;
         if (extended) {
-            const ext = label(extended, { size: Math.round(size * 0.5), weight: '700', color });
+            const ext = label(extended, { size: Math.round(size * 0.5), weight: "700", color });
             ext.anchor.set(0, 0.5);
             const extW = Math.ceil(ext.width + size * 0.45 + r);
             total = w + extW - r;
@@ -51,13 +59,13 @@ export class ModIcon extends Container {
         this.bg.roundRect(0, 0, w, size, r).fill(color);
         // Darker inner band gives the lazer "plate" look.
         this.bg.roundRect(2, 2, w - 4, size - 4, Math.max(1, r - 2)).fill({ color: 0x000000, alpha: 0.12 });
-        this.text = label(acronym, { size: Math.round(size * 0.55), weight: '800', color: 0x1f1f1f });
+        this.text = label(acronym, { size: Math.round(size * 0.55), weight: "800", color: 0x1f1f1f });
         this.text.anchor.set(0.5);
         this.text.position.set(w / 2, size / 2);
         this.addChild(this.bg, this.text);
         if (this.extendedText) this.addChild(this.extendedText);
         this.width_ = Math.round(total);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     get iconWidth(): number {
@@ -74,10 +82,10 @@ export class ModIconRow extends Container {
         private readonly iconHeight = 20,
         private readonly gap = 3,
         /** Use the menu skin's selection-mod-* images where it has them (osu!stable skins). */
-        private readonly skinned = false,
+        private readonly skinned = false
     ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     /** `settings` (customised mod settings) adds a custom rate beside its acronym. */
@@ -97,7 +105,11 @@ export class ModIconRow extends Container {
                 this.icons.push(sprite);
                 this.addChild(sprite);
                 if (extended) {
-                    const ext = label(extended, { size: Math.round(this.iconHeight * 0.6), weight: '700', color: modColor(m) });
+                    const ext = label(extended, {
+                        size: Math.round(this.iconHeight * 0.6),
+                        weight: "700",
+                        color: modColor(m),
+                    });
                     ext.anchor.set(0, 0.5);
                     ext.position.set(x, this.iconHeight / 2);
                     x += ext.width + this.gap;

@@ -1,7 +1,7 @@
-import { Signal } from '../core/Signal';
-import { UIComponent } from '../ui/UIComponent';
-import type { Action } from '../input/bindings';
-import type { Game } from './Game';
+import { Signal } from "../core/Signal";
+import { UIComponent } from "../ui/UIComponent";
+import type { Action } from "../input/bindings";
+import type { Game } from "./Game";
 
 /**
  * A full-screen step of the game flow (menu, song select, gameplay...).
@@ -145,11 +145,11 @@ export class ScreenStack {
         if (wait === false && !silent) return;
         this.screens.pop();
         top.detachKeys();
-        const ms = typeof wait === 'number' ? wait : 0;
+        const ms = typeof wait === "number" ? wait : 0;
         setTimeout(() => {
             if (!top.destroyed) top.destroy({ children: true });
         }, ms);
-        top.eventMode = 'none';
+        top.eventMode = "none";
         if (next && !silent) {
             this.activate(next);
             next.onResuming(top);
@@ -158,12 +158,14 @@ export class ScreenStack {
     }
 
     private activate(screen: Screen): void {
-        screen.eventMode = screen.catchesClicks ? 'static' : 'passive';
-        screen.attachKeys(this.game.input.pushKeyHandler(
-            (e, action) => screen.onKey(e, action),
-            100,
-            e => screen.onKeyUp(e),
-        ));
+        screen.eventMode = screen.catchesClicks ? "static" : "passive";
+        screen.attachKeys(
+            this.game.input.pushKeyHandler(
+                (e, action) => screen.onKey(e, action),
+                100,
+                (e) => screen.onKeyUp(e)
+            )
+        );
     }
 
     resize(width: number, height: number): void {

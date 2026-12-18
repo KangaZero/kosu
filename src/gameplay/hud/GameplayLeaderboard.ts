@@ -1,10 +1,10 @@
-import { BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, Texture, type Text } from 'pixi.js';
-import { Easing, type EasingFn } from '../../core/easing';
-import { damp, formatNumber } from '../../core/math';
-import { fillCover } from '../../ui/coverFill';
-import { counterText, fitText, label } from '../../ui/text';
-import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from './leaderboard';
-import { formatAccuracy } from './ScoreDisplay';
+import { BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, Texture, type Text } from "pixi.js";
+import { Easing, type EasingFn } from "../../core/easing";
+import { damp, formatNumber } from "../../core/math";
+import { fillCover } from "../../ui/coverFill";
+import { counterText, fitText, label } from "../../ui/text";
+import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from "./leaderboard";
+import { formatAccuracy } from "./ScoreDisplay";
 
 // lazer's DrawableGameplayLeaderboardScore metrics (lazer units).
 const PANEL_HEIGHT = 38;
@@ -89,11 +89,14 @@ function verticalGradient(color: number, top: number, bottom: number): FillGradi
     if (!g) {
         const rgb = (a: number) => ({ r: (color >> 16) & 255, g: (color >> 8) & 255, b: color & 255, a });
         g = new FillGradient({
-            type: 'linear',
+            type: "linear",
             start: { x: 0, y: 0 },
             end: { x: 0, y: 1 },
-            textureSpace: 'local',
-            colorStops: [{ offset: 0, color: rgb(top) }, { offset: 1, color: rgb(bottom) }],
+            textureSpace: "local",
+            colorStops: [
+                { offset: 0, color: rgb(top) },
+                { offset: 1, color: rgb(bottom) },
+            ],
         });
         gradients.set(key, g);
     }
@@ -111,15 +114,15 @@ function fadeMask(top: boolean, bottom: boolean): Texture {
     const key = `${top}|${bottom}`;
     let t = fadeMasks.get(key);
     if (!t) {
-        const canvas = document.createElement('canvas');
+        const canvas = document.createElement("canvas");
         canvas.width = 1;
         canvas.height = LEADERBOARD_HEIGHT;
-        const ctx = canvas.getContext('2d')!;
+        const ctx = canvas.getContext("2d")!;
         const g = ctx.createLinearGradient(0, 0, 0, LEADERBOARD_HEIGHT);
         const edge = PANEL_HEIGHT / LEADERBOARD_HEIGHT;
         g.addColorStop(0, `rgba(255,255,255,${top ? 0 : 1})`);
-        g.addColorStop(edge, 'rgba(255,255,255,1)');
-        g.addColorStop(1 - edge, 'rgba(255,255,255,1)');
+        g.addColorStop(edge, "rgba(255,255,255,1)");
+        g.addColorStop(1 - edge, "rgba(255,255,255,1)");
         g.addColorStop(1, `rgba(255,255,255,${bottom ? 0 : 1})`);
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, 1, LEADERBOARD_HEIGHT);
@@ -130,12 +133,26 @@ function fadeMask(top: boolean, bottom: boolean): Texture {
 }
 
 /** A rectangle with only its left or right corners rounded. */
-function halfRoundRect(g: Graphics, x: number, w: number, h: number, r: number, side: 'left' | 'right'): Graphics {
+function halfRoundRect(g: Graphics, x: number, w: number, h: number, r: number, side: "left" | "right"): Graphics {
     const rr = Math.min(r, w, h / 2);
-    if (side === 'left') {
-        return g.moveTo(x + w, 0).lineTo(x + rr, 0).arcTo(x, 0, x, rr, rr).lineTo(x, h - rr).arcTo(x, h, x + rr, h, rr).lineTo(x + w, h).closePath();
+    if (side === "left") {
+        return g
+            .moveTo(x + w, 0)
+            .lineTo(x + rr, 0)
+            .arcTo(x, 0, x, rr, rr)
+            .lineTo(x, h - rr)
+            .arcTo(x, h, x + rr, h, rr)
+            .lineTo(x + w, h)
+            .closePath();
     }
-    return g.moveTo(x, 0).lineTo(x + w - rr, 0).arcTo(x + w, 0, x + w, rr, rr).lineTo(x + w, h - rr).arcTo(x + w, h, x + w - rr, h, rr).lineTo(x, h).closePath();
+    return g
+        .moveTo(x, 0)
+        .lineTo(x + w - rr, 0)
+        .arcTo(x + w, 0, x + w, rr, rr)
+        .lineTo(x + w, h - rr)
+        .arcTo(x + w, h, x + w - rr, h, rr)
+        .lineTo(x, h)
+        .closePath();
 }
 
 /**
@@ -171,22 +188,30 @@ class LeaderboardPanel extends Container {
 
     constructor(readonly entry: LeaderboardEntry) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.sheared.setFromMatrix(new Matrix(1, 0, -SHEAR, 1, 0, 0));
         this.sheared.addChild(this.shape);
-        this.positionText = label('', { size: 14, weight: '600' });
+        this.positionText = label("", { size: 14, weight: "600" });
         this.positionText.anchor.set(0.5);
-        this.initial = label((entry.name.trim()[0] ?? '?').toUpperCase(), { size: 18, weight: '700', color: 0x666666 });
+        this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), { size: 18, weight: "700", color: 0x666666 });
         this.initial.anchor.set(0.5);
-        this.nameText = label(entry.name, { size: 14, weight: '600' });
+        this.nameText = label(entry.name, { size: 14, weight: "600" });
         this.nameText.anchor.set(0, 1);
-        this.accuracyText = counterText('', { size: 12 });
+        this.accuracyText = counterText("", { size: 12 });
         this.accuracyText.anchor.set(1, 1);
-        this.scoreText = counterText('', { size: 16, light: true });
+        this.scoreText = counterText("", { size: 16, light: true });
         this.scoreText.anchor.set(0, 1);
-        this.comboText = counterText('', { size: 12 });
+        this.comboText = counterText("", { size: 12 });
         this.comboText.anchor.set(1, 1);
-        this.addChild(this.sheared, this.positionText, this.initial, this.nameText, this.accuracyText, this.scoreText, this.comboText);
+        this.addChild(
+            this.sheared,
+            this.positionText,
+            this.initial,
+            this.nameText,
+            this.accuracyText,
+            this.scoreText,
+            this.comboText
+        );
     }
 
     get texts(): Text[] {
@@ -214,7 +239,7 @@ class LeaderboardPanel extends Container {
     private updatePanelState(): void {
         const e = this.entry;
         this.shownPosition = e.position;
-        this.positionText.text = e.position !== null ? `#${e.position}` : '-';
+        this.positionText.text = e.position !== null ? `#${e.position}` : "-";
         let extended = false;
         if (e.position === 1) {
             extended = true;
@@ -278,9 +303,13 @@ class LeaderboardPanel extends Container {
         this.sheared.x = x;
         const g = this.shape.clear();
         // The two layers meet at the avatar's centre; lazer masks both to the panel's rounded shape.
-        halfRoundRect(g, 0, left, PANEL_HEIGHT, CORNER_RADIUS, 'left').fill(verticalGradient(c, 0.2, 0.5));
-        halfRoundRect(g, left, right, PANEL_HEIGHT, CORNER_RADIUS, 'right').fill(verticalGradient(c, 0.1, 0.3));
-        g.roundRect(0, 0, w, PANEL_HEIGHT, CORNER_RADIUS).stroke({ width: BORDER, fill: verticalGradient(c, 0.2, 1), alignment: 1 });
+        halfRoundRect(g, 0, left, PANEL_HEIGHT, CORNER_RADIUS, "left").fill(verticalGradient(c, 0.2, 0.5));
+        halfRoundRect(g, left, right, PANEL_HEIGHT, CORNER_RADIUS, "right").fill(verticalGradient(c, 0.1, 0.3));
+        g.roundRect(0, 0, w, PANEL_HEIGHT, CORNER_RADIUS).stroke({
+            width: BORDER,
+            fill: verticalGradient(c, 0.2, 1),
+            alignment: 1,
+        });
         // Avatar tile (lazer draws it in front of both layers): the profile picture, else the initial.
         const pad = 1.3;
         const tile = AVATAR_SIZE - pad * 2;
@@ -289,7 +318,10 @@ class LeaderboardPanel extends Container {
         // Text is counter-sheared: placed at its sheared position, drawn upright.
         const unshear = (sx: number, sy: number) => x + sx - SHEAR * sy;
         const mid = PANEL_HEIGHT / 2;
-        this.positionText.position.set(unshear(left - REGULAR_LEFT + (REGULAR_LEFT - (AVATAR_SIZE / 2 - SHEAR_WIDTH / 2)) / 2, mid), mid);
+        this.positionText.position.set(
+            unshear(left - REGULAR_LEFT + (REGULAR_LEFT - (AVATAR_SIZE / 2 - SHEAR_WIDTH / 2)) / 2, mid),
+            mid
+        );
         this.initial.position.set(unshear(left, mid), mid);
         // Score components: counter-sheared about the right layer's top-left, so only offset by x.
         const boxLeft = x + left + AVATAR_SIZE / 2 + 4;
@@ -338,7 +370,7 @@ export class GameplayLeaderboard extends Container {
 
     constructor(private readonly playerName: string) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.flow.x = FLOW_X;
         this.fade.texture = fadeMask(false, false);
         this.fade.setSize(LEADERBOARD_WIDTH, LEADERBOARD_HEIGHT);
@@ -400,7 +432,7 @@ export class GameplayLeaderboard extends Container {
 
     private rebuild(): void {
         for (const p of this.panels) p.destroy({ children: true });
-        this.panels = this.model.entries.map(e => {
+        this.panels = this.model.entries.map((e) => {
             const p = new LeaderboardPanel(e);
             p.avatar = e.tracked && !this.avatarOnTracked ? null : this.avatar;
             if (this.textResolution) for (const t of p.texts) t.resolution = this.textResolution;
@@ -424,7 +456,8 @@ export class GameplayLeaderboard extends Container {
         m.update(dt);
         if (m.version !== this.sortedVersion) {
             this.sortedVersion = m.version;
-            for (const p of this.panels) p.layoutY.set(this.slotY(p.entry.displayOrder), LAYOUT_DURATION, Easing.OutQuint);
+            for (const p of this.panels)
+                p.layoutY.set(this.slotY(p.entry.displayOrder), LAYOUT_DURATION, Easing.OutQuint);
         }
         this.alphaAnim.step(dt);
         this.flow.alpha = this.alphaAnim.value;
@@ -440,7 +473,7 @@ export class GameplayLeaderboard extends Container {
         const flowHeight = n * PANEL_HEIGHT + Math.max(0, n - 1) * SPACING;
         const requiresScroll = flowHeight > LEADERBOARD_HEIGHT;
         const maxScroll = Math.max(0, flowHeight - LEADERBOARD_HEIGHT);
-        const tracked = this.panels.find(p => p.entry.tracked);
+        const tracked = this.panels.find((p) => p.entry.tracked);
         if (requiresScroll && tracked) {
             const target = Math.max(0, Math.min(maxScroll, tracked.y + PANEL_HEIGHT / 2 - LEADERBOARD_HEIGHT / 2));
             this.scroll = damp(this.scroll, target, SCROLL_HALF_LIFE, dt);

@@ -1,6 +1,6 @@
-import { Sprite, Texture, VideoSource } from 'pixi.js';
-import type { OszArchive } from '../beatmap/archive';
-import { mimeForFile } from '../beatmap/archive';
+import { Sprite, Texture, VideoSource } from "pixi.js";
+import type { OszArchive } from "../beatmap/archive";
+import { mimeForFile } from "../beatmap/archive";
 
 /** Re-seek when the video drifts further than this from the song. */
 const MAX_DRIFT_MS = 150;
@@ -22,7 +22,7 @@ export class BackgroundVideo {
     constructor(private readonly offset: number) {
         this.sprite.anchor.set(0.5);
         this.sprite.visible = false;
-        this.sprite.eventMode = 'none';
+        this.sprite.eventMode = "none";
     }
 
     async load(archive: OszArchive, filename: string): Promise<boolean> {
@@ -32,16 +32,16 @@ export class BackgroundVideo {
             const blob = await archive.readBlob(name, mimeForFile(name));
             if (this.disposed) return false;
             this.url = URL.createObjectURL(blob);
-            const v = document.createElement('video');
+            const v = document.createElement("video");
             v.muted = true;
             v.playsInline = true;
-            v.preload = 'auto';
+            v.preload = "auto";
             v.src = this.url;
             this.video = v;
             await new Promise<void>((resolve, reject) => {
-                v.addEventListener('loadeddata', () => resolve(), { once: true });
-                v.addEventListener('error', () => reject(new Error('unsupported video')), { once: true });
-                setTimeout(() => reject(new Error('video load timeout')), 15000);
+                v.addEventListener("loadeddata", () => resolve(), { once: true });
+                v.addEventListener("error", () => reject(new Error("unsupported video")), { once: true });
+                setTimeout(() => reject(new Error("video load timeout")), 15000);
             });
             if (this.disposed) return false;
             const source = new VideoSource({ resource: v, autoPlay: false, autoLoad: true });
@@ -49,7 +49,7 @@ export class BackgroundVideo {
             this.ready = true;
             return true;
         } catch (e) {
-            console.warn('background video unavailable', e);
+            console.warn("background video unavailable", e);
             this.failed = true;
             return false;
         }
@@ -84,7 +84,7 @@ export class BackgroundVideo {
         this.disposed = true;
         if (this.video) {
             this.video.pause();
-            this.video.removeAttribute('src');
+            this.video.removeAttribute("src");
             this.video.load();
         }
         if (this.url) URL.revokeObjectURL(this.url);

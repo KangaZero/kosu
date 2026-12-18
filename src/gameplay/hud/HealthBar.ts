@@ -1,9 +1,9 @@
-import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import { Easing } from '../../core/easing';
-import { lerpColor } from '../../core/math';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { layerVersion } from '../drawables/context';
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Easing } from "../../core/easing";
+import { lerpColor } from "../../core/math";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { layerVersion } from "../drawables/context";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR (stable's 640 → 1024 layout). */
 const MAGIC = 1.6;
@@ -62,7 +62,11 @@ export class HealthBar extends Container {
     private readonly marker = new Container();
     private readonly main = new Sprite();
     private readonly explode = new Sprite();
-    private readonly markerTex: { normal: SkinTexture | null; danger: SkinTexture | null; superDanger: SkinTexture | null };
+    private readonly markerTex: {
+        normal: SkinTexture | null;
+        danger: SkinTexture | null;
+        superDanger: SkinTexture | null;
+    };
     private mainScale = 1;
 
     private clock = 0;
@@ -81,10 +85,10 @@ export class HealthBar extends Container {
 
     constructor(chain: SkinChain) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         // lazer: source.FindProvider(s => getTexture(s, "bg") != null), then every part from that skin.
-        const layers = chain.layers.filter(l => l.skin && l.textures !== false);
-        let start = layers.findIndex(l => l.skin!.texture('scorebar-bg'));
+        const layers = chain.layers.filter((l) => l.skin && l.textures !== false);
+        let start = layers.findIndex((l) => l.skin!.texture("scorebar-bg"));
         if (start < 0) start = 0;
         const from = layers.slice(start);
         const tex = (name: string): SkinTexture | null => {
@@ -98,7 +102,7 @@ export class HealthBar extends Container {
         // osu!: no skin.ini at all means "latest"; a skin.ini without Version means 1.0.
         this.newStyle = layerVersion(provider?.config ?? {}) >= 2;
 
-        const bg = tex('scorebar-bg');
+        const bg = tex("scorebar-bg");
         if (bg) {
             this.bg.texture = bg.texture;
             this.bg.scale.set(bg.scale);
@@ -106,7 +110,7 @@ export class HealthBar extends Container {
 
         let frames: SkinTexture[] = [];
         for (const l of from) {
-            frames = l.skin!.frames('scorebar-colour');
+            frames = l.skin!.frames("scorebar-colour");
             if (frames.length) break;
         }
         for (const f of frames) this.fillFrames.push(croppable(f.texture));
@@ -120,12 +124,12 @@ export class HealthBar extends Container {
         this.fill.visible = false;
 
         this.markerTex = this.newStyle
-            ? { normal: tex('scorebar-marker'), danger: null, superDanger: null }
-            : { normal: tex('scorebar-ki'), danger: tex('scorebar-kidanger'), superDanger: tex('scorebar-kidanger2') };
+            ? { normal: tex("scorebar-marker"), danger: null, superDanger: null }
+            : { normal: tex("scorebar-ki"), danger: tex("scorebar-kidanger"), superDanger: tex("scorebar-kidanger2") };
         this.main.anchor.set(0.5);
         this.explode.anchor.set(0.5);
         this.explode.alpha = 0;
-        this.explode.blendMode = 'add';
+        this.explode.blendMode = "add";
         this.setMarker(this.markerTex.normal);
         this.marker.addChild(this.main, this.explode);
         this.addChild(this.bg, this.fill, this.marker);
@@ -134,8 +138,14 @@ export class HealthBar extends Container {
     /** Its box in lazer units: scorebar-bg (or the fill without one); origin top-left. */
     get box(): { x: number; y: number; w: number; h: number } {
         const t = this.bg.texture;
-        if (t && t !== Texture.EMPTY && t.width > 1) return { x: 0, y: 0, w: t.width * this.bg.scale.x, h: t.height * this.bg.scale.y };
-        return { x: 0, y: 0, w: Math.max(1, this.fillPos.x + this.maxFillWidth), h: Math.max(1, this.fillPos.y + this.fillHeight) };
+        if (t && t !== Texture.EMPTY && t.width > 1)
+            return { x: 0, y: 0, w: t.width * this.bg.scale.x, h: t.height * this.bg.scale.y };
+        return {
+            x: 0,
+            y: 0,
+            w: Math.max(1, this.fillPos.x + this.maxFillWidth),
+            h: Math.max(1, this.fillPos.y + this.fillHeight),
+        };
     }
 
     private setMarker(t: SkinTexture | null): void {
@@ -168,7 +178,10 @@ export class HealthBar extends Container {
         }
         const init = this.initial;
         if (init) {
-            this.current = init.to === init.from ? init.to : init.from + (init.to - init.from) * Math.min(1, (now - init.start) / INCREASE_DELAY);
+            this.current =
+                init.to === init.from
+                    ? init.to
+                    : init.from + (init.to - init.from) * Math.min(1, (now - init.start) / INCREASE_DELAY);
             if (now >= init.nextAt) {
                 const next = Math.min(this.current + 0.05, hp);
                 init.from = this.current;
@@ -198,7 +211,7 @@ export class HealthBar extends Container {
             this.explodeAt = now;
             this.explodeTarget = epic ? 2 : 1.6;
             this.explode.texture = this.main.texture;
-            this.explode.blendMode = epic ? 'add' : 'normal';
+            this.explode.blendMode = epic ? "add" : "normal";
         }
 
         // Fill: width eases toward health (Interpolation.ValueAt over 200 ms, OutQuint).
@@ -209,11 +222,14 @@ export class HealthBar extends Container {
         const colour = fillColour(this.current);
         if (this.newStyle) this.fill.tint = colour;
 
-        this.marker.position.set(this.fillPos.x + this.fillWidth, this.fillPos.y + (this.newStyle ? this.fillHeight / 2 : 0));
+        this.marker.position.set(
+            this.fillPos.x + this.fillWidth,
+            this.fillPos.y + (this.newStyle ? this.fillHeight / 2 : 0)
+        );
         this.setMarker(this.markerFor(this.current));
         if (this.newStyle) {
             this.main.tint = colour;
-            this.main.blendMode = this.current < EPIC_CUTOFF ? 'normal' : 'add';
+            this.main.blendMode = this.current < EPIC_CUTOFF ? "normal" : "add";
         }
         const b = now - this.bulgeAt;
         const bulge = b < 0 || this.bulgeAt < -1e8 ? 1 : 1.2 + (0.8 - 1.2) * Math.min(1, b / 150);

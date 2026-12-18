@@ -1,5 +1,5 @@
-import { Container, Sprite, type Texture } from 'pixi.js';
-import { Anim, Ease } from './transforms';
+import { Container, Sprite, type Texture } from "pixi.js";
+import { Anim, Ease } from "./transforms";
 
 /** osu-framework TextureStore's default ScaleAdjust: textures display at half their pixel size. */
 const TEXTURE_SCALE_ADJUST = 2;
@@ -53,10 +53,10 @@ export class MenuCursor extends Container {
 
     constructor(base: Texture, additive: Texture) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         const sprite = new Sprite(base);
         this.additive = new Sprite(additive);
-        this.additive.blendMode = 'add';
+        this.additive.blendMode = "add";
         this.additive.tint = PINK;
         this.additive.alpha = 0;
         this.inner.addChild(sprite, this.additive);
@@ -133,8 +133,10 @@ export class MenuCursor extends Container {
     }
 
     update(dt: number): void {
-        if (this.drag !== DragRotation.NotDragging &&
-            Math.hypot(this.lastMoveX - this.downX, this.lastMoveY - this.downY) > 60) {
+        if (
+            this.drag !== DragRotation.NotDragging &&
+            Math.hypot(this.lastMoveX - this.downX, this.lastMoveY - this.downY) > 60
+        ) {
             // Floating rotation centre: lazer's Interpolation.ValueAt(0.04, down, last, 0, elapsed).
             const t = dt > 0 ? Math.min(1, 0.04 / dt) : 0;
             this.downX += (this.lastMoveX - this.downX) * t;

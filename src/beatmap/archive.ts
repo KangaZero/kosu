@@ -9,7 +9,7 @@
  * song on a fast laptop, several frames on a slow one); small ones
  * synchronously.
  */
-import { inflate, inflateSync, unzip, unzipSync, type UnzipFileInfo } from 'fflate';
+import { inflate, inflateSync, unzip, unzipSync, type UnzipFileInfo } from "fflate";
 
 /** Entries this large (uncompressed bytes) are inflated off the main thread. */
 export const WORKER_MIN_SIZE = 256 * 1024;
@@ -18,17 +18,36 @@ const AUDIO_EXT = /\.(mp3|ogg|oga|wav|flac|m4a|opus|aac)$/i;
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|bmp)$/i;
 
 const MIME: Record<string, string> = {
-    mp3: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac',
-    m4a: 'audio/mp4', opus: 'audio/ogg', aac: 'audio/aac',
-    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
-    mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg',
-    avi: 'video/x-msvideo', mkv: 'video/x-matroska', flv: 'video/x-flv',
-    osu: 'text/plain', osb: 'text/plain', txt: 'text/plain',
+    mp3: "audio/mpeg",
+    ogg: "audio/ogg",
+    oga: "audio/ogg",
+    wav: "audio/wav",
+    flac: "audio/flac",
+    m4a: "audio/mp4",
+    opus: "audio/ogg",
+    aac: "audio/aac",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    bmp: "image/bmp",
+    mp4: "video/mp4",
+    m4v: "video/x-m4v",
+    mov: "video/quicktime",
+    webm: "video/webm",
+    ogv: "video/ogg",
+    avi: "video/x-msvideo",
+    mkv: "video/x-matroska",
+    flv: "video/x-flv",
+    osu: "text/plain",
+    osb: "text/plain",
+    txt: "text/plain",
 };
 
 export function mimeForFile(name: string): string {
-    const dot = name.lastIndexOf('.');
-    return (dot !== -1 && MIME[name.slice(dot + 1).toLowerCase()]) || 'application/octet-stream';
+    const dot = name.lastIndexOf(".");
+    return (dot !== -1 && MIME[name.slice(dot + 1).toLowerCase()]) || "application/octet-stream";
 }
 
 export interface FindOptions {
@@ -56,10 +75,10 @@ export interface EntryLocation {
     headerOffset: number;
 }
 
-const normalizePath = (s: string): string => s.replace(/\\/g, '/').replace(/^\.?\//, '');
+const normalizePath = (s: string): string => s.replace(/\\/g, "/").replace(/^\.?\//, "");
 const basename = (s: string): string => {
     const n = normalizePath(s);
-    const i = n.lastIndexOf('/');
+    const i = n.lastIndexOf("/");
     return i === -1 ? n : n.slice(i + 1);
 };
 
@@ -70,8 +89,8 @@ export class OszArchive {
 
     private constructor(data: Uint8Array, entries: Entry[]) {
         this.data = data;
-        this.entries = new Map(entries.map(e => [e.name, e]));
-        this.files = entries.map(e => e.name);
+        this.entries = new Map(entries.map((e) => [e.name, e]));
+        this.files = entries.map((e) => e.name);
     }
 
     static async open(input: Blob | ArrayBuffer | Uint8Array): Promise<OszArchive> {
@@ -90,8 +109,13 @@ export class OszArchive {
             unzipSync(data, {
                 filter: (f: UnzipFileInfo) => {
                     const loc = locs?.[index++] ?? null;
-                    if (!f.name.endsWith('/')) {
-                        entries.push({ raw: f.name, name: normalizePath(decodeName(f.name)), size: f.originalSize, loc });
+                    if (!f.name.endsWith("/")) {
+                        entries.push({
+                            raw: f.name,
+                            name: normalizePath(decodeName(f.name)),
+                            size: f.originalSize,
+                            loc,
+                        });
                     }
                     return false;
                 },
@@ -127,7 +151,7 @@ export class OszArchive {
     }
 
     osuFiles(): string[] {
-        return this.files.filter(f => /\.osu$/i.test(f));
+        return this.files.filter((f) => /\.osu$/i.test(f));
     }
 
     /** Audio file referenced by a map, tolerating renames and re-encodes. */
@@ -136,7 +160,7 @@ export class OszArchive {
             const hit = this.find(filename);
             if (hit) return hit;
         }
-        return this.files.find(f => AUDIO_EXT.test(f)) ?? null;
+        return this.files.find((f) => AUDIO_EXT.test(f)) ?? null;
     }
 
     /** Background image referenced by a map; falls back to the only image in the set. */
@@ -145,12 +169,12 @@ export class OszArchive {
             const hit = this.find(filename);
             if (hit) return hit;
         }
-        const images = this.files.filter(f => IMAGE_EXT.test(f));
+        const images = this.files.filter((f) => IMAGE_EXT.test(f));
         return images.length === 1 ? images[0] : null;
     }
 
     sizeOf(name: string): number {
-        return this.entries.get(this.find(name) ?? '')?.size ?? 0;
+        return this.entries.get(this.find(name) ?? "")?.size ?? 0;
     }
 
     async readBytes(name: string): Promise<Uint8Array> {
@@ -166,7 +190,7 @@ export class OszArchive {
         }
         const raw = entry.raw;
         return new Promise<Uint8Array>((resolve, reject) => {
-            unzip(this.data, { filter: f => f.name === raw }, (err, files) => {
+            unzip(this.data, { filter: (f) => f.name === raw }, (err, files) => {
                 if (err) {
                     reject(new Error(`Could not extract ${name}: ${err.message}`));
                     return;
@@ -179,7 +203,7 @@ export class OszArchive {
     }
 
     async readText(name: string): Promise<string> {
-        return new TextDecoder('utf-8').decode(await this.readBytes(name));
+        return new TextDecoder("utf-8").decode(await this.readBytes(name));
     }
 
     async readBlob(name: string, mime?: string): Promise<Blob> {
@@ -223,10 +247,10 @@ export function centralDirectory(data: Uint8Array): EntryLocation[] | null {
 /** An entry's bytes, inflated in a worker (only its compressed bytes are copied there). */
 function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promise<Uint8Array> {
     const h = loc.headerOffset;
-    if (u32(data, h) !== 0x04034b50) return Promise.reject(new Error('bad local header'));
+    if (u32(data, h) !== 0x04034b50) return Promise.reject(new Error("bad local header"));
     const start = h + 30 + u16(data, h + 26) + u16(data, h + 28);
     const end = start + loc.compressedSize;
-    if (end > data.length) return Promise.reject(new Error('entry past end of archive'));
+    if (end > data.length) return Promise.reject(new Error("entry past end of archive"));
     if (loc.method === 0) return Promise.resolve(data.slice(start, end));
     if (loc.method !== 8) return Promise.reject(new Error(`compression method ${loc.method}`));
     return new Promise((resolve, reject) => {
@@ -248,7 +272,7 @@ function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promi
 // ---------------------------------------------------------------------------
 
 const CP437_HIGH =
-    'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
+    "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ";
 
 /**
  * fflate decodes names without the UTF-8 flag as latin1, i.e. one char per
@@ -266,9 +290,9 @@ export function decodeName(name: string): string {
     const bytes = new Uint8Array(name.length);
     for (let i = 0; i < name.length; i++) bytes[i] = name.charCodeAt(i);
     try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
-        let out = '';
+        let out = "";
         for (const b of bytes) out += b < 128 ? String.fromCharCode(b) : CP437_HIGH[b - 128];
         return out;
     }

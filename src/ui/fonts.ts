@@ -1,5 +1,5 @@
-import { BitmapFontManager, CanvasTextMetrics, TextStyle, type BitmapFont } from 'pixi.js';
-import { Fonts } from './theme';
+import { BitmapFontManager, CanvasTextMetrics, TextStyle, type BitmapFont } from "pixi.js";
+import { Fonts } from "./theme";
 
 /**
  * Loads web fonts through the FontFace API (no stylesheet / DOM nodes)
@@ -30,9 +30,9 @@ let menuLoaded: Promise<void> | null = null;
 export function loadFonts(): Promise<void> {
     loaded ??= (async () => {
         await Promise.all([
-            loadFace(Fonts.ui, `${BASE}assets/fonts/Exo2.woff2`, { weight: '100 900', style: 'normal' }),
+            loadFace(Fonts.ui, `${BASE}assets/fonts/Exo2.woff2`, { weight: "100 900", style: "normal" }),
             // Only the icons the code uses (tools/iconFont.ts).
-            loadFace(Fonts.iconSolid, `${BASE}${__ICON_FONT__}`, { weight: '900' }),
+            loadFace(Fonts.iconSolid, `${BASE}${__ICON_FONT__}`, { weight: "900" }),
         ]);
     })();
     return loaded;
@@ -46,14 +46,14 @@ export function loadFonts(): Promise<void> {
 export function loadMenuFonts(): Promise<void> {
     menuLoaded ??= (async () => {
         await loadFonts();
-        await loadFace(Fonts.ui, `${BASE}assets/fonts/Exo2-Italic.woff2`, { weight: '100 900', style: 'italic' });
+        await loadFace(Fonts.ui, `${BASE}assets/fonts/Exo2-Italic.woff2`, { weight: "100 900", style: "italic" });
         CanvasTextMetrics.clearMetrics();
     })();
     return menuLoaded;
 }
 
 /** Every character counters draw; the atlas fills in during idle time (warmBitmapFonts). */
-const COUNTER_CHARS = [[' ', '~'], '×', '±', '…', '·'] as const;
+const COUNTER_CHARS = [[" ", "~"], "×", "±", "…", "·"] as const;
 let counterFonts: { font: BitmapFont; style: TextStyle }[] = [];
 
 /**
@@ -65,8 +65,13 @@ let counterFonts: { font: BitmapFont; style: TextStyle }[] = [];
 export function installBitmapFonts(resolution: number): void {
     const res = Math.min(3, Math.max(1, resolution));
     // Pixi needs at least one character up front.
-    const common = { chars: [' '], resolution: res, padding: 4 };
-    counterFonts = ([[Fonts.numeric, '600'], [`${Fonts.numeric}-Light`, '400']] as const).map(([name, fontWeight]) => ({
+    const common = { chars: [" "], resolution: res, padding: 4 };
+    counterFonts = (
+        [
+            [Fonts.numeric, "600"],
+            [`${Fonts.numeric}-Light`, "400"],
+        ] as const
+    ).map(([name, fontWeight]) => ({
         font: BitmapFontManager.install({
             name,
             style: { fontFamily: Fonts.ui, fontSize: 48, fontWeight, fill: 0xffffff },
@@ -79,16 +84,16 @@ export function installBitmapFonts(resolution: number): void {
 
 /** Draw the remaining counter glyphs, a few per call; true once all are in. */
 export function warmBitmapFonts(batch = 6): boolean {
-    const all = COUNTER_CHARS.flatMap(c => {
-        if (typeof c === 'string') return [c];
+    const all = COUNTER_CHARS.flatMap((c) => {
+        if (typeof c === "string") return [c];
         const out: string[] = [];
         for (let i = c[0].charCodeAt(0); i <= c[1].charCodeAt(0); i++) out.push(String.fromCharCode(i));
         return out;
     });
     for (const { font, style } of counterFonts) {
-        const missing = all.filter(ch => !font.chars[ch]);
+        const missing = all.filter((ch) => !font.chars[ch]);
         if (!missing.length) continue;
-        BitmapFontManager.getFont(missing.slice(0, batch).join(''), style);
+        BitmapFontManager.getFont(missing.slice(0, batch).join(""), style);
         return false;
     }
     return true;

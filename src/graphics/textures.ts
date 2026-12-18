@@ -1,4 +1,4 @@
-import { Texture } from 'pixi.js';
+import { Texture } from "pixi.js";
 
 /**
  * Decode an image Blob into a texture without touching the DOM. The
@@ -12,7 +12,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
             const scaled = await createImageBitmap(bitmap, {
                 resizeWidth: Math.round(bitmap.width * s),
                 resizeHeight: Math.round(bitmap.height * s),
-                resizeQuality: 'high',
+                resizeQuality: "high",
             });
             bitmap.close();
             bitmap = scaled;
@@ -21,7 +21,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
         tex.source.autoGenerateMipmaps = false;
         return tex;
     } catch (e) {
-        console.warn('image decode failed', e);
+        console.warn("image decode failed", e);
         return null;
     }
 }
@@ -33,7 +33,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
  */
 export async function textureFromUrl(url: string, signal?: AbortSignal, maxSize = 2048): Promise<Texture | null> {
     try {
-        const res = await fetch(url, { mode: 'cors', signal });
+        const res = await fetch(url, { mode: "cors", signal });
         if (!res.ok) return null;
         const blob = await res.blob();
         if (signal?.aborted) return null;
@@ -53,7 +53,10 @@ export class TextureCache {
 
     constructor(private readonly capacity = 120) {}
 
-    get(url: string, load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, 1024)): Promise<Texture | null> {
+    get(
+        url: string,
+        load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, 1024)
+    ): Promise<Texture | null> {
         const hit = this.map.get(url);
         if (hit) {
             // Refresh LRU position.
@@ -61,7 +64,7 @@ export class TextureCache {
             this.map.set(url, hit);
             return hit;
         }
-        const p = load().then(t => {
+        const p = load().then((t) => {
             this.settled.set(url, t);
             return t;
         });

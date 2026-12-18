@@ -1,8 +1,12 @@
-import { Container, Sprite } from 'pixi.js';
-import type { SkinChain } from '../../skin/SkinChain';
+import { Container, Sprite } from "pixi.js";
+import type { SkinChain } from "../../skin/SkinChain";
 
-type FontPrefix = 'hitCirclePrefix' | 'scorePrefix' | 'comboPrefix';
-const OVERLAP = { hitCirclePrefix: 'hitCircleOverlap', scorePrefix: 'scoreOverlap', comboPrefix: 'comboOverlap' } as const;
+type FontPrefix = "hitCirclePrefix" | "scorePrefix" | "comboPrefix";
+const OVERLAP = {
+    hitCirclePrefix: "hitCircleOverlap",
+    scorePrefix: "scoreOverlap",
+    comboPrefix: "comboOverlap",
+} as const;
 
 /**
  * lazer's LegacySpriteText (non fixed-width): a skin font's glyph images
@@ -12,17 +16,17 @@ const OVERLAP = { hitCirclePrefix: 'hitCircleOverlap', scorePrefix: 'scoreOverla
  * osu-framework Origin. Characters the skin has no image for are skipped.
  */
 export class LegacySpriteText extends Container {
-    private current = '';
+    private current = "";
     private readonly sprites: Sprite[] = [];
 
     constructor(
         private readonly chain: SkinChain,
         private readonly font: FontPrefix,
         private readonly originX = 0.5,
-        private readonly originY = 0.5,
+        private readonly originY = 0.5
     ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     get text(): string {
@@ -33,14 +37,16 @@ export class LegacySpriteText extends Container {
         if (value === this.current) return;
         this.current = value;
         const overlap = this.chain.config(OVERLAP[this.font]);
-        let x = 0, height = 0, n = 0;
+        let x = 0,
+            height = 0,
+            n = 0;
         for (const ch of value) {
             const g = this.chain.glyph(this.font, ch);
             if (!g) continue;
             let s = this.sprites[n];
             if (!s) {
                 s = new Sprite();
-                s.eventMode = 'none';
+                s.eventMode = "none";
                 this.sprites.push(s);
                 this.addChild(s);
             }

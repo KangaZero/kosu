@@ -1,20 +1,20 @@
-import { BitmapText, Container, Graphics, Sprite, type Text } from 'pixi.js';
-import type { Game, Selection } from '../../app/Game';
-import { formatNumber } from '../../core/math';
-import type { ScoreResult } from '../../gameplay/ScoreResult';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { extendedModInfo, sortedMods, sanitizeMods } from '../../gameplay/mods';
-import { textureFromBlob, textureFromUrl } from '../../graphics/textures';
-import { coverUrl } from '../../online/providers';
-import { icon } from '../../ui/icons';
-import { counterText, fitText, label } from '../../ui/text';
-import { Colors, starColor, starTextColor } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
-import { uiSounds } from '../../ui/UIContext';
-import { AccuracyCircle } from './AccuracyCircle';
-import { ModPill } from './ModPill';
-import { Avatar } from '../../ui/Avatar';
-import { clamp01, easeOutPow, easeOutQuint, formatDate, gaugeTarget } from './resultsMath';
+import { BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
+import type { Game, Selection } from "../../app/Game";
+import { formatNumber } from "../../core/math";
+import type { ScoreResult } from "../../gameplay/ScoreResult";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { extendedModInfo, sortedMods, sanitizeMods } from "../../gameplay/mods";
+import { textureFromBlob, textureFromUrl } from "../../graphics/textures";
+import { coverUrl } from "../../online/providers";
+import { icon } from "../../ui/icons";
+import { counterText, fitText, label } from "../../ui/text";
+import { Colors, starColor, starTextColor } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
+import { uiSounds } from "../../ui/UIContext";
+import { AccuracyCircle } from "./AccuracyCircle";
+import { ModPill } from "./ModPill";
+import { Avatar } from "../../ui/Avatar";
+import { clamp01, easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "./resultsMath";
 
 export const PANEL_W = 360;
 export const PANEL_H = 700;
@@ -74,13 +74,21 @@ export class ScorePanel extends UIComponent {
     onRankRevealed: (() => void) | null = null;
 
     /** `letter`: the skin's grade image (ranking-A…) in place of the drawn letter. */
-    constructor(private readonly game: Game, private readonly result: ScoreResult, selection: Selection, letter: SkinTexture | null = null) {
+    constructor(
+        private readonly game: Game,
+        private readonly result: ScoreResult,
+        selection: Selection,
+        letter: SkinTexture | null = null
+    ) {
         super();
         const r = result;
         this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).fill({ color: 0x1b1b22, alpha: 0.94 });
         this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
         // Exactly the header: rounded top corners, square bottom (the art must not spill below).
-        this.headerMask.roundRect(0, 0, PANEL_W, HEADER_H, RADIUS).rect(0, RADIUS, PANEL_W, HEADER_H - RADIUS).fill(0xffffff);
+        this.headerMask
+            .roundRect(0, 0, PANEL_W, HEADER_H, RADIUS)
+            .rect(0, RADIUS, PANEL_W, HEADER_H - RADIUS)
+            .fill(0xffffff);
         this.header.mask = this.headerMask;
         const headerBg = new Graphics().rect(0, 0, PANEL_W, HEADER_H).fill(0x262630);
         this.header.addChild(headerBg);
@@ -88,18 +96,18 @@ export class ScorePanel extends UIComponent {
         this.loadThumbnail(selection);
 
         // --- beatmap metadata -------------------------------------------
-        const title = label('', { size: 20, weight: '700', shadow: true });
+        const title = label("", { size: 20, weight: "700", shadow: true });
         fitText(title, CONTENT_W, r.title);
         title.anchor.set(0.5, 0);
         title.position.set(PANEL_W / 2, 18);
-        const artist = label('', { size: 14, weight: '600', color: Colors.grayD, shadow: true });
+        const artist = label("", { size: 14, weight: "600", color: Colors.grayD, shadow: true });
         fitText(artist, CONTENT_W, r.artist);
         artist.anchor.set(0.5, 0);
         artist.position.set(PANEL_W / 2, 46);
         const diffRow = this.difficultyRow(r.stars ?? selection.diff.stars ?? null, r.version);
         diffRow.position.set(PANEL_W / 2 - diffRow.width / 2, 72);
-        const mapper = label('', { size: 12, weight: '500', color: Colors.grayB });
-        fitText(mapper, CONTENT_W, `mapped by ${r.creator || 'unknown'}`);
+        const mapper = label("", { size: 12, weight: "500", color: Colors.grayB });
+        fitText(mapper, CONTENT_W, `mapped by ${r.creator || "unknown"}`);
         mapper.anchor.set(0.5, 0);
         mapper.position.set(PANEL_W / 2, 98);
         this.addChild(title, artist, diffRow, mapper);
@@ -107,11 +115,11 @@ export class ScorePanel extends UIComponent {
         // --- accuracy circle ---------------------------------------------
         const skin = game.skin;
         this.circle = new AccuracyCircle(
-            { triangle: skin.tex('triangle'), glow: skin.tex('glow'), circle: skin.tex('circle') },
-            r.passed ? r.grade : 'F',
+            { triangle: skin.tex("triangle"), glow: skin.tex("glow"), circle: skin.tex("circle") },
+            r.passed ? r.grade : "F",
             r.passed,
             105,
-            letter,
+            letter
         );
         this.circle.position.set(PANEL_W / 2, CIRCLE_Y);
         this.addChild(this.circle);
@@ -122,7 +130,7 @@ export class ScorePanel extends UIComponent {
         this.scoreText.anchor.set(0.5);
         // Huge scores shrink to fit instead of running off the panel.
         const scoreFit = Math.min(1, CONTENT_W / Math.max(1, this.scoreText.width));
-        this.scoreText.text = '0';
+        this.scoreText.text = "0";
         this.scoreWrap.scale.set(scoreFit);
         this.scoreWrap.addChild(this.scoreText);
         this.addChild(this.scoreWrap);
@@ -132,7 +140,7 @@ export class ScorePanel extends UIComponent {
         const pills = new Container();
         let px = 0;
         if (!r.passed) {
-            const t = label('FAILED', { size: 11, weight: '800', color: 0xffffff, letterSpacing: 1.5 });
+            const t = label("FAILED", { size: 11, weight: "800", color: 0xffffff, letterSpacing: 1.5 });
             t.anchor.set(0.5);
             const w = Math.round(t.width + 20);
             t.position.set(w / 2, 10.5);
@@ -158,46 +166,92 @@ export class ScorePanel extends UIComponent {
         // --- statistics grid -------------------------------------------------
         const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
         const int = (v: number) => formatNumber(v);
-        this.grid([
-            { title: 'ACCURACY', value: r.accuracy, format: pct, color: Colors.grayC, integer: false },
-            { title: 'MAX COMBO', value: r.maxCombo, format: v => `${formatNumber(v)}x`, color: Colors.grayC, badge: r.perfect ? 'PERFECT' : null },
-            // lazer's third top statistic. wosu!'s estimate of the osu! formula; "-" when unknown.
-            { title: 'PP', value: r.pp ?? 0, format: v => (r.pp == null ? '-' : formatNumber(Math.round(v))), color: Colors.grayC },
-        ], GRID_Y, 0);
-        this.grid([
-            { title: 'GREAT', value: r.count300, format: int, color: Colors.great },
-            { title: 'OK', value: r.count100, format: int, color: Colors.ok },
-            { title: 'MEH', value: r.count50, format: int, color: Colors.meh },
-            { title: 'MISS', value: r.countMiss, format: int, color: Colors.miss },
-        ], GRID_Y + ROW_H, 1);
+        this.grid(
+            [
+                { title: "ACCURACY", value: r.accuracy, format: pct, color: Colors.grayC, integer: false },
+                {
+                    title: "MAX COMBO",
+                    value: r.maxCombo,
+                    format: (v) => `${formatNumber(v)}x`,
+                    color: Colors.grayC,
+                    badge: r.perfect ? "PERFECT" : null,
+                },
+                // lazer's third top statistic. wosu!'s estimate of the osu! formula; "-" when unknown.
+                {
+                    title: "PP",
+                    value: r.pp ?? 0,
+                    format: (v) => (r.pp == null ? "-" : formatNumber(Math.round(v))),
+                    color: Colors.grayC,
+                },
+            ],
+            GRID_Y,
+            0
+        );
+        this.grid(
+            [
+                { title: "GREAT", value: r.count300, format: int, color: Colors.great },
+                { title: "OK", value: r.count100, format: int, color: Colors.ok },
+                { title: "MEH", value: r.count50, format: int, color: Colors.meh },
+                { title: "MISS", value: r.countMiss, format: int, color: Colors.miss },
+            ],
+            GRID_Y + ROW_H,
+            1
+        );
         const endsTotal = r.sliderEndsTotal;
-        this.grid([
-            { title: 'SLIDER TICKS', value: r.sliderTicksHit, format: v => `${int(v)}/${int(r.sliderTicksTotal)}`, color: Colors.grayC },
-            // lazer mechanics: its "Slider End" statistic (tails count toward accuracy there).
-            ...(endsTotal !== undefined
-                ? [{ title: 'SLIDER ENDS', value: r.sliderEndsHit ?? 0, format: (v: number) => `${int(v)}/${int(endsTotal)}`, color: Colors.grayC }]
-                : []),
-            { title: 'UNSTABLE RATE', value: r.unstableRate, format: v => v.toFixed(2), color: Colors.grayC, integer: false },
-        ], GRID_Y + ROW_H * 2, 2);
+        this.grid(
+            [
+                {
+                    title: "SLIDER TICKS",
+                    value: r.sliderTicksHit,
+                    format: (v) => `${int(v)}/${int(r.sliderTicksTotal)}`,
+                    color: Colors.grayC,
+                },
+                // lazer mechanics: its "Slider End" statistic (tails count toward accuracy there).
+                ...(endsTotal !== undefined
+                    ? [
+                          {
+                              title: "SLIDER ENDS",
+                              value: r.sliderEndsHit ?? 0,
+                              format: (v: number) => `${int(v)}/${int(endsTotal)}`,
+                              color: Colors.grayC,
+                          },
+                      ]
+                    : []),
+                {
+                    title: "UNSTABLE RATE",
+                    value: r.unstableRate,
+                    format: (v) => v.toFixed(2),
+                    color: Colors.grayC,
+                    integer: false,
+                },
+            ],
+            GRID_Y + ROW_H * 2,
+            2
+        );
 
         // --- footer ----------------------------------------------------------
         const footer = new Container();
-        const date = label(formatDate(r.date), { size: 12, weight: '500', color: Colors.gray9 });
+        const date = label(formatDate(r.date), { size: 12, weight: "500", color: Colors.gray9 });
         date.anchor.set(1, 0);
         date.position.set(PANEL_W - PAD, 11);
         // Every local score is this device's player: their picture beside the stored name.
         const avatar = new Avatar(22, game.profile.avatar, { radius: 5 });
         avatar.position.set(PAD, 7);
-        const player = label('', { size: 12, weight: '600', color: Colors.grayB });
-        fitText(player, CONTENT_W - date.width - 16 - 28, `played by ${r.player || 'Guest'}`);
+        const player = label("", { size: 12, weight: "600", color: Colors.grayB });
+        fitText(player, CONTENT_W - date.width - 16 - 28, `played by ${r.player || "Guest"}`);
         player.position.set(PAD + 28, 11);
-        footer.addChild(new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.08 }), avatar, player, date);
+        footer.addChild(
+            new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.08 }),
+            avatar,
+            player,
+            date
+        );
         footer.position.set(0, FOOTER_Y);
         this.addChild(footer);
         this.rows.push(footer);
         this.rowBaseY.push(FOOTER_Y);
 
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.resize(PANEL_W, PANEL_H);
     }
 
@@ -206,8 +260,8 @@ export class ScorePanel extends UIComponent {
         let x = 0;
         if (stars !== null && Number.isFinite(stars)) {
             const fg = starTextColor(stars);
-            const star = icon('star', 10, fg);
-            const num = label(stars.toFixed(2), { size: 12, weight: '800', color: fg });
+            const star = icon("star", 10, fg);
+            const num = label(stars.toFixed(2), { size: 12, weight: "800", color: fg });
             num.anchor.set(0, 0.5);
             const w = 22 + num.width + 10;
             const pill = new Graphics().roundRect(0, -10, w, 20, 10).fill(starColor(stars));
@@ -216,7 +270,7 @@ export class ScorePanel extends UIComponent {
             row.addChild(pill, star, num);
             x = w + 8;
         }
-        const v = label('', { size: 14, weight: '700', color: 0xffffff, shadow: true });
+        const v = label("", { size: 14, weight: "700", color: 0xffffff, shadow: true });
         fitText(v, CONTENT_W - x, version);
         v.anchor.set(0, 0.5);
         v.position.set(x, 0);
@@ -226,9 +280,16 @@ export class ScorePanel extends UIComponent {
     }
 
     private grid(
-        items: { title: string; value: number; format: (v: number) => string; color: number; badge?: string | null; integer?: boolean }[],
+        items: {
+            title: string;
+            value: number;
+            format: (v: number) => string;
+            color: number;
+            badge?: string | null;
+            integer?: boolean;
+        }[],
         y: number,
-        rowIndex: number,
+        rowIndex: number
     ): void {
         const row = new Container();
         const colW = CONTENT_W / items.length;
@@ -236,13 +297,13 @@ export class ScorePanel extends UIComponent {
         row.addChild(new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.06 }));
         items.forEach((it, i) => {
             const cell = new Container();
-            const title = label(it.title, { size: 10, weight: '800', color: it.color, letterSpacing: 1 });
+            const title = label(it.title, { size: 10, weight: "800", color: it.color, letterSpacing: 1 });
             title.anchor.set(0.5, 0);
             title.y = 11;
             cell.addChild(title);
             if (it.badge) {
                 // Inline after the title (it used to sit on the separator line).
-                const b: Text = label(it.badge, { size: 8, weight: '800', color: 0x16161c, letterSpacing: 0.5 });
+                const b: Text = label(it.badge, { size: 8, weight: "800", color: 0x16161c, letterSpacing: 0.5 });
                 b.anchor.set(0.5);
                 const bw = Math.round(b.width + 10);
                 const badge = new Container();
@@ -261,7 +322,15 @@ export class ScorePanel extends UIComponent {
             cell.addChild(value);
             cell.position.set(PAD + colW * i + colW / 2, 0);
             row.addChild(cell);
-            this.cells.push({ root: cell, value, target: it.value, fit, integer: it.integer ?? true, format: it.format, row: rowIndex });
+            this.cells.push({
+                root: cell,
+                value,
+                target: it.value,
+                fit,
+                integer: it.integer ?? true,
+                format: it.format,
+                row: rowIndex,
+            });
         });
         row.position.set(0, y);
         this.rowBaseY.push(y);
@@ -275,7 +344,11 @@ export class ScorePanel extends UIComponent {
             if (this.destroyed) return;
             // No art in the archive: use the online cover, like song select does.
             const sid = selection.set.onlineSetId;
-            const tex = blob ? await textureFromBlob(blob, 640) : sid ? await textureFromUrl(coverUrl(sid, 'jpg'), undefined, 640) : null;
+            const tex = blob
+                ? await textureFromBlob(blob, 640)
+                : sid
+                  ? await textureFromUrl(coverUrl(sid, "jpg"), undefined, 640)
+                  : null;
             if (!tex || this.destroyed) {
                 tex?.destroy(true);
                 return;
@@ -286,7 +359,7 @@ export class ScorePanel extends UIComponent {
             sprite.scale.set(s);
             sprite.position.set(PANEL_W / 2, HEADER_H / 2);
             sprite.alpha = 0;
-            const shade = new Sprite(this.game.skin.tex('fadeDown'));
+            const shade = new Sprite(this.game.skin.tex("fadeDown"));
             shade.tint = 0x262630;
             shade.width = PANEL_W;
             shade.height = HEADER_H;
@@ -323,7 +396,8 @@ export class ScorePanel extends UIComponent {
         this.scoreWrap.alpha = clamp01((t - T_FILL_START) / 150);
         const shown = Math.round(r.score * kFill);
         // lazer's score tick: rapid ticks while the gauge fills, rising in pitch.
-        if (kFill > 0 && kFill < 0.995 && t < T_RANK) uiSounds()?.play('Results/score-tick', { rate: 1 + kFill * 0.5, throttle: 45, volume: 0.6 });
+        if (kFill > 0 && kFill < 0.995 && t < T_RANK)
+            uiSounds()?.play("Results/score-tick", { rate: 1 + kFill * 0.5, throttle: 45, volume: 0.6 });
         if (shown !== this.lastScoreShown) {
             this.lastScoreShown = shown;
             this.scoreText.text = formatNumber(shown);

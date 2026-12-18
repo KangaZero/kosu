@@ -1,5 +1,5 @@
-import type { Container } from 'pixi.js';
-import { Signal } from './Signal';
+import type { Container } from "pixi.js";
+import { Signal } from "./Signal";
 
 /**
  * Global per-frame tick (dt in ms, clamped), emitted by the App before

@@ -1,16 +1,16 @@
-import { Container, Graphics } from 'pixi.js';
-import type { Game } from '../app/Game';
-import { Overlay } from '../app/Overlay';
-import { tween } from '../core/Tweener';
-import type { Action } from '../input/bindings';
-import { resolveProviders, type OnlineSet, type ProviderId } from '../online/providers';
-import { ScrollContainer } from '../ui/ScrollContainer';
-import { ColorProvider } from '../ui/theme';
-import { CardGrid } from './listing/CardGrid';
-import { DetailsPanel } from './listing/DetailsPanel';
-import { ListingController } from './listing/ListingController';
-import { ListingFooter, type FooterState } from './listing/ListingFooter';
-import { ListingHeader, type QueryPatch } from './listing/ListingHeader';
+import { Container, Graphics } from "pixi.js";
+import type { Game } from "../app/Game";
+import { Overlay } from "../app/Overlay";
+import { tween } from "../core/Tweener";
+import type { Action } from "../input/bindings";
+import { resolveProviders, type OnlineSet, type ProviderId } from "../online/providers";
+import { ScrollContainer } from "../ui/ScrollContainer";
+import { ColorProvider } from "../ui/theme";
+import { CardGrid } from "./listing/CardGrid";
+import { DetailsPanel } from "./listing/DetailsPanel";
+import { ListingController } from "./listing/ListingController";
+import { ListingFooter, type FooterState } from "./listing/ListingFooter";
+import { ListingHeader, type QueryPatch } from "./listing/ListingHeader";
 import {
     genreChoices,
     languageChoices,
@@ -19,13 +19,23 @@ import {
     type ListingQuery,
     type ListingTab,
     type PagerSource,
-} from './listing/ListingPager';
+} from "./listing/ListingPager";
 
 /** Start loading the next page this close to the end of the content. */
 const LOAD_AHEAD = 700;
 /** Keys that would otherwise reach the screen behind (song select, menu). */
 const SWALLOWED: ReadonlySet<Action> = new Set<Action>([
-    'select', 'up', 'down', 'left', 'right', 'toggleMods', 'random', 'randomRewind', 'skip', 'quickRetry', 'deleteItem',
+    "select",
+    "up",
+    "down",
+    "left",
+    "right",
+    "toggleMods",
+    "random",
+    "randomRewind",
+    "skip",
+    "quickRetry",
+    "deleteItem",
 ]);
 
 /**
@@ -35,9 +45,9 @@ const SWALLOWED: ReadonlySet<Action> = new Set<Action>([
  * opens its difficulties. Slides in behind lazer's coloured waves.
  */
 export class BeatmapListingOverlay extends Overlay {
-    protected override readonly popInSample = 'UI/overlay-big-pop-in';
-    protected override readonly popOutSample = 'UI/overlay-big-pop-out';
-    private readonly colors = new ColorProvider('blue');
+    protected override readonly popInSample = "UI/overlay-big-pop-in";
+    protected override readonly popOutSample = "UI/overlay-big-pop-out";
+    private readonly colors = new ColorProvider("blue");
     private readonly waves: Graphics[] = [];
     private readonly panel = new Container();
     private readonly panelBg = new Graphics();
@@ -49,8 +59,8 @@ export class BeatmapListingOverlay extends Overlay {
     private readonly details: DetailsPanel;
     private readonly source: PagerSource;
     private pager: ListingPager | null = null;
-    private query: ListingQuery = { tab: 'latest', keyword: '', genre: 1, lang: 1, status: 'any' };
-    private lastBrowseTab: ListingTab = 'latest';
+    private query: ListingQuery = { tab: "latest", keyword: "", genre: 1, lang: 1, status: "any" };
+    private lastBrowseTab: ListingTab = "latest";
     private provider: ProviderId;
     private viewW = 0;
     private viewH = 0;
@@ -67,11 +77,16 @@ export class BeatmapListingOverlay extends Overlay {
             list: (kind, opts) => game.api.list(kind, opts),
             setInfo: (sid, signal) => game.api.setInfo(sid, signal),
             favourites: () => game.favourites.list(),
-            fallback: sid => this.fallbackSet(sid),
+            fallback: (sid) => this.fallbackSet(sid),
         };
         this.header = new ListingHeader(this.colors, this.query);
         this.header.setQuery(this.query, this.provider);
-        this.grid = new CardGrid({ game, controller: this.controller, colors: this.colors, onOpen: set => this.details.show(set) });
+        this.grid = new CardGrid({
+            game,
+            controller: this.controller,
+            colors: this.colors,
+            onOpen: (set) => this.details.show(set),
+        });
         this.footer = new ListingFooter(this.colors);
         this.footer.onRetry = () => this.pager?.retry();
         this.details = new DetailsPanel(game, this.controller, this.colors);
@@ -86,16 +101,16 @@ export class BeatmapListingOverlay extends Overlay {
         this.scroll.padBottom = 20;
         this.scroll.content.addChild(this.header, this.grid.layer, this.footer);
         this.panel.addChild(this.panelBg, this.scroll);
-        this.panel.eventMode = 'static';
+        this.panel.eventMode = "static";
         this.addChild(...this.waves, this.panel, this.details);
 
-        this.header.patched.add(p => this.applyPatch(p));
-        this.controller.changed.add(sid => this.grid.refresh(sid));
+        this.header.patched.add((p) => this.applyPatch(p));
+        this.controller.changed.add((sid) => this.grid.refresh(sid));
         this.scroll.scrolled.add(() => this.updateGrid());
         game.settings.browseProvider.bind(() => this.onProviderChanged());
         // Favourites changed elsewhere while that tab is open: show them.
         game.favourites.changed.add(() => {
-            if (!this.isOpen && this.query.tab === 'favourites') this.dropPager();
+            if (!this.isOpen && this.query.tab === "favourites") this.dropPager();
         });
     }
 
@@ -103,7 +118,7 @@ export class BeatmapListingOverlay extends Overlay {
     search(query: string): void {
         const keyword = query.trim();
         this.header.search.setValue(keyword, false);
-        this.setQuery({ ...this.query, tab: keyword ? 'search' : this.lastBrowseTab, keyword }, true);
+        this.setQuery({ ...this.query, tab: keyword ? "search" : this.lastBrowseTab, keyword }, true);
         this.show();
     }
 
@@ -134,9 +149,9 @@ export class BeatmapListingOverlay extends Overlay {
     private applyPatch(p: QueryPatch): void {
         const q: ListingQuery = { ...this.query, ...p };
         // Clearing the search box returns to the tab browsed before.
-        if (p.tab === undefined && p.keyword === '' && q.tab === 'search') q.tab = this.lastBrowseTab;
-        if (q.tab !== 'search') {
-            q.keyword = '';
+        if (p.tab === undefined && p.keyword === "" && q.tab === "search") q.tab = this.lastBrowseTab;
+        if (q.tab !== "search") {
+            q.keyword = "";
             this.lastBrowseTab = q.tab;
         } else if (!q.keyword) {
             this.header.search.focus();
@@ -157,8 +172,8 @@ export class BeatmapListingOverlay extends Overlay {
         this.provider = id;
         const q = { ...this.query };
         // Drop filters the new mirror can't apply.
-        if (!genreChoices(id).some(g => g.value === q.genre)) q.genre = 1;
-        if (!languageChoices(id).some(l => l.value === q.lang)) q.lang = 1;
+        if (!genreChoices(id).some((g) => g.value === q.genre)) q.genre = 1;
+        if (!languageChoices(id).some((l) => l.value === q.lang)) q.lang = 1;
         this.query = q;
         this.header.setQuery(q, id);
         if (this.isOpen) this.restart();
@@ -195,20 +210,38 @@ export class BeatmapListingOverlay extends Overlay {
 
     private footerState(): FooterState {
         const p = this.pager;
-        if (!p) return { kind: 'none' };
+        if (!p) return { kind: "none" };
         switch (p.state) {
-            case 'loading': return { kind: 'loading', initial: p.sets.length === 0 };
-            case 'error': return { kind: 'error', message: p.error };
-            case 'end':
-                if (p.sets.length) return { kind: 'none' };
-                if (this.query.tab === 'search' && !this.query.keyword) {
-                    return { kind: 'empty', icon: 'search', message: 'search for beatmaps', detail: 'type a title, artist, mapper or a beatmap set id' };
+            case "loading":
+                return { kind: "loading", initial: p.sets.length === 0 };
+            case "error":
+                return { kind: "error", message: p.error };
+            case "end":
+                if (p.sets.length) return { kind: "none" };
+                if (this.query.tab === "search" && !this.query.keyword) {
+                    return {
+                        kind: "empty",
+                        icon: "search",
+                        message: "search for beatmaps",
+                        detail: "type a title, artist, mapper or a beatmap set id",
+                    };
                 }
-                if (this.query.tab === 'favourites' && this.query.status === 'any') {
-                    return { kind: 'empty', icon: 'heart', message: 'no favourites yet', detail: 'tap the heart on any beatmap to keep it here' };
+                if (this.query.tab === "favourites" && this.query.status === "any") {
+                    return {
+                        kind: "empty",
+                        icon: "heart",
+                        message: "no favourites yet",
+                        detail: "tap the heart on any beatmap to keep it here",
+                    };
                 }
-                return { kind: 'empty', icon: 'search', message: '... nope, nothing found.', detail: 'try other keywords or filters' };
-            default: return { kind: 'none' };
+                return {
+                    kind: "empty",
+                    icon: "search",
+                    message: "... nope, nothing found.",
+                    detail: "try other keywords or filters",
+                };
+            default:
+                return { kind: "none" };
         }
     }
 
@@ -217,7 +250,7 @@ export class BeatmapListingOverlay extends Overlay {
         if (!first || first.sid === this.coverSid) return;
         const sid = first.sid;
         this.coverSid = sid;
-        void this.game.covers.get(this.controller.cover(sid)).then(tex => {
+        void this.game.covers.get(this.controller.cover(sid)).then((tex) => {
             if (this.coverSid === sid && tex) this.header.setCover(tex);
         });
     }
@@ -227,8 +260,8 @@ export class BeatmapListingOverlay extends Overlay {
         return {
             sid,
             title: lib?.title ?? `beatmap set #${sid}`,
-            artist: lib?.artist ?? 'unknown artist',
-            creator: lib?.creator ?? '',
+            artist: lib?.artist ?? "unknown artist",
+            creator: lib?.creator ?? "",
             approved: -3,
             modes: 1,
             video: lib?.hasVideo ?? false,
@@ -251,7 +284,9 @@ export class BeatmapListingOverlay extends Overlay {
         this.scroll.resize(w, ph);
         for (const [i, wave] of this.waves.entries()) {
             const angle = [0.12, -0.08, 0.05, -0.025][i];
-            wave.clear().rect(-w * 0.8, 0, w * 1.6, h * 1.6).fill(0xffffff);
+            wave.clear()
+                .rect(-w * 0.8, 0, w * 1.6, h * 1.6)
+                .fill(0xffffff);
             wave.pivot.set(0, 0);
             wave.rotation = angle;
             wave.x = w / 2;
@@ -286,7 +321,8 @@ export class BeatmapListingOverlay extends Overlay {
     override update(dt: number): void {
         if (this.layoutDirty) this.layoutContent();
         const p = this.pager;
-        if (p && p.state === 'idle' && this.scroll.scrollY + this.scroll.h > this.scroll.contentHeight - LOAD_AHEAD) void p.loadMore();
+        if (p && p.state === "idle" && this.scroll.scrollY + this.scroll.h > this.scroll.contentHeight - LOAD_AHEAD)
+            void p.loadMore();
         this.grid.tick(dt);
         this.details.tick(dt);
     }
@@ -303,10 +339,10 @@ export class BeatmapListingOverlay extends Overlay {
         this.waves.forEach((wave, i) => {
             wave.visible = true;
             wave.y = h + 40;
-            tween(wave, { y: top - 30 + i * 8 }, { duration: 700, delay: i * 60, ease: 'OutQuint' });
+            tween(wave, { y: top - 30 + i * 8 }, { duration: 700, delay: i * 60, ease: "OutQuint" });
         });
         this.panel.y = h;
-        tween(this.panel, { y: top }, { duration: 800, delay: 180, ease: 'OutQuint' }).finished.then(() => {
+        tween(this.panel, { y: top }, { duration: 800, delay: 180, ease: "OutQuint" }).finished.then(() => {
             // Hidden behind the opaque panel: stop paying for their fill.
             if (this.isOpen) for (const wave of this.waves) wave.visible = false;
         });
@@ -319,11 +355,15 @@ export class BeatmapListingOverlay extends Overlay {
         this.controller.pendingOpen = null;
         this.controller.releaseAudio();
         const h = this.viewH;
-        tween(this.panel, { y: h + 40 }, { duration: 500, ease: 'InQuad' });
+        tween(this.panel, { y: h + 40 }, { duration: 500, ease: "InQuad" });
         let last: Promise<void> = Promise.resolve();
         this.waves.forEach((wave, i) => {
             wave.visible = true;
-            last = tween(wave, { y: h + 40 }, { duration: 500, delay: (this.waves.length - i) * 50, ease: 'InQuad' }).finished;
+            last = tween(
+                wave,
+                { y: h + 40 },
+                { duration: 500, delay: (this.waves.length - i) * 50, ease: "InQuad" }
+            ).finished;
         });
         await last;
         // Reopened mid-animation: popIn owns the waves now.
@@ -333,7 +373,7 @@ export class BeatmapListingOverlay extends Overlay {
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
         const printable = !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1;
         if (this.details.isOpen) {
-            if (action === 'back') {
+            if (action === "back") {
                 this.details.close();
                 return true;
             }
@@ -343,18 +383,27 @@ export class BeatmapListingOverlay extends Overlay {
         if (super.onKey(e, action)) return true;
         const search = this.header.search;
         // Type-to-search, like lazer.
-        if (!search.isFocused && printable && e.key !== ' ') {
+        if (!search.isFocused && printable && e.key !== " ") {
             search.focus();
             search.setValue(search.value + e.key);
             this.scroll.scrollTo(0);
             return true;
         }
         switch (action) {
-            case 'pageUp': this.scroll.scrollTo(this.scroll.scrollY - this.scroll.h * 0.8); return true;
-            case 'pageDown': this.scroll.scrollTo(this.scroll.scrollY + this.scroll.h * 0.8); return true;
-            case 'home': this.scroll.scrollTo(0); return true;
-            case 'end': this.scroll.scrollTo(this.scroll.maxScroll); return true;
-            default: return action !== null && SWALLOWED.has(action);
+            case "pageUp":
+                this.scroll.scrollTo(this.scroll.scrollY - this.scroll.h * 0.8);
+                return true;
+            case "pageDown":
+                this.scroll.scrollTo(this.scroll.scrollY + this.scroll.h * 0.8);
+                return true;
+            case "home":
+                this.scroll.scrollTo(0);
+                return true;
+            case "end":
+                this.scroll.scrollTo(this.scroll.maxScroll);
+                return true;
+            default:
+                return action !== null && SWALLOWED.has(action);
         }
     }
 }

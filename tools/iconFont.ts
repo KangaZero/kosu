@@ -9,13 +9,13 @@
  * (__ICON_FONT__). The page preloads it, so it downloads alongside the JS.
  * The dev server subsets afresh on every request, so new icons show at once.
  */
-import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import type { Plugin } from 'vite';
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite";
 
-const FONT = 'node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2';
-const ICONS = 'src/ui/icons.ts';
+const FONT = "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2";
+const ICONS = "src/ui/icons.ts";
 /** Private Use Area: where Font Awesome's icons live. */
 const PUA = /[-]/gu;
 
@@ -32,26 +32,28 @@ function walk(dir: string): string[] {
 /** Every character drawn with the icon font, sorted (so the hash is stable). */
 export function iconCharacters(root: string): string {
     const chars = new Set<string>();
-    const icons = fs.readFileSync(path.join(root, ICONS), 'utf8');
+    const icons = fs.readFileSync(path.join(root, ICONS), "utf8");
     const body = /export const Icons = \{(?<body>[\s\S]*?)\} as const/.exec(icons)?.groups?.body;
     if (body === undefined) throw new Error(`${ICONS}: Icons table not found`);
     // Glyph string values in either quote style: the formatter (Biome) owns quotes, not this scanner.
     for (const m of body.matchAll(/:\s*(?<q>['"])(?<glyphs>(?:(?!\k<q>)[^\\]|\\.)+)\k<q>/g)) {
-        for (const c of m.groups?.glyphs ?? '') chars.add(c);
+        for (const c of m.groups?.glyphs ?? "") chars.add(c);
     }
-    for (const file of walk(path.join(root, 'src'))) {
-        for (const m of fs.readFileSync(file, 'utf8').matchAll(PUA)) chars.add(m[0]);
+    for (const file of walk(path.join(root, "src"))) {
+        for (const m of fs.readFileSync(file, "utf8").matchAll(PUA)) chars.add(m[0]);
     }
-    return [...chars].sort().join('');
+    return [...chars].sort().join("");
 }
 
-type SubsetFont = (font: Buffer, text: string, options: { targetFormat: 'woff2' }) => Promise<Buffer>;
+type SubsetFont = (font: Buffer, text: string, options: { targetFormat: "woff2" }) => Promise<Buffer>;
 
 export async function buildIconFont(root: string): Promise<{ bytes: Uint8Array; fileName: string }> {
     // harfbuzz (wasm) is only needed here, at build time.
-    const { default: subsetFont } = (await import('subset-font' as string)) as { default: SubsetFont };
-    const bytes = new Uint8Array(await subsetFont(fs.readFileSync(path.join(root, FONT)), iconCharacters(root), { targetFormat: 'woff2' }));
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
+    const { default: subsetFont } = (await import("subset-font" as string)) as { default: SubsetFont };
+    const bytes = new Uint8Array(
+        await subsetFont(fs.readFileSync(path.join(root, FONT)), iconCharacters(root), { targetFormat: "woff2" })
+    );
+    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 10);
     return { bytes, fileName: `assets/fa-solid.${hash}.woff2` };
 }
 
@@ -59,25 +61,27 @@ export async function buildIconFont(root: string): Promise<{ bytes: Uint8Array; 
 export async function iconFont(root: string): Promise<{ plugin: Plugin; define: Record<string, string> }> {
     const built = await buildIconFont(root);
     const plugin: Plugin = {
-        name: 'wosu-icon-font',
+        name: "wosu-icon-font",
         configureServer(server) {
             server.middlewares.use((req, res, next) => {
-                if (!/\/assets\/fa-solid\.[0-9a-f]+\.woff2$/.test(req.url?.split('?')[0] ?? '')) return next();
-                buildIconFont(root).then(f => {
-                    res.setHeader('Content-Type', 'font/woff2');
+                if (!/\/assets\/fa-solid\.[0-9a-f]+\.woff2$/.test(req.url?.split("?")[0] ?? "")) return next();
+                buildIconFont(root).then((f) => {
+                    res.setHeader("Content-Type", "font/woff2");
                     res.end(Buffer.from(f.bytes));
                 }, next);
             });
         },
         transformIndexHtml() {
-            return [{
-                tag: 'link',
-                attrs: { rel: 'preload', href: built.fileName, as: 'font', type: 'font/woff2', crossorigin: '' },
-                injectTo: 'head',
-            }];
+            return [
+                {
+                    tag: "link",
+                    attrs: { rel: "preload", href: built.fileName, as: "font", type: "font/woff2", crossorigin: "" },
+                    injectTo: "head",
+                },
+            ];
         },
         generateBundle() {
-            this.emitFile({ type: 'asset', fileName: built.fileName, source: built.bytes });
+            this.emitFile({ type: "asset", fileName: built.fileName, source: built.bytes });
         },
     };
     return { plugin, define: { __ICON_FONT__: JSON.stringify(built.fileName) } };

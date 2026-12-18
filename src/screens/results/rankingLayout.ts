@@ -1,4 +1,4 @@
-import type { Grade } from '../../storage/ScoreStore';
+import type { Grade } from "../../storage/ScoreStore";
 
 /**
  * Pure helpers for osu!stable's ranking screen (an imported skin's
@@ -13,7 +13,7 @@ import type { Grade } from '../../storage/ScoreStore';
  * stable image (stable doesn't rank failed plays): null.
  */
 export function rankingGradeElement(grade: Grade, small = false): string | null {
-    if (grade === 'F') return null;
+    if (grade === "F") return null;
     return small ? `ranking-${grade}-small` : `ranking-${grade}`;
 }
 
@@ -24,7 +24,7 @@ export function rankingGradeElement(grade: Grade, small = false): string | null 
 export function rankingGradeElements(grade: Grade, small = false): string[] {
     const own = rankingGradeElement(grade, small);
     if (!own) return [];
-    const gold = grade === 'XH' ? 'X' : grade === 'SH' ? 'S' : null;
+    const gold = grade === "XH" ? "X" : grade === "SH" ? "S" : null;
     return gold ? [own, rankingGradeElement(gold, small) as string] : [own];
 }
 
@@ -173,16 +173,19 @@ export function formatLegacyAccuracy(accuracy: number): string {
  */
 export function healthGraphPoints(
     unsorted: readonly (readonly [number, number])[],
-    box: { x: number; y: number; w: number; h: number },
+    box: { x: number; y: number; w: number; h: number }
 ): { points: Point[]; high: boolean[] } {
     // Samples can arrive out of order (the end-of-map sample after a seek past it).
-    const samples = unsorted.filter(s => Number.isFinite(s[0])).sort((a, b) => a[0] - b[0]);
+    const samples = unsorted.filter((s) => Number.isFinite(s[0])).sort((a, b) => a[0] - b[0]);
     if (!samples.length) return { points: [], high: [] };
     const t0 = samples[0][0];
     const t1 = samples[samples.length - 1][0];
     const span = Math.max(1, t1 - t0);
     const hpOf = (hp: number) => (Number.isFinite(hp) ? Math.max(0, Math.min(1, hp)) : 0);
-    const points = samples.map(([t, hp]) => ({ x: box.x + ((t - t0) / span) * box.w, y: box.y + (1 - hpOf(hp)) * box.h }));
+    const points = samples.map(([t, hp]) => ({
+        x: box.x + ((t - t0) / span) * box.w,
+        y: box.y + (1 - hpOf(hp)) * box.h,
+    }));
     const high: boolean[] = [];
     for (let i = 1; i < samples.length; i++) high.push((hpOf(samples[i - 1][1]) + hpOf(samples[i][1])) / 2 >= 0.5);
     return { points, high };
@@ -194,8 +197,12 @@ export function healthGraphPoints(
  * fallbacks for skins that lack the combo-end images.
  */
 export const HIT_COUNT_IMAGES: readonly (readonly string[])[] = [
-    ['hit300'], ['hit100'], ['hit50'],
-    ['hit300g', 'hit300'], ['hit100k', 'hit100'], ['hit0'],
+    ["hit300"],
+    ["hit100"],
+    ["hit50"],
+    ["hit300g", "hit300"],
+    ["hit100k", "hit100"],
+    ["hit0"],
 ];
 
 /** What legacyRankingSource needs of a skin chain layer. */
@@ -212,11 +219,11 @@ export interface RankingLayer<S> {
  */
 export function legacyRankingSource<S extends { texture(name: string): unknown }>(
     layers: readonly RankingLayer<S>[],
-    defaultSkin: S | null,
+    defaultSkin: S | null
 ): S | null {
     for (const l of layers) {
         if (!l.skin || l.skin === defaultSkin || l.textures === false) continue;
-        if (l.skin.texture('ranking-panel')) return l.skin;
+        if (l.skin.texture("ranking-panel")) return l.skin;
     }
     return null;
 }
@@ -228,7 +235,7 @@ export function legacyRankingSource<S extends { texture(name: string): unknown }
 export function importedSkinElement<T>(
     layers: readonly RankingLayer<{ texture(name: string): T | null }>[],
     defaultSkin: unknown,
-    names: readonly string[],
+    names: readonly string[]
 ): T | null {
     for (const name of names) {
         for (const l of layers) {

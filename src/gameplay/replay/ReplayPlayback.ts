@@ -1,5 +1,5 @@
-import type { GameplayButton } from '../input/GameplayInput';
-import { BUTTON_BITS, SMOKE_BIT, type ReplayEvent } from './Replay';
+import type { GameplayButton } from "../input/GameplayInput";
+import { BUTTON_BITS, SMOKE_BIT, type ReplayEvent } from "./Replay";
 
 /**
  * lazer's FramedReplayInputHandler: hands the recorded events to gameplay
@@ -29,11 +29,12 @@ export class ReplayPlayback {
         const ev = this.events;
         while (this.index < ev.length && ev[this.index].time <= time) {
             const e = ev[this.index++];
-            if (e.kind === 'frame') {
-                for (const b of Object.keys(BUTTON_BITS) as GameplayButton[]) this.down[b] = (e.buttons & BUTTON_BITS[b]) !== 0;
+            if (e.kind === "frame") {
+                for (const b of Object.keys(BUTTON_BITS) as GameplayButton[])
+                    this.down[b] = (e.buttons & BUTTON_BITS[b]) !== 0;
                 this.smoke = (e.buttons & SMOKE_BIT) !== 0;
                 this.last = e;
-            } else if (e.kind === 'press') {
+            } else if (e.kind === "press") {
                 this.down[e.button] = true;
                 this.counts[e.button]++;
                 this.last = e;
@@ -47,7 +48,7 @@ export class ReplayPlayback {
         const from = this.last;
         for (let i = this.index; i < this.events.length; i++) {
             const e = this.events[i];
-            if (e.kind === 'resume') continue;
+            if (e.kind === "resume") continue;
             const span = e.time - from.time;
             if (!(span > 0) || time <= from.time) return { x: from.x, y: from.y };
             const t = Math.min(1, (time - from.time) / span);

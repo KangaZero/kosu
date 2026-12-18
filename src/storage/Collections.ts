@@ -4,8 +4,8 @@
  * plus the song select collection filter (lazer's
  * SongSelectCollectionFilter setting) so it survives reloads.
  */
-import { Bindable } from '../core/Bindable';
-import { Signal } from '../core/Signal';
+import { Bindable } from "../core/Bindable";
+import { Signal } from "../core/Signal";
 import {
     cleanCollectionName,
     membershipOf,
@@ -13,24 +13,24 @@ import {
     sortCollections,
     type BeatmapCollection,
     type MembershipState,
-} from '../beatmap/collections';
-import { openAppDatabase, type AppDatabase } from './idb';
+} from "../beatmap/collections";
+import { openAppDatabase, type AppDatabase } from "./idb";
 
-const KEY = 'collections';
-const FILTER_KEY = 'collectionFilter';
+const KEY = "collections";
+const FILTER_KEY = "collectionFilter";
 
 let idCounter = 0;
 
 function newId(): string {
-    const c = (globalThis.crypto as Crypto | undefined);
-    if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+    const c = globalThis.crypto as Crypto | undefined;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
     return `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export class CollectionStore {
     readonly changed = new Signal<[]>();
     /** Song select's collection filter: a collection id, or '' for all beatmaps. */
-    readonly filter = new Bindable<string>('');
+    readonly filter = new Bindable<string>("");
     private list: BeatmapCollection[] = [];
     private db: AppDatabase | null = null;
     private ready: Promise<void> | null = null;
@@ -39,8 +39,8 @@ export class CollectionStore {
     private writes: Promise<void> = Promise.resolve();
 
     constructor(private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase()) {
-        this.filter.bind(v => {
-            if (this.loaded) this.enqueue(db => db.kv.put(v, FILTER_KEY));
+        this.filter.bind((v) => {
+            if (this.loaded) this.enqueue((db) => db.kv.put(v, FILTER_KEY));
         });
     }
 
@@ -59,9 +59,9 @@ export class CollectionStore {
             this.db = db;
             this.list = sanitizeCollections(await db.kv.get(KEY));
             const f = await db.kv.get(FILTER_KEY);
-            if (typeof f === 'string' && this.get(f)) this.filter.value = f;
+            if (typeof f === "string" && this.get(f)) this.filter.value = f;
         } catch (e) {
-            console.warn('[collections] load failed', e);
+            console.warn("[collections] load failed", e);
         }
         this.loaded = true;
         this.changed.emit();
@@ -77,7 +77,7 @@ export class CollectionStore {
     }
 
     get(id: string): BeatmapCollection | undefined {
-        return this.list.find(c => c.id === id);
+        return this.list.find((c) => c.id === id);
     }
 
     /** Member keys of a collection as a set (for filtering); null when it doesn't exist. */
@@ -92,7 +92,7 @@ export class CollectionStore {
 
     membership(id: string, keys: readonly string[]): MembershipState {
         const c = this.get(id);
-        return c ? membershipOf(c, keys) : 'none';
+        return c ? membershipOf(c, keys) : "none";
     }
 
     /** New collection (optionally with members). Returns null for an empty name. */
@@ -116,10 +116,10 @@ export class CollectionStore {
     }
 
     remove(id: string): boolean {
-        const i = this.list.findIndex(c => c.id === id);
+        const i = this.list.findIndex((c) => c.id === id);
         if (i < 0) return false;
         this.list.splice(i, 1);
-        if (this.filter.value === id) this.filter.value = '';
+        if (this.filter.value === id) this.filter.value = "";
         this.commit();
         return true;
     }
@@ -146,7 +146,7 @@ export class CollectionStore {
         if (!c) return 0;
         const drop = new Set(keys);
         const before = c.items.length;
-        c.items = c.items.filter(k => !drop.has(k));
+        c.items = c.items.filter((k) => !drop.has(k));
         const n = before - c.items.length;
         if (n) this.commit();
         return n;
@@ -159,8 +159,8 @@ export class CollectionStore {
 
     private commit(): void {
         this.changed.emit();
-        const snapshot = this.list.map(c => ({ ...c, items: [...c.items] }));
-        this.enqueue(db => db.kv.put(snapshot, KEY));
+        const snapshot = this.list.map((c) => ({ ...c, items: [...c.items] }));
+        this.enqueue((db) => db.kv.put(snapshot, KEY));
     }
 
     private enqueue(write: (db: AppDatabase) => Promise<unknown>): void {
@@ -169,7 +169,7 @@ export class CollectionStore {
                 const db = this.db ?? (await this.dbSource);
                 await write(db);
             } catch (e) {
-                console.warn('[collections] save failed', e);
+                console.warn("[collections] save failed", e);
             }
         });
     }

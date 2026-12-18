@@ -1,12 +1,12 @@
-import { Signal } from '../../core/Signal';
-import type { Grade } from '../../storage/ScoreStore';
-import type { ComboEndVariant } from './comboEnd';
-import { DEFAULT_MECHANICS, type GameplayMechanics } from './mechanics';
+import { Signal } from "../../core/Signal";
+import type { Grade } from "../../storage/ScoreStore";
+import type { ComboEndVariant } from "./comboEnd";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "./mechanics";
 
 /** Main judgements (circles, slider ends, spinners). */
-export type HitResult = 'great' | 'ok' | 'meh' | 'miss';
+export type HitResult = "great" | "ok" | "meh" | "miss";
 /** Judged parts of a slider (lazer's nested objects). */
-export type NestedKind = 'head' | 'tick' | 'repeat' | 'tail';
+export type NestedKind = "head" | "tick" | "repeat" | "tail";
 
 export const RESULT_VALUE: Record<HitResult, number> = { great: 300, ok: 100, meh: 50, miss: 0 };
 
@@ -84,7 +84,7 @@ export class ScoreProcessor {
     }
 
     get accuracy(): number {
-        if (this.mechanics === 'lazer') return this.accuracyMax > 0 ? this.accuracyBase / this.accuracyMax : 1;
+        if (this.mechanics === "lazer") return this.accuracyMax > 0 ? this.accuracyBase / this.accuracyMax : 1;
         const n = this.judgedCount;
         if (n === 0) return 1;
         return (300 * this.count300 + 100 * this.count100 + 50 * this.count50) / (300 * n);
@@ -99,17 +99,27 @@ export class ScoreProcessor {
         const comboBefore = this.combo;
         this.accuracyBase += value;
         this.accuracyMax += RESULT_VALUE.great;
-        this.score += value + (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) / 25;
+        this.score +=
+            value +
+            (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) / 25;
         switch (result) {
-            case 'great': this.count300++; break;
-            case 'ok': this.count100++; break;
-            case 'meh': this.count50++; break;
-            case 'miss': this.countMiss++; break;
+            case "great":
+                this.count300++;
+                break;
+            case "ok":
+                this.count100++;
+                break;
+            case "meh":
+                this.count50++;
+                break;
+            case "miss":
+                this.countMiss++;
+                break;
         }
-        if (variant === 'geki') this.countGeki++;
-        else if (variant === 'katu') this.countKatu++;
+        if (variant === "geki") this.countGeki++;
+        else if (variant === "katu") this.countKatu++;
         if (affectsCombo) {
-            if (result === 'miss') this.breakCombo();
+            if (result === "miss") this.breakCombo();
             else this.incrementCombo();
         }
         this.judged.emit(result);
@@ -118,22 +128,22 @@ export class ScoreProcessor {
 
     /** Slider head (stable only; lazer's head goes through `applyMain`) / tick / repeat / tail. */
     applyNested(kind: NestedKind, hit: boolean): void {
-        if (kind === 'tick') {
+        if (kind === "tick") {
             this.sliderTicksTotal++;
             if (hit) this.sliderTicksHit++;
-        } else if (kind === 'tail') {
+        } else if (kind === "tail") {
             this.sliderEndsTotal++;
             if (hit) this.sliderEndsHit++;
         }
-        if (kind !== 'head') {
-            const value = kind === 'tail' ? LAZER_TAIL_VALUE : LAZER_TICK_VALUE;
+        if (kind !== "head") {
+            const value = kind === "tail" ? LAZER_TAIL_VALUE : LAZER_TICK_VALUE;
             this.accuracyMax += value;
             if (hit) this.accuracyBase += value;
         }
         if (hit) {
-            this.score += kind === 'tick' ? 10 : 30;
+            this.score += kind === "tick" ? 10 : 30;
             this.incrementCombo();
-        } else if (kind !== 'tail') {
+        } else if (kind !== "tail") {
             this.breakCombo();
         }
         this.changed.emit();
@@ -159,19 +169,19 @@ export class ScoreProcessor {
 
     /** The mechanics' rank rules (silver ranks with HD/FL). */
     grade(silver: boolean, failed = false): Grade {
-        if (failed) return 'F';
-        if (this.mechanics === 'lazer') return lazerGrade(this.accuracy, this.countMiss, silver);
+        if (failed) return "F";
+        if (this.mechanics === "lazer") return lazerGrade(this.accuracy, this.countMiss, silver);
         const total = this.judgedCount;
-        if (total === 0) return silver ? 'XH' : 'X';
+        if (total === 0) return silver ? "XH" : "X";
         const r300 = this.count300 / total;
         const r50 = this.count50 / total;
         const noMiss = this.countMiss === 0;
-        if (r300 === 1) return silver ? 'XH' : 'X';
-        if (r300 > 0.9 && r50 < 0.01 && noMiss) return silver ? 'SH' : 'S';
-        if ((r300 > 0.8 && noMiss) || r300 > 0.9) return 'A';
-        if ((r300 > 0.7 && noMiss) || r300 > 0.8) return 'B';
-        if (r300 > 0.6) return 'C';
-        return 'D';
+        if (r300 === 1) return silver ? "XH" : "X";
+        if (r300 > 0.9 && r50 < 0.01 && noMiss) return silver ? "SH" : "S";
+        if ((r300 > 0.8 && noMiss) || r300 > 0.9) return "A";
+        if ((r300 > 0.7 && noMiss) || r300 > 0.8) return "B";
+        if (r300 > 0.6) return "C";
+        return "D";
     }
 }
 
@@ -181,10 +191,21 @@ export class ScoreProcessor {
  * SS with any miss is an A. HD/FL make S and SS silver (ModHidden.AdjustRank).
  */
 export function lazerGrade(accuracy: number, misses: number, silver: boolean): Grade {
-    let rank: Grade = accuracy >= 1 ? 'X' : accuracy >= 0.95 ? 'S' : accuracy >= 0.9 ? 'A' : accuracy >= 0.8 ? 'B' : accuracy >= 0.7 ? 'C' : 'D';
-    if ((rank === 'X' || rank === 'S') && misses > 0) rank = 'A';
-    if (silver && rank === 'X') return 'XH';
-    if (silver && rank === 'S') return 'SH';
+    let rank: Grade =
+        accuracy >= 1
+            ? "X"
+            : accuracy >= 0.95
+              ? "S"
+              : accuracy >= 0.9
+                ? "A"
+                : accuracy >= 0.8
+                  ? "B"
+                  : accuracy >= 0.7
+                    ? "C"
+                    : "D";
+    if ((rank === "X" || rank === "S") && misses > 0) rank = "A";
+    if (silver && rank === "X") return "XH";
+    if (silver && rank === "S") return "SH";
     return rank;
 }
 
@@ -196,7 +217,7 @@ export function lazerGrade(accuracy: number, misses: number, silver: boolean): G
 export function difficultyMultiplier(
     d: { hp: number; cs: number; od: number },
     objectCount: number,
-    drainMs: number,
+    drainMs: number
 ): number {
     const drainSeconds = Math.max(1, drainMs / 1000);
     const density = Math.min(16, Math.max(0, (objectCount / drainSeconds) * 8));
@@ -205,26 +226,26 @@ export function difficultyMultiplier(
 
 /** Map a slider's fraction of hit parts to its final judgement (stable). */
 export function sliderResult(hitParts: number, totalParts: number): HitResult {
-    if (totalParts <= 0) return 'great';
-    if (hitParts >= totalParts) return 'great';
-    if (hitParts * 2 >= totalParts) return 'ok';
-    if (hitParts > 0) return 'meh';
-    return 'miss';
+    if (totalParts <= 0) return "great";
+    if (hitParts >= totalParts) return "great";
+    if (hitParts * 2 >= totalParts) return "ok";
+    if (hitParts > 0) return "meh";
+    return "miss";
 }
 
 /** Spinner judgement from progress (rotations / required), lazer's DrawableSpinner thresholds. */
 export function spinnerResult(progress: number): HitResult {
-    if (progress >= 1) return 'great';
-    if (progress > 0.9) return 'ok';
-    if (progress > 0.75) return 'meh';
-    return 'miss';
+    if (progress >= 1) return "great";
+    if (progress > 0.9) return "ok";
+    if (progress > 0.75) return "meh";
+    return "miss";
 }
 
 /** Judgement for a click at `error` ms from the object's time. */
 export function resultForError(error: number, w300: number, w100: number, w50: number): HitResult | null {
     const e = Math.abs(error);
-    if (e <= w300) return 'great';
-    if (e <= w100) return 'ok';
-    if (e <= w50) return 'meh';
+    if (e <= w300) return "great";
+    if (e <= w100) return "ok";
+    if (e <= w50) return "meh";
     return null;
 }

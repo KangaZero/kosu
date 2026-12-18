@@ -1,7 +1,7 @@
-import type { PlayableBeatmap } from '../../beatmap/types';
-import type { HUDState } from '../../gameplay/hud/HUDOverlay';
-import type { LiveScoreStats } from '../../gameplay/hud/livePerformance';
-import type { GameplayButton } from '../../gameplay/input/GameplayInput';
+import type { PlayableBeatmap } from "../../beatmap/types";
+import type { HUDState } from "../../gameplay/hud/HUDOverlay";
+import type { LiveScoreStats } from "../../gameplay/hud/livePerformance";
+import type { GameplayButton } from "../../gameplay/input/GameplayInput";
 
 /** A tiny seeded PRNG (mulberry32), so the preview plays the same every loop. */
 function rng(seed: number): () => number {
@@ -42,11 +42,21 @@ export class PreviewSimulation {
     private combo = 0;
     private maxCombo = 0;
     private hp = 1;
-    private readonly stats: LiveScoreStats = { great: 0, ok: 0, meh: 0, miss: 0, maxCombo: 0, accuracy: 1, sliderEndsJudged: 0, sliderEndsHit: 0, tickMisses: 0 };
+    private readonly stats: LiveScoreStats = {
+        great: 0,
+        ok: 0,
+        meh: 0,
+        miss: 0,
+        maxCombo: 0,
+        accuracy: 1,
+        sliderEndsJudged: 0,
+        sliderEndsHit: 0,
+        tickMisses: 0,
+    };
     private readonly down: Record<GameplayButton, boolean> = { K1: false, K2: false, M1: false, M2: false };
     private readonly counts: Record<GameplayButton, number> = { K1: 0, K2: 0, M1: 0, M2: 0 };
     private releaseAt = 0;
-    private button: GameplayButton = 'K1';
+    private button: GameplayButton = "K1";
 
     constructor(private readonly beatmap: PlayableBeatmap) {
         this.start = beatmap.startTime - 1500;
@@ -64,8 +74,18 @@ export class PreviewSimulation {
         this.errors.length = 0;
         this.score = this.combo = this.maxCombo = 0;
         this.hp = 1;
-        Object.assign(this.stats, { great: 0, ok: 0, meh: 0, miss: 0, maxCombo: 0, accuracy: 1, sliderEndsJudged: 0, sliderEndsHit: 0, tickMisses: 0 });
-        for (const b of ['K1', 'K2', 'M1', 'M2'] as const) {
+        Object.assign(this.stats, {
+            great: 0,
+            ok: 0,
+            meh: 0,
+            miss: 0,
+            maxCombo: 0,
+            accuracy: 1,
+            sliderEndsJudged: 0,
+            sliderEndsHit: 0,
+            tickMisses: 0,
+        });
+        for (const b of ["K1", "K2", "M1", "M2"] as const) {
             this.down[b] = false;
             this.counts[b] = 0;
         }
@@ -91,36 +111,45 @@ export class PreviewSimulation {
         while (this.next < objs.length && objs[this.next].time <= this.time) {
             const h = objs[this.next++];
             // A steady player: errors around -2 ms (σ 14 ms), judged by the map's windows; a few misses.
-            const miss = h.kind !== 'spinner' && this.random() < 0.015;
+            const miss = h.kind !== "spinner" && this.random() < 0.015;
             const e = Math.max(-d.window50, Math.min(d.window50, -2 + this.gaussian() * 14));
             const abs = Math.abs(e);
-            const result = h.kind === 'spinner' ? 'great' : miss ? 'miss' : abs <= d.window300 ? 'great' : abs <= d.window100 ? 'ok' : 'meh';
-            if (result === 'miss') {
+            const result =
+                h.kind === "spinner"
+                    ? "great"
+                    : miss
+                      ? "miss"
+                      : abs <= d.window300
+                        ? "great"
+                        : abs <= d.window100
+                          ? "ok"
+                          : "meh";
+            if (result === "miss") {
                 s.miss++;
                 this.combo = 0;
                 this.hp = Math.max(0.05, this.hp - 0.12);
             } else {
-                if (h.kind !== 'spinner') {
+                if (h.kind !== "spinner") {
                     this.errors.push(e);
                     ev.hits.push(e);
                 }
-                if (result === 'great') s.great++;
-                else if (result === 'ok') s.ok++;
+                if (result === "great") s.great++;
+                else if (result === "ok") s.ok++;
                 else s.meh++;
-                const parts = h.kind === 'slider' ? h.events.length : 1;
+                const parts = h.kind === "slider" ? h.events.length : 1;
                 this.combo += parts;
                 this.maxCombo = Math.max(this.maxCombo, this.combo);
-                const value = result === 'great' ? 300 : result === 'ok' ? 100 : 50;
+                const value = result === "great" ? 300 : result === "ok" ? 100 : 50;
                 this.score += value * (1 + Math.max(0, this.combo - 1) / 25) + (parts - 1) * 30;
-                this.hp = Math.min(1, this.hp + (result === 'great' ? 0.06 : 0.02));
+                this.hp = Math.min(1, this.hp + (result === "great" ? 0.06 : 0.02));
                 ev.judgements++;
             }
-            if (h.kind === 'slider') {
+            if (h.kind === "slider") {
                 s.sliderEndsJudged++;
-                if (result !== 'miss') s.sliderEndsHit++;
+                if (result !== "miss") s.sliderEndsHit++;
             }
-            if (h.kind !== 'spinner') {
-                this.button = this.button === 'K1' ? 'K2' : 'K1';
+            if (h.kind !== "spinner") {
+                this.button = this.button === "K1" ? "K2" : "K1";
                 this.counts[this.button]++;
                 this.down[this.button] = true;
                 this.releaseAt = this.time + Math.min(90, h.endTime - h.time + 60);
@@ -144,7 +173,7 @@ export class PreviewSimulation {
             combo: this.combo,
             maxCombo: this.maxCombo,
             hp: this.hp,
-            grade: s.accuracy >= 0.95 ? 'S' : s.accuracy >= 0.9 ? 'A' : 'B',
+            grade: s.accuracy >= 0.95 ? "S" : s.accuracy >= 0.9 ? "A" : "B",
             down: this.down,
             counts: this.counts,
             playing: false,

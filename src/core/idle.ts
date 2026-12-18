@@ -10,9 +10,10 @@ type Task = () => void | Promise<unknown>;
 const queue: Task[] = [];
 let running = false;
 
-const idle: (fn: () => void) => void = typeof requestIdleCallback === 'function'
-    ? fn => requestIdleCallback(() => fn(), { timeout: 2000 })
-    : fn => setTimeout(fn, 50);
+const idle: (fn: () => void) => void =
+    typeof requestIdleCallback === "function"
+        ? (fn) => requestIdleCallback(() => fn(), { timeout: 2000 })
+        : (fn) => setTimeout(fn, 50);
 
 function next(): void {
     const task = queue.shift();
@@ -23,7 +24,7 @@ function next(): void {
     idle(() => {
         // Promise.try: a sync throw and an async rejection land in the same catch.
         Promise.try(task)
-            .catch(e => console.warn('[idle] task failed', e))
+            .catch((e) => console.warn("[idle] task failed", e))
             .finally(next);
     });
 }
@@ -39,7 +40,7 @@ export function whenIdle(...tasks: Task[]): void {
 
 /** Run `fn` once the next frame has been presented (rAF, then a task after it). */
 export function afterNextFrame(fn: () => void): void {
-    if (typeof requestAnimationFrame !== 'function') {
+    if (typeof requestAnimationFrame !== "function") {
         setTimeout(fn, 0);
         return;
     }

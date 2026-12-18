@@ -27,8 +27,14 @@ export const FIXED_FRAME_LIMITS = [30, 60, 120, 144, 165, 240, 360, 480, 1000] a
 
 /** True for a value Settings.frameLimit may hold. */
 export function isFrameLimit(v: number): boolean {
-    return v === FRAME_LIMIT_VSYNC || v === FRAME_LIMIT_UNLIMITED || v === FRAME_LIMIT_2X
-        || v === FRAME_LIMIT_4X || v === FRAME_LIMIT_8X || (Number.isFinite(v) && v >= 10 && v <= 2000);
+    return (
+        v === FRAME_LIMIT_VSYNC ||
+        v === FRAME_LIMIT_UNLIMITED ||
+        v === FRAME_LIMIT_2X ||
+        v === FRAME_LIMIT_4X ||
+        v === FRAME_LIMIT_8X ||
+        (Number.isFinite(v) && v >= 10 && v <= 2000)
+    );
 }
 
 /**
@@ -64,14 +70,14 @@ export interface FramePlan {
      * self-scheduled loop that yields to the event loop every iteration,
      * for rates requestAnimationFrame can't reach.
      */
-    driver: 'raf' | 'timer';
+    driver: "raf" | "timer";
     /** Most updates per second (Infinity = as fast as possible). */
     updateHz: number;
     /** Most draws per second (Infinity = as fast as possible). */
     drawHz: number;
 }
 
-const UNCAPPED: FramePlan = { driver: 'raf', updateHz: Infinity, drawHz: Infinity };
+const UNCAPPED: FramePlan = { driver: "raf", updateHz: Infinity, drawHz: Infinity };
 
 /**
  * How the loop runs for `limit` right now. Rates the display reaches run
@@ -94,12 +100,12 @@ export function planFrames(limit: number, env: FrameEnvironment): FramePlan {
     // multiples assume 60 Hz.
     if (env.rafUncapped) {
         const hz = limitHz(limit, DEFAULT_REFRESH_HZ);
-        return Number.isFinite(hz) ? { driver: 'timer', updateHz: hz, drawHz: hz } : UNCAPPED;
+        return Number.isFinite(hz) ? { driver: "timer", updateHz: hz, drawHz: hz } : UNCAPPED;
     }
     const hz = limitHz(limit, refresh);
-    if (hz <= refresh * 1.05) return { driver: 'raf', updateHz: hz, drawHz: hz };
+    if (hz <= refresh * 1.05) return { driver: "raf", updateHz: hz, drawHz: hz };
     if (!env.lowLatency || !env.focused || (!env.gameplay && !env.uncappedInMenus)) return UNCAPPED;
-    return { driver: 'timer', updateHz: hz, drawHz: hz };
+    return { driver: "timer", updateHz: hz, drawHz: hz };
 }
 
 /** Milliseconds between frames for a rate (0 = no wait). */
@@ -109,7 +115,7 @@ export function frameIntervalMs(hz: number): number {
 
 /** Refresh rate from requestAnimationFrame intervals (ms): the median, rounded. */
 export function refreshFromIntervals(intervals: readonly number[]): number {
-    const sane = intervals.filter(i => i > 0.2 && i < 100);
+    const sane = intervals.filter((i) => i > 0.2 && i < 100);
     if (sane.length < 5) return 0;
     const sorted = [...sane].sort((a, b) => a - b);
     const mid = sorted[sorted.length >> 1];
@@ -119,11 +125,11 @@ export function refreshFromIntervals(intervals: readonly number[]): number {
 /** Display names for the limiter's choices, in menu order. */
 export function frameLimitOptions(): { value: number; label: string }[] {
     return [
-        { value: FRAME_LIMIT_VSYNC, label: 'VSync' },
-        { value: FRAME_LIMIT_2X, label: '2× refresh rate' },
-        { value: FRAME_LIMIT_4X, label: '4× refresh rate' },
-        { value: FRAME_LIMIT_8X, label: '8× refresh rate' },
-        { value: FRAME_LIMIT_UNLIMITED, label: 'Unlimited' },
-        ...FIXED_FRAME_LIMITS.map(v => ({ value: v, label: `${v} fps` })),
+        { value: FRAME_LIMIT_VSYNC, label: "VSync" },
+        { value: FRAME_LIMIT_2X, label: "2× refresh rate" },
+        { value: FRAME_LIMIT_4X, label: "4× refresh rate" },
+        { value: FRAME_LIMIT_8X, label: "8× refresh rate" },
+        { value: FRAME_LIMIT_UNLIMITED, label: "Unlimited" },
+        ...FIXED_FRAME_LIMITS.map((v) => ({ value: v, label: `${v} fps` })),
     ];
 }

@@ -1,6 +1,6 @@
 // Shared fixtures for beatmap tests.
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const MAP_BASIC = `osu file format v14
 [General]
@@ -36,33 +36,46 @@ export function makeMap(opts: {
     objects: string[];
     timing?: string[];
     version?: number;
-    difficulty?: Partial<Record<'HPDrainRate' | 'CircleSize' | 'OverallDifficulty' | 'ApproachRate' | 'SliderMultiplier' | 'SliderTickRate', number>>;
+    difficulty?: Partial<
+        Record<
+            "HPDrainRate" | "CircleSize" | "OverallDifficulty" | "ApproachRate" | "SliderMultiplier" | "SliderTickRate",
+            number
+        >
+    >;
     stackLeniency?: number;
 }): string {
-    const d = { HPDrainRate: 5, CircleSize: 4, OverallDifficulty: 6, ApproachRate: 7, SliderMultiplier: 1, SliderTickRate: 1, ...opts.difficulty };
+    const d = {
+        HPDrainRate: 5,
+        CircleSize: 4,
+        OverallDifficulty: 6,
+        ApproachRate: 7,
+        SliderMultiplier: 1,
+        SliderTickRate: 1,
+        ...opts.difficulty,
+    };
     return [
         `osu file format v${opts.version ?? 14}`,
-        '[General]',
-        'AudioFilename: a.mp3',
+        "[General]",
+        "AudioFilename: a.mp3",
         `StackLeniency: ${opts.stackLeniency ?? 0.7}`,
-        'Mode: 0',
-        '[Metadata]',
-        'Title:T',
-        'Version:V',
-        '[Difficulty]',
+        "Mode: 0",
+        "[Metadata]",
+        "Title:T",
+        "Version:V",
+        "[Difficulty]",
         ...Object.entries(d).map(([k, v]) => `${k}:${v}`),
-        '[TimingPoints]',
-        ...(opts.timing ?? ['0,500,4,1,0,100,1,0']),
-        '[HitObjects]',
+        "[TimingPoints]",
+        ...(opts.timing ?? ["0,500,4,1,0,100,1,0"]),
+        "[HitObjects]",
         ...opts.objects,
-        '',
-    ].join('\n');
+        "",
+    ].join("\n");
 }
 
-export const FIXTURE_DIR = join(__dirname, '..', 'fixtures', 'map1');
+export const FIXTURE_DIR = join(__dirname, "..", "fixtures", "map1");
 
 export function fixtureOsu(): string {
-    const file = readdirSync(FIXTURE_DIR).find(f => f.endsWith('.osu'));
-    if (!file) throw new Error('fixture .osu missing');
-    return readFileSync(join(FIXTURE_DIR, file), 'utf8');
+    const file = readdirSync(FIXTURE_DIR).find((f) => f.endsWith(".osu"));
+    if (!file) throw new Error("fixture .osu missing");
+    return readFileSync(join(FIXTURE_DIR, file), "utf8");
 }

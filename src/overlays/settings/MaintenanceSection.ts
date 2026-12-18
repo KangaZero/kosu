@@ -1,7 +1,7 @@
-import type { Game } from '../../app/Game';
-import { Colors } from '../../ui/theme';
-import { buttonRow, textRow } from './rows';
-import type { SectionDef } from './types';
+import type { Game } from "../../app/Game";
+import { Colors } from "../../ui/theme";
+import { buttonRow, textRow } from "./rows";
+import type { SectionDef } from "./types";
 
 function formatBytes(n: number): string {
     if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
@@ -10,7 +10,7 @@ function formatBytes(n: number): string {
 }
 
 export function maintenanceSection(game: Game): SectionDef {
-    const stats = textRow('', { color: Colors.grayA, size: 12, keywords: 'library storage' });
+    const stats = textRow("", { color: Colors.grayA, size: 12, keywords: "library storage" });
     let scoreCount = 0;
     const refresh = () => {
         const sets = game.library.sets;
@@ -20,10 +20,14 @@ export function maintenanceSection(game: Game): SectionDef {
         // The line can wrap differently now: re-measure the row.
         stats.row.onLayoutChange?.();
     };
-    const countScores = () => game.scores.all().then(all => {
-        scoreCount = all.length;
-        refresh();
-    }).catch(() => {});
+    const countScores = () =>
+        game.scores
+            .all()
+            .then((all) => {
+                scoreCount = all.length;
+                refresh();
+            })
+            .catch(() => {});
     game.library.changed.add(refresh);
     game.scores.changed.add(() => void countScores());
     game.scores.removed.add(() => void countScores());
@@ -33,13 +37,13 @@ export function maintenanceSection(game: Game): SectionDef {
     const deleteAll = async () => {
         const n = game.library.sets.length;
         if (!n) {
-            game.notifications.info('Your library is already empty.');
+            game.notifications.info("Your library is already empty.");
             return;
         }
         const ok = await game.dialog.confirm({
-            title: 'Delete all beatmaps?',
+            title: "Delete all beatmaps?",
             text: `This removes all ${n} beatmap sets stored in this browser. Scores are kept.`,
-            confirmText: 'Delete everything',
+            confirmText: "Delete everything",
             danger: true,
         });
         if (!ok) return;
@@ -48,13 +52,14 @@ export function maintenanceSection(game: Game): SectionDef {
         const sets = [...game.library.sets];
         if (!sets.length) return;
         const note = game.notifications.progress(`Deleting ${sets.length} beatmap sets…`);
-        let done = 0, deleted = 0;
+        let done = 0,
+            deleted = 0;
         for (const set of sets) {
             try {
                 await game.library.delete(set.key);
                 deleted++;
             } catch (e) {
-                console.warn('delete failed', set.key, e);
+                console.warn("delete failed", set.key, e);
             }
             note.progress.value = ++done / sets.length;
         }
@@ -64,56 +69,76 @@ export function maintenanceSection(game: Game): SectionDef {
 
     const clearScores = async () => {
         const ok = await game.dialog.confirm({
-            title: 'Clear all scores?',
-            text: 'Every local score and play history entry will be permanently removed.',
-            confirmText: 'Clear scores',
+            title: "Clear all scores?",
+            text: "Every local score and play history entry will be permanently removed.",
+            confirmText: "Clear scores",
             danger: true,
         });
         if (!ok) return;
         try {
             await game.scores.clear();
         } catch (e) {
-            console.warn('clearing scores failed', e);
-            game.notifications.error('Could not clear scores.');
+            console.warn("clearing scores failed", e);
+            game.notifications.error("Could not clear scores.");
             return;
         }
         scoreCount = 0;
         refresh();
-        game.notifications.success('All scores cleared.');
+        game.notifications.success("All scores cleared.");
     };
 
     const resetSettings = async () => {
         const ok = await game.dialog.confirm({
-            title: 'Reset all settings?',
-            text: 'Every setting returns to its default value. Your beatmaps and scores are not affected.',
-            confirmText: 'Reset settings',
+            title: "Reset all settings?",
+            text: "Every setting returns to its default value. Your beatmaps and scores are not affected.",
+            confirmText: "Reset settings",
             danger: true,
         });
         if (!ok) return;
         game.settings.resetAll();
-        game.notifications.success('Settings reset to defaults.');
+        game.notifications.success("Settings reset to defaults.");
     };
 
     return {
-        id: 'maintenance',
-        title: 'Maintenance',
-        icon: 'wrench',
+        id: "maintenance",
+        title: "Maintenance",
+        icon: "wrench",
         subsections: [
             {
-                title: 'Beatmaps',
+                title: "Beatmaps",
                 rows: [
                     stats.row,
-                    buttonRow('Import beatmaps (.osz)', () => game.pickFiles(), { icon: 'fileImport', color: Colors.purple, keywords: 'add file drop' }),
-                    buttonRow('Delete all beatmaps', () => void deleteAll(), { icon: 'trash', color: Colors.redDark, keywords: 'remove library clear' }),
+                    buttonRow("Import beatmaps (.osz)", () => game.pickFiles(), {
+                        icon: "fileImport",
+                        color: Colors.purple,
+                        keywords: "add file drop",
+                    }),
+                    buttonRow("Delete all beatmaps", () => void deleteAll(), {
+                        icon: "trash",
+                        color: Colors.redDark,
+                        keywords: "remove library clear",
+                    }),
                 ],
             },
             {
-                title: 'Scores',
-                rows: [buttonRow('Clear all scores', () => void clearScores(), { icon: 'eraser', color: Colors.redDark, keywords: 'history delete' })],
+                title: "Scores",
+                rows: [
+                    buttonRow("Clear all scores", () => void clearScores(), {
+                        icon: "eraser",
+                        color: Colors.redDark,
+                        keywords: "history delete",
+                    }),
+                ],
             },
             {
-                title: 'Settings',
-                rows: [buttonRow('Reset all settings', () => void resetSettings(), { icon: 'refresh', color: Colors.gray4, keywords: 'defaults restore' })],
+                title: "Settings",
+                rows: [
+                    buttonRow("Reset all settings", () => void resetSettings(), {
+                        icon: "refresh",
+                        color: Colors.gray4,
+                        keywords: "defaults restore",
+                    }),
+                ],
             },
         ],
     };
