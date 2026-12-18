@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOsu } from "@/beatmap/parser";
+import { elementAt } from "@/core/typeHelpers";
 import { MAP_BASIC } from "./helpers";
 
 describe("parseOsu", () => {
@@ -7,17 +8,17 @@ describe("parseOsu", () => {
         const map = parseOsu(MAP_BASIC);
         expect(map.formatVersion).toBe(14);
         expect(map.hitObjects.map((h) => h.kind)).toEqual(["circle", "slider", "spinner"]);
-        const s = map.hitObjects[1];
-        expect(s.curveType).toBe("B");
-        expect(s.controlPoints).toEqual([{ x: 250, y: 150 }]);
-        expect(s.slides).toBe(1);
-        expect(s.pixelLength).toBe(100);
+        const slider = elementAt(map.hitObjects, 1);
+        expect(slider.curveType).toBe("B");
+        expect(slider.controlPoints).toEqual([{ x: 250, y: 150 }]);
+        expect(slider.slides).toBe(1);
+        expect(slider.pixelLength).toBe(100);
         // edge defaults: object hitsound, sets from the hit sample
-        expect(s.edgeSounds).toEqual([0, 0]);
-        expect(s.edgeSets).toHaveLength(2);
-        const sp = map.hitObjects[2];
-        expect(sp.endTime).toBe(3500);
-        expect(sp.newCombo).toBe(true);
+        expect(slider.edgeSounds).toEqual([0, 0]);
+        expect(slider.edgeSets).toHaveLength(2);
+        const spinner = elementAt(map.hitObjects, 2);
+        expect(spinner.endTime).toBe(3500);
+        expect(spinner.newCombo).toBe(true);
         expect(map.metadata).toMatchObject({
             title: "Test",
             artist: "A",
@@ -104,17 +105,17 @@ describe("parseOsu", () => {
             "150,150,2000,2,0,B|250:150,1,100",
             "150,150,2000,38,2,L|250:150,2,100,2|8|4,1:2|0:0|3:1,2:3:1:70:x.wav"
         );
-        const s = parseOsu(text).hitObjects[1];
-        expect(s.newCombo).toBe(true);
-        expect(s.comboSkip).toBe(2);
-        expect(s.curveType).toBe("L");
-        expect(s.edgeSounds).toEqual([2, 8, 4]);
-        expect(s.edgeSets).toEqual([
+        const slider = elementAt(parseOsu(text).hitObjects, 1);
+        expect(slider.newCombo).toBe(true);
+        expect(slider.comboSkip).toBe(2);
+        expect(slider.curveType).toBe("L");
+        expect(slider.edgeSounds).toEqual([2, 8, 4]);
+        expect(slider.edgeSets).toEqual([
             { normalSet: 1, additionSet: 2 },
             { normalSet: 0, additionSet: 0 },
             { normalSet: 3, additionSet: 1 },
         ]);
-        expect(s.hitSample).toEqual({ normalSet: 2, additionSet: 3, index: 1, volume: 70, filename: "x.wav" });
+        expect(slider.hitSample).toEqual({ normalSet: 2, additionSet: 3, index: 1, volume: 70, filename: "x.wav" });
     });
 
     it("drops non-finite objects and clamps bad sliders", () => {
@@ -124,7 +125,7 @@ describe("parseOsu", () => {
         );
         const map = parseOsu(text);
         expect(map.hitObjects).toHaveLength(4);
-        const bad = map.hitObjects[0];
+        const bad = elementAt(map.hitObjects, 0);
         expect(bad.kind).toBe("slider");
         expect(bad.slides).toBe(1);
         expect(bad.pixelLength).toBe(0);
@@ -153,7 +154,7 @@ describe("parseOsu", () => {
         const text = `${MAP_BASIC.replace("256,192,3000,12,0,3500", "256,192,3000,12,0,2000")}64,192,4000,128,0,4500:0:0:0:0:\n`;
         const map = parseOsu(text);
         expect(map.hitObjects).toHaveLength(3);
-        expect(map.hitObjects[2].endTime).toBe(3001);
+        expect(elementAt(map.hitObjects, 2).endTime).toBe(3001);
     });
 
     it("survives an empty object list and missing timing points", () => {

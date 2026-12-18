@@ -9,7 +9,7 @@
 
 import { Easing } from "@/core/easing";
 import { clamp } from "@/core/math";
-import { isOneOf } from "@/core/typeHelpers";
+import { elementAt, isOneOf } from "@/core/typeHelpers";
 
 export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
 export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
@@ -20,9 +20,11 @@ export interface Origin {
     y: number;
 }
 
+/** Where a sprite is anchored when its origin is missing or unknown. */
+const CENTRE_ORIGIN: Origin = { x: 0.5, y: 0.5 };
 const ORIGINS: Record<string, Origin> = {
     TopLeft: { x: 0, y: 0 },
-    Centre: { x: 0.5, y: 0.5 },
+    Centre: CENTRE_ORIGIN,
     CentreLeft: { x: 0, y: 0.5 },
     TopRight: { x: 1, y: 0 },
     BottomCentre: { x: 0.5, y: 1 },
@@ -239,7 +241,7 @@ function makeSprite(kind: "sprite" | "animation", f: string[]): StoryboardSprite
     const sprite: StoryboardSprite = {
         kind,
         layer,
-        origin: ORIGINS[originName ?? ""] ?? ORIGINS.Centre,
+        origin: ORIGINS[originName ?? ""] ?? CENTRE_ORIGIN,
         path: unquote(f[3]),
         x: Number.isFinite(x) ? x : 320,
         y: Number.isFinite(y) ? y : 240,
@@ -283,7 +285,10 @@ function parseCommand(f: string[]): StoryboardCommand[] | null {
     const sets: number[][] = [];
     for (let i = 0; i + n <= values.length; i += n) sets.push(values.slice(i, i + n));
     if (sets.some((s) => s.some((v) => !Number.isFinite(v)))) return null;
-    if (sets.length === 1) return [{ type, easing, start, end, from: sets[0], to: sets[0] }];
+    if (sets.length === 1) {
+        const onlySet = elementAt(sets, 0);
+        return [{ type, easing, start, end, from: onlySet, to: onlySet }];
+    }
     const duration = end - start;
     const out: StoryboardCommand[] = [];
     for (let i = 0; i + 1 < sets.length; i++) {
@@ -292,8 +297,8 @@ function parseCommand(f: string[]): StoryboardCommand[] | null {
             easing,
             start: start + duration * i,
             end: end + duration * i,
-            from: sets[i],
-            to: sets[i + 1],
+            from: elementAt(sets, i),
+            to: elementAt(sets, i + 1),
         });
     }
     return out;
@@ -430,26 +435,33 @@ export class CommandTrack {
     /** Write the value at `time` into `out`; returns false for an empty track. Time should mostly move forward. */
     valueAt(time: number, out: number[]): boolean {
         const cs = this.commands;
-        if (!cs.length) return false;
-        if (time < cs[0].start) {
-            copy(cs[0].from, out);
+        const firstCommand = cs[0];
+        if (firstCommand === undefined) return false;
+        if (time < firstCommand.start) {
+            copy(firstCommand.from, out);
             return true;
         }
         // Monotonic time: advance the cached index; a seek back rescans.
-        let i = this.index < cs.length && cs[this.index].start <= time ? this.index : 0;
-        while (i + 1 < cs.length && cs[i + 1].start <= time) i++;
-        this.index = i;
-        const c = cs[i];
-        if (time >= c.end || c.end <= c.start) {
-            copy(c.to, out);
+        let commandIndex = this.index < cs.length && elementAt(cs, this.index).start <= time ? this.index : 0;
+        while (commandIndex + 1 < cs.length && elementAt(cs, commandIndex + 1).start <= time) commandIndex++;
+        this.index = commandIndex;
+        const command = elementAt(cs, commandIndex);
+        if (time >= command.end || command.end <= command.start) {
+            copy(command.to, out);
             return true;
         }
-        const k = (STORYBOARD_EASINGS[c.easing] ?? STORYBOARD_EASINGS[0])((time - c.start) / (c.end - c.start));
-        for (let j = 0; j < c.from.length; j++) out[j] = c.from[j] + (c.to[j] - c.from[j]) * k;
+        // An easing number osu! doesn't define plays linear.
+        const easing = STORYBOARD_EASINGS[command.easing] ?? elementAt(STORYBOARD_EASINGS, 0);
+        const easedProgress = easing((time - command.start) / (command.end - command.start));
+        // `from` and `to` always hold the same number of values (the command type's arity).
+        for (let valueIndex = 0; valueIndex < command.from.length; valueIndex++) {
+            const fromValue = elementAt(command.from, valueIndex);
+            out[valueIndex] = fromValue + (elementAt(command.to, valueIndex) - fromValue) * easedProgress;
+        }
         return true;
     }
 }
 
 function copy(src: number[], out: number[]): void {
-    for (let j = 0; j < src.length; j++) out[j] = src[j];
+    for (let valueIndex = 0; valueIndex < src.length; valueIndex++) out[valueIndex] = elementAt(src, valueIndex);
 }

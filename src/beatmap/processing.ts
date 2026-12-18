@@ -24,6 +24,7 @@ import type {
     SliderPath,
 } from "@/beatmap/types";
 import type { Vec2 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { adjustDifficulty, type ModSet } from "@/gameplay/mods";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
@@ -215,12 +216,12 @@ export function applyStacking(items: StackItem[], preempt: number, stackLeniency
     let extendedStartIndex = startIndex;
     for (let i = items.length - 1; i > startIndex; i--) {
         let n = i;
-        let objectI = items[i];
+        let objectI = elementAt(items, i);
         if (objectI.stackHeight !== 0 || objectI.kind === "spinner") continue;
 
         if (objectI.kind === "circle") {
             while (--n >= 0) {
-                const objectN = items[n];
+                const objectN = elementAt(items, n);
                 if (objectN.kind === "spinner") continue;
                 if (objectI.time - objectN.endTime > stackThreshold) break;
                 if (n < extendedStartIndex) {
@@ -235,7 +236,7 @@ export function applyStacking(items: StackItem[], preempt: number, stackLeniency
                 ) {
                     const offset = objectI.stackHeight - objectN.stackHeight + 1;
                     for (let j = n + 1; j <= i; j++) {
-                        const objectJ = items[j];
+                        const objectJ = elementAt(items, j);
                         if (distance(objectN.endX, objectN.endY, objectJ.x, objectJ.y) < STACK_DISTANCE)
                             objectJ.stackHeight -= offset;
                     }
@@ -248,7 +249,7 @@ export function applyStacking(items: StackItem[], preempt: number, stackLeniency
             }
         } else if (objectI.kind === "slider") {
             while (--n >= startIndex) {
-                const objectN = items[n];
+                const objectN = elementAt(items, n);
                 if (objectN.kind === "spinner") continue;
                 if (objectI.time - objectN.time > stackThreshold) break;
                 if (distance(objectN.endX, objectN.endY, objectI.x, objectI.y) < STACK_DISTANCE) {
@@ -264,21 +265,22 @@ export function applyStacking(items: StackItem[], preempt: number, stackLeniency
 export function applyStackingOld(items: StackItem[], preempt: number, stackLeniency: number): void {
     const stackThreshold = preempt * stackLeniency;
     for (let i = 0; i < items.length; i++) {
-        const curr = items[i];
-        if (curr.stackHeight !== 0 && curr.kind !== "slider") continue;
-        let startTime = curr.endTime;
+        const current = elementAt(items, i);
+        if (current.stackHeight !== 0 && current.kind !== "slider") continue;
+        let startTime = current.endTime;
         let sliderStack = 0;
         for (let j = i + 1; j < items.length; j++) {
-            if (items[j].time - stackThreshold > startTime) break;
+            const laterObject = elementAt(items, j);
+            if (laterObject.time - stackThreshold > startTime) break;
             // Stable used the inner object's start time here (its end time
             // was never computed), which lazer reproduces.
-            if (distance(items[j].x, items[j].y, curr.x, curr.y) < STACK_DISTANCE) {
-                curr.stackHeight++;
-                startTime = items[j].time;
-            } else if (distance(items[j].x, items[j].y, curr.endX, curr.endY) < STACK_DISTANCE) {
+            if (distance(laterObject.x, laterObject.y, current.x, current.y) < STACK_DISTANCE) {
+                current.stackHeight++;
+                startTime = laterObject.time;
+            } else if (distance(laterObject.x, laterObject.y, current.endX, current.endY) < STACK_DISTANCE) {
                 sliderStack++;
-                items[j].stackHeight -= sliderStack;
-                startTime = items[j].time;
+                laterObject.stackHeight -= sliderStack;
+                startTime = laterObject.time;
             }
         }
     }
@@ -307,17 +309,17 @@ export function computeCombos(objects: readonly HitObjectData[]): ComboInfo[] {
     let forceNewCombo = true;
     let pendingSkip = 0;
     for (let i = 0; i < objects.length; i++) {
-        const o = objects[i];
-        if (o.kind === "spinner") {
-            if (o.newCombo) pendingSkip += o.comboSkip;
+        const hitObject = elementAt(objects, i);
+        if (hitObject.kind === "spinner") {
+            if (hitObject.newCombo) pendingSkip += hitObject.comboSkip;
             forceNewCombo = true;
             comboNumber++;
             out[i] = { newCombo: false, comboNumber, comboColorIndex: colorIndex, lastInCombo: false };
             continue;
         }
-        const newCombo = o.newCombo || forceNewCombo;
+        const newCombo = hitObject.newCombo || forceNewCombo;
         if (newCombo) {
-            colorIndex += 1 + o.comboSkip + pendingSkip;
+            colorIndex += 1 + hitObject.comboSkip + pendingSkip;
             comboNumber = 0;
         }
         forceNewCombo = false;
@@ -326,7 +328,7 @@ export function computeCombos(objects: readonly HitObjectData[]): ComboInfo[] {
         out[i] = { newCombo, comboNumber, comboColorIndex: colorIndex, lastInCombo: false };
     }
     for (let i = 0; i < out.length; i++) {
-        out[i].lastInCombo = i === out.length - 1 || out[i + 1].newCombo;
+        elementAt(out, i).lastInCombo = i === out.length - 1 || elementAt(out, i + 1).newCombo;
     }
     return out;
 }
@@ -355,7 +357,7 @@ function effectiveSlides(slides: number, pathLength: number): number {
 function edgeList<T>(list: readonly T[] | undefined, slides: number, rawSlides: number): T[] {
     const l = list ?? [];
     if (slides === rawSlides || l.length < 2) return l.slice();
-    return [l[0], l[Math.min(l.length - 1, rawSlides)]];
+    return [elementAt(l, 0), elementAt(l, Math.min(l.length - 1, rawSlides))];
 }
 
 export interface PlayableOptions {
@@ -390,29 +392,38 @@ export function buildPlayableBeatmap(data: BeatmapData, mods: ModSet, options: P
     const items: StackItem[] = new Array(objects.length);
 
     for (let i = 0; i < objects.length; i++) {
-        const o = objects[i];
-        const head = { x: o.x, y: flipY(o.y) };
-        const control = timeline.at(o.time);
+        const hitObject = elementAt(objects, i);
+        const head = { x: hitObject.x, y: flipY(hitObject.y) };
+        const control = timeline.at(hitObject.time);
         let path: SliderPath | null = null;
         let timing: Geometry["timing"] = null;
-        let endTime = o.time;
+        let endTime = hitObject.time;
         let endX = head.x;
         let endY = head.y;
         let slides = 1;
-        if (o.kind === "slider") {
-            const cps = (o.controlPoints ?? []).map((p) => ({ x: p.x, y: flipY(p.y) }));
-            path = createSliderPath(head, o.curveType ?? "B", cps, o.pixelLength ?? 0);
-            slides = effectiveSlides(o.slides ?? 1, path.length);
+        if (hitObject.kind === "slider") {
+            const controlPoints = (hitObject.controlPoints ?? []).map((point) => ({ x: point.x, y: flipY(point.y) }));
+            path = createSliderPath(head, hitObject.curveType ?? "B", controlPoints, hitObject.pixelLength ?? 0);
+            slides = effectiveSlides(hitObject.slides ?? 1, path.length);
             timing = sliderTiming(data, control, path.length, slides, options.unclampedBeatLength ?? false);
-            endTime = o.time + timing.duration;
+            endTime = hitObject.time + timing.duration;
             const end = path.pointAt(slides % 2 === 1 ? 1 : 0);
             endX = end.x;
             endY = end.y;
-        } else if (o.kind === "spinner") {
-            endTime = Math.max(o.endTime ?? o.time + 1, o.time + 1);
+        } else if (hitObject.kind === "spinner") {
+            endTime = Math.max(hitObject.endTime ?? hitObject.time + 1, hitObject.time + 1);
         }
         geometry[i] = { head, path, timing, endTime, slides };
-        items[i] = { kind: o.kind, time: o.time, endTime, x: head.x, y: head.y, endX, endY, stackHeight: 0 };
+        items[i] = {
+            kind: hitObject.kind,
+            time: hitObject.time,
+            endTime,
+            x: head.x,
+            y: head.y,
+            endX,
+            endY,
+            stackHeight: 0,
+        };
     }
 
     if (data.formatVersion >= 6) applyStacking(items, difficulty.preempt, data.general.stackLeniency);
@@ -422,35 +433,35 @@ export function buildPlayableBeatmap(data: BeatmapData, mods: ModSet, options: P
     const hitObjects: PlayableHitObject[] = new Array(objects.length);
 
     for (let i = 0; i < objects.length; i++) {
-        const o = objects[i];
-        const g = geometry[i];
-        const combo = combos[i];
+        const hitObject = elementAt(objects, i);
+        const objectGeometry = elementAt(geometry, i);
+        const combo = elementAt(combos, i);
         // Spinners always sit at the playfield centre visually; never offset them.
-        const stackHeight = o.kind === "spinner" ? 0 : items[i].stackHeight;
+        const stackHeight = hitObject.kind === "spinner" ? 0 : elementAt(items, i).stackHeight;
         const offset = stackHeight * difficulty.stackOffset;
         const base = {
             index: i,
-            x: g.head.x + offset,
-            y: g.head.y + offset,
-            time: o.time,
-            endTime: g.endTime,
+            x: objectGeometry.head.x + offset,
+            y: objectGeometry.head.y + offset,
+            time: hitObject.time,
+            endTime: objectGeometry.endTime,
             stackHeight,
             newCombo: combo.newCombo,
             comboNumber: combo.comboNumber,
             comboColorIndex: combo.comboColorIndex,
             lastInCombo: combo.lastInCombo,
-            hitSound: o.hitSound,
-            hitSample: o.hitSample,
-            control: timeline.at(o.time),
+            hitSound: hitObject.hitSound,
+            hitSample: hitObject.hitSample,
+            control: timeline.at(hitObject.time),
         };
-        if (o.kind === "slider" && g.path && g.timing) {
-            const slides = g.slides;
-            const path = offsetSliderPath(g.path, offset, offset);
+        if (hitObject.kind === "slider" && objectGeometry.path && objectGeometry.timing) {
+            const slides = objectGeometry.slides;
+            const path = offsetSliderPath(objectGeometry.path, offset, offset);
             const descriptors = generateSliderEvents(
-                o.time,
-                g.timing.spanDuration,
-                g.timing.velocity,
-                g.timing.tickDistance,
+                hitObject.time,
+                objectGeometry.timing.spanDuration,
+                objectGeometry.timing.velocity,
+                objectGeometry.timing.tickDistance,
                 path.length,
                 slides,
                 options.sliderTail ?? "legacy"
@@ -472,24 +483,24 @@ export function buildPlayableBeatmap(data: BeatmapData, mods: ModSet, options: P
                 kind: "slider",
                 path,
                 slides,
-                spanDuration: g.timing.spanDuration,
-                duration: g.timing.duration,
+                spanDuration: objectGeometry.timing.spanDuration,
+                duration: objectGeometry.timing.duration,
                 endX: end.x,
                 endY: end.y,
                 events,
-                edgeSounds: edgeList(o.edgeSounds, slides, o.slides ?? 1),
-                edgeSets: edgeList(o.edgeSets, slides, o.slides ?? 1),
-                tickDistance: g.timing.tickDistance,
-                velocity: g.timing.velocity,
+                edgeSounds: edgeList(hitObject.edgeSounds, slides, hitObject.slides ?? 1),
+                edgeSets: edgeList(hitObject.edgeSets, slides, hitObject.slides ?? 1),
+                tickDistance: objectGeometry.timing.tickDistance,
+                velocity: objectGeometry.timing.velocity,
             };
             hitObjects[i] = slider;
-        } else if (o.kind === "spinner") {
+        } else if (hitObject.kind === "spinner") {
             hitObjects[i] = {
                 ...base,
                 kind: "spinner",
                 x: PLAYFIELD_WIDTH / 2,
                 y: PLAYFIELD_HEIGHT / 2,
-                duration: g.endTime - o.time,
+                duration: objectGeometry.endTime - hitObject.time,
             };
         } else {
             hitObjects[i] = { ...base, kind: "circle" };
@@ -499,7 +510,7 @@ export function buildPlayableBeatmap(data: BeatmapData, mods: ModSet, options: P
     let startTime = 0;
     let endTime = 0;
     if (hitObjects.length > 0) {
-        startTime = hitObjects[0].time;
+        startTime = elementAt(hitObjects, 0).time;
         for (const h of hitObjects) if (h.endTime > endTime) endTime = h.endTime;
     }
 

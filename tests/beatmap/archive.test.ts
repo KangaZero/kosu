@@ -42,7 +42,7 @@ describe("OszArchive", () => {
             );
             const locs = centralDirectory(zip);
             expect(locs?.length).toBe(3);
-            expect(locs?.[1].method).toBe(level ? 8 : 0);
+            expect(locs?.[1]?.method).toBe(level ? 8 : 0);
             const a = await OszArchive.open(zip);
             expect(a.files).toEqual(["songs/audio.mp3", "a.osu"]);
             const out = await a.readBytes("audio.mp3");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { animationFramePaths, CommandTrack, parseStoryboard, STORYBOARD_EASINGS } from "@/beatmap/storyboard";
+import { elementAt } from "@/core/typeHelpers";
 
 const osb = (events: string, vars = "") => `[Variables]\n${vars}\n[Events]\n${events}\n`;
 
@@ -19,8 +20,10 @@ describe("storyboard parser", () => {
             )
         )!;
         expect(sb.sprites).toHaveLength(3);
-        const [a, bg, anim] = sb.sprites;
-        expect(a).toMatchObject({
+        const sprite = elementAt(sb.sprites, 0);
+        const background = elementAt(sb.sprites, 1);
+        const animation = elementAt(sb.sprites, 2);
+        expect(sprite).toMatchObject({
             kind: "sprite",
             layer: "Foreground",
             path: "sb/a.png",
@@ -29,17 +32,17 @@ describe("storyboard parser", () => {
             start: 1000,
             end: 2000,
         });
-        expect(a.origin).toEqual({ x: 0, y: 0 });
-        expect(bg).toMatchObject({ layer: "Background", path: "bg.jpg" });
-        expect(bg.origin).toEqual({ x: 0.5, y: 0.5 });
-        expect(anim).toMatchObject({
+        expect(sprite.origin).toEqual({ x: 0, y: 0 });
+        expect(background).toMatchObject({ layer: "Background", path: "bg.jpg" });
+        expect(background.origin).toEqual({ x: 0.5, y: 0.5 });
+        expect(animation).toMatchObject({
             kind: "animation",
             layer: "Overlay",
             frameCount: 3,
             frameDelay: 50,
             loopForever: false,
         });
-        expect(animationFramePaths(anim)).toEqual(["sb/anim0.png", "sb/anim1.png", "sb/anim2.png"]);
+        expect(animationFramePaths(animation)).toEqual(["sb/anim0.png", "sb/anim1.png", "sb/anim2.png"]);
         expect(sb.samples).toEqual([{ time: 1500, layer: "Background", path: "sb/boom.wav", volume: 0.6 }]);
     });
 
@@ -55,15 +58,15 @@ describe("storyboard parser", () => {
                 ].join("\n")
             )
         )!;
-        const cmds = sb.sprites[0].commands;
-        const fades = cmds.filter((c) => c.type === "F");
+        const sprite = elementAt(sb.sprites, 0);
+        const fades = sprite.commands.filter((c) => c.type === "F");
         expect(fades.map((c) => c.start)).toEqual([1000, 1100, 1200, 1300, 1400, 1500]);
-        const scales = cmds.filter((c) => c.type === "S");
+        const scales = sprite.commands.filter((c) => c.type === "S");
         expect(scales.map((c) => [c.start, c.end, c.from[0], c.to[0]])).toEqual([
             [5000, 5100, 1, 2],
             [5100, 5200, 2, 3],
         ]);
-        expect(sb.sprites[0].end).toBe(5200);
+        expect(sprite.end).toBe(5200);
     });
 
     it("substitutes variables and skips trigger groups", () => {
@@ -75,11 +78,11 @@ describe("storyboard parser", () => {
                 '$img="sb/v.png"\n$x=111'
             )
         )!;
-        const s = sb.sprites[0];
-        expect(s.path).toBe("sb/v.png");
-        expect(s.x).toBe(111);
-        expect(s.commands).toHaveLength(1);
-        expect(s.commands[0]).toMatchObject({ type: "F", start: 10, end: 20 });
+        const sprite = elementAt(sb.sprites, 0);
+        expect(sprite.path).toBe("sb/v.png");
+        expect(sprite.x).toBe(111);
+        expect(sprite.commands).toHaveLength(1);
+        expect(sprite.commands[0]).toMatchObject({ type: "F", start: 10, end: 20 });
     });
 
     it("returns null without anything to show", () => {
