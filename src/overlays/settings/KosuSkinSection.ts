@@ -6,18 +6,19 @@ import { formatMultiplier } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
 import { PERCENT_PER_UNIT } from "@/core/units";
+import { KosuSkinPreview } from "@/overlays/settings/KosuSkinPreview";
 import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
-import { WosuSkinPreview } from "@/overlays/settings/WosuSkinPreview";
-import { wosuSkinFiles } from "@/skin/wosu/export";
+import { kosuSkinFiles } from "@/skin/kosu/export";
 import {
     CIRCLE_STYLES,
     CURSOR_COLOURS,
     CURSOR_STYLES,
+    DEFAULT_KOSU_SKIN,
     DEFAULT_PRESET,
-    DEFAULT_WOSU_SKIN,
     FOLLOW_POINT_STYLES,
     JUDGEMENT_STYLES,
+    type KosuSkinOptions,
     matchPreset,
     PALETTE_IDS,
     PRESET_IDS,
@@ -26,8 +27,7 @@ import {
     SLIDER_BODY_STYLES,
     SLIDER_BORDER_COLOURS,
     TRAIL_LENGTHS,
-    type WosuSkinOptions,
-} from "@/skin/wosu/options";
+} from "@/skin/kosu/options";
 import { Colors } from "@/ui/theme";
 
 /** The presets, then "custom" once any option differs from all of them. */
@@ -38,20 +38,20 @@ type PresetChoice = (typeof PRESET_CHOICES)[number];
 const EXPORT_DEFLATE_LEVEL = 6;
 
 /**
- * Settings → Skin → wosu! skin: the options wosu!'s generated default
+ * Settings → Skin → kosu skin: the options kosu's generated default
  * skin is drawn from, shown while it's the selected skin. Each row edits
- * one field of the `wosuSkin` setting through its own bindable (so each
+ * one field of the `kosuSkin` setting through its own bindable (so each
  * gets its restore-default pill); the skin redraws live.
  */
-export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner: Disposer): SubsectionDef {
+export function kosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner: Disposer): SubsectionDef {
     const s = game.settings;
-    const opts = s.wosuSkin;
+    const opts = s.kosuSkin;
 
     /** A bindable for one option, kept in sync with the setting both ways. */
-    function field<K extends keyof WosuSkinOptions>(
+    function field<K extends keyof KosuSkinOptions>(
         key: K,
-        b: Bindable<WosuSkinOptions[K]> = new Bindable(DEFAULT_WOSU_SKIN[key])
-    ): Bindable<WosuSkinOptions[K]> {
+        b: Bindable<KosuSkinOptions[K]> = new Bindable(DEFAULT_KOSU_SKIN[key])
+    ): Bindable<KosuSkinOptions[K]> {
         b.value = opts.value[key];
         b.changed.add((v) => {
             if (opts.value[key] !== v) opts.value = { ...opts.value, [key]: v };
@@ -61,7 +61,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
     }
     const number = (key: "numberSize" | "approachWidth" | "sliderBorderWidth") => {
         const r = RANGES[key];
-        return field(key, new BindableNumber(DEFAULT_WOSU_SKIN[key], r.min, r.max, r.step)) as BindableNumber;
+        return field(key, new BindableNumber(DEFAULT_KOSU_SKIN[key], r.min, r.max, r.step)) as BindableNumber;
     };
 
     // The preset shows which one the options match ("Custom" once changed); picking one applies it
@@ -86,18 +86,18 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
     const when = { visibleWhen: visible };
     const exportSkin = () => {
         try {
-            const files = wosuSkinFiles(opts.value);
+            const files = kosuSkinFiles(opts.value);
             const zip: Zippable = {};
             for (const [name, bytes] of Object.entries(files))
                 zip[name] = [bytes, { level: name.endsWith(".png") ? 0 : EXPORT_DEFLATE_LEVEL }];
             downloadBlob(
                 new Blob([zipSync(zip) as Uint8Array<ArrayBuffer>], { type: "application/x-osu-skin" }),
-                `wosu! (${matchPreset(opts.value) ?? "custom"}).osk`
+                `kosu (${matchPreset(opts.value) ?? "custom"}).osk`
             );
-            game.notifications.success("Exported the wosu! skin. Its images and skin.ini work in osu! too.");
+            game.notifications.success("Exported the kosu skin. Its images and skin.ini work in osu! too.");
         } catch (e) {
-            console.warn("wosu! skin export failed", e);
-            game.notifications.error("Couldn't export the wosu! skin.");
+            console.warn("kosu skin export failed", e);
+            game.notifications.error("Couldn't export the kosu skin.");
         }
     };
 
@@ -114,11 +114,11 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             preset,
             {
                 ...when,
-                keywords: "wosu skin preset style look theme",
+                keywords: "kosu skin preset style look theme",
                 description: "Sets every option below at once. Change any of them to make it your own.",
             }
         ),
-        new SettingsRow(new WosuSkinPreview(game.skins), "wosu skin preview", null, when),
+        new SettingsRow(new KosuSkinPreview(game.skins), "kosu skin preview", null, when),
         dropdownRow(
             "Hit circles",
             labelledValues(CIRCLE_STYLES, {
@@ -129,12 +129,12 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 neon: "Neon (glowing ring)",
             }),
             field("circleStyle"),
-            { ...when, keywords: "wosu skin hitcircle circle style overlay" }
+            { ...when, keywords: "kosu skin hitcircle circle style overlay" }
         ),
         dropdownRow(
             "Combo colours",
             labelledValues(PALETTE_IDS, {
-                wosu: "wosu! (pink, sky, lavender, yellow)",
+                kosu: "kosu (pink, sky, lavender, yellow)",
                 classic: "osu! classic (orange, green, blue, red)",
                 pastel: "Pastel",
                 neon: "Neon",
@@ -144,7 +144,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             palette,
             {
                 ...when,
-                keywords: "wosu skin combo colour color palette",
+                keywords: "kosu skin combo colour color palette",
                 description: "Beatmap colours (below) still win when a map has its own and that option is on.",
             }
         ),
@@ -152,20 +152,20 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             visibleWhen: customVisible,
             placeholder: "#ff66aa, #66ccff, #b388ff",
             maxLength: 80,
-            keywords: "wosu skin combo colour color custom hex",
+            keywords: "kosu skin combo colour color custom hex",
             description: "Up to eight hex colours, separated by commas.",
         }),
         checkboxRow("Combo numbers", field("comboNumbers"), {
             ...when,
-            keywords: "wosu skin numbers digits default font",
+            keywords: "kosu skin numbers digits default font",
         }),
         sliderRow("Combo number size", number("numberSize"), formatMultiplier, {
             ...when,
-            keywords: "wosu skin numbers digits size",
+            keywords: "kosu skin numbers digits size",
         }),
         sliderRow("Approach circle thickness", number("approachWidth"), (v) => `${v.toFixed(1)}px`, {
             ...when,
-            keywords: "wosu skin approach circle ring width thin thick",
+            keywords: "kosu skin approach circle ring width thin thick",
         }),
         dropdownRow(
             "Slider body",
@@ -176,7 +176,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 hollow: "Hollow (see-through)",
             }),
             field("sliderBody"),
-            { ...when, keywords: "wosu skin slider body track transparent" }
+            { ...when, keywords: "kosu skin slider body track transparent" }
         ),
         dropdownRow(
             "Slider border",
@@ -186,11 +186,11 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 accent: "Cursor colour",
             }),
             field("sliderBorder"),
-            { ...when, keywords: "wosu skin slider border edge colour color" }
+            { ...when, keywords: "kosu skin slider border edge colour color" }
         ),
         sliderRow("Slider border width", number("sliderBorderWidth"), (v) => `${Math.round(v * PERCENT_PER_UNIT)}%`, {
             ...when,
-            keywords: "wosu skin slider border width thick",
+            keywords: "kosu skin slider border width thick",
         }),
         dropdownRow(
             "Follow points",
@@ -200,7 +200,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 off: "Off",
             }),
             field("followPoints"),
-            { ...when, keywords: "wosu skin follow points connecting lines" }
+            { ...when, keywords: "kosu skin follow points connecting lines" }
         ),
         dropdownRow(
             "Judgements",
@@ -210,10 +210,10 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 minimal: "Minimal (small dots, ✕ for misses)",
             }),
             field("judgements"),
-            { ...when, keywords: "wosu skin judgements hit100 hit50 miss text" }
+            { ...when, keywords: "kosu skin judgements hit100 hit50 miss text" }
         ),
-        checkboxRow("Show 300s", field("show300"), { ...when, keywords: "wosu skin 300 great judgement hide" }),
-        checkboxRow("Hit lighting", field("hitLighting"), { ...when, keywords: "wosu skin lighting glow flash" }),
+        checkboxRow("Show 300s", field("show300"), { ...when, keywords: "kosu skin 300 great judgement hide" }),
+        checkboxRow("Hit lighting", field("hitLighting"), { ...when, keywords: "kosu skin lighting glow flash" }),
         dropdownRow(
             "Cursor",
             labelledValues(CURSOR_STYLES, {
@@ -222,7 +222,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 classic: "Classic (glowing)",
             }),
             field("cursorStyle"),
-            { ...when, keywords: "wosu skin cursor style" }
+            { ...when, keywords: "kosu skin cursor style" }
         ),
         dropdownRow<number>(
             "Cursor colour",
@@ -230,7 +230,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             field("cursorColour"),
             {
                 ...when,
-                keywords: "wosu skin cursor colour color accent health bar",
+                keywords: "kosu skin cursor colour color accent health bar",
                 description: "Also the health bar's colour.",
             }
         ),
@@ -242,15 +242,15 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 off: "Off",
             }),
             field("trail"),
-            { ...when, keywords: "wosu skin cursor trail length" }
+            { ...when, keywords: "kosu skin cursor trail length" }
         ),
-        buttonRow("Export wosu! skin", exportSkin, {
+        buttonRow("Export kosu skin", exportSkin, {
             ...when,
             icon: "download",
             color: Colors.blueDark,
-            keywords: "wosu skin export osk download",
+            keywords: "kosu skin export osk download",
             description: "Download the skin as it looks now as an .osk, to play it in osu! or edit it.",
         }),
     ];
-    return { title: "wosu! skin", rows };
+    return { title: "kosu skin", rows };
 }

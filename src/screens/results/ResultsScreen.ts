@@ -83,7 +83,7 @@ export interface ResultsOptions {
      * The play's skins (beatmap → selected → default): an imported skin
      * with a ranking-panel gets osu!stable's ranking screen (Settings →
      * Skin → "Use the skin's results screen"), and its grade letters show
-     * on wosu!'s results otherwise.
+     * on kosu's results otherwise.
      */
     skin?: SkinChain;
 }
@@ -308,7 +308,7 @@ export class ResultsScreen extends Screen {
         this.applyTime();
     }
 
-    /** The stable screen fills the window; wosu!'s buttons for actions the skin lacks sit bottom right. */
+    /** The stable screen fills the window; kosu's buttons for actions the skin lacks sit bottom right. */
     private layoutLegacy(w: number, h: number): void {
         const legacy = this.legacy;
         if (!legacy) return;

@@ -1,6 +1,6 @@
 /**
  * Saved HUD layouts, one per skin (lazer keeps a skin's layout with the
- * skin): '' is wosu!'s default skin, otherwise the imported skin's id.
+ * skin): '' is kosu's default skin, otherwise the imported skin's id.
  * No entry means the skin uses its built-in layout. Layouts live in
  * localStorage (small, and read synchronously when a play starts).
  */
@@ -9,7 +9,7 @@ import { isRecord } from "@/core/typeHelpers";
 import { type HudLayout, parseLayout, toSavedLayout } from "@/gameplay/hud/layout/HudLayout";
 import { type SafeStorage, safeLocalStorage } from "@/storage/safeStorage";
 
-const STORAGE_KEY = "wosu.hudLayouts.v1";
+const STORAGE_KEY = "kosu.hudLayouts.v1";
 
 /** Saved layouts by skin id; a corrupt entry drops that skin back to its built-in layout. */
 function parseLayouts(raw: unknown): Record<string, HudLayout> | null {

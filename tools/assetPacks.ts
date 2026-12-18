@@ -1,12 +1,12 @@
 /**
  * Asset packs: folders of small static files (the default skin's
  * hitsounds, the UI sounds) zipped into one file each, so a first visit
- * downloads a few files instead of ~170. The host bills every request,
- * so this is most of what a visit costs. (The default skin's images
- * aren't files at all: the game draws them, see src/skin/wosu.)
+ * downloads a few files instead of ~170, saving a round trip per file on
+ * the first load. (The default skin's images aren't files at all: the
+ * game draws them, see src/skin/kosu.)
  *
- * Pack file names carry a hash of their contents, so they're cached for a
- * year (vercel.json) and a changed pack gets a new name. The individual
+ * Pack file names carry a hash of their contents, so a changed pack gets a
+ * new name and no browser keeps serving a stale one. The individual
  * files still ship in public/ as a fallback (and for the WAV hitsounds
  * browsers without Vorbis need).
  */
@@ -106,7 +106,7 @@ export function assetPacks(root: string): { plugin: Plugin; define: Record<strin
     const built = PACKS.map((spec) => ({ spec, ...buildPack(root, spec) }));
     const names = Object.fromEntries(built.map((b) => [b.spec.name, b.fileName]));
     const plugin: Plugin = {
-        name: "wosu-asset-packs",
+        name: "kosu-asset-packs",
         configureServer(server) {
             server.middlewares.use((req, res, next) => {
                 const m = /\/assets\/packs\/([a-z-]+)\.[0-9a-f]+\.zip$/.exec(req.url?.split("?")[0] ?? "");

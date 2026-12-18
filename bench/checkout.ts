@@ -1,7 +1,7 @@
 /**
  * A git ref exported to a cache folder, with its own dependencies installed
  * and its own production build, so each ref is built with the toolchain its
- * lockfile pins. Kept between runs under <tmpdir>/wosu-bench/<commit>;
+ * lockfile pins. Kept between runs under <tmpdir>/kosu-bench/<commit>;
  * delete that folder to start over.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -9,7 +9,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, symli
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export const CACHE_ROOT = join(tmpdir(), "wosu-bench");
+export const CACHE_ROOT = join(tmpdir(), "kosu-bench");
 /** Written last, so an export, install or build that stopped halfway is redone on the next run. */
 const READY_MARKER = ".bench-ready";
 /** Install and build output goes here, not to the terminal. */

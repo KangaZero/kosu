@@ -140,7 +140,7 @@ export class App {
 
         const canvas = this.pixi.canvas;
         canvas.tabIndex = 0;
-        canvas.setAttribute("aria-label", "wosu! game");
+        canvas.setAttribute("aria-label", "kosu game");
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
         opts.host.appendChild(canvas);
 

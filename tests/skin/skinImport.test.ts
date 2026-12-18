@@ -4,6 +4,7 @@ import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import { NotificationManager } from "@/overlays/notifications/Notifications";
+import { DEFAULT_KOSU_SKIN } from "@/skin/kosu/options";
 import {
     archiveName,
     classifyArchive,
@@ -15,7 +16,6 @@ import {
     UNKNOWN_AUTHOR,
 } from "@/skin/SkinImport";
 import { type SkinHost, SkinManager } from "@/skin/SkinManager";
-import { DEFAULT_WOSU_SKIN } from "@/skin/wosu/options";
 import { MemoryDatabase } from "@/storage/idb";
 import { SKIN_STORES, SkinStore } from "@/storage/SkinStore";
 
@@ -116,7 +116,7 @@ describe("SkinStore", () => {
 
 function host(): SkinHost & { settings: { skin: Bindable<string> }; notifications: NotificationManager } {
     return {
-        settings: { skin: new Bindable(""), wosuSkin: new Bindable(DEFAULT_WOSU_SKIN) },
+        settings: { skin: new Bindable(""), kosuSkin: new Bindable(DEFAULT_KOSU_SKIN) },
         notifications: new NotificationManager(),
         audio: { context: {} as BaseAudioContext },
         screens: { screens: [], changed: new Signal() },

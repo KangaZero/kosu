@@ -3,15 +3,15 @@ import { Bindable } from "@/core/Bindable";
 import { formatMultiplier } from "@/core/format";
 import type { Labelled } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
+import { kosuSkinSubsection } from "@/overlays/settings/KosuSkinSection";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import { wosuSkinSubsection } from "@/overlays/settings/WosuSkinSection";
 import { Dropdown } from "@/ui/Dropdown";
 import { Colors } from "@/ui/theme";
 
 /** Dropdown entry that picks a random skin (lazer's "<Random skin>"). */
 const RANDOM = "\u0000random";
-const DEFAULT_LABEL = "wosu! (default)";
+const DEFAULT_LABEL = "kosu (default)";
 
 function skinItems(game: Game): Labelled<string>[] {
     const imported = game.skins.imported;
@@ -66,7 +66,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             about.block.content = `${info.name} by ${info.author}, imported ${new Date(info.addedAt).toLocaleDateString()}.`;
         else
             about.block.content =
-                "wosu!'s built-in skin. Drop an .osk file anywhere, or import one below, to add a skin.";
+                "kosu's built-in skin. Drop an .osk file anywhere, or import one below, to add a skin.";
         about.row.onLayoutChange?.();
     };
 
@@ -152,9 +152,9 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                 title: "Current skin",
                 rows: [current, about.row, layoutEditor, importSkin, exportSkin, deleteSkin],
             },
-            // Only while wosu!'s own skin is selected. (Other skins still get its images for parts they
+            // Only while kosu's own skin is selected. (Other skins still get its images for parts they
             // leave out, but never its colours.)
-            wosuSkinSubsection(game, defaultSelected, owner),
+            kosuSkinSubsection(game, defaultSelected, owner),
             {
                 title: "Results",
                 rows: [

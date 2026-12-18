@@ -108,8 +108,8 @@
             "includes": [
                 "src/audio/mp3Info.ts",
                 "src/gameplay/performance.ts",
-                "src/skin/wosu/elements.ts",
-                "src/skin/wosu/font.ts"
+                "src/skin/kosu/elements.ts",
+                "src/skin/kosu/font.ts"
             ],
             "linter": {
                 "rules": {

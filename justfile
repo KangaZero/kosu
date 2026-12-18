@@ -108,11 +108,11 @@ ci:
 clean:
     rm -rf dist result node_modules/.vite
 
-# Push; Vercel's Git integration deploys it. No `verify` dependency: the
+# Push. A push to main deploys to GitHub Pages (ci.yml). No `verify` dependency: the
 # pre-push hook already runs `just verify`, so depending on it here would run
 # the whole gate twice.
 push:
     git push
 
-# Alias for push (Vercel deploys on push).
+# Alias for push (a push to main deploys).
 deploy: push

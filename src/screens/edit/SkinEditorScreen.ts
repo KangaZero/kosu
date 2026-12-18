@@ -202,8 +202,8 @@ function sampleBeatmap(): PlayableBeatmap {
         "Mode: 0",
         "[Metadata]",
         "Title:Sample beatmap",
-        "Artist:wosu!",
-        "Creator:wosu!",
+        "Artist:kosu",
+        "Creator:kosu",
         "Version:Preview",
         "[Difficulty]",
         "HPDrainRate:5",
@@ -689,7 +689,7 @@ export class SkinEditorScreen extends Screen {
     }
 
     private get skinName(): string {
-        return this.game.skins.currentInfo.value?.name ?? "wosu! (default skin)";
+        return this.game.skins.currentInfo.value?.name ?? "kosu (default skin)";
     }
 
     private requestExit(): void {

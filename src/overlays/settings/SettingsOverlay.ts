@@ -160,7 +160,7 @@ export class SettingsOverlay extends Overlay {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("settings", { size: 30, weight: "700" });
-        this.subtitle = label("change the way wosu! behaves", { size: 14, weight: "500", color: colors.light3 });
+        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: colors.light3 });
         this.search = new TextBox({
             placeholder: "type to search",
             icon: "search",

@@ -1,5 +1,5 @@
 /**
- * wosu!'s replacement for pixi.js's internal `getTextureBatchBindGroup`
+ * kosu's replacement for pixi.js's internal `getTextureBatchBindGroup`
  * (pixi.js 8.23, `lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs`),
  * swapped in by tools/pixiBindGroupCache.ts (a resolveId hook in
  * vite.config.ts, used by the build and the dev dependency pre-bundle), so
@@ -67,7 +67,7 @@ export function evictTextureBatchBindGroups(unusedMs = UNUSED_MS, now = performa
 }
 
 // For the console and the perf harness.
-(globalThis as Record<symbol, unknown>)[Symbol.for("wosu.textureBatchBindGroups")] = {
+(globalThis as Record<symbol, unknown>)[Symbol.for("kosu.textureBatchBindGroups")] = {
     size: textureBatchBindGroupCount,
     evict: evictTextureBatchBindGroups,
 };

@@ -57,7 +57,7 @@ export type Action =
 
 export type Bindings = Record<Action, string[]>;
 
-/** lazer's defaults (GlobalActionContainer), where wosu! has the action. */
+/** lazer's defaults (GlobalActionContainer), where kosu has the action. */
 export const DEFAULT_BINDINGS: Bindings = {
     back: ["Escape", "MouseBack"],
     select: ["Enter", "NumpadEnter"],

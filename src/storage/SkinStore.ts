@@ -23,7 +23,7 @@ export interface StoredSkin {
     sizeBytes: number;
 }
 
-export const SKIN_DB_NAME = "wosu-skins";
+export const SKIN_DB_NAME = "kosu-skins";
 export const SKIN_DB_VERSION = 1;
 
 /** A metadata row per skin, and its .osk blob under the same id. */

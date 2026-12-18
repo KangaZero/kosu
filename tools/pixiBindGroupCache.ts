@@ -11,7 +11,7 @@ const replacement = fileURLToPath(new URL("../src/graphics/textureBatchBindGroup
  * Being plain config, it survives `npm ci` (no postinstall patching).
  */
 export const pixiBindGroupCache = {
-    name: "wosu:pixi-bind-group-cache",
+    name: "kosu:pixi-bind-group-cache",
     enforce: "pre" as const,
     resolveId(source: string, importer: string | undefined): string | null {
         if (!importer || !/getTextureBatchBindGroup\.mjs$/.test(source)) return null;

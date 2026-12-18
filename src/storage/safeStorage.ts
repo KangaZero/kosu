@@ -18,7 +18,7 @@ import { Signal } from "@/core/Signal";
 export type NativeStorageSource = () => Storage;
 
 /** Written and removed at once; only proves that writes stick. */
-const PROBE_KEY = "wosu.storageProbe";
+const PROBE_KEY = "kosu.storageProbe";
 
 function roundTripSucceeds(storage: Storage): boolean {
     storage.setItem(PROBE_KEY, PROBE_KEY);

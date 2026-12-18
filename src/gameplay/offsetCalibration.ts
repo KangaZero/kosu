@@ -5,7 +5,7 @@ import { elementAt } from "@/core/typeHelpers";
  * lazer's BeatmapOffsetControl maths: per-beatmap offsets and the
  * "Calibrate using last play" suggestion from a play's hit errors.
  *
- * wosu!'s offsets share the global audio offset's sign: positive values
+ * kosu's offsets share the global audio offset's sign: positive values
  * delay hit timing (hit objects appear later). Beatmap offsets are kept in
  * real milliseconds; hit errors are in song time (they scale with rate
  * mods), so they are divided by the play's rate.

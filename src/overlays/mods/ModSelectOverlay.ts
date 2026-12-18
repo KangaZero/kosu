@@ -32,7 +32,7 @@ const FOOTER = Metrics.footerHeight;
 const COLUMN_GAP = 14;
 /** Space between the last mod row and the footer. */
 const COLUMN_FOOTER_GAP = 14;
-/** lazer's column order (Fun isn't in wosu!); Conversion has no hotkey row. */
+/** lazer's column order (Fun isn't in kosu); Conversion has no hotkey row. */
 const CATEGORIES: ModCategory[] = ["reduction", "increase", "automation", "conversion"];
 /** lazer's sequential hotkeys: one keyboard row per column. */
 const HOTKEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];

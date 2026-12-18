@@ -10,7 +10,7 @@ import type { SkinChain, SkinLayer } from "@/skin/SkinChain";
  */
 export const STABLE_MAGIC_SCALE = 1.6;
 
-/** The trail as one skin provides it (lazer's LegacyCursorTrail, or DefaultCursorTrail for wosu!'s own skin). */
+/** The trail as one skin provides it (lazer's LegacyCursorTrail, or DefaultCursorTrail for kosu's own skin). */
 export interface TrailSkin {
     texture: SkinTexture;
     /** From an osu! skin: legacy fade and spacing. Otherwise lazer's default trail. */
@@ -21,7 +21,7 @@ export interface TrailSkin {
     centre: boolean;
     /** CursorTrailRotate: parts follow the cursor's spin. */
     rotate: boolean;
-    /** Fade time (ms) of lazer's default trail, when wosu!'s skin sets one (its trail length option). */
+    /** Fade time (ms) of lazer's default trail, when kosu's skin sets one (its trail length option). */
     fade: number | undefined;
 }
 
@@ -30,7 +30,7 @@ export interface CursorSkin {
     cursor: SkinTexture | null;
     /** Only from the same skin as the cursor (stable never mixes the two). */
     middle: SkinTexture | null;
-    /** From an osu! skin (LegacyCursor) rather than wosu!'s own (lazer's DefaultCursor). */
+    /** From an osu! skin (LegacyCursor) rather than kosu's own (lazer's DefaultCursor). */
     legacy: boolean;
     /** CursorCentre: anchor at the image centre, else its top-left corner. */
     centre: boolean;
@@ -58,7 +58,7 @@ function provider(chain: SkinChain, name: string): SkinLayer | null {
  * does: each component comes whole from the first skin that has its main
  * image (cursor.png / cursortrail.png), and reads that skin's own
  * skin.ini, with lazer's fallbacks (true) for keys it leaves out.
- * `builtin` is wosu!'s default skin: its elements behave like lazer's
+ * `builtin` is kosu's default skin: its elements behave like lazer's
  * built-in (non-legacy) cursor and trail, so they look as they always did.
  */
 export function resolveCursorSkin(chain: SkinChain, builtin: LegacySkin | null): CursorSkin {
@@ -98,7 +98,7 @@ export function resolveCursorSkin(chain: SkinChain, builtin: LegacySkin | null):
 /**
  * lazer's OsuLegacySkinTransformer gives the cursor particles only to
  * legacy skins with star2; the stars' break tint (StarBreakAdditive) is
- * read through the whole chain. wosu!'s own skin has none.
+ * read through the whole chain. kosu's own skin has none.
  */
 function resolveParticles(chain: SkinChain, builtin: LegacySkin | null): ParticleSkin | null {
     for (const l of chain.layers) {

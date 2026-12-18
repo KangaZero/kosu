@@ -60,14 +60,14 @@ export interface HUDOptions {
      * lazer's legacy HUD layout (an imported osu! skin is selected): the
      * progress pie by the accuracy instead of the progress bar, stable's
      * hit error bar at the bottom edge, the leaderboard above the combo.
-     * Off for wosu!'s default skin, which keeps wosu!'s own layout.
+     * Off for kosu's default skin, which keeps kosu's own layout.
      */
     legacyLayout?: boolean;
     /** Name on the player's leaderboard entry. */
     playerName?: string;
     /** The gameplay clock's start time (the progress pie's intro starts there). */
     introStart?: number;
-    /** The selected skin ('' = wosu!'s default): its saved layout is used, if it has one. */
+    /** The selected skin ('' = kosu's default): its saved layout is used, if it has one. */
     skinId?: string;
     /** Use this layout (null: the built-in one) instead of the skin's saved layout (the skin editor). */
     layout?: HudLayout | null;
@@ -94,7 +94,7 @@ const EDITOR_HIDDEN_ALPHA = 0.3;
 /** The widest screen shape osu! skins are drawn for (16:9): the legacy HUD keeps to an area this shape. */
 export const LEGACY_ASPECT_WIDTH = 16;
 export const LEGACY_ASPECT_HEIGHT = 9;
-/** wosu!'s HUD unit is 1 at this screen height (px), kept between the min and max. */
+/** kosu's HUD unit is 1 at this screen height (px), kept between the min and max. */
 const HUD_REFERENCE_HEIGHT = 720;
 const MIN_HUD_UNIT = 0.6;
 const MAX_HUD_UNIT = 1.6;
@@ -129,7 +129,7 @@ const PROGRESS_BLOCK_GAP = 6;
  * Score, accuracy, combo and health are lazer's legacy-skin components,
  * drawn from the skin chain in lazer's 1024×768 HUD units (so they size
  * like lazer with any osu! skin); the key overlay is stable's in the
- * legacy layout (wosu!-drawn keys when the skin has none) and otherwise
+ * legacy layout (kosu-drawn keys when the skin has none) and otherwise
  * the skin's when it has inputoverlay images. Visibility follows lazer's HUD visibility mode
  * (fading as a whole), each element has its own toggle, and every
  * setting applies live.
@@ -486,7 +486,7 @@ export class HUDOverlay extends Container {
         return this.elements.find((e) => e.type === type) ?? null;
     }
 
-    /** The built-in layouts (wosu!'s default, lazer's legacy). */
+    /** The built-in layouts (kosu's default, lazer's legacy). */
     private placeBuiltIn(): void {
         const w = this.areaW,
             h = this.h;
@@ -578,7 +578,7 @@ export class HUDOverlay extends Container {
      * Legacy layout: lazer's OsuLegacySkinTransformer puts the leaderboard's
      * bottom-left 10 units in, above the combo counter (1.56 × its height
      * + 20, at the combo's 1.28 scale) and the spectator list's 185 units.
-     * Default layout: wosu!'s own spot, centred on the left edge.
+     * Default layout: kosu's own spot, centred on the left edge.
      */
     private placeLeaderboard(): void {
         const lu = this.legacyUnit;

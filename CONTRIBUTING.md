@@ -1,10 +1,10 @@
-# Contributing to wosu!
+# Contributing to kosu
 
 Thanks for considering a contribution! Bug reports, feature ideas and pull requests are all welcome.
 
 ## Questions
 
-Please don't use the issue tracker for non-technical questions. Email MostLime (mostlime@outlook.com) or DM `mostlime12195` on Discord instead.
+Keep the issue tracker for bugs and feature requests. For anything else, open an issue with the [question](https://github.com/KangaZero/kosu/labels/question) label.
 
 ## Reporting bugs
 
@@ -15,27 +15,30 @@ Open an issue with:
 - the beatmap (a link or set id) if it only happens on one map
 - any errors from the browser console (F12)
 
+Security problems go through the private channel in [SECURITY.md](SECURITY.md), not an issue.
+
 ## Working on the code
 
-wosu! is a single [PixiJS](https://pixijs.com) app written in TypeScript and built with [Vite](https://vite.dev).
+kosu is a single [PixiJS](https://pixijs.com) app written in TypeScript and built with [Vite](https://vite.dev). The toolchain (Node, pnpm, just, Playwright's Chromium and the git hooks) is pinned by the Nix flake:
 
 ```bash
-npm install
-npm run dev        # dev server with hot reload
-npm run typecheck  # tsc, strict
-npm test           # vitest
-npm run build      # production build into dist/
+nix develop        # or `direnv allow` once, with nix-direnv
+pnpm install
+just dev           # dev server with hot reload
+just verify        # lint, typecheck, tests, build and pnpm audit: the CI gate
 ```
 
-`src/` is laid out like osu!lazer: `app/` (game root, screens, overlays, cursor), `screens/` (menu, song select, player, results), `gameplay/` (judgement rules, drawables, HUD), `beatmap/` (parsing, library, difficulty), `audio/`, `online/` (mirrors), `ui/` (shared widgets).
+Without Nix you need Node 26 and pnpm 12 yourself. `just` lists every recipe; the README's [Tasks](README.md#tasks) table explains them.
+
+`src/` is laid out like osu!lazer: `app/` (game root, cursors, background), `screens/` (menu, song select, player, results, skin editor), `overlays/` (settings, mod select, notifications), `gameplay/` (judgement rules, drawables, HUD), `beatmap/` (parsing, library, difficulty), `skin/`, `audio/`, `online/` (mirrors), `storage/` and `ui/` (shared widgets). The README's [Project Layout](README.md#project-layout) has the full map.
 
 Before opening a pull request:
 
-1. `npm run typecheck` and `npm test` pass (CI runs both, plus a build).
+1. `just verify` passes. The git hooks run lint, typecheck and tests on commit and the whole gate on push; CI runs it again.
 2. Gameplay changes keep judgement and scoring faithful to osu!. Add a test in `tests/gameplay/` where you can.
 3. Visual changes come with a screenshot or short clip in the PR.
 4. Keep PRs focused. One fix or feature per PR is easiest to review.
 
 ## Looking for something to do?
 
-Check the issues labelled [good first issue](https://github.com/mostlime12195/wosu/labels/good%20first%20issue) and [help wanted](https://github.com/mostlime12195/wosu/labels/help%20wanted).
+Check the issues labelled [good first issue](https://github.com/KangaZero/kosu/labels/good%20first%20issue) and [help wanted](https://github.com/KangaZero/kosu/labels/help%20wanted).

@@ -27,7 +27,7 @@ function showFatal(host: HTMLElement, error: unknown): void {
         "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
         "color:#eee;font:16px system-ui,sans-serif;text-align:center;padding:24px;background:#111;";
     box.textContent =
-        "wosu! could not start: your browser or device does not support WebGL or WebGPU. " +
+        "kosu could not start: your browser or device does not support WebGL or WebGPU. " +
         `(${error instanceof Error ? error.message : String(error)})`;
     host.appendChild(box);
 }

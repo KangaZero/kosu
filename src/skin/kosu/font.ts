@@ -1,7 +1,7 @@
-import { type Arc, isArc, type Raster, type StrokePath, strokes } from "@/skin/wosu/raster";
+import { type Arc, isArc, type Raster, type StrokePath, strokes } from "@/skin/kosu/raster";
 
 /**
- * wosu!'s skin font: a rounded geometric stroke font (digits, the HUD's
+ * kosu's skin font: a rounded geometric stroke font (digits, the HUD's
  * "x", "%", "." and ",", and the capitals the judgements and spinner
  * spell), drawn as strokes with round caps so it stays crisp at any size
  * and weight. Coordinates are in cap heights: (0, 0) is a glyph's

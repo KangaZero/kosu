@@ -113,7 +113,7 @@ describe("legacyRankingSource", () => {
         expect(legacyRankingSource([{ skin: map }, { skin: user }, { skin: def }], def)).toBe(user);
     });
 
-    it("never uses wosu!'s default skin", () => {
+    it("never uses kosu's default skin", () => {
         expect(legacyRankingSource([{ skin: null }, { skin: def }], def)).toBeNull();
     });
 

@@ -1,7 +1,7 @@
 /**
  * 0xRRGGBB colours: reading their channels, building them, parsing and blending.
  * Every channel split in the game goes through here (except the skin
- * rasterizer's per-pixel helpers in skin/wosu/raster.ts).
+ * rasterizer's per-pixel helpers in skin/kosu/raster.ts).
  */
 import { clamp } from "@/core/math";
 

@@ -198,7 +198,7 @@ export function boundsOf(pos: Float32Array): Bounds {
     return { x0, y0, x1, y1 };
 }
 
-/** A slider body's profile across its width (wosu!'s generated skin can change it; osu! skins can't). */
+/** A slider body's profile across its width (kosu's generated skin can change it; osu! skins can't). */
 export interface SliderProfile {
     /** Border width as a fraction of the radius. */
     borderWidth: number;
@@ -224,7 +224,7 @@ export const LEGACY_SLIDER_PROFILE: SliderProfile = {
  * by (1 − coverage). Ported from the tuned legacy profile: white border
  * (12.8%), inner track fading 0.8 → 0.3 opacity toward the centre, tiny
  * blur bands at the rim and the border/track boundary. `profile` changes
- * the widths and opacities (wosu!'s skin options).
+ * the widths and opacities (kosu's skin options).
  */
 export function sliderLutData(
     colors: readonly number[],

@@ -29,10 +29,10 @@ const LEGACY_LIGHTING_FADE_IN = 200;
 const LEGACY_LIGHTING_FADE_OUT_START = 400;
 const LEGACY_LIGHTING_FADE_OUT = 1000;
 const LEGACY_LIGHTING_LIFETIME = LEGACY_LIGHTING_FADE_OUT_START + LEGACY_LIGHTING_FADE_OUT;
-/** Hit lighting (legacy and wosu!'s default alike) grows from LIGHTING_START_SCALE by LIGHTING_GROWTH (0.8× → 1.2×). */
+/** Hit lighting (legacy and kosu's default alike) grows from LIGHTING_START_SCALE by LIGHTING_GROWTH (0.8× → 1.2×). */
 const LIGHTING_START_SCALE = 0.8;
 const LIGHTING_GROWTH = 0.4;
-/** wosu!'s default hit lighting's starting opacity (0–1); it fades out over LIGHTING_LIFETIME. */
+/** kosu's default hit lighting's starting opacity (0–1); it fades out over LIGHTING_LIFETIME. */
 const DEFAULT_LIGHTING_ALPHA = 0.6;
 /** LegacyJudgementPieceOld/New: fade in over 120ms, fade out from 500ms over 600ms. */
 const FADE_IN = 120;
@@ -57,7 +57,7 @@ const TICK_HIT_FADE = 60;
 const TICK_HIT_LIFETIME = TICK_HIT_RISE_DURATION + TICK_HIT_FADE;
 /** Entries timed more than this many ms ahead of the song (after a seek back) are dropped. */
 const REWIND_TOLERANCE = 50;
-/** Miss tilt limits: wosu!'s default misses tilt up to ±DEFAULT_MISS_TILT rad, legacy ones ±LEGACY_MISS_TILT_DEGREES. */
+/** Miss tilt limits: kosu's default misses tilt up to ±DEFAULT_MISS_TILT rad, legacy ones ±LEGACY_MISS_TILT_DEGREES. */
 const DEFAULT_MISS_TILT = 0.2;
 const LEGACY_MISS_TILT_DEGREES = 8.6;
 /** The chance (0–1) that a fallback-text miss tilts left rather than right. */
@@ -76,7 +76,7 @@ const TICK_MISS_SHRINK = 0.2;
 const LEGACY_MISS_RISE = 5;
 const LEGACY_MISS_DROP = 80;
 /**
- * wosu!'s default judgements fade in over DEFAULT_FADE_IN ms and out over the
+ * kosu's default judgements fade in over DEFAULT_FADE_IN ms and out over the
  * last DEFAULT_FADE_OUT ms of LIFETIME; misses drop DEFAULT_MISS_DROP units.
  */
 const DEFAULT_FADE_IN = 120;
@@ -84,7 +84,7 @@ const DEFAULT_FADE_OUT = 200;
 const DEFAULT_FADE_OUT_START = LIFETIME - DEFAULT_FADE_OUT;
 const DEFAULT_MISS_DROP = 20;
 /**
- * wosu!'s default hit pop keyframes (scales relative to the image, times in
+ * kosu's default hit pop keyframes (scales relative to the image, times in
  * ms): from startScale, grow by `growth` (ease out) until growEnd, shrink by
  * `shrink` over shrinkDuration (to settleScale at shrinkEnd), then grow by
  * settleGrowth over settleDuration (to 1×).
@@ -185,7 +185,7 @@ interface Piece {
     frames: SkinTexture[];
     particle: SkinTexture | null;
     style: "old" | "new" | "tickHit";
-    /** From wosu!'s default skin: wosu!'s own animation. */
+    /** From kosu's default skin: kosu's own animation. */
     defaultLook: boolean;
 }
 
@@ -208,7 +208,7 @@ interface SpriteEntry {
     x: number;
     y: number;
     time: number;
-    /** wosu!'s default misses tilt by up to ±0.2 rad; legacy ones by ±8.6° then twice that. */
+    /** kosu's default misses tilt by up to ±0.2 rad; legacy ones by ±8.6° then twice that. */
     spin: number;
 }
 
@@ -281,7 +281,7 @@ const legacyAlpha = (dt: number): number =>
  * has particleNNN (an explosion of particles and the image under the hit
  * objects, with a brief additive old-style flash above them), and slider
  * point judgements (slidertickmiss; sliderpoint30 / sliderpoint10 for Version 1 skins).
- * wosu!'s default skin keeps its own animations; our text is the last
+ * kosu's default skin keeps its own animations; our text is the last
  * fallback.
  */
 export class Judgements extends Container {
@@ -355,7 +355,7 @@ export class Judgements extends Container {
      * remaps these by result instead). Such a skin also stops a missing
      * slidertickmiss from falling through to the skins below.
      * The combo-end variants only come from skins that have their images
-     * (stable's default skin draws them like the plain ones; wosu!'s
+     * (stable's default skin draws them like the plain ones; kosu's
      * default skin keeps its normal judgement).
      */
     private resolve(kind: JudgementKind): Piece | null {
@@ -485,7 +485,7 @@ export class Judgements extends Container {
     }
 
     /**
-     * wosu!'s default-skin judgements: pop 0.6 → 1.1 → 0.9 → 1 while
+     * kosu's default-skin judgements: pop 0.6 → 1.1 → 0.9 → 1 while
      * fading in over 120ms, hold, fade out by 800ms; misses drop and tilt.
      * Animated judgements play their frames once over their lifetime.
      */

@@ -52,7 +52,7 @@ const LEGACY_EXPAND: ExpandStyle = {
  * Skinned like lazer's LegacyCursor / LegacyCursorTrail (see CursorSkin):
  * cursor.png (the expand target, spinning with CursorRotate) under
  * cursormiddle.png, both anchored by CursorCentre and displayed at their
- * legacy size (pixels × 0.5 for @2x, / 1.6). wosu!'s own skin keeps
+ * legacy size (pixels × 0.5 for @2x, / 1.6). kosu's own skin keeps
  * lazer's default cursor animation.
  *
  * - expand on each button press (when CursorExpand and the user setting

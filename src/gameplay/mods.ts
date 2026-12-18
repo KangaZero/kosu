@@ -298,7 +298,7 @@ const difficulty = (
 });
 
 /**
- * lazer's settings for the mods wosu! has: ModDoubleTime / ModHalfTime
+ * lazer's settings for the mods kosu has: ModDoubleTime / ModHalfTime
  * (speed + adjust pitch), ModNightcore / ModDaycore (speed), ModFailCondition
  * (restart; ModPerfect defaults it on), OsuModFlashlight (size, combo-based
  * size, follow delay), ModEasyWithExtraLives (extra lives), OsuModHidden

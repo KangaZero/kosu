@@ -180,7 +180,7 @@ interface PlaySession {
     readonly hud: HUDOverlay;
     /** stable's countdown, section pass / fail and break warning arrows. */
     readonly stablePlay: StablePlayOverlay;
-    /** wosu!'s pause / fail menu, or stable's when the skin draws one. */
+    /** kosu's pause / fail menu, or stable's when the skin draws one. */
     readonly menu: GameplayMenu | LegacyGameplayMenu;
     readonly skip: SkipButton;
     readonly resume: ResumeOverlay;
@@ -319,7 +319,7 @@ export class PlayerScreen extends Screen {
         const mods = o.mods;
         this.mode = inputMode(mods);
         // The skins in effect: the map's own (its images under "Beatmap skins", its .osu
-        // colours under "Beatmap colours"), then the selected skin, then wosu!'s default.
+        // colours under "Beatmap colours"), then the selected skin, then kosu's default.
         const set = g.settings;
         const raw = o.data;
         const chain = g.skins.chain({
@@ -424,7 +424,7 @@ export class PlayerScreen extends Screen {
         hitsounds.useBeatmapSamples = g.settings.beatmapHitsounds.value;
         hitsounds.spinnerFrequencyModulate = chain.config("spinnerFrequencyModulate");
         // Nightcore's beat comes from the selected skin only, never a beatmap's (osu! wiki, Skinning/Sounds);
-        // wosu!'s default skin has no nightcore samples, so it stays silent there.
+        // kosu's default skin has no nightcore samples, so it stays silent there.
         const userSkin = g.skins.current.value;
         if (mods.has("NC") && userSkin) {
             this.nightcore = new NightcoreBeats(
@@ -466,7 +466,7 @@ export class PlayerScreen extends Screen {
 
         const hud = new HUDOverlay(chain, beatmap, g.settings, {
             canFail: !noFail,
-            // lazer's legacy HUD layout comes with an imported skin; wosu!'s default keeps its own.
+            // lazer's legacy HUD layout comes with an imported skin; kosu's default keeps its own.
             legacyLayout: g.skins.current.value !== null,
             // lazer names Autoplay's score "Autoplay"; a replay shows its player.
             playerName:
@@ -1320,7 +1320,7 @@ export class PlayerScreen extends Screen {
     /**
      * The skin's pause-loop while the pause menu is up (stable's pause
      * music; lazer fades it in and out with the menu). Only a skin's:
-     * wosu!'s default skin has none.
+     * kosu's default skin has none.
      */
     private updatePauseLoop(dt: number): void {
         const want = this.phase === "paused" && this.play.menu.shown && !this.released && !this.skinSoundsOff;

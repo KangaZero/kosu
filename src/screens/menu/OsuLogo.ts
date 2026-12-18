@@ -134,7 +134,7 @@ export class OsuLogo extends UIComponent {
             scale: 1.6,
         });
         this.triangles.mask = this.discMask;
-        this.wordmark = label("wosu!", { size: 120, weight: "800", color: 0xffffff });
+        this.wordmark = label("kosu", { size: 120, weight: "800", color: 0xffffff });
         this.wordmark.anchor.set(ANCHOR_CENTRE, WORDMARK_ANCHOR_Y);
         this.flash.alpha = 0;
         this.ripple.alpha = 0;

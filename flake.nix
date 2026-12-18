@@ -224,15 +224,15 @@
           # `nix run` → serve the built site on http://localhost:4173 (PORT overrides).
           default = mkApp (
             pkgs.writeShellApplication {
-              name = "wosu-serve";
+              name = "kosu-serve";
               runtimeInputs = [ pkgs.static-web-server ];
               text = ''
                 port="''${PORT:-4173}"
-                echo "wosu! → http://localhost:$port"
+                echo "kosu → http://localhost:$port"
                 exec static-web-server --root ${self.packages.${system}.default} \
                   --host 127.0.0.1 --port "$port" --log-level warn
               '';
-              meta.description = "Serve the production build of wosu! locally";
+              meta.description = "Serve the production build of kosu locally";
             }
           );
 
@@ -240,20 +240,20 @@
           # Runs in the current directory (a checkout of this repo), not the store.
           dev = mkApp (
             pkgs.writeShellApplication {
-              name = "wosu-dev";
+              name = "kosu-dev";
               runtimeInputs = [
                 pkgs.nodejs_26
                 pkgs.pnpm_12
               ];
               text = ''
-                if [[ ! -f package.json ]] || ! grep -q '"name": "wosu-kanga"' package.json; then
-                  echo "wosu-dev: run this from the root of a wosu-kanga checkout" >&2
+                if [[ ! -f package.json ]] || ! grep -q '"name": "kosu"' package.json; then
+                  echo "kosu-dev: run this from the root of a kosu checkout" >&2
                   exit 1
                 fi
                 pnpm install --frozen-lockfile
                 exec pnpm dev "$@"
               '';
-              meta.description = "Install dependencies and start the wosu! Vite dev server";
+              meta.description = "Install dependencies and start the kosu Vite dev server";
             }
           );
         }

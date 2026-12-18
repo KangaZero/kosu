@@ -5,7 +5,7 @@ import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Colors } from "@/ui/theme";
 
-const REPO = "https://github.com/mostlime12195/wosu";
+const REPO = "https://github.com/KangaZero/kosu";
 
 /** The global shortcuts, each naming the keys bound now. */
 const SHORTCUTS: readonly KeyedText[] = [
@@ -40,7 +40,7 @@ export function generalSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: "About",
                 rows: [
-                    textRow(`wosu! · build ${__BUILD_INFO__} · rendering with ${renderer}`, {
+                    textRow(`kosu · build ${__BUILD_INFO__} · rendering with ${renderer}`, {
                         color: Colors.white,
                         size: 14,
                         keywords: "version build",

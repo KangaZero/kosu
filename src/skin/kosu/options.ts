@@ -1,6 +1,6 @@
 /**
- * wosu!'s default skin is generated from these options (Settings → Skin →
- * wosu! skin), so it can look like what players pick skins for: flat
+ * kosu's default skin is generated from these options (Settings → Skin →
+ * kosu skin), so it can look like what players pick skins for: flat
  * readable circles, a thin approach circle, small numbers, a dot cursor,
  * no 300s… or a classic osu! look. Presets set them all at once.
  */
@@ -10,7 +10,7 @@ import { MAX_COMBO_COLOURS } from "@/skin/SkinIni";
 
 export const CIRCLE_STYLES = ["flat", "ring", "outline", "glossy", "neon"] as const;
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
-export const PALETTE_IDS = ["wosu", "classic", "pastel", "neon", "mono", "custom"] as const;
+export const PALETTE_IDS = ["kosu", "classic", "pastel", "neon", "mono", "custom"] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
 /** Slider body: combo colour, near-black, osu!'s gradient, or nearly see-through. */
 export const SLIDER_BODY_STYLES = ["combo", "dark", "gradient", "hollow"] as const;
@@ -29,7 +29,7 @@ export type JudgementStyle = (typeof JUDGEMENT_STYLES)[number];
 export const PRESET_IDS = ["clean", "classic", "neon", "minimal"] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 
-export interface WosuSkinOptions {
+export interface KosuSkinOptions {
     circleStyle: CircleStyle;
     palette: PaletteId;
     /** Hex colours for the custom palette ("#ff66aa, #66ccff, …"). */
@@ -55,7 +55,7 @@ export interface WosuSkinOptions {
 
 // biome-ignore-start lint/style/noMagicNumbers: the presets' combo colour palettes, a data table.
 export const PALETTES: Record<Exclude<PaletteId, "custom">, readonly number[]> = {
-    wosu: [0xff66aa, 0x66ccff, 0xb388ff, 0xffcc22],
+    kosu: [0xff66aa, 0x66ccff, 0xb388ff, 0xffcc22],
     classic: [0xffc000, 0x00ca00, 0x127cff, 0xf21839],
     pastel: [0xffaacc, 0xa8e0ff, 0xd2bfff, 0xbff0a8],
     neon: [0xff2e97, 0x00e5ff, 0xa64dff, 0xb6ff00],
@@ -73,12 +73,12 @@ export const CURSOR_COLOURS: readonly { value: number; label: string }[] = [
     { value: 0xff4455, label: "Red" },
 ];
 
-export const PRESETS: Record<PresetId, WosuSkinOptions> = {
+export const PRESETS: Record<PresetId, KosuSkinOptions> = {
     // Readable and modern: flat circles with a white rim, thin approach circles,
     // no 300s or hit lighting, a dot cursor with a short trail.
     clean: {
         circleStyle: "flat",
-        palette: "wosu",
+        palette: "kosu",
         customColours: "",
         comboNumbers: true,
         numberSize: 0.85,
@@ -155,10 +155,10 @@ export const PRESETS: Record<PresetId, WosuSkinOptions> = {
 
 /** The preset a fresh install uses. */
 export const DEFAULT_PRESET: PresetId = "clean";
-export const DEFAULT_WOSU_SKIN: WosuSkinOptions = PRESETS[DEFAULT_PRESET];
+export const DEFAULT_KOSU_SKIN: KosuSkinOptions = PRESETS[DEFAULT_PRESET];
 
 /** Allowed values of every literal-union option: a new option without an entry fails the build. */
-const ENUMS: { readonly [K in LiteralKeys<WosuSkinOptions>]: readonly WosuSkinOptions[K][] } = {
+const ENUMS: { readonly [K in LiteralKeys<KosuSkinOptions>]: readonly KosuSkinOptions[K][] } = {
     circleStyle: CIRCLE_STYLES,
     palette: PALETTE_IDS,
     sliderBody: SLIDER_BODY_STYLES,
@@ -182,14 +182,14 @@ const RANGE_BY_KEY: ReadonlyMap<string, { readonly min: number; readonly max: nu
 );
 
 /** Options from stored settings: unknown keys dropped, bad values replaced by the default's. */
-export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
+export function sanitizeKosuSkin(raw: unknown): KosuSkinOptions {
     const src: Record<string, unknown> = isRecord(raw) ? raw : {};
-    const out = { ...DEFAULT_WOSU_SKIN } as Record<string, unknown>;
-    for (const [key, def] of Object.entries(DEFAULT_WOSU_SKIN)) {
+    const out = { ...DEFAULT_KOSU_SKIN } as Record<string, unknown>;
+    for (const [key, def] of Object.entries(DEFAULT_KOSU_SKIN)) {
         const v = src[key];
         if (v === undefined || typeof v !== typeof def) continue;
         const allowed: readonly string[] | undefined = Object.hasOwn(ENUMS, key)
-            ? ENUMS[key as LiteralKeys<WosuSkinOptions>]
+            ? ENUMS[key as LiteralKeys<KosuSkinOptions>]
             : undefined;
         if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
         if (typeof v === "number") {
@@ -200,11 +200,11 @@ export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
             out[key] = v;
         }
     }
-    return out as unknown as WosuSkinOptions;
+    return out as unknown as KosuSkinOptions;
 }
 
 /** The preset these options are (custom colours typed in but not used don't count), or null (customised). */
-export function matchPreset(options: WosuSkinOptions): PresetId | null {
+export function matchPreset(options: KosuSkinOptions): PresetId | null {
     const matches = (id: PresetId): boolean => {
         const preset = PRESETS[id];
         return typedKeys(preset).every((key) => key === "customColours" || preset[key] === options[key]);
@@ -228,11 +228,11 @@ export function parseColours(text: string): number[] {
     return out;
 }
 
-/** The combo colours the options give (a custom palette without valid colours uses wosu!'s). */
-export function comboColours(o: WosuSkinOptions): number[] {
+/** The combo colours the options give (a custom palette without valid colours uses kosu's). */
+export function comboColours(o: KosuSkinOptions): number[] {
     if (o.palette === "custom") {
         const c = parseColours(o.customColours);
-        return c.length ? c : [...PALETTES.wosu];
+        return c.length ? c : [...PALETTES.kosu];
     }
     return [...PALETTES[o.palette]];
 }

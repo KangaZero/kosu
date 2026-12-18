@@ -10,7 +10,7 @@ import { pixiBindGroupCache } from "./tools/pixiBindGroupCache.ts";
 const SHORT_COMMIT_LENGTH = 7;
 
 function buildInfo(): string {
-    const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA)?.slice(0, SHORT_COMMIT_LENGTH);
+    const sha = process.env.GITHUB_SHA?.slice(0, SHORT_COMMIT_LENGTH);
     if (sha) return sha;
     try {
         return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })

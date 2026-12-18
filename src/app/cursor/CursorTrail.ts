@@ -8,11 +8,11 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 const MAX_PARTS = 2048;
 /** LegacyCursorTrail.disjoint_trail_time_separation. */
 const DISJOINT_SEPARATION = MILLISECONDS_PER_SECOND / 60;
-/** Part fade durations (ms): wosu!'s own trail (unless its skin sets one), the disjoint trail, the legacy continuous one. */
+/** Part fade durations (ms): kosu's own trail (unless its skin sets one), the disjoint trail, the legacy continuous one. */
 const DEFAULT_FADE_DURATION = 300;
 const DISJOINT_FADE_DURATION = 150;
 const LEGACY_FADE_DURATION = 500;
-/** wosu!'s own trail fades as (1 − age / duration)^this; legacy trails fade linearly. */
+/** kosu's own trail fades as (1 − age / duration)^this; legacy trails fade linearly. */
 const DEFAULT_FADE_EXPONENT = 1.7;
 /** Continuous trails space parts a part's width divided by this apart. */
 const PART_SPACING_DIVISOR = 2.5;
@@ -24,7 +24,7 @@ type TrailPart = Particle & { born: number };
 /**
  * osu!lazer's CursorTrail, in its two skinned forms:
  *
- * - wosu!'s own skin (lazer's DefaultCursorTrail): every movement is
+ * - kosu's own skin (lazer's DefaultCursorTrail): every movement is
  *   subdivided into parts spaced 1/2.5 of a part's width apart, which fade
  *   as (1 - age / 300ms)^1.7, drawn additively.
  * - an osu! skin (LegacyCursorTrail): with cursormiddle in the cursor's

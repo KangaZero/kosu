@@ -433,7 +433,7 @@ export async function readAllEntries(db: IDBDatabase, storeName: string): Promis
 // The application database
 // ---------------------------------------------------------------------------
 
-export const APP_DB_NAME = "webosu";
+export const APP_DB_NAME = "kosu";
 /** 2: adds `replays` (created by the default upgrade; existing data is untouched). */
 export const APP_DB_VERSION = 2;
 

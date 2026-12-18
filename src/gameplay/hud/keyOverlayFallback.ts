@@ -2,7 +2,7 @@ import { canvasTexture } from "@/graphics/canvasTexture";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 /**
- * wosu!'s own stand-ins for osu!'s inputoverlay-key and
+ * kosu's own stand-ins for osu!'s inputoverlay-key and
  * inputoverlay-background (drawn here, not copied), at @2x and the
  * suggested sizes (43×46 and 193×55 units), so the legacy HUD layout
  * always has stable's key overlay even when a skin ships neither image.

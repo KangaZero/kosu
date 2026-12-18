@@ -15,11 +15,11 @@ import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import { NO_MODS } from "@/gameplay/mods";
-import { generateWosuSkin } from "@/skin/wosu/elements";
-import { wosuSkinFiles } from "@/skin/wosu/export";
-import { drawText } from "@/skin/wosu/font";
-import { DEFAULT_WOSU_SKIN } from "@/skin/wosu/options";
-import { Raster } from "@/skin/wosu/raster";
+import { generateKosuSkin } from "@/skin/kosu/elements";
+import { kosuSkinFiles } from "@/skin/kosu/export";
+import { drawText } from "@/skin/kosu/font";
+import { DEFAULT_KOSU_SKIN } from "@/skin/kosu/options";
+import { Raster } from "@/skin/kosu/raster";
 import { CASE_NAMES, type CaseName, type CaseReport, isCaseName } from "./report.ts";
 
 /** Untimed samples first, so the JIT has compiled the hot paths before timing starts. */
@@ -86,11 +86,11 @@ const CASES: Record<CaseName, BenchCase> = {
     "skin-images": {
         callsPerSample: 1,
         // A fresh cache each call: the game draws the skin once per options change.
-        prepare: () => () => generateWosuSkin(DEFAULT_WOSU_SKIN, new Map()).images.size,
+        prepare: () => () => generateKosuSkin(DEFAULT_KOSU_SKIN, new Map()).images.size,
     },
     "skin-files": {
         callsPerSample: 1,
-        prepare: () => () => totalBytes(wosuSkinFiles(DEFAULT_WOSU_SKIN)),
+        prepare: () => () => totalBytes(kosuSkinFiles(DEFAULT_KOSU_SKIN)),
     },
     text: {
         callsPerSample: 5,

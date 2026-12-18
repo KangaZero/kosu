@@ -32,7 +32,7 @@ interface Point {
  * An animated followpoint (followpoint-0, -1…) loops at the skin's
  * AnimationFramerate (or all frames over a second), each point's
  * animation starting when it starts fading in (lazer's FollowPoint is the
- * animation's time reference). Skin follow points draw normally; wosu!'s
+ * animation's time reference). Skin follow points draw normally; kosu's
  * default skin's are additive.
  */
 export class FollowPoints extends Container {

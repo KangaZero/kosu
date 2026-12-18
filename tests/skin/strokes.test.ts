@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { segmentDistance, strokes } from "@/skin/wosu/raster";
+import { segmentDistance, strokes } from "@/skin/kosu/raster";
 
 describe("strokes", () => {
     it("treats a single point as a dot", () => {

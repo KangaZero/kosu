@@ -181,7 +181,7 @@ function spinAt(mechanics: GameplayMechanics, rpm: number, od = 5, durationMs = 
 }
 
 describe("spinner requirements", () => {
-    it("both need 180 RPM at OD 5 (between lazer's 150 and wosu!'s old 210), scaled 108/180/270 across OD", () => {
+    it("both need 180 RPM at OD 5 (between lazer's 150 and kosu's old 210), scaled 108/180/270 across OD", () => {
         expect([0, 5, 10].map(spinnerClearRpm)).toEqual([108, 180, 270]);
         // 2 s at OD 5: lazer counts (int)(3 × 2) = 6 whole spins, stable (int)(2 × 6) = 12 half spins.
         expect(spinAt("lazer", 0).required).toBeCloseTo(6 * Math.PI * 2);

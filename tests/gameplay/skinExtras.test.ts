@@ -137,7 +137,7 @@ function fakeSkin(textures: Record<string, SkinTexture>, config: SkinConfig = {}
 const tex = (w: number): SkinTexture => ({ texture: { width: w, height: w } as never, scale: 1 });
 
 describe("skin lookups", () => {
-    it("takes mod icons from osu! skins, never from wosu!'s default skin", () => {
+    it("takes mod icons from osu! skins, never from kosu's default skin", () => {
         const hd = tex(64);
         const chain = new SkinChain([
             { skin: fakeSkin({ "selection-mod-hidden": hd }) },

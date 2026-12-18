@@ -17,7 +17,7 @@ const FLASHLIGHT_TEXTURE_SIZE = 512;
 const FLASHLIGHT_CLEAR_STOP = 0.7;
 
 /**
- * wosu!'s own UI textures: procedurally generated shapes (drawn once with
+ * kosu's own UI textures: procedurally generated shapes (drawn once with
  * Canvas 2D for clean anti-aliased edges, then uploaded), the default
  * menu background and the Venera bitmap font.
  *

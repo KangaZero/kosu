@@ -1,5 +1,5 @@
 /**
- * A tiny software rasterizer for wosu!'s generated skin: shapes are signed
+ * A tiny software rasterizer for kosu's generated skin: shapes are signed
  * distance functions (pixels, negative inside), painted with analytic
  * anti-aliasing (coverage = 0.5 − distance at the pixel centre) into a
  * premultiplied RGBA float buffer. No canvas, so the same code draws the

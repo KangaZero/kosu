@@ -141,7 +141,7 @@ export class LegacyNewStyleSpinner extends Container implements SpinnerBody {
         this.turnRatio = middle2 ? MIDDLE2_TOP_TURN_RATIO : 1;
         this.scaleContainer.addChild(this.glow, this.bottom, this.top, this.middle2, this.middle);
         // lazer adds this only when spinner-top comes from a user skin rather than
-        // its built-in classic skin; wosu!'s default skin has its own ring, so always.
+        // its built-in classic skin; kosu's default skin has its own ring, so always.
         this.approachCircle = new SpinnerApproachCircle(chain);
         this.addChild(this.scaleContainer, this.approachCircle);
     }

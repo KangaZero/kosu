@@ -21,7 +21,7 @@ import type { SkinChain } from "@/skin/SkinChain";
 import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 
-/** wosu!'s own countdown, for skins without the images (the default skin). */
+/** kosu's own countdown, for skins without the images (the default skin). */
 const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; size: number }> = {
     ready: { text: "READY?", color: Colors.white, size: 0.11 },
     count3: { text: "3", color: Colors.pink, size: 0.24 },
@@ -35,7 +35,7 @@ const FULL_FRAME_ARROW = 384;
 const WARNING_ARROW_COUNT = 4;
 /** play-warningarrow's tint from skin.ini Version 2 (arrow-warning is never tinted). */
 const WARNING_ARROW_TINT = 0xff0000;
-/** wosu!'s own countdown text never gets smaller than this font size, px. */
+/** kosu's own countdown text never gets smaller than this font size, px. */
 const MIN_OWN_COUNTDOWN_SIZE = 12;
 /** The left arrows' x inside the play area, as a fraction of its width (the right pair mirrors it). */
 const WARNING_ARROW_INSET = 0.16;
@@ -46,7 +46,7 @@ const WARNING_ARROW_LOWER_Y = 0.75;
 const SECTION_FORGET_AFTER = 2000;
 
 interface CountdownPiece {
-    /** The skin's image, or wosu!'s own text. */
+    /** The skin's image, or kosu's own text. */
     view: Sprite | Text;
     tex: SkinTexture | null;
 }
@@ -57,7 +57,7 @@ interface CountdownPiece {
  * section pass / fail at a long break's midpoint and the warning arrows
  * flashing at the screen sides before a break ends. Images come from the
  * skin chain at stable's size (768-high units); the countdown falls back
- * to wosu!'s own text, the break extras only show when a skin has them.
+ * to kosu's own text, the break extras only show when a skin has them.
  * Sounds go through `playSample` (readys, count3s… gos, sectionpass/fail).
  * The arrows draw in `arrowLayer`, which the player places above the HUD.
  */

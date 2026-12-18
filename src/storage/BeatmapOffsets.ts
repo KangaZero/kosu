@@ -10,7 +10,7 @@ import { clampBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibratio
 import { beatmapKeyOf } from "@/storage/ScoreStore";
 import { type SafeStorage, safeLocalStorage } from "@/storage/safeStorage";
 
-const STORAGE_KEY = "wosu.beatmapOffsets.v1";
+const STORAGE_KEY = "kosu.beatmapOffsets.v1";
 
 /** Saved offsets: finite, non-zero numbers only (clamped); anything else is dropped. */
 function parseOffsets(raw: unknown): Record<string, number> | null {

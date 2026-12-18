@@ -82,11 +82,11 @@ const ARROW_HIT_SWELL = 0.4;
 /** The legacy reverse arrow's idle loop: from ARROW_LOOP_START_SCALE down by ARROW_LOOP_SHRINK (to 1×). */
 const ARROW_LOOP_START_SCALE = 1.3;
 const ARROW_LOOP_SHRINK = 0.3;
-/** wosu!'s default-skin arrows swell by this on every beat. */
+/** kosu's default-skin arrows swell by this on every beat. */
 const DEFAULT_ARROW_PULSE = 0.3;
-/** wosu!'s default-skin ball fades out over this long (ms) once the slider ends. */
+/** kosu's default-skin ball fades out over this long (ms) once the slider ends. */
 const BALL_FADE_OUT = 100;
-/** wosu!'s default-skin follow circle lingers this long (ms) after a tracked finish. */
+/** kosu's default-skin follow circle lingers this long (ms) after a tracked finish. */
 const FOLLOW_LINGER = 200;
 /** lazer's LegacyFollowCircle grows to 2× over this long (ms) when tracking starts. */
 const LEGACY_FOLLOW_GROW = 180;
@@ -140,7 +140,7 @@ const tweenAt = (w: Tween, time: number): number =>
  * arrows, head circle, ball and follow circle. Like every drawable it is
  * a pure function of song time and the rules' state for this object.
  *
- * Arrows, ball and follow circle from wosu!'s default skin keep wosu!'s
+ * Arrows, ball and follow circle from kosu's default skin keep kosu's
  * own animations; other skins get lazer's legacy pieces
  * (LegacyReverseArrow, LegacySliderBall, LegacyFollowCircle).
  */
@@ -171,7 +171,7 @@ export class DrawableSlider extends Container implements Drawable {
     private readonly ballFlip: boolean;
     private readonly hiddenOn: boolean;
     private readonly snakeDuration: number;
-    /** lazer's legacy pieces (true) or wosu!'s default-skin animations (false). */
+    /** lazer's legacy pieces (true) or kosu's default-skin animations (false). */
     private readonly legacyArrow: boolean;
     private readonly legacyBall: boolean;
     private readonly legacyFollow: boolean;
@@ -458,7 +458,7 @@ export class DrawableSlider extends Container implements Drawable {
         }
     }
 
-    /** wosu!'s default-skin arrows: the next pending repeat at each end, pulsing on the beat. */
+    /** kosu's default-skin arrows: the next pending repeat at each end, pulsing on the beat. */
     private updateDefaultArrows(time: number, s: SliderState, snakeT: number, bodyAlpha: number): void {
         const h = this.h;
         const tail = h.path.pointAt(snakeT);

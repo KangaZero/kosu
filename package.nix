@@ -13,7 +13,7 @@
   rev ? "dev",
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "wosu-kanga";
+  pname = "kosu";
   inherit ((lib.importJSON ./package.json)) version;
 
   # Only what the build reads: editing tests/, docs or CI doesn't rebuild.
@@ -38,7 +38,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-40dYwzPuYrr5ob1VsDDggQ8iL7bKJlYaXM0qYsrcrjU=";
+    hash = "sha256-IIkfzH+THIX1LOXQIfOvM8nuxDRuEv6xUzjPi9T8BRk=";
   };
 
   nativeBuildInputs = [
@@ -68,8 +68,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
 
   meta = {
-    description = "wosu! — a browser osu!standard client rendered with PixiJS";
-    homepage = "https://github.com/KangaZero/wosu-kanga";
+    description = "kosu — a browser osu!standard client rendered with PixiJS";
+    homepage = "https://github.com/KangaZero/kosu";
     license = lib.licenses.mit;
     platforms = lib.platforms.all;
   };

@@ -62,7 +62,7 @@ representative at an online or offline event.
 
 ## Enforcement
 
-Reports of abusive, harassing, or otherwise unacceptable behavior should be directed to community leaders responsible for enforcement, who can be contacted through mostlime@outlook.com.
+Reports of abusive, harassing, or otherwise unacceptable behavior should be directed to community leaders responsible for enforcement, who can be contacted privately through GitHub: use **Report content** in the ⋯ menu of the issue, pull request or comment, which reaches the repository's maintainers.
 All complaints will be reviewed and investigated promptly and fairly.
 
 Information will be shared only with those responsible for resolving the issue and only as necessary to address the situation.

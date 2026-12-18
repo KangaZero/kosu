@@ -42,7 +42,7 @@ export type SkinSamplePlayer = (names: readonly string[]) => boolean;
  * play-warningarrow, tinted blue) pointing at the selected button from
  * both sides. Hover or ↑/↓ select, Enter or a click presses (with the
  * skin's pause-*-hover / -click sounds), Back presses Continue when
- * paused and Back when failed, as wosu!'s own menu does.
+ * paused and Back when failed, as kosu's own menu does.
  */
 export class LegacyGameplayMenu extends UIComponent {
     private readonly dim = new Graphics();
