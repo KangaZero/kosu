@@ -112,7 +112,7 @@ export class Game {
     readonly profile: LocalProfile;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
 
-    private readonly popupBlockers = new Map<object, { blocker: Graphics; keyOff: () => void }>();
+    private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
     readonly startedAt = Date.now();
 
     /**

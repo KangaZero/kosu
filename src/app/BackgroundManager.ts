@@ -1,4 +1,5 @@
 import { BlurFilter, Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
+import type { Screen } from "@/app/Screen";
 import { damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 
@@ -122,7 +123,7 @@ export class BackgroundManager {
     parallaxEnabled = true;
     parallaxAmount = 0.02;
     /** Screens that switched parallax off (gameplay: lazer's Player uses no parallax). */
-    private readonly parallaxBlockers = new Set<object>();
+    private readonly parallaxBlockers = new Set<Screen>();
     private requestSeq = 0;
     /** Names the default texture, so a different one (a skin's menu-background) crossfades in. */
     defaultKey: () => string = () => "default";
@@ -237,12 +238,12 @@ export class BackgroundManager {
      * Turn parallax off while `owner` holds the returned release (or until
      * `release(owner)`); the background eases back to centre.
      */
-    suppressParallax(owner: object): () => void {
+    suppressParallax(owner: Screen): () => void {
         this.parallaxBlockers.add(owner);
         return () => this.parallaxBlockers.delete(owner);
     }
 
-    releaseParallax(owner: object): void {
+    releaseParallax(owner: Screen): void {
         this.parallaxBlockers.delete(owner);
     }
 
