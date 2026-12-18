@@ -4,8 +4,8 @@ import { frame, frameStats, scene } from "@/core/frame";
 import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tweener } from "@/core/Tweener";
+import type { RendererPreference } from "@/settings/Settings";
 
-export type RendererPreference = "auto" | "webgl" | "webgpu";
 export type RendererKind = "webgl" | "webgpu";
 
 export interface AppOptions {

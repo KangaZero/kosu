@@ -3,30 +3,35 @@ import type { Game } from "@/app/Game";
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { downloadBlob } from "@/core/download";
 import { formatMultiplier } from "@/core/format";
+import { labelledValues } from "@/core/labelled";
+import type { Disposer } from "@/core/Signal";
 import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { WosuSkinPreview } from "@/overlays/settings/WosuSkinPreview";
 import { wosuSkinFiles } from "@/skin/wosu/export";
 import {
-    type CircleStyle,
+    CIRCLE_STYLES,
     CURSOR_COLOURS,
-    type CursorStyle,
+    CURSOR_STYLES,
+    DEFAULT_PRESET,
     DEFAULT_WOSU_SKIN,
-    type FollowPointStyle,
-    type JudgementStyle,
+    FOLLOW_POINT_STYLES,
+    JUDGEMENT_STYLES,
     matchPreset,
-    type PaletteId,
+    PALETTE_IDS,
+    PRESET_IDS,
     PRESETS,
-    type PresetId,
     RANGES,
-    type SliderBodyStyle,
-    type SliderBorderColour,
-    type TrailLength,
+    SLIDER_BODY_STYLES,
+    SLIDER_BORDER_COLOURS,
+    TRAIL_LENGTHS,
     type WosuSkinOptions,
 } from "@/skin/wosu/options";
 import { Colors } from "@/ui/theme";
 
-type Custom = "custom";
+/** The presets, then "custom" once any option differs from all of them. */
+const PRESET_CHOICES = [...PRESET_IDS, "custom"] as const;
+type PresetChoice = (typeof PRESET_CHOICES)[number];
 
 /**
  * Settings → Skin → wosu! skin: the options wosu!'s generated default
@@ -34,7 +39,7 @@ type Custom = "custom";
  * one field of the `wosuSkin` setting through its own bindable (so each
  * gets its restore-default pill); the skin redraws live.
  */
-export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): SubsectionDef {
+export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner: Disposer): SubsectionDef {
     const s = game.settings;
     const opts = s.wosuSkin;
 
@@ -47,7 +52,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
         b.changed.add((v) => {
             if (opts.value[key] !== v) opts.value = { ...opts.value, [key]: v };
         });
-        opts.changed.add((o) => (b.value = o[key]));
+        owner.add(opts.changed.add((o) => (b.value = o[key])));
         return b;
     }
     const number = (key: "numberSize" | "approachWidth" | "sliderBorderWidth") => {
@@ -57,10 +62,11 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
 
     // The preset shows which one the options match ("Custom" once changed); picking one applies it
     // (keeping any custom colours typed in).
-    const preset = new Bindable<PresetId | Custom>("clean");
-    const syncPreset = () => (preset.value = matchPreset(opts.value) ?? "custom");
-    opts.changed.add(syncPreset);
-    syncPreset();
+    // Defaults to the default preset, so the row's restore button applies it.
+    const currentPreset = (): PresetChoice => matchPreset(opts.value) ?? "custom";
+    const preset = new Bindable<PresetChoice>(DEFAULT_PRESET);
+    preset.value = currentPreset();
+    owner.add(opts.changed.add(() => (preset.value = currentPreset())));
     preset.changed.add((id) => {
         if (id === "custom" || matchPreset(opts.value) === id) return;
         opts.value = { ...PRESETS[id], customColours: opts.value.customColours };
@@ -92,15 +98,15 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
     };
 
     const rows: SettingsRow[] = [
-        dropdownRow<PresetId | Custom>(
+        dropdownRow(
             "Preset",
-            [
-                { value: "clean", label: "Clean (flat circles, no 300s)" },
-                { value: "classic", label: "Classic (osu!-style, everything shown)" },
-                { value: "neon", label: "Neon (glowing rings, dark sliders)" },
-                { value: "minimal", label: "Minimal (outlines, no numbers)" },
-                { value: "custom", label: "Custom" },
-            ],
+            labelledValues(PRESET_CHOICES, {
+                clean: "Clean (flat circles, no 300s)",
+                classic: "Classic (osu!-style, everything shown)",
+                neon: "Neon (glowing rings, dark sliders)",
+                minimal: "Minimal (outlines, no numbers)",
+                custom: "Custom",
+            }),
             preset,
             {
                 ...when,
@@ -109,28 +115,28 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
             }
         ),
         new SettingsRow(new WosuSkinPreview(game.skins), "wosu skin preview", null, when),
-        dropdownRow<CircleStyle>(
+        dropdownRow(
             "Hit circles",
-            [
-                { value: "flat", label: "Flat (filled, white rim)" },
-                { value: "ring", label: "Ring (coloured ring, see-through centre)" },
-                { value: "outline", label: "Outline (white rim only)" },
-                { value: "glossy", label: "Glossy (classic shading)" },
-                { value: "neon", label: "Neon (glowing ring)" },
-            ],
+            labelledValues(CIRCLE_STYLES, {
+                flat: "Flat (filled, white rim)",
+                ring: "Ring (coloured ring, see-through centre)",
+                outline: "Outline (white rim only)",
+                glossy: "Glossy (classic shading)",
+                neon: "Neon (glowing ring)",
+            }),
             field("circleStyle"),
             { ...when, keywords: "wosu skin hitcircle circle style overlay" }
         ),
-        dropdownRow<PaletteId>(
+        dropdownRow(
             "Combo colours",
-            [
-                { value: "wosu", label: "wosu! (pink, sky, lavender, yellow)" },
-                { value: "classic", label: "osu! classic (orange, green, blue, red)" },
-                { value: "pastel", label: "Pastel" },
-                { value: "neon", label: "Neon" },
-                { value: "mono", label: "Mono (white and grey)" },
-                { value: "custom", label: "Custom" },
-            ],
+            labelledValues(PALETTE_IDS, {
+                wosu: "wosu! (pink, sky, lavender, yellow)",
+                classic: "osu! classic (orange, green, blue, red)",
+                pastel: "Pastel",
+                neon: "Neon",
+                mono: "Mono (white and grey)",
+                custom: "Custom",
+            }),
             palette,
             {
                 ...when,
@@ -157,24 +163,24 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
             ...when,
             keywords: "wosu skin approach circle ring width thin thick",
         }),
-        dropdownRow<SliderBodyStyle>(
+        dropdownRow(
             "Slider body",
-            [
-                { value: "combo", label: "Combo colour" },
-                { value: "dark", label: "Dark" },
-                { value: "gradient", label: "Gradient (osu! classic)" },
-                { value: "hollow", label: "Hollow (see-through)" },
-            ],
+            labelledValues(SLIDER_BODY_STYLES, {
+                combo: "Combo colour",
+                dark: "Dark",
+                gradient: "Gradient (osu! classic)",
+                hollow: "Hollow (see-through)",
+            }),
             field("sliderBody"),
             { ...when, keywords: "wosu skin slider body track transparent" }
         ),
-        dropdownRow<SliderBorderColour>(
+        dropdownRow(
             "Slider border",
-            [
-                { value: "white", label: "White" },
-                { value: "combo", label: "Combo colour" },
-                { value: "accent", label: "Cursor colour" },
-            ],
+            labelledValues(SLIDER_BORDER_COLOURS, {
+                white: "White",
+                combo: "Combo colour",
+                accent: "Cursor colour",
+            }),
             field("sliderBorder"),
             { ...when, keywords: "wosu skin slider border edge colour color" }
         ),
@@ -182,35 +188,35 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
             ...when,
             keywords: "wosu skin slider border width thick",
         }),
-        dropdownRow<FollowPointStyle>(
+        dropdownRow(
             "Follow points",
-            [
-                { value: "dots", label: "Dots" },
-                { value: "arrows", label: "Arrows" },
-                { value: "off", label: "Off" },
-            ],
+            labelledValues(FOLLOW_POINT_STYLES, {
+                dots: "Dots",
+                arrows: "Arrows",
+                off: "Off",
+            }),
             field("followPoints"),
             { ...when, keywords: "wosu skin follow points connecting lines" }
         ),
-        dropdownRow<JudgementStyle>(
+        dropdownRow(
             "Judgements",
-            [
-                { value: "numbers", label: "Numbers (100, 50, ✕)" },
-                { value: "words", label: "Words (GREAT, OK, MEH, MISS)" },
-                { value: "minimal", label: "Minimal (small dots, ✕ for misses)" },
-            ],
+            labelledValues(JUDGEMENT_STYLES, {
+                numbers: "Numbers (100, 50, ✕)",
+                words: "Words (GREAT, OK, MEH, MISS)",
+                minimal: "Minimal (small dots, ✕ for misses)",
+            }),
             field("judgements"),
             { ...when, keywords: "wosu skin judgements hit100 hit50 miss text" }
         ),
         checkboxRow("Show 300s", field("show300"), { ...when, keywords: "wosu skin 300 great judgement hide" }),
         checkboxRow("Hit lighting", field("hitLighting"), { ...when, keywords: "wosu skin lighting glow flash" }),
-        dropdownRow<CursorStyle>(
+        dropdownRow(
             "Cursor",
-            [
-                { value: "dot", label: "Dot" },
-                { value: "ring", label: "Ring" },
-                { value: "classic", label: "Classic (glowing)" },
-            ],
+            labelledValues(CURSOR_STYLES, {
+                dot: "Dot",
+                ring: "Ring",
+                classic: "Classic (glowing)",
+            }),
             field("cursorStyle"),
             { ...when, keywords: "wosu skin cursor style" }
         ),
@@ -224,13 +230,13 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
                 description: "Also the health bar's colour.",
             }
         ),
-        dropdownRow<TrailLength>(
+        dropdownRow(
             "Cursor trail",
-            [
-                { value: "short", label: "Short" },
-                { value: "long", label: "Long" },
-                { value: "off", label: "Off" },
-            ],
+            labelledValues(TRAIL_LENGTHS, {
+                short: "Short",
+                long: "Long",
+                off: "Off",
+            }),
             field("trail"),
             { ...when, keywords: "wosu skin cursor trail length" }
         ),

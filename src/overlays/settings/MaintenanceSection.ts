@@ -1,10 +1,11 @@
 import type { Game } from "@/app/Game";
 import { formatBytes } from "@/core/format";
+import type { Disposer } from "@/core/Signal";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Colors } from "@/ui/theme";
 
-export function maintenanceSection(game: Game): SectionDef {
+export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
     const stats = textRow("", { color: Colors.grayA, size: 12, keywords: "library storage" });
     let scoreCount = 0;
     const refresh = () => {
@@ -22,10 +23,10 @@ export function maintenanceSection(game: Game): SectionDef {
                 scoreCount = all.length;
                 refresh();
             })
-            .catch(() => {});
-    game.library.changed.add(refresh);
-    game.scores.changed.add(() => void countScores());
-    game.scores.removed.add(() => void countScores());
+            .catch((error: unknown) => console.warn("settings: couldn't count local scores", error));
+    owner.add(game.library.changed.add(refresh));
+    owner.add(game.scores.changed.add(() => void countScores()));
+    owner.add(game.scores.removed.add(() => void countScores()));
     refresh();
     void countScores();
 

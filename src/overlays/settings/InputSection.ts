@@ -1,15 +1,17 @@
 import type { Game } from "@/app/Game";
+import { labelledValues } from "@/core/labelled";
+import type { Disposer } from "@/core/Signal";
 import { actionBindingSubsections } from "@/overlays/settings/ActionBindings";
 import { checkboxRow, dropdownRow, keyBindRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import type { ConfineMouseMode } from "@/settings/Settings";
+import { CONFINE_MOUSE_MODES } from "@/settings/Settings";
 import type { Slider } from "@/ui/Slider";
 import type { UIComponent } from "@/ui/UIComponent";
 
 /** lazer's `{v:0.##}x`. */
 const sensitivity = (v: number): string => `${Number(v.toFixed(2))}x`;
 
-export function inputSection(game: Game): SectionDef {
+export function inputSection(game: Game, owner: Disposer): SectionDef {
     const s = game.settings;
     const sensitivityRow = sliderRow("Cursor sensitivity", s.cursorSensitivity, sensitivity, {
         keywords: "speed velocity mouse raw",
@@ -22,12 +24,14 @@ export function inputSection(game: Game): SectionDef {
             "Ignore your operating system's mouse acceleration, like osu!. Fast flicks then travel exactly as far as slow ones, so with macOS's strong default acceleration the cursor can feel slower until you raise the sensitivity. Turn off to keep your system's acceleration (scaled by the sensitivity).",
     });
     // lazer disables sensitivity unless high precision (relative) mode is on.
-    s.highPrecisionMouse.bind((on) => {
-        (sensitivityRow.control as Slider).enabled = on;
-        const raw = rawRow.control as UIComponent;
-        raw.enabled = on;
-        raw.alpha = on ? 1 : 0.5;
-    }, true);
+    owner.add(
+        s.highPrecisionMouse.bind((on) => {
+            (sensitivityRow.control as Slider).enabled = on;
+            const raw = rawRow.control as UIComponent;
+            raw.enabled = on;
+            raw.alpha = on ? 1 : 0.5;
+        }, true)
+    );
     return {
         id: "input",
         title: "Input",
@@ -53,13 +57,13 @@ export function inputSection(game: Game): SectionDef {
                     }),
                     rawRow,
                     sensitivityRow,
-                    dropdownRow<ConfineMouseMode>(
+                    dropdownRow(
                         "Confine mouse cursor to window",
-                        [
-                            { value: "never", label: "Never" },
-                            { value: "duringGameplay", label: "During Gameplay" },
-                            { value: "always", label: "Always" },
-                        ],
+                        labelledValues(CONFINE_MOUSE_MODES, {
+                            never: "Never",
+                            duringGameplay: "During Gameplay",
+                            always: "Always",
+                        }),
                         s.confineMouse,
                         {
                             keywords: "pointer lock capture monitor",

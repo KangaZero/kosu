@@ -4,6 +4,7 @@
  * (dedupes, applies the client-side status filter, aborts on dispose).
  */
 
+import { type Labelled, labelledValues } from "@/core/labelled";
 import { Signal } from "@/core/Signal";
 import { isAbortError, type ListOptions, type ListResult } from "@/online/BeatmapApi";
 import {
@@ -17,8 +18,10 @@ import {
 } from "@/online/providers";
 import { RankStatus } from "@/online/rankStatus";
 
-export type ListingTab = "latest" | "popular" | "random" | "favourites" | "search";
-export type StatusChoice = "any" | "ranked" | "loved" | "qualified" | "pending" | "graveyard";
+export const LISTING_TABS = ["latest", "popular", "random", "favourites", "search"] as const;
+export type ListingTab = (typeof LISTING_TABS)[number];
+export const STATUS_CHOICES = ["any", "ranked", "loved", "qualified", "pending", "graveyard"] as const;
+export type StatusChoice = (typeof STATUS_CHOICES)[number];
 
 export interface ListingQuery {
     tab: ListingTab;
@@ -30,27 +33,22 @@ export interface ListingQuery {
     status: StatusChoice;
 }
 
-export interface Choice<T> {
-    value: T;
-    label: string;
-}
+export const TABS = labelledValues(LISTING_TABS, {
+    latest: "latest",
+    popular: "popular",
+    random: "random",
+    favourites: "favourites",
+    search: "search results",
+});
 
-export const TABS: Choice<ListingTab>[] = [
-    { value: "latest", label: "latest" },
-    { value: "popular", label: "popular" },
-    { value: "random", label: "random" },
-    { value: "favourites", label: "favourites" },
-    { value: "search", label: "search results" },
-];
-
-export const STATUSES: Choice<StatusChoice>[] = [
-    { value: "any", label: "Any" },
-    { value: "ranked", label: "Ranked" },
-    { value: "loved", label: "Loved" },
-    { value: "qualified", label: "Qualified" },
-    { value: "pending", label: "Pending" },
-    { value: "graveyard", label: "Graveyard" },
-];
+export const STATUSES = labelledValues(STATUS_CHOICES, {
+    any: "Any",
+    ranked: "Ranked",
+    loved: "Loved",
+    qualified: "Qualified",
+    pending: "Pending",
+    graveyard: "Graveyard",
+});
 
 /** `approved` codes per status choice (ranked includes approved, pending includes WIP). */
 const STATUS_CODES: Record<StatusChoice, number[]> = {
@@ -63,7 +61,7 @@ const STATUS_CODES: Record<StatusChoice, number[]> = {
 };
 
 // Masks from the old genres page (SayoBot's bit values).
-const GENRES: Choice<number>[] = [
+const GENRES: Labelled<number>[] = [
     { value: 1, label: "Any" },
     { value: 4, label: "Video Game" },
     { value: 8, label: "Anime" },
@@ -74,7 +72,7 @@ const GENRES: Choice<number>[] = [
     { value: 2 + 64 + 256, label: "Other" },
 ];
 
-const LANGUAGES: Choice<number>[] = [
+const LANGUAGES: Labelled<number>[] = [
     { value: 1, label: "Any" },
     { value: 4, label: "English" },
     { value: 8, label: "Japanese" },
@@ -90,11 +88,11 @@ const LANGUAGES: Choice<number>[] = [
  * Genre choices the browse mirror can filter by. SayoBot filters
  * server-side; Mino only maps some genres to osu! ids (filtered per page).
  */
-export function genreChoices(provider: ProviderId): Choice<number>[] {
+export function genreChoices(provider: ProviderId): Labelled<number>[] {
     return GENRES.filter((g) => provider === "sayobot" || g.value === 1 || minoGenreIds(g.value) !== null);
 }
 
-export function languageChoices(provider: ProviderId): Choice<number>[] {
+export function languageChoices(provider: ProviderId): Labelled<number>[] {
     return LANGUAGES.filter((l) => provider === "sayobot" || l.value === 1 || minoLangIds(l.value) !== null);
 }
 

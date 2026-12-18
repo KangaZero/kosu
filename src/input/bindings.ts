@@ -368,6 +368,14 @@ export function actionLabel(bindings: Bindings, action: Action): string {
     return bindings[action].map(bindingLabel).join(" / ") || "unbound";
 }
 
+/** Text that names actions' keys, given a function from an action to its key labels. */
+export type KeyedText = (keys: (action: Action) => string) => string;
+
+/** `text` with the key labels of `bindings`. */
+export function withKeys(text: KeyedText, bindings: Bindings): string {
+    return text((action) => actionLabel(bindings, action));
+}
+
 /** Whatever holds the current bindings (the InputManager). */
 export interface BindingsSource {
     readonly bindings: Bindings;

@@ -1,9 +1,10 @@
-import type { RendererPreference } from "@/app/App";
 import { frameLimitOptions } from "@/app/frameLimit";
 import type { Game } from "@/app/Game";
 import { formatMultiplier, formatPercent } from "@/core/format";
+import { labelledValues } from "@/core/labelled";
 import { checkboxRow, dropdownRow, noticeRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
+import { RENDERER_PREFERENCES } from "@/settings/Settings";
 import { Colors } from "@/ui/theme";
 
 export function graphicsSection(game: Game): SectionDef {
@@ -23,13 +24,13 @@ export function graphicsSection(game: Game): SectionDef {
             {
                 title: "Renderer",
                 rows: [
-                    dropdownRow<RendererPreference>(
+                    dropdownRow(
                         "Renderer",
-                        [
-                            { value: "auto", label: "Automatic (WebGPU, else WebGL)" },
-                            { value: "webgl", label: "WebGL" },
-                            { value: "webgpu", label: "WebGPU" },
-                        ],
+                        labelledValues(RENDERER_PREFERENCES, {
+                            auto: "Automatic (WebGPU, else WebGL)",
+                            webgl: "WebGL",
+                            webgpu: "WebGPU",
+                        }),
                         s.renderer,
                         { keywords: "webgpu webgl gpu", description: "Requires a restart." }
                     ),

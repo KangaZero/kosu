@@ -1,10 +1,11 @@
 import { Graphics, type Text } from "pixi.js";
 import type { Bindable, BindableNumber } from "@/core/Bindable";
+import type { Labelled } from "@/core/labelled";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
-import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
+import { Dropdown } from "@/ui/Dropdown";
 import { type IconName, icon } from "@/ui/icons";
 import { KeyBindButton } from "@/ui/KeyBindButton";
 import { Slider } from "@/ui/Slider";
@@ -255,12 +256,7 @@ export function sliderRow(
     return row;
 }
 
-export function dropdownRow<T>(
-    caption: string,
-    items: DropdownItem<T>[],
-    b: Bindable<T>,
-    opts: RowOptions
-): SettingsRow {
+export function dropdownRow<T>(caption: string, items: Labelled<T>[], b: Bindable<T>, opts: RowOptions): SettingsRow {
     const d = new Dropdown(items, b);
     const words = items.map((i) => i.label).join(" ");
     const row = new SettingsRow(new Captioned(caption, d, 36), `${caption} ${words}`, b, opts);

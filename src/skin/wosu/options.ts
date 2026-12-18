@@ -5,7 +5,7 @@
  * no 300s… or a classic osu! look. Presets set them all at once.
  */
 
-import { isRecord, type LiteralKeys } from "@/core/typeHelpers";
+import { isRecord, type LiteralKeys, typedKeys } from "@/core/typeHelpers";
 
 export const CIRCLE_STYLES = ["flat", "ring", "outline", "glossy", "neon"] as const;
 export type CircleStyle = (typeof CIRCLE_STYLES)[number];
@@ -20,12 +20,13 @@ export const FOLLOW_POINT_STYLES = ["dots", "arrows", "off"] as const;
 export type FollowPointStyle = (typeof FOLLOW_POINT_STYLES)[number];
 export const CURSOR_STYLES = ["dot", "ring", "classic"] as const;
 export type CursorStyle = (typeof CURSOR_STYLES)[number];
-export const TRAIL_LENGTHS = ["off", "short", "long"] as const;
+export const TRAIL_LENGTHS = ["short", "long", "off"] as const;
 export type TrailLength = (typeof TRAIL_LENGTHS)[number];
 /** Judgements: 100 / 50 / ✕, lazer's words (GREAT, OK, MEH, MISS), or small marks and only the miss spelled out. */
 export const JUDGEMENT_STYLES = ["numbers", "words", "minimal"] as const;
 export type JudgementStyle = (typeof JUDGEMENT_STYLES)[number];
-export type PresetId = "clean" | "classic" | "neon" | "minimal";
+export const PRESET_IDS = ["clean", "classic", "neon", "minimal"] as const;
+export type PresetId = (typeof PRESET_IDS)[number];
 
 export interface WosuSkinOptions {
     circleStyle: CircleStyle;
@@ -149,7 +150,9 @@ export const PRESETS: Record<PresetId, WosuSkinOptions> = {
     },
 };
 
-export const DEFAULT_WOSU_SKIN: WosuSkinOptions = PRESETS.clean;
+/** The preset a fresh install uses. */
+export const DEFAULT_PRESET: PresetId = "clean";
+export const DEFAULT_WOSU_SKIN: WosuSkinOptions = PRESETS[DEFAULT_PRESET];
 
 /** Allowed values of every literal-union option: a new option without an entry fails the build. */
 const ENUMS: { readonly [K in LiteralKeys<WosuSkinOptions>]: readonly WosuSkinOptions[K][] } = {
@@ -193,12 +196,12 @@ export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
 }
 
 /** The preset these options are (custom colours typed in but not used don't count), or null (customised). */
-export function matchPreset(o: WosuSkinOptions): PresetId | null {
-    for (const [id, p] of Object.entries(PRESETS) as [PresetId, WosuSkinOptions][]) {
-        if ((Object.keys(p) as (keyof WosuSkinOptions)[]).every((k) => k === "customColours" || p[k] === o[k]))
-            return id;
-    }
-    return null;
+export function matchPreset(options: WosuSkinOptions): PresetId | null {
+    const matches = (id: PresetId): boolean => {
+        const preset = PRESETS[id];
+        return typedKeys(preset).every((key) => key === "customColours" || preset[key] === options[key]);
+    };
+    return PRESET_IDS.find(matches) ?? null;
 }
 
 /** "#f6a, 66ccff, …" → colours (bad entries skipped, at most 8 like skin.ini's Combo1–8). */

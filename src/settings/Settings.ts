@@ -1,4 +1,3 @@
-import type { RendererPreference } from "@/app/App";
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { clamp01 } from "@/core/math";
 import { isRecord } from "@/core/typeHelpers";
@@ -11,7 +10,20 @@ import { readLegacySettings } from "@/storage/legacy";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { safeLocalStorage } from "@/storage/safeStorage";
 
-export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
+/** Which renderer to ask for: "auto" tries WebGPU, then WebGL. */
+export const RENDERER_PREFERENCES = ["auto", "webgl", "webgpu"] as const;
+export type RendererPreference = (typeof RENDERER_PREFERENCES)[number];
+export const SONG_SORTS = [
+    "title",
+    "artist",
+    "creator",
+    "difficulty",
+    "length",
+    "bpm",
+    "dateAdded",
+    "lastPlayed",
+] as const;
+export type SongSort = (typeof SONG_SORTS)[number];
 export const HUD_VISIBILITIES = ["always", "hideDuringGameplay", "never"] as const;
 /** lazer's HUDVisibilityMode. */
 export type HudVisibility = (typeof HUD_VISIBILITIES)[number];
@@ -27,6 +39,8 @@ export const CONFINE_MOUSE_MODES = ["never", "duringGameplay", "always"] as cons
 
 /** String settings restricted to a fixed set of values. */
 const ENUM_VALUES = {
+    renderer: RENDERER_PREFERENCES,
+    songSort: SONG_SORTS,
     hudVisibility: HUD_VISIBILITIES,
     keyOverlayStyle: KEY_OVERLAY_STYLES,
     gameplayMechanics: GAMEPLAY_MECHANICS,

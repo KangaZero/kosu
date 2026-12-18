@@ -15,8 +15,8 @@ import {
     comboColours,
     DEFAULT_WOSU_SKIN,
     matchPreset,
+    PRESET_IDS,
     PRESETS,
-    type PresetId,
     parseColours,
     sanitizeWosuSkin,
     type WosuSkinOptions,
@@ -25,8 +25,6 @@ import { encodePng } from "@/skin/wosu/png";
 import { circle, Raster } from "@/skin/wosu/raster";
 import { MemoryDatabase } from "@/storage/idb";
 import { SKIN_STORES, SkinStore } from "@/storage/SkinStore";
-
-const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 
 /** Any visible pixel. */
 const inked = (r: Raster): boolean => r.data.some((v, i) => i % 4 === 3 && v > 0.05);

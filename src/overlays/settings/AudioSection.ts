@@ -1,10 +1,12 @@
 import type { Game } from "@/app/Game";
-import { formatOffsetMs, formatPercent } from "@/core/format";
+import { formatPercent } from "@/core/format";
 import { checkboxRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
+import { SETTING_SLIDERS } from "@/settings/settingSliders";
 
 export function audioSection(game: Game): SectionDef {
     const s = game.settings;
+    const { audioOffset } = SETTING_SLIDERS;
     return {
         id: "audio",
         title: "Audio",
@@ -21,7 +23,7 @@ export function audioSection(game: Game): SectionDef {
             {
                 title: "Offset",
                 rows: [
-                    sliderRow("Audio offset", s.audioOffset, formatOffsetMs, {
+                    sliderRow(audioOffset.caption, s.audioOffset, audioOffset.format, {
                         description:
                             "Positive values delay hit timing (hit objects appear later). 0 ms suits most setups; if every map feels early, increase it; if late, decrease it. The music's own sounds (slider ticks and ends) stay on the music.",
                         keywords: "latency sync delay",

@@ -1,5 +1,6 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Bindable } from "@/core/Bindable";
+import type { Labelled } from "@/core/labelled";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { icon } from "@/ui/icons";
@@ -9,11 +10,6 @@ import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap, uiContext, uiSounds } from "@/ui/UIContext";
-
-export interface DropdownItem<T> {
-    value: T;
-    label: string;
-}
 
 export interface DropdownOptions {
     /**
@@ -45,7 +41,7 @@ export class Dropdown<T> extends UIComponent {
     private menu: DropdownMenu<T> | null = null;
 
     constructor(
-        private items: DropdownItem<T>[],
+        private items: Labelled<T>[],
         private readonly bindable: Bindable<T>,
         private readonly accent: number = Colors.pink,
         opts: DropdownOptions = {}
@@ -72,7 +68,7 @@ export class Dropdown<T> extends UIComponent {
         this.resize(200, 36);
     }
 
-    setItems(items: DropdownItem<T>[]): void {
+    setItems(items: Labelled<T>[]): void {
         this.items = items;
         this.refresh();
     }
@@ -176,10 +172,10 @@ export class Dropdown<T> extends UIComponent {
 class DropdownMenu<T> extends UIComponent {
     private readonly bg = new Graphics();
     private readonly scroll: ScrollContainer;
-    private readonly rows: { item: DropdownItem<T>; row: Container; hl: Graphics; text: Text }[] = [];
+    private readonly rows: { item: Labelled<T>; row: Container; hl: Graphics; text: Text }[] = [];
 
     constructor(
-        items: DropdownItem<T>[],
+        items: Labelled<T>[],
         selected: T,
         onPick: (v: T) => void,
         accent: number,

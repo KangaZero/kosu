@@ -1,12 +1,16 @@
 import type { Game } from "@/app/Game";
-import { formatMultiplier, formatPercent } from "@/core/format";
-import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { formatMultiplier } from "@/core/format";
+import { labelledValues } from "@/core/labelled";
+import { GAMEPLAY_MECHANICS } from "@/gameplay/scoring/mechanics";
+import { actionLabel } from "@/input/bindings";
 import { buttonRow, checkboxRow, dropdownRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import type { HudVisibility, KeyOverlayStyle } from "@/settings/Settings";
+import { HUD_VISIBILITIES, KEY_OVERLAY_STYLES } from "@/settings/Settings";
+import { SETTING_SLIDERS } from "@/settings/settingSliders";
 
 export function gameplaySection(game: Game): SectionDef {
     const s = game.settings;
+    const { backgroundDim, backgroundBlur } = SETTING_SLIDERS;
     return {
         id: "gameplay",
         title: "Gameplay",
@@ -15,8 +19,8 @@ export function gameplaySection(game: Game): SectionDef {
             {
                 title: "Background",
                 rows: [
-                    sliderRow("Background dim", s.backgroundDim, formatPercent, { keywords: "dark" }),
-                    sliderRow("Background blur", s.backgroundBlur, formatPercent),
+                    sliderRow(backgroundDim.caption, s.backgroundDim, backgroundDim.format, { keywords: "dark" }),
+                    sliderRow(backgroundBlur.caption, s.backgroundBlur, backgroundBlur.format),
                 ],
             },
             {
@@ -52,13 +56,13 @@ export function gameplaySection(game: Game): SectionDef {
             {
                 title: "HUD",
                 rows: [
-                    dropdownRow<HudVisibility>(
+                    dropdownRow(
                         "HUD visibility mode",
-                        [
-                            { value: "always", label: "Always" },
-                            { value: "hideDuringGameplay", label: "Hide during gameplay" },
-                            { value: "never", label: "Never" },
-                        ],
+                        labelledValues(HUD_VISIBILITIES, {
+                            always: "Always",
+                            hideDuringGameplay: "Hide during gameplay",
+                            never: "Never",
+                        }),
                         s.hudVisibility,
                         {
                             description:
@@ -69,8 +73,7 @@ export function gameplaySection(game: Game): SectionDef {
                     sliderRow("HUD scale", s.hudScale, formatMultiplier, { keywords: "interface size" }),
                     buttonRow("Open skin layout editor", () => game.openSkinEditor(), {
                         icon: "brush",
-                        description:
-                            "Move, resize, hide and add HUD components (beatmap info, unstable rate, live pp…). Saved per skin. Ctrl+Shift+S from the menus.",
+                        description: `Move, resize, hide and add HUD components (beatmap info, unstable rate, live pp…). Saved per skin. ${actionLabel(game.input.bindings, "toggleSkinEditor")} from the menus.`,
                         keywords: "hud layout skin editor position move drag pp unstable rate",
                     }),
                     checkboxRow("Score", s.hudScore, { keywords: "hud counter" }),
@@ -91,12 +94,12 @@ export function gameplaySection(game: Game): SectionDef {
                     }),
                     checkboxRow("Hit error meter", s.hitErrorMeter, { keywords: "timing unstable rate hud" }),
                     checkboxRow("Key overlay", s.keyOverlay, { keywords: "keys counter hud" }),
-                    dropdownRow<KeyOverlayStyle>(
+                    dropdownRow(
                         "Key overlay style",
-                        [
-                            { value: "lazer", label: "lazer (2 keys, keyboard + mouse combined)" },
-                            { value: "stable", label: "stable (K1 K2 M1 M2)" },
-                        ],
+                        labelledValues(KEY_OVERLAY_STYLES, {
+                            lazer: "lazer (2 keys, keyboard + mouse combined)",
+                            stable: "stable (K1 K2 M1 M2)",
+                        }),
                         s.keyOverlayStyle,
                         { keywords: "keys counter mouse hud" }
                     ),
@@ -106,12 +109,12 @@ export function gameplaySection(game: Game): SectionDef {
             {
                 title: "General",
                 rows: [
-                    dropdownRow<GameplayMechanics>(
+                    dropdownRow(
                         "Gameplay mechanics",
-                        [
-                            { value: "lazer", label: "osu!lazer" },
-                            { value: "stable", label: "osu!stable" },
-                        ],
+                        labelledValues(GAMEPLAY_MECHANICS, {
+                            lazer: "osu!lazer",
+                            stable: "osu!stable",
+                        }),
                         s.gameplayMechanics,
                         {
                             description:

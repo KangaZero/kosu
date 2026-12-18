@@ -2,11 +2,12 @@ import { Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
 import { formatNumber } from "@/core/format";
+import { type Labelled, labelledValues } from "@/core/labelled";
 import { clamp } from "@/core/math";
 import { EDGE_HIDE, WEDGE_RADIUS } from "@/screens/select/visuals";
-import type { SongSort } from "@/settings/Settings";
+import { SONG_SORTS, type SongSort } from "@/settings/Settings";
 import { collections } from "@/storage/Collections";
-import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
+import { Dropdown } from "@/ui/Dropdown";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
 import { Colors, SHEAR } from "@/ui/theme";
@@ -17,16 +18,16 @@ export const FILTER_HEIGHT = 96;
 /** lazer's ManageCollectionsFilterMenuItem: never selected, opens the dialog. */
 const MANAGE_ITEM = "\u0000manage";
 
-const SORT_ITEMS: DropdownItem<SongSort>[] = [
-    { value: "title", label: "Title" },
-    { value: "artist", label: "Artist" },
-    { value: "creator", label: "Author" },
-    { value: "difficulty", label: "Difficulty" },
-    { value: "length", label: "Length" },
-    { value: "bpm", label: "BPM" },
-    { value: "dateAdded", label: "Date Added" },
-    { value: "lastPlayed", label: "Last Played" },
-];
+const SORT_ITEMS = labelledValues(SONG_SORTS, {
+    title: "Title",
+    artist: "Artist",
+    creator: "Author",
+    difficulty: "Difficulty",
+    length: "Length",
+    bpm: "BPM",
+    dateAdded: "Date Added",
+    lastPlayed: "Last Played",
+});
 
 /**
  * Song select's search box. Plain ←/→ change beatmap sets (like lazer,
@@ -113,7 +114,7 @@ export class FilterControl extends UIComponent {
         this.relayout();
     }
 
-    private collectionItems(): DropdownItem<string>[] {
+    private collectionItems(): Labelled<string>[] {
         return [
             { value: "", label: "All beatmaps" },
             ...collections().all.map((c) => ({ value: c.id, label: c.name })),

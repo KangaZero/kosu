@@ -2,17 +2,15 @@ import { Rectangle, type Text, Texture } from "pixi.js";
 import { Screen } from "@/app/Screen";
 import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
-import { type Action, actionLabel } from "@/input/bindings";
+import { type Action, type KeyedText, withKeys } from "@/input/bindings";
 import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { loadMenuFonts } from "@/ui/fonts";
 import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 
-/** A tip, given the current keys for an action (they can be rebound). */
-type Tip = (keys: (action: Action) => string) => string;
-
-const TIPS: readonly Tip[] = [
+/** Tips name the current keys (they can be rebound). */
+const TIPS: readonly KeyedText[] = [
     (keys) => `Press ${keys("toggleSettings")} anywhere to open settings.`,
     (keys) => `Press ${keys("toggleBeatmapListing")} to browse and download beatmaps.`,
     () => "Drag and drop .osz files anywhere to import them.",
@@ -68,7 +66,7 @@ export class IntroScreen extends Screen {
         );
         this.disclaimer.anchor.set(0.5, 1);
         const tip = elementAt(TIPS, Math.floor(Math.random() * TIPS.length));
-        this.tip = label(`Tip: ${tip((action) => actionLabel(this.game.input.bindings, action))}`, {
+        this.tip = label(`Tip: ${withKeys(tip, this.game.input.bindings)}`, {
             size: 15,
             weight: "600",
             color: Colors.pinkLight,

@@ -1,17 +1,19 @@
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
 import { formatMultiplier } from "@/core/format";
+import type { Labelled } from "@/core/labelled";
+import type { Disposer } from "@/core/Signal";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { wosuSkinSubsection } from "@/overlays/settings/WosuSkinSection";
-import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
+import { Dropdown } from "@/ui/Dropdown";
 import { Colors } from "@/ui/theme";
 
 /** Dropdown entry that picks a random skin (lazer's "<Random skin>"). */
 const RANDOM = "\u0000random";
 const DEFAULT_LABEL = "wosu! (default)";
 
-function skinItems(game: Game): DropdownItem<string>[] {
+function skinItems(game: Game): Labelled<string>[] {
     const imported = game.skins.imported;
     // Same-named skins by different authors stay tellable apart.
     const named = new Map<string, number>();
@@ -33,13 +35,13 @@ function dropdownIn(row: SettingsRow): Dropdown<string> | null {
  * lazer's skin section: the current skin (with a random pick), import,
  * export and delete, then the beatmap skin toggles and cursor settings.
  */
-export function skinSection(game: Game): SectionDef {
+export function skinSection(game: Game, owner: Disposer): SectionDef {
     const s = game.settings;
     const skins = game.skins;
 
     // The dropdown edits a proxy so "<Random skin>" never lands in settings.
     const choice = new Bindable<string>("");
-    s.skin.bind((v) => (choice.value = v), true);
+    owner.add(s.skin.bind((v) => (choice.value = v), true));
     choice.bind((v) => {
         if (v === RANDOM) {
             choice.value = s.skin.value;
@@ -128,16 +130,18 @@ export function skinSection(game: Game): SectionDef {
         deleteSkin.control.enabled = imported;
         describe();
     };
-    skins.store.changed.add(() => {
-        dropdown?.setItems(skinItems(game));
-        sync();
-    });
-    skins.currentInfo.bind(sync);
-    skins.loading.bind(sync);
+    owner.add(
+        skins.store.changed.add(() => {
+            dropdown?.setItems(skinItems(game));
+            sync();
+        })
+    );
+    owner.add(skins.currentInfo.bind(sync));
+    owner.add(skins.loading.bind(sync));
     sync();
 
     const defaultSelected = new Bindable(s.skin.value === "");
-    s.skin.bind((v) => (defaultSelected.value = v === ""));
+    owner.add(s.skin.bind((v) => (defaultSelected.value = v === "")));
 
     return {
         id: "skin",
@@ -150,7 +154,7 @@ export function skinSection(game: Game): SectionDef {
             },
             // Only while wosu!'s own skin is selected. (Other skins still get its images for parts they
             // leave out, but never its colours.)
-            wosuSkinSubsection(game, defaultSelected),
+            wosuSkinSubsection(game, defaultSelected, owner),
             {
                 title: "Results",
                 rows: [
