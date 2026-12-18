@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import type { Labelled } from "@/core/labelled";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
-import type { Choice } from "@/overlays/listing/ListingPager";
 import { label } from "@/ui/text";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap, uiSounds } from "@/ui/UIContext";
@@ -20,7 +20,7 @@ export interface TabStripStyle {
 }
 
 interface Item<T> {
-    choice: Choice<T>;
+    choice: Labelled<T>;
     hit: Container;
     text: Text;
     x: number;
@@ -42,7 +42,7 @@ export class TabStrip<T> extends UIComponent {
     private barReady = false;
 
     constructor(
-        choices: Choice<T>[],
+        choices: Labelled<T>[],
         value: T,
         private readonly style: TabStripStyle
     ) {
@@ -62,7 +62,7 @@ export class TabStrip<T> extends UIComponent {
         this.refresh(true);
     }
 
-    setChoices(choices: Choice<T>[], value: T): void {
+    setChoices(choices: Labelled<T>[], value: T): void {
         for (const it of this.items) it.hit.destroy({ children: true });
         this.items.length = 0;
         this._value = value;

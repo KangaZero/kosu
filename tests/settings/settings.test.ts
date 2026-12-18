@@ -28,4 +28,15 @@ describe("GameSettings.apply", () => {
         settings.apply({ keyBindings: { leftButton: [42] } });
         expect(settings.keyBindings.value).toEqual({});
     });
+
+    it("keeps the renderer and song sort to their known values", () => {
+        const settings = new GameSettings();
+        settings.apply({ renderer: "vulkan", songSort: "rating" });
+        expect(settings.renderer.value).toBe("auto");
+        expect(settings.songSort.value).toBe("title");
+
+        settings.apply({ renderer: "webgpu", songSort: "bpm" });
+        expect(settings.renderer.value).toBe("webgpu");
+        expect(settings.songSort.value).toBe("bpm");
+    });
 });

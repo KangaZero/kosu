@@ -1,24 +1,37 @@
 import type { Game } from "@/app/Game";
+import type { Disposer } from "@/core/Signal";
+import { type Bindings, type KeyedText, resolveBindings, withKeys } from "@/input/bindings";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Colors } from "@/ui/theme";
 
 const REPO = "https://github.com/mostlime12195/wosu";
 
-const SHORTCUTS = [
-    "Ctrl+O — settings",
-    "Ctrl+D — beatmap listing",
-    "Ctrl+N — notifications",
-    "F6 — now playing",
-    "F1 / F2 — mods / random (song select)",
-    "Alt + wheel, Alt+↑/↓ — volume",
-    "Ctrl+Shift+F — FPS counter",
-    "F11 or Alt+Enter — fullscreen",
-    "F12 — screenshot",
-].join("\n");
+/** The global shortcuts, each naming the keys bound now. */
+const SHORTCUTS: readonly KeyedText[] = [
+    (keys) => `${keys("toggleSettings")} — settings`,
+    (keys) => `${keys("toggleBeatmapListing")} — beatmap listing`,
+    (keys) => `${keys("toggleNotifications")} — notifications`,
+    (keys) => `${keys("toggleNowPlaying")} — now playing`,
+    (keys) => `${keys("toggleMods")} / ${keys("random")} — mods / random (song select)`,
+    (keys) => `Alt + wheel, ${keys("volumeUp")} / ${keys("volumeDown")} — volume`,
+    (keys) => `${keys("toggleFps")} — FPS counter`,
+    (keys) => `${keys("fullscreen")} — fullscreen`,
+    (keys) => `${keys("screenshot")} — screenshot`,
+];
 
-export function generalSection(game: Game): SectionDef {
+const shortcutList = (bindings: Bindings): string => SHORTCUTS.map((line) => withKeys(line, bindings)).join("\n");
+
+export function generalSection(game: Game, owner: Disposer): SectionDef {
     const renderer = game.app.rendererKind === "webgpu" ? "WebGPU" : "WebGL";
+    const shortcuts = textRow(shortcutList(game.input.bindings), { keywords: "keyboard shortcuts hotkeys fps" });
+    // From the saved overrides, so it doesn't depend on Game having applied them first.
+    owner.add(
+        game.settings.keyBindings.changed.add((overrides) => {
+            shortcuts.block.content = shortcutList(resolveBindings(overrides));
+            shortcuts.row.onLayoutChange?.();
+        })
+    );
     return {
         id: "general",
         title: "General",
@@ -48,7 +61,7 @@ export function generalSection(game: Game): SectionDef {
             },
             {
                 title: "Shortcuts",
-                rows: [textRow(SHORTCUTS, { keywords: "keyboard shortcuts hotkeys fps" }).row],
+                rows: [shortcuts.row],
             },
         ],
     };

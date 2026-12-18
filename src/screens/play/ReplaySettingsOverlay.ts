@@ -12,6 +12,7 @@ import {
     seekTimeAt,
 } from "@/gameplay/replay/playbackSpeed";
 import type { GameSettings, HudVisibility } from "@/settings/Settings";
+import { SETTING_SLIDERS } from "@/settings/settingSliders";
 import { IconButton } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { icon } from "@/ui/icons";
@@ -231,7 +232,11 @@ export class ReplaySettingsOverlay extends UIComponent {
             new Checkbox("Show HUD", this.hudShown),
             new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
             new Checkbox("Cursor trail", settings.cursorTrail),
-            this.slider("Background dim", settings.backgroundDim, (v) => `${Math.round(v * 100)}%`),
+            this.slider(
+                SETTING_SLIDERS.backgroundDim.caption,
+                settings.backgroundDim,
+                SETTING_SLIDERS.backgroundDim.format
+            ),
         ]);
         this.closeButton.tooltip = `Hide (${toggleHint})`;
         this.closeButton.onActivate = () => (this.pinned.value = false);

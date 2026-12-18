@@ -8,7 +8,7 @@ import { migrateAudioOffsetSetting } from "@/audio/offsetMigration";
 import type { OszArchive } from "@/beatmap/archive";
 import { parseStoryboard, type Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData } from "@/beatmap/types";
-import { Bindable } from "@/core/Bindable";
+import { Bindable, type BindableNumber } from "@/core/Bindable";
 import { formatOffsetMs } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import { audioPitch, type ModSet, playbackRate, preservesPitch, sortedMods, withSettings } from "@/gameplay/mods";
@@ -20,6 +20,7 @@ import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
 import { PlayerScreen, type ReplayViewState } from "@/screens/play/PlayerScreen";
 import { modAdjustedStars } from "@/screens/select/modStars";
 import { coverFill, formatStars } from "@/screens/select/visuals";
+import { SETTING_SLIDERS, type SliderDisplay } from "@/settings/settingSliders";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
 import { Checkbox } from "@/ui/Checkbox";
@@ -544,11 +545,10 @@ class SettingsPanel extends UIComponent {
     constructor(loader: PlayerLoaderScreen) {
         super();
         const s = loader.game.settings;
-        const pct = (v: number) => `${Math.round(v * 100)}%`;
-        const slider = (caption: string, b: typeof s.backgroundDim, format: (v: number) => string) => {
-            const sl = new Slider(caption, b, { format });
-            this.sliders.push(sl);
-            return sl;
+        const slider = ({ caption, format }: SliderDisplay, bindable: BindableNumber) => {
+            const created = new Slider(caption, bindable, { format });
+            this.sliders.push(created);
+            return created;
         };
         // "Disable mouse buttons" is the inverse of the mouseButtons setting.
         this.disableMouse.value = !s.mouseButtons.value;
@@ -558,8 +558,8 @@ class SettingsPanel extends UIComponent {
             {
                 title: "Visual settings",
                 rows: [
-                    slider("Background dim", s.backgroundDim, pct),
-                    slider("Background blur", s.backgroundBlur, pct),
+                    slider(SETTING_SLIDERS.backgroundDim, s.backgroundDim),
+                    slider(SETTING_SLIDERS.backgroundBlur, s.backgroundBlur),
                     new Checkbox("Storyboard", s.storyboard),
                     new Checkbox("Beatmap skins", s.beatmapSkin),
                     new Checkbox("Background video", s.backgroundVideo),
@@ -570,7 +570,7 @@ class SettingsPanel extends UIComponent {
                 title: "Audio settings",
                 rows: [
                     new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
-                    slider("Audio offset", s.audioOffset, formatOffsetMs),
+                    slider(SETTING_SLIDERS.audioOffset, s.audioOffset),
                     ...(loader.replay ? [] : [this.offsetControl(loader)]),
                 ],
             },

@@ -129,14 +129,14 @@ export class SettingsOverlay extends Overlay {
         this.addChild(this.panel);
 
         const defs = [
-            generalSection(game),
+            generalSection(game, this.disposer),
             graphicsSection(game),
             gameplaySection(game),
             audioSection(game),
-            inputSection(game),
-            skinSection(game),
+            inputSection(game, this.disposer),
+            skinSection(game, this.disposer),
             onlineSection(game),
-            maintenanceSection(game),
+            maintenanceSection(game, this.disposer),
         ];
         for (const def of defs) this.build(def);
         this.search.changed.add((v) => {
