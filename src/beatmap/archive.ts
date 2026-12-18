@@ -10,6 +10,7 @@
  * synchronously.
  */
 import { inflate, inflateSync, type UnzipFileInfo, unzip, unzipSync } from "fflate";
+import { elementAt } from "@/core/typeHelpers";
 
 /** Entries this large (uncompressed bytes) are inflated off the main thread. */
 export const WORKER_MIN_SIZE = 256 * 1024;
@@ -177,7 +178,7 @@ export class OszArchive {
             if (hit) return hit;
         }
         const images = this.files.filter((f) => IMAGE_EXT.test(f));
-        return images.length === 1 ? images[0] : null;
+        return images.length === 1 ? elementAt(images, 0) : null;
     }
 
     sizeOf(name: string): number {
@@ -223,8 +224,37 @@ export class OszArchive {
 // Entry data
 // ---------------------------------------------------------------------------
 
-const u16 = (d: Uint8Array, i: number): number => d[i] | (d[i + 1] << 8);
-const u32 = (d: Uint8Array, i: number): number => (d[i] | (d[i + 1] << 8) | (d[i + 2] << 16) | (d[i + 3] << 24)) >>> 0;
+/** Zip header fields are little-endian (DataView's `littleEndian` argument). */
+const LITTLE_ENDIAN = true;
+/** Bytes in a zip record signature, the first field of every header. */
+const SIGNATURE_SIZE = 4;
+/**
+ * The zip records this reader uses (PKWARE APPNOTE.TXT, 4.3): each one's
+ * signature, its fixed size before any variable-length fields, and the
+ * byte offsets of the fields read from it.
+ */
+const END_RECORD = { signature: 0x06054b50, size: 22, entryCount: 10, directoryOffset: 16 } as const;
+const CENTRAL_ENTRY = {
+    signature: 0x02014b50,
+    size: 46,
+    method: 10,
+    compressedSize: 20,
+    nameLength: 28,
+    extraLength: 30,
+    commentLength: 32,
+    localHeaderOffset: 42,
+} as const;
+const LOCAL_HEADER = { signature: 0x04034b50, size: 30, nameLength: 26, extraLength: 28 } as const;
+/** The longest archive comment, which may follow the end record. */
+const MAX_COMMENT_LENGTH = 0xffff;
+/** zip64 archives put these in the 16- and 32-bit fields they moved elsewhere. */
+const ZIP64_MARKER_16 = 0xffff;
+const ZIP64_MARKER_32 = 0xffffffff;
+const STORED_METHOD = 0;
+const DEFLATE_METHOD = 8;
+
+/** A view for reading header fields from the archive bytes (which may be a slice of a larger buffer). */
+const headerView = (data: Uint8Array): DataView => new DataView(data.buffer, data.byteOffset, data.byteLength);
 
 /**
  * Data locations of every central directory entry, in order; null for
@@ -232,34 +262,58 @@ const u32 = (d: Uint8Array, i: number): number => (d[i] | (d[i + 1] << 8) | (d[i
  * then go through fflate alone.
  */
 export function centralDirectory(data: Uint8Array): EntryLocation[] | null {
-    let e = data.length - 22;
-    const stop = Math.max(0, data.length - 65558);
-    while (e >= stop && u32(data, e) !== 0x06054b50) e--;
-    if (e < stop) return null;
-    const count = u16(data, e + 10);
-    let o = u32(data, e + 16);
-    if (count === 0xffff || o === 0xffffffff) return null;
+    // DataView throws past the end, but no read here can get there: the end
+    // record scan starts the record's size before the end, and each central
+    // entry must fit its fixed bytes before any of them is read.
+    const view = headerView(data);
+    const uint16At = (offset: number): number => view.getUint16(offset, LITTLE_ENDIAN);
+    const uint32At = (offset: number): number => view.getUint32(offset, LITTLE_ENDIAN);
+    let endRecordOffset = data.length - END_RECORD.size;
+    // The end record sits before a comment of up to MAX_COMMENT_LENGTH bytes (one byte of slack kept).
+    const stop = Math.max(0, data.length - (END_RECORD.size + MAX_COMMENT_LENGTH + 1));
+    while (endRecordOffset >= stop && uint32At(endRecordOffset) !== END_RECORD.signature) endRecordOffset--;
+    if (endRecordOffset < stop) return null;
+    const count = uint16At(endRecordOffset + END_RECORD.entryCount);
+    let entryOffset = uint32At(endRecordOffset + END_RECORD.directoryOffset);
+    if (count === ZIP64_MARKER_16 || entryOffset === ZIP64_MARKER_32) return null;
     const out: EntryLocation[] = [];
-    for (let i = 0; i < count; i++) {
-        if (o + 46 > data.length || u32(data, o) !== 0x02014b50) return null;
-        const compressedSize = u32(data, o + 20);
-        const headerOffset = u32(data, o + 42);
-        if (compressedSize === 0xffffffff || headerOffset === 0xffffffff) return null;
-        out.push({ method: u16(data, o + 10), compressedSize, headerOffset });
-        o += 46 + u16(data, o + 28) + u16(data, o + 30) + u16(data, o + 32);
+    for (let entryIndex = 0; entryIndex < count; entryIndex++) {
+        if (entryOffset + CENTRAL_ENTRY.size > data.length || uint32At(entryOffset) !== CENTRAL_ENTRY.signature)
+            return null;
+        const compressedSize = uint32At(entryOffset + CENTRAL_ENTRY.compressedSize);
+        const headerOffset = uint32At(entryOffset + CENTRAL_ENTRY.localHeaderOffset);
+        if (compressedSize === ZIP64_MARKER_32 || headerOffset === ZIP64_MARKER_32) return null;
+        out.push({ method: uint16At(entryOffset + CENTRAL_ENTRY.method), compressedSize, headerOffset });
+        entryOffset +=
+            CENTRAL_ENTRY.size +
+            uint16At(entryOffset + CENTRAL_ENTRY.nameLength) +
+            uint16At(entryOffset + CENTRAL_ENTRY.extraLength) +
+            uint16At(entryOffset + CENTRAL_ENTRY.commentLength);
     }
     return out;
 }
 
 /** An entry's bytes, inflated in a worker (only its compressed bytes are copied there). */
 function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promise<Uint8Array> {
-    const h = loc.headerOffset;
-    if (u32(data, h) !== 0x04034b50) return Promise.reject(new Error("bad local header"));
-    const start = h + 30 + u16(data, h + 26) + u16(data, h + 28);
+    // DataView throws past the end, so a header the archive cuts short is
+    // rejected before it is read: as a bad header when its signature is cut,
+    // as an entry past the end when the rest of the fixed header is.
+    const view = headerView(data);
+    const { headerOffset } = loc;
+    const hasSignature =
+        headerOffset + SIGNATURE_SIZE <= data.length &&
+        view.getUint32(headerOffset, LITTLE_ENDIAN) === LOCAL_HEADER.signature;
+    if (!hasSignature) return Promise.reject(new Error("bad local header"));
+    if (headerOffset + LOCAL_HEADER.size > data.length) return Promise.reject(new Error("entry past end of archive"));
+    const start =
+        headerOffset +
+        LOCAL_HEADER.size +
+        view.getUint16(headerOffset + LOCAL_HEADER.nameLength, LITTLE_ENDIAN) +
+        view.getUint16(headerOffset + LOCAL_HEADER.extraLength, LITTLE_ENDIAN);
     const end = start + loc.compressedSize;
     if (end > data.length) return Promise.reject(new Error("entry past end of archive"));
-    if (loc.method === 0) return Promise.resolve(data.slice(start, end));
-    if (loc.method !== 8) return Promise.reject(new Error(`compression method ${loc.method}`));
+    if (loc.method === STORED_METHOD) return Promise.resolve(data.slice(start, end));
+    if (loc.method !== DEFLATE_METHOD) return Promise.reject(new Error(`compression method ${loc.method}`));
     return new Promise((resolve, reject) => {
         try {
             inflate(data.slice(start, end), { size, consume: true }, (err, out) => (err ? reject(err) : resolve(out)));

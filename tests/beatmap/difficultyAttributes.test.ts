@@ -10,6 +10,7 @@ import {
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { LivePerformance } from "@/gameplay/hud/livePerformance";
 import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 
@@ -83,11 +84,13 @@ describe("difficulty attributes", () => {
     it("give timed attributes for every prefix of the map, ending with the full map", () => {
         const timed = calculateTimedAttributes(nomod, {});
         expect(timed).toHaveLength(nomod.hitObjects.length);
-        expect(timed[0].aimDifficulty).toBe(0);
+        expect(elementAt(timed, 0).aimDifficulty).toBe(0);
         expect(timed[timed.length - 1]).toEqual(calculateDifficultyAttributes(nomod));
         for (let i = 1; i < timed.length; i++) {
-            expect(timed[i].maxCombo).toBeGreaterThan(timed[i - 1].maxCombo);
-            expect(timed[i].aimDifficulty).toBeGreaterThanOrEqual(timed[i - 1].aimDifficulty - 1e-12);
+            const current = elementAt(timed, i);
+            const previous = elementAt(timed, i - 1);
+            expect(current.maxCombo).toBeGreaterThan(previous.maxCombo);
+            expect(current.aimDifficulty).toBeGreaterThanOrEqual(previous.aimDifficulty - 1e-12);
         }
     });
 

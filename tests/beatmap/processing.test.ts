@@ -12,6 +12,7 @@ import {
 } from "@/beatmap/processing";
 import { summarizeDifficulty } from "@/beatmap/summary";
 import type { PlayableSlider, TimingPoint } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 import { MAP_BASIC, makeMap } from "./helpers";
 
@@ -77,16 +78,16 @@ describe("slider events", () => {
         expect(ev.map((e) => e.kind)).toEqual(["head", "tick", "tick", "repeat", "tick", "tick", "tail"]);
         expect(ev.map((e) => Math.round(e.time))).toEqual([1000, 1500, 2000, 2500, 3000, 3500, 3964]);
         // reversed span ticks mirror the first span's positions
-        expect(ev[4].pathProgress).toBeCloseTo(2 / 3);
-        expect(ev[5].pathProgress).toBeCloseTo(1 / 3);
-        expect(ev[6].pathProgress).toBe(0);
+        expect(elementAt(ev, 4).pathProgress).toBeCloseTo(2 / 3);
+        expect(elementAt(ev, 5).pathProgress).toBeCloseTo(1 / 3);
+        expect(elementAt(ev, 6).pathProgress).toBe(0);
     });
 
     it("skips ticks too close to the span end and keeps the half-duration tail floor", () => {
         // length 100, tick every 100 => no ticks; short slider tail at half duration
         const ev = generateSliderEvents(0, 50, 2, 100, 100, 1, "legacy");
         expect(ev.map((e) => e.kind)).toEqual(["head", "tail"]);
-        expect(ev[1].time).toBe(25);
+        expect(elementAt(ev, 1).time).toBe(25);
     });
 
     it("format < 8 ignores slider velocity for tick spacing", () => {
@@ -110,25 +111,25 @@ describe("slider events: lazer vs legacy tail", () => {
     it("lazer puts the tail at the true end; legacy at max(end − 36, middle)", () => {
         const legacy = generateSliderEvents(1000, 1500, 0.2, 100, 300, 2, "legacy");
         const lazer = generateSliderEvents(1000, 1500, 0.2, 100, 300, 2, "lazer");
-        expect(legacy[legacy.length - 1].time).toBeCloseTo(3964);
-        expect(lazer[lazer.length - 1].time).toBeCloseTo(4000);
+        expect(elementAt(legacy, legacy.length - 1).time).toBeCloseTo(3964);
+        expect(elementAt(lazer, lazer.length - 1).time).toBeCloseTo(4000);
         expect(lazer.map((e) => e.kind)).toEqual(legacy.map((e) => e.kind));
         // Short sliders: the legacy tick never goes before the middle.
-        expect(generateSliderEvents(0, 50, 2, 100, 100, 1, "legacy")[1].time).toBe(25);
-        expect(generateSliderEvents(0, 50, 2, 100, 100, 1, "lazer")[1].time).toBe(50);
+        expect(elementAt(generateSliderEvents(0, 50, 2, 100, 100, 1, "legacy"), 1).time).toBe(25);
+        expect(elementAt(generateSliderEvents(0, 50, 2, 100, 100, 1, "lazer"), 1).time).toBe(50);
     });
 
     it("buildPlayableBeatmap builds either tail", () => {
         const data = parseOsu(makeMap({ objects: ["0,0,1000,2,0,L|300:0,1,300"] }));
         const tail = (mode: "legacy" | "lazer") => {
             const s = buildPlayableBeatmap(data, NO_MODS, { sliderTail: mode }).hitObjects[0] as PlayableSlider;
-            return s.events[s.events.length - 1].time - s.endTime;
+            return elementAt(s.events, s.events.length - 1).time - s.endTime;
         };
         expect(tail("legacy")).toBeCloseTo(-36);
         expect(tail("lazer")).toBeCloseTo(0);
         // Default (difficulty calculation) stays legacy.
         const d = buildPlayableBeatmap(data, NO_MODS).hitObjects[0] as PlayableSlider;
-        expect(d.events[d.events.length - 1].time).toBeCloseTo(d.endTime - 36);
+        expect(elementAt(d.events, d.events.length - 1).time).toBeCloseTo(d.endTime - 36);
     });
 
     it("zero-length sliders lose their repeats (lazer ConvertHitObjectParser)", () => {
@@ -156,11 +157,14 @@ describe("slider events: lazer vs legacy tail", () => {
         const timing = ["0,500,4,1,0,100,1,0", "900,NaN,4,1,0,100,0,0", "3000,500,4,1,0,100,1,0"];
         const objects = ["0,0,1000,2,0,L|400:0,1,400", "0,0,3500,2,0,L|400:0,1,400"];
         const pb = buildPlayableBeatmap(parseOsu(makeMap({ objects, timing })), NO_MODS);
-        const [a, b] = pb.hitObjects as PlayableSlider[];
-        expect(a.events.filter((e) => e.kind === "tick")).toHaveLength(0);
+        const sliders = pb.hitObjects.filter((object) => object.kind === "slider");
+        expect(sliders).toHaveLength(2);
+        const underNaNPoint = elementAt(sliders, 0);
+        const afterRedLine = elementAt(sliders, 1);
+        expect(underNaNPoint.events.filter((e) => e.kind === "tick")).toHaveLength(0);
         // SV stays 1 under the NaN point.
-        expect(a.duration).toBeCloseTo(2000);
-        expect(b.events.filter((e) => e.kind === "tick")).toHaveLength(3);
+        expect(underNaNPoint.duration).toBeCloseTo(2000);
+        expect(afterRedLine.events.filter((e) => e.kind === "tick")).toHaveLength(3);
     });
 });
 
@@ -172,8 +176,8 @@ describe("buildPlayableBeatmap", () => {
         expect(s.spanDuration).toBeCloseTo((500 * (100 / 1.4)) / 100);
         expect(s.endTime).toBeCloseTo(2000 + s.duration);
         expect(s.endX).toBeCloseTo(250);
-        expect(s.events[0].kind).toBe("head");
-        expect(s.events[s.events.length - 1].kind).toBe("tail");
+        expect(elementAt(s.events, 0).kind).toBe("head");
+        expect(elementAt(s.events, s.events.length - 1).kind).toBe("tail");
         expect(pb.startTime).toBe(1000);
         expect(pb.endTime).toBe(3500);
         expect(pb.hitObjects[2]).toMatchObject({ kind: "spinner", x: 256, y: 192, duration: 500 });
@@ -190,7 +194,7 @@ describe("buildPlayableBeatmap", () => {
     it("Hard Rock flips vertically and adjusts difficulty", () => {
         const data = parseOsu(MAP_BASIC);
         const hr = buildPlayableBeatmap(data, sanitizeMods(["HR"]));
-        expect(hr.hitObjects[0].y).toBeCloseTo(384 - 100);
+        expect(elementAt(hr.hitObjects, 0).y).toBeCloseTo(384 - 100);
         const s = hr.hitObjects[1] as PlayableSlider;
         expect(s.y).toBeCloseTo(234);
         expect(s.path.pointAt(1).y).toBeCloseTo(234);
@@ -205,17 +209,17 @@ describe("buildPlayableBeatmap", () => {
         const pb = buildPlayableBeatmap(parseOsu(makeMap({ objects })), NO_MODS);
         expect(pb.hitObjects.map((h) => h.stackHeight)).toEqual([2, 1, 0]);
         const off = pb.difficulty.stackOffset;
-        expect(pb.hitObjects[0].x).toBeCloseTo(100 + 2 * off);
-        expect(pb.hitObjects[2].x).toBe(100);
+        expect(elementAt(pb.hitObjects, 0).x).toBeCloseTo(100 + 2 * off);
+        expect(elementAt(pb.hitObjects, 2).x).toBe(100);
     });
 
     it("stacks circles under a slider end down-right", () => {
         const objects = ["0,100,1000,2,0,L|100:100,1,100", "100,100,1600,1,0", "100,100,1800,1,0"];
         const pb = buildPlayableBeatmap(parseOsu(makeMap({ objects })), NO_MODS);
-        expect(pb.hitObjects[0].stackHeight).toBe(0);
-        expect(pb.hitObjects[1].stackHeight).toBe(-1);
-        expect(pb.hitObjects[2].stackHeight).toBe(-2);
-        expect(pb.hitObjects[2].x).toBeGreaterThan(100);
+        expect(elementAt(pb.hitObjects, 0).stackHeight).toBe(0);
+        expect(elementAt(pb.hitObjects, 1).stackHeight).toBe(-1);
+        expect(elementAt(pb.hitObjects, 2).stackHeight).toBe(-2);
+        expect(elementAt(pb.hitObjects, 2).x).toBeGreaterThan(100);
     });
 
     it("old format maps use the old stacking algorithm", () => {
@@ -232,7 +236,7 @@ describe("buildPlayableBeatmap", () => {
         const off = pb.difficulty.stackOffset;
         expect(s.x).toBeCloseTo(200 + off);
         expect(s.path.pointAt(0).x).toBeCloseTo(200 + off);
-        expect(s.events[0].x).toBeCloseTo(200 + off);
+        expect(elementAt(s.events, 0).x).toBeCloseTo(200 + off);
         expect(s.endY).toBeCloseTo(200 + off);
     });
 
@@ -249,8 +253,8 @@ describe("buildPlayableBeatmap", () => {
         expect(pb.hitObjects.map((h) => h.comboColorIndex)).toEqual([1, 1, 4, 4, 5]);
         expect(pb.hitObjects.map((h) => h.lastInCombo)).toEqual([false, true, false, true, true]);
         const combos = computeCombos(parseOsu(makeMap({ objects: ["0,0,1,1,0", "0,0,2,1,0"] })).hitObjects);
-        expect(combos[0].newCombo).toBe(true);
-        expect(combos[1].newCombo).toBe(false);
+        expect(elementAt(combos, 0).newCombo).toBe(true);
+        expect(elementAt(combos, 1).newCombo).toBe(false);
     });
 
     it("falls back to the default combo colours", () => {

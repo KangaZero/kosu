@@ -60,8 +60,8 @@ function lazySlider(s: PlayableSlider, radius: number, cache: Map<PlayableSlider
     let end = { x: s.x, y: s.y };
     let travel = 0;
     for (let i = 1; i < s.events.length; i++) {
-        const t = s.events[i].time;
-        let progress = (t - s.time) / Math.max(1e-6, s.spanDuration);
+        const eventTime = elementAt(s.events, i).time;
+        let progress = (eventTime - s.time) / Math.max(1e-6, s.spanDuration);
         progress = progress % 2 >= 1 ? 1 - (progress % 1) : progress % 1;
         const p = s.path.pointAt(progress);
         const dx = p.x - end.x,
@@ -73,7 +73,8 @@ function lazySlider(s: PlayableSlider, radius: number, cache: Map<PlayableSlider
             travel += move;
         }
     }
-    r = { end, travel, time: s.events.length ? s.events[s.events.length - 1].time - s.time : 0 };
+    const lastEvent = s.events.at(-1);
+    r = { end, travel, time: lastEvent === undefined ? 0 : lastEvent.time - s.time };
     cache.set(s, r);
     return r;
 }
@@ -88,30 +89,30 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
         h.kind === "slider" ? lazySlider(h, radius, cache).end : { x: h.x, y: h.y };
     const out: DiffObject[] = [];
     for (let i = 1; i < objs.length; i++) {
-        const cur = objs[i],
-            last = objs[i - 1],
-            lastLast = i > 1 ? objs[i - 2] : null;
-        const deltaTime = (cur.time - last.time) / rate;
+        const current = elementAt(objs, i),
+            last = elementAt(objs, i - 1),
+            lastLast = i > 1 ? elementAt(objs, i - 2) : null;
+        const deltaTime = (current.time - last.time) / rate;
         const lastEnd = endPos(last);
         const travelDistance = last.kind === "slider" ? lazySlider(last, radius, cache).travel * scale : 0;
-        const jumpDistance = Math.hypot((cur.x - lastEnd.x) * scale, (cur.y - lastEnd.y) * scale);
+        const jumpDistance = Math.hypot((current.x - lastEnd.x) * scale, (current.y - lastEnd.y) * scale);
         let angle: number | null = null;
         if (lastLast) {
             const ll = endPos(lastLast);
             const v1 = { x: ll.x - last.x, y: ll.y - last.y };
-            const v2 = { x: cur.x - lastEnd.x, y: cur.y - lastEnd.y };
+            const v2 = { x: current.x - lastEnd.x, y: current.y - lastEnd.y };
             const dot = v1.x * v2.x + v1.y * v2.y;
             const det = v1.x * v2.y - v1.y * v2.x;
             angle = Math.abs(Math.atan2(det, dot));
         }
-        const own = cur.kind === "slider" ? lazySlider(cur, radius, cache) : null;
+        const own = current.kind === "slider" ? lazySlider(current, radius, cache) : null;
         out.push({
-            base: cur,
-            spinner: cur.kind === "spinner",
-            startTime: cur.time / rate,
+            base: current,
+            spinner: current.kind === "spinner",
+            startTime: current.time / rate,
             deltaTime,
             strainTime: Math.max(MIN_DELTA_TIME, deltaTime),
-            jumpDistance: cur.kind === "spinner" ? 0 : jumpDistance,
+            jumpDistance: current.kind === "spinner" ? 0 : jumpDistance,
             travelDistance,
             angle,
             selfTravel: own ? own.travel : 0,
@@ -186,7 +187,7 @@ function skillValue(
     const peaks: number[] = [];
     let strain = 0;
     let peak = 0;
-    let sectionEnd = Math.ceil(objects[0].startTime / SECTION_LENGTH) * SECTION_LENGTH;
+    let sectionEnd = Math.ceil(elementAt(objects, 0).startTime / SECTION_LENGTH) * SECTION_LENGTH;
     let prev: DiffObject | null = null;
     for (const cur of objects) {
         while (cur.startTime > sectionEnd) {
@@ -297,38 +298,38 @@ function flashlightStrain(
     preempt: number,
     fadeIn: number
 ): number {
-    const cur = objects[k];
-    if (cur.spinner) return 0;
+    const current = elementAt(objects, k);
+    if (current.spinner) return 0;
     const scaling = 52 / radius;
     let smallDistNerf = 1;
     let cumulative = 0;
     let result = 0;
     let angleRepeat = 0;
-    let last = cur;
+    let last = current;
     for (let i = 0; i < Math.min(k, 10); i++) {
-        const prev = objects[k - 1 - i];
+        const previous = elementAt(objects, k - 1 - i);
         cumulative += last.strainTime;
-        if (!prev.spinner) {
-            const end = endOf(prev.base);
-            const jump = Math.hypot(cur.base.x - end.x, cur.base.y - end.y);
+        if (!previous.spinner) {
+            const end = endOf(previous.base);
+            const jump = Math.hypot(current.base.x - end.x, current.base.y - end.y);
             if (i === 0) smallDistNerf = Math.min(1, jump / 75);
-            const stackNerf = Math.min(1, prev.jumpDistance / scaling / 25);
+            const stackNerf = Math.min(1, previous.jumpDistance / scaling / 25);
             const opacityBonus =
-                1 + FL_MAX_OPACITY_BONUS * (1 - opacityAt(cur.base, prev.base.time, hidden, preempt, fadeIn));
+                1 + FL_MAX_OPACITY_BONUS * (1 - opacityAt(current.base, previous.base.time, hidden, preempt, fadeIn));
             result += (stackNerf * opacityBonus * scaling * jump) / cumulative;
-            if (prev.angle !== null && cur.angle !== null && Math.abs(prev.angle - cur.angle) < 0.02)
+            if (previous.angle !== null && current.angle !== null && Math.abs(previous.angle - current.angle) < 0.02)
                 angleRepeat += Math.max(1 - 0.1 * i, 0);
         }
-        last = prev;
+        last = previous;
     }
     result = (smallDistNerf * result) ** 2;
     if (hidden) result *= 1 + FL_HIDDEN_BONUS;
     result *= FL_MIN_ANGLE_MULTIPLIER + (1 - FL_MIN_ANGLE_MULTIPLIER) / (angleRepeat + 1);
     let sliderBonus = 0;
-    if (cur.base.kind === "slider") {
-        const travel = cur.selfTravel;
-        sliderBonus = Math.max(0, travel / cur.travelTime - FL_MIN_VELOCITY) ** 0.5 * travel;
-        if (cur.base.slides > 1) sliderBonus /= cur.base.slides;
+    if (current.base.kind === "slider") {
+        const travel = current.selfTravel;
+        sliderBonus = Math.max(0, travel / current.travelTime - FL_MIN_VELOCITY) ** 0.5 * travel;
+        if (current.base.slides > 1) sliderBonus /= current.base.slides;
     }
     return result + sliderBonus * FL_SLIDER_MULTIPLIER;
 }
@@ -464,25 +465,27 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
     let counts = { circles: 0, sliders: 0, spinners: 0, combo: 0 };
     let aggregates = { speedNotes: 0, difficultSliders: 0, aimStrains: 0, speedStrains: 0 };
     for (let i = 0; i < objs.length; i++) {
-        const h = objs[i];
+        const hitObject = elementAt(objs, i);
         counts = {
-            circles: counts.circles + (h.kind === "circle" ? 1 : 0),
-            sliders: counts.sliders + (h.kind === "slider" ? 1 : 0),
-            spinners: counts.spinners + (h.kind === "spinner" ? 1 : 0),
-            combo: counts.combo + comboOf(h),
+            circles: counts.circles + (hitObject.kind === "circle" ? 1 : 0),
+            sliders: counts.sliders + (hitObject.kind === "slider" ? 1 : 0),
+            spinners: counts.spinners + (hitObject.kind === "spinner" ? 1 : 0),
+            combo: counts.combo + comboOf(hitObject),
         };
         if (i > 0) {
             const k = i - 1;
-            const cur = objects[k];
-            const prev = k > 0 ? objects[k - 1] : null;
-            const a = aim.process(cur, aimStrain(cur, prev));
-            if (cur.base.kind === "slider") {
-                sliderStrains.push(a);
-                if (a > maxSliderStrain) maxSliderStrain = a;
+            // buildObjects starts at the second hit object, so objects[k] is hit object i.
+            const current = elementAt(objects, k);
+            const previous = k > 0 ? elementAt(objects, k - 1) : null;
+            const currentAimStrain = aim.process(current, aimStrain(current, previous));
+            if (current.base.kind === "slider") {
+                sliderStrains.push(currentAimStrain);
+                if (currentAimStrain > maxSliderStrain) maxSliderStrain = currentAimStrain;
             }
-            aimNoSliders.process(cur, aimStrain(cur, prev, false));
-            speed.process(cur, speedStrain(cur));
-            if (flashlight) fl.process(cur, flashlightStrain(objects, k, hidden, d.circleRadius, d.preempt, d.fadeIn));
+            aimNoSliders.process(current, aimStrain(current, previous, false));
+            speed.process(current, speedStrain(current));
+            if (flashlight)
+                fl.process(current, flashlightStrain(objects, k, hidden, d.circleRadius, d.preempt, d.fadeIn));
         }
         const aimValue = aim.difficultyValue();
         const speedValue = speed.difficultyValue();

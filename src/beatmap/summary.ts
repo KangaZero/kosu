@@ -11,7 +11,7 @@ import { createSliderPath } from "@/beatmap/curves";
 import { calculateDifficulty } from "@/beatmap/difficulty";
 import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "@/beatmap/processing";
 import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
-import { isOneOf, isRecord } from "@/core/typeHelpers";
+import { elementAt, isOneOf, isRecord } from "@/core/typeHelpers";
 import { NO_MODS } from "@/gameplay/mods";
 
 const DIFFICULTY_TEXT_FIELDS = ["file", "version"] as const;
@@ -133,16 +133,16 @@ function beatLengthStats(data: BeatmapData, lastTime: number): { main: number; m
     let min = Infinity;
     let max = -Infinity;
     for (let i = 0; i < reds.length; i++) {
-        const p = reds[i];
-        if (p.time > lastTime && i > 0) continue;
-        if (p.beatLength < min) min = p.beatLength;
-        if (p.beatLength > max) max = p.beatLength;
-        const current = i === 0 ? 0 : p.time;
-        const next = i === reds.length - 1 ? lastTime : reds[i + 1].time;
-        const key = Math.round(p.beatLength * 1000) / 1000;
+        const timingPoint = elementAt(reds, i);
+        if (timingPoint.time > lastTime && i > 0) continue;
+        if (timingPoint.beatLength < min) min = timingPoint.beatLength;
+        if (timingPoint.beatLength > max) max = timingPoint.beatLength;
+        const current = i === 0 ? 0 : timingPoint.time;
+        const next = i === reds.length - 1 ? lastTime : elementAt(reds, i + 1).time;
+        const key = Math.round(timingPoint.beatLength * 1000) / 1000;
         durations.set(key, (durations.get(key) ?? 0) + Math.max(0, next - current));
     }
-    let main = reds[0].beatLength;
+    let main = elementAt(reds, 0).beatLength;
     let best = -1;
     for (const [beatLength, duration] of durations) {
         if (duration > best) {
