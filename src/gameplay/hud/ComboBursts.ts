@@ -1,4 +1,6 @@
 import { Container, Texture } from "pixi.js";
+import { scaleToReferenceHeight } from "@/core/referenceScreen";
+import { elementAt } from "@/core/typeHelpers";
 import { type BurstSide, burstFrame, ComboBurstSchedule } from "@/gameplay/comboBurst";
 import { sprite } from "@/gameplay/drawables/context";
 import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
@@ -74,7 +76,7 @@ export class ComboBursts extends Container {
         if (buffer) this.play(buffer);
         const ev = this.schedule.image(combo);
         if (!ev) return;
-        this.image = this.images[ev.image];
+        this.image = elementAt(this.images, ev.image);
         this.side = ev.side;
         this.burst.texture = this.image.texture;
         this.elapsed = 0;
@@ -101,7 +103,7 @@ export class ComboBursts extends Container {
             if (!f) this.elapsed = Infinity;
             return;
         }
-        const s = this.image.scale * (this.h / 768);
+        const s = this.image.scale * scaleToReferenceHeight(this.h);
         const width = this.image.texture.width * s;
         const left = this.side === "left";
         this.burst.visible = true;

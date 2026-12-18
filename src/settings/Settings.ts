@@ -1,5 +1,6 @@
 import type { RendererPreference } from "@/app/App";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { clamp01 } from "@/core/math";
 import { isRecord } from "@/core/typeHelpers";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -7,6 +8,7 @@ import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
 import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
 import { readLegacySettings } from "@/storage/legacy";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { safeLocalStorage } from "@/storage/safeStorage";
 
 export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
@@ -195,7 +197,7 @@ export class GameSettings {
     readonly selectedMods = new Bindable<readonly ModAcronym[]>([]);
     /** Customised settings of the selected mods (sanitized by Game when applied). */
     readonly modSettings = new Bindable<Readonly<Record<string, unknown>>>({});
-    readonly playerName = new Bindable("Guest");
+    readonly playerName = new Bindable(DEFAULT_PLAYER_NAME);
     readonly songSort = new Bindable<SongSort>("title");
     readonly lastBeatmap = new Bindable<string>("");
     /** First-launch beatmaps were downloaded (lazer's bundled beatmaps). */
@@ -313,11 +315,11 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
     const out: Record<string, unknown> = {};
     const pct = (k: string, dst: string) => {
         const n = num(k);
-        if (n !== undefined) out[dst] = Math.min(1, Math.max(0, n / 100));
+        if (n !== undefined) out[dst] = clamp01(n / 100);
     };
     pct("dim", "backgroundDim");
     const blur = num("blur");
-    if (blur !== undefined) out.backgroundBlur = Math.min(1, Math.max(0, blur / 8));
+    if (blur !== undefined) out.backgroundBlur = clamp01(blur / 8);
     const cs = num("cursorsize");
     if (cs !== undefined) out.cursorSize = cs;
     pct("mastervolume", "masterVolume");

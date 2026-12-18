@@ -1,6 +1,8 @@
 import { collectionItemKey } from "@/beatmap/collections";
+import { arForPreempt, hitWindowsForOd, odForGreatWindow, preemptForAr } from "@/beatmap/difficultyFormulas";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import type { SongSort } from "@/settings/Settings";
 
 /**
@@ -60,9 +62,9 @@ export function parseQuery(query: string): FilterCriteria {
     for (const raw of query.trim().toLowerCase().split(/\s+/)) {
         if (!raw) continue;
         const m = TERM.exec(raw);
-        const key = m ? KEY_ALIASES[m[1]] : undefined;
+        const key = m ? KEY_ALIASES[elementAt(m, 1)] : undefined;
         if (m && key) {
-            const value = key === "length" ? parseLength(m[3]) : parseFloat(m[3]);
+            const value = key === "length" ? parseLength(elementAt(m, 3)) : parseFloat(elementAt(m, 3));
             if (Number.isFinite(value)) {
                 const op: Op = m[2] === "==" || m[2] === ":" ? "=" : (m[2] as Op);
                 numeric.push({ key, op, value });
@@ -77,7 +79,7 @@ export function parseQuery(query: string): FilterCriteria {
 /** Length in seconds from "150", "150s", "2:30", "3m", "1m30s". */
 export function parseLength(s: string): number {
     const colon = /^(\d+):(\d{1,2})$/.exec(s);
-    if (colon) return +colon[1] * 60 + +colon[2];
+    if (colon) return +elementAt(colon, 1) * 60 + +elementAt(colon, 2);
     const parts = /^(?:(\d+(?:\.\d+)?)m)?(?:(\d+(?:\.\d+)?)s?)?$/.exec(s);
     if (parts && (parts[1] || parts[2])) return (parts[1] ? +parts[1] * 60 : 0) + (parts[2] ? +parts[2] : 0);
     return NaN;
@@ -225,12 +227,9 @@ export function sortEntries(entries: FilterEntry[], sort: SongSort): FilterEntry
 
 /** Mod-adjusted difficulty for display (EZ/HR scaling, then rate on AR/OD). */
 export function effectiveAr(ar: number, rate: number): number {
-    let preempt = ar < 5 ? 1200 + (600 * (5 - ar)) / 5 : 1200 - (750 * (ar - 5)) / 5;
-    preempt /= rate;
-    return preempt > 1200 ? 5 - (preempt - 1200) / 120 : 5 + (1200 - preempt) / 150;
+    return arForPreempt(preemptForAr(ar) / rate);
 }
 
 export function effectiveOd(od: number, rate: number): number {
-    const w300 = (80 - 6 * od) / rate;
-    return (80 - w300) / 6;
+    return odForGreatWindow(hitWindowsForOd(od).w300 / rate);
 }

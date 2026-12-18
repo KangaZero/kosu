@@ -1,8 +1,9 @@
 import { Container, type FederatedPointerEvent } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { DifficultySummary } from "@/beatmap/types";
-import { damp } from "@/core/math";
+import { clamp01, damp } from "@/core/math";
 import { Signal } from "@/core/Signal";
+import { partitionPoint } from "@/core/search";
 import { delay, type Tween } from "@/core/Tweener";
 import { DIFF_HEIGHT, DiffPanel } from "@/screens/select/carousel/DiffPanel";
 import { ModStarsQueue, StarPriority } from "@/screens/select/carousel/ModStarsQueue";
@@ -386,7 +387,7 @@ export class BeatmapCarousel extends UIComponent {
 
     private scrollToPointer(e: FederatedPointerEvent): void {
         const y = this.toLocal(e.global).y;
-        const t = Math.min(1, Math.max(0, (y - this.insetTop) / this.visibleHeight));
+        const t = clamp01((y - this.insetTop) / this.visibleHeight);
         this.scroll.scrollTo(t * this.scroll.maxScroll);
     }
 
@@ -432,19 +433,7 @@ export class BeatmapCarousel extends UIComponent {
     }
 
     private firstVisible(top: number): number {
-        let lo = 0,
-            hi = this.entries.length - 1,
-            ans = this.entries.length;
-        while (lo <= hi) {
-            const mid = (lo + hi) >> 1;
-            if (this.yOf(mid + 1) - SPACING >= top) {
-                ans = mid;
-                hi = mid - 1;
-            } else {
-                lo = mid + 1;
-            }
-        }
-        return ans;
+        return partitionPoint(this.entries.length, (index) => this.yOf(index + 1) - SPACING < top);
     }
 
     private curveX(screenCenterY: number): number {

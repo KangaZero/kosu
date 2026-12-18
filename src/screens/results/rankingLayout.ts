@@ -1,5 +1,7 @@
 import { clamp01 } from "@/core/math";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
+import { goldGrade, isSilverGrade } from "@/gameplay/scoring/grades";
 import type { Grade } from "@/storage/ScoreStore";
 
 /**
@@ -26,7 +28,7 @@ export function rankingGradeElement(grade: Grade, small = false): string | null 
 export function rankingGradeElements(grade: Grade, small = false): string[] {
     const own = rankingGradeElement(grade, small);
     if (!own) return [];
-    const gold = grade === "XH" ? "X" : grade === "SH" ? "S" : null;
+    const gold = isSilverGrade(grade) ? goldGrade(grade) : null;
     return gold ? [own, rankingGradeElement(gold, small) as string] : [own];
 }
 
@@ -158,7 +160,7 @@ export function legacyRankingLayout(version: number | undefined): LegacyRankingL
  * items at the right edge); a screen narrower than 4:3 scales by width.
  */
 export function legacyRankingScale(w: number, h: number): number {
-    return Math.max(0.1, Math.min(h / 768, w / 1024));
+    return Math.max(0.1, scaleToReferenceScreen(w, h));
 }
 
 /** Segments at or above this average health are drawn green. */

@@ -1,3 +1,5 @@
+import { formatMultiplier } from "@/core/format";
+import { elementAt } from "@/core/typeHelpers";
 /**
  * osu!standard mod catalogue, combination rules and per-mod settings.
  *
@@ -421,7 +423,7 @@ export function formatSetting(def: ModSettingDef, v: ModSettingValue): string {
     if (def.kind === "difficulty") return n.toFixed(1);
     switch (def.unit) {
         case "multiplier":
-            return `${n.toFixed(def.precision < 0.1 ? 2 : 1)}x`;
+            return formatMultiplier(n, def.precision < 0.1 ? 2 : 1);
         case "ms":
             return `${Math.round(n)} ms`;
         default:
@@ -553,12 +555,13 @@ export function extendedModInfo(acronym: ModAcronym, settings: ModSettingsMap | 
     if (acronym === "DA") {
         const changed = (["cs", "ar", "od", "hp"] as const).filter((k) => typeof settings?.DA?.[k] === "number");
         if (changed.length !== 1) return "";
-        const v = Number(settings?.DA?.[changed[0]]);
-        return `${changed[0].toUpperCase()}${Number(v.toFixed(1))}`;
+        const changedKey = elementAt(changed, 0);
+        const v = Number(settings?.DA?.[changedKey]);
+        return `${changedKey.toUpperCase()}${Number(v.toFixed(1))}`;
     }
     if (!(RATE as readonly string[]).includes(acronym)) return "";
     const v = settings?.[acronym]?.speedChange;
-    return typeof v === "number" ? `${v.toFixed(2)}x` : "";
+    return typeof v === "number" ? formatMultiplier(v) : "";
 }
 
 /** Identity of a selection including its settings (cache keys). */

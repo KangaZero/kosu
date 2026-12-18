@@ -1,4 +1,5 @@
 import { BitmapText, Text, TextStyle, type TextStyleAlign, type TextStyleFontWeight } from "pixi.js";
+import { partitionPoint } from "@/core/search";
 import { Fonts } from "@/ui/theme";
 
 export interface TextOptions {
@@ -86,13 +87,11 @@ export function counterText(
 export function fitText(t: Text, maxWidth: number, full: string = t.text): void {
     t.text = full;
     if (t.width <= maxWidth || maxWidth <= 0) return;
-    let lo = 0,
-        hi = full.length;
-    while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        t.text = `${full.slice(0, mid).trimEnd()}…`;
-        if (t.width <= maxWidth) lo = mid;
-        else hi = mid - 1;
-    }
-    t.text = `${full.slice(0, lo).trimEnd()}…`;
+    const fits = (length: number): boolean => {
+        t.text = `${full.slice(0, length).trimEnd()}…`;
+        return t.width <= maxWidth;
+    };
+    // The longest prefix that fits with its ellipsis (none: just the ellipsis).
+    const fittingLength = partitionPoint(full.length, (index) => fits(index + 1));
+    t.text = `${full.slice(0, fittingLength).trimEnd()}…`;
 }

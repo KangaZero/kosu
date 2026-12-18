@@ -1,4 +1,5 @@
 import { lzmaCompress } from "@/core/lzma";
+import { clamp } from "@/core/math";
 import { md5Hex } from "@/core/md5";
 import type { ModAcronym } from "@/gameplay/mods";
 import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Replay";
@@ -118,7 +119,7 @@ class OsrWriter {
     }
 
     short(v: number): void {
-        this.sized(2, (d) => d.setUint16(0, Math.max(0, Math.min(0xffff, v)), true));
+        this.sized(2, (d) => d.setUint16(0, clamp(v, 0, 0xffff), true));
     }
 
     int(v: number): void {

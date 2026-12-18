@@ -14,6 +14,7 @@ import {
     UniformGroup,
 } from "pixi.js";
 import type { PathPoint } from "@/beatmap/types";
+import { clamp, clamp01 } from "@/core/math";
 import {
     COMPOSITE_GLSL_FRAGMENT,
     COMPOSITE_GLSL_VERTEX,
@@ -174,8 +175,8 @@ export class SliderBody extends Container {
 
     /** Visible path range in [0, 1]; snaking in grows toT, snaking out moves fromT/toT. */
     setRange(fromT: number, toT: number): void {
-        this.fromT = Math.max(0, Math.min(1, fromT));
-        this.toT = Math.max(0, Math.min(1, toT));
+        this.fromT = clamp01(fromT);
+        this.toT = clamp01(toT);
     }
 
     /**
@@ -230,13 +231,14 @@ export class SliderBody extends Container {
     private ensureTarget(pixelsPerUnit: number): void {
         const b = this.bounds;
         const s = pixelsPerUnit > 0 ? pixelsPerUnit : 1;
-        const w = Math.min(MAX_RT_DIM, Math.max(1, Math.ceil((b.x1 - b.x0) * s)));
-        const h = Math.min(MAX_RT_DIM, Math.max(1, Math.ceil((b.y1 - b.y0) * s)));
+        const w = clamp(Math.ceil((b.x1 - b.x0) * s), 1, MAX_RT_DIM);
+        const h = clamp(Math.ceil((b.y1 - b.y0) * s), 1, MAX_RT_DIM);
         if (this.rt && this.rtW === w && this.rtH === h) return;
         // Unbind the old target from its shader before destroying it.
         this.dropComposite();
         this.rt?.destroy(true);
-        this.rt = RenderTexture.create({ width: w, height: h, resolution: 1, antialias: false });
+        const target = RenderTexture.create({ width: w, height: h, resolution: 1, antialias: false });
+        this.rt = target;
         this.rtW = w;
         this.rtH = h;
         // Map bounds → texture pixels for the prepass.
@@ -244,11 +246,11 @@ export class SliderBody extends Container {
         const sy = h / Math.max(1e-6, b.y1 - b.y0);
         this.prepassRoot.scale.set(sx, sy);
         this.prepassRoot.position.set(-b.x0 * sx, -b.y0 * sy);
-        this.buildComposite();
+        this.buildComposite(target);
         this.dirty = true;
     }
 
-    private buildComposite(): void {
+    private buildComposite(rt: RenderTexture): void {
         this.dropComposite();
         const b = this.bounds;
         const g = new Geometry();
@@ -264,7 +266,6 @@ export class SliderBody extends Container {
         g.addAttribute("aRow", { buffer: new Float32Array([row, row, row, row]), format: "float32" });
         g.addIndex(new Uint32Array([0, 1, 2, 2, 1, 3]));
         const p = SliderResources.programs();
-        const rt = this.rt!;
         const lut = this.res.lut;
         this.compositeShader = new Shader({
             glProgram: p.glComposite,

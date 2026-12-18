@@ -1,3 +1,5 @@
+import { normalizedChannels } from "@/core/color";
+import { clamp01 } from "@/core/math";
 import type { SliderProfile } from "@/graphics/slider/sliderGeometry";
 import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
 import { drawText, glyphWidth, type TextStyle, textWidth } from "@/skin/wosu/font";
@@ -206,7 +208,7 @@ function hitCircles(o: WosuSkinOptions, put: Put): void {
             over.fill(
                 (x, y) => {
                     const inside = 0.5 - ellipse(C, C - 46, 74, 44)(x, y) / 4;
-                    return Math.min(1, Math.max(0, inside)) * Math.max(0, 1 - (y - (C - 90)) / 80);
+                    return clamp01(inside) * Math.max(0, 1 - (y - (C - 90)) / 80);
                 },
                 WHITE,
                 0.32,
@@ -235,10 +237,17 @@ function hitCircles(o: WosuSkinOptions, put: Put): void {
     put("sliderendcircle", blank());
 }
 
-/** Relative luminance of a colour (0..1). */
-function luminance(c: number): number {
-    const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => v / 255);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** Rec. 709 weights, applied to the gamma-encoded channels: luma, not WCAG's relative luminance. */
+const LUMA_RED = 0.2126;
+const LUMA_GREEN = 0.7152;
+const LUMA_BLUE = 0.0722;
+/** Average combo-colour luma above which filled circles get dark numbers. */
+const LIGHT_COMBO_LUMA = 0.72;
+
+/** How bright a colour looks (0–1). */
+function luma(color: number): number {
+    const [red, green, blue] = normalizedChannels(color);
+    return LUMA_RED * red + LUMA_GREEN * green + LUMA_BLUE * blue;
 }
 
 /**
@@ -248,7 +257,7 @@ function luminance(c: number): number {
  */
 function comboNumbers(o: WosuSkinOptions, colours: number[], put: Put): number {
     const filled = o.circleStyle === "flat" || o.circleStyle === "glossy";
-    const light = filled && colours.reduce((s, c) => s + luminance(c), 0) / colours.length > 0.72;
+    const light = filled && colours.reduce((sum, colour) => sum + luma(colour), 0) / colours.length > LIGHT_COMBO_LUMA;
     // A third of the circle's height at numberSize 1.
     const size = Math.round(((0.33 * 128) / 0.4) * o.numberSize);
     const style: TextStyle = { size, weight: Math.max(6, Math.round(size * 0.16)) };

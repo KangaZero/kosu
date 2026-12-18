@@ -8,6 +8,7 @@ import type { AudioEngine } from "@/audio/AudioEngine";
 import { resolveAssetUrl } from "@/audio/base";
 import { playOneShot, type SoundHandle } from "@/audio/SoundHandle";
 import { resolveSkinSound, STABLE_UI_SOUNDS } from "@/audio/stableUISounds";
+import { clamp01 } from "@/core/math";
 
 /** Every sample, by its lazer path (folder/name, no extension). */
 export const UI_SAMPLES = [
@@ -122,9 +123,9 @@ export interface UIPlayOptions {
 }
 
 /** lazer's HoverSampleSet: which hover/select pair an element uses. */
-export type SampleSet = "default" | "button" | "toolbar" | "tab" | "submit" | "sidebar" | "menu";
+export type UISampleSet = "default" | "button" | "toolbar" | "tab" | "submit" | "sidebar" | "menu";
 
-const SETS: Record<SampleSet, [hover: UISampleName, select: UISampleName]> = {
+const SETS: Record<UISampleSet, [hover: UISampleName, select: UISampleName]> = {
     default: ["UI/default-hover", "UI/default-select"],
     button: ["UI/button-hover", "UI/button-select"],
     toolbar: ["UI/toolbar-hover", "UI/toolbar-select"],
@@ -237,14 +238,14 @@ export class UISounds {
     // Generic interactions (lazer's HoverSampleSet.Default and friends).
 
     /** `skin`: stable sounds that replace the set's own mapping (a main menu button's menu-*-hover). */
-    hover(set: SampleSet = "default", skin?: readonly string[]): void {
+    hover(set: UISampleSet = "default", skin?: readonly string[]): void {
         // One shared debounce across sets, like lazer's.
         const now = performance.now();
         if (now - (this.lastPlayed.get("hover") ?? -Infinity) < HOVER_DEBOUNCE_MS) return;
         if (this.play(SETS[set][0], { rate: 0.98 + Math.random() * 0.04, skin })) this.lastPlayed.set("hover", now);
     }
 
-    click(set: SampleSet = "default", skin?: readonly string[]): void {
+    click(set: UISampleSet = "default", skin?: readonly string[]): void {
         this.play(SETS[set][1], { skin });
     }
 
@@ -285,6 +286,6 @@ export class UISounds {
 
     /** Slider bars: a notch tick, pitched up with the value (lazer's OsuSliderBar). */
     tick(normalized: number): void {
-        this.play("UI/notch-tick", { rate: 1 + Math.max(0, Math.min(1, normalized)) * 0.2, throttle: 30 });
+        this.play("UI/notch-tick", { rate: 1 + clamp01(normalized) * 0.2, throttle: 30 });
     }
 }

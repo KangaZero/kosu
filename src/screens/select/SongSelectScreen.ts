@@ -27,11 +27,11 @@ import { filterSets, parseQuery, sortEntries } from "@/screens/select/filter";
 import { LocalLeaderboard, scoreKeyFor } from "@/screens/select/Leaderboard";
 import { ManageCollectionsDialog } from "@/screens/select/ManageCollectionsDialog";
 import { collections } from "@/storage/Collections";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import { ContextMenu } from "@/ui/ContextMenu";
-import { SHEAR } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, SHEAR } from "@/ui/theme";
 import { uiSounds } from "@/ui/UIContext";
 
 /** Music/background/leaderboard follow the selection after this pause (lazer debounces too). */
@@ -451,7 +451,7 @@ export class SongSelectScreen extends Screen {
         this.pending = null;
         this.wedge.setBeatmap(set, diff);
         this.leaderboard.setBeatmap(set, diff);
-        this.game.play(this.current!);
+        this.game.play({ set, diff });
     }
 
     /** A local score's replay (lazer: from the leaderboard score's results / context menu). */
@@ -476,7 +476,7 @@ export class SongSelectScreen extends Screen {
             const osu = await archive.readBytes(sel.diff.file);
             const osr = encodeOsr({
                 beatmapMd5: md5Hex(osu),
-                player: r.player || "Guest",
+                player: r.player || DEFAULT_PLAYER_NAME,
                 count300: r.count300,
                 count100: r.count100,
                 count50: r.count50,
@@ -485,7 +485,8 @@ export class SongSelectScreen extends Screen {
                 countKatu: r.countKatu,
                 score: r.score,
                 maxCombo: r.maxCombo,
-                perfect: r.countMiss === 0 && r.maxCombo >= sel.diff.maxCombo,
+                // Older scores predate the stored flag: judge them against the summary's max combo.
+                perfect: r.perfect ?? (r.countMiss === 0 && r.maxCombo >= sel.diff.maxCombo),
                 mods: r.mods,
                 date: r.date,
                 events: decodeReplay(data),
@@ -494,7 +495,7 @@ export class SongSelectScreen extends Screen {
             const pad = (n: number) => String(n).padStart(2, "0");
             const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
             const name =
-                `${r.player || "Guest"} - ${sel.set.artist} - ${sel.set.title} [${sel.diff.version}] (${stamp}).osr`.replace(
+                `${r.player || DEFAULT_PLAYER_NAME} - ${sel.set.artist} - ${sel.set.title} [${sel.diff.version}] (${stamp}).osr`.replace(
                     /[\\/:*?"<>|]/g,
                     "_"
                 );
@@ -515,7 +516,7 @@ export class SongSelectScreen extends Screen {
         if (r.id === undefined) return;
         const ok = await this.game.dialog.confirm({
             title: "Delete this score?",
-            text: `${r.player || "Guest"}'s ${formatAccuracy(r.accuracy)} play on ${r.title} [${r.version}] will be deleted, along with its replay.`,
+            text: `${r.player || DEFAULT_PLAYER_NAME}'s ${formatAccuracy(r.accuracy)} play on ${r.title} [${r.version}] will be deleted, along with its replay.`,
             confirmText: "Yes, delete it",
             cancelText: "No, keep it",
             danger: true,
@@ -604,10 +605,11 @@ export class SongSelectScreen extends Screen {
         play: (set, diff) => {
             const live = this.game.library.get(set.key);
             if (!live) return;
+            const current = this.current;
             const d =
                 (diff && live.difficulties.find((x) => x.file === diff.file)) ??
-                (this.current?.set.key === live.key
-                    ? live.difficulties.find((x) => x.file === this.current!.diff.file)
+                (current?.set.key === live.key
+                    ? live.difficulties.find((x) => x.file === current.diff.file)
                     : undefined) ??
                 live.difficulties[0];
             if (!d) return;
@@ -639,8 +641,9 @@ export class SongSelectScreen extends Screen {
         if (!this.isCurrent) return;
         const set = this.game.library.get(t.entry.set.key);
         if (!set) return;
-        const diff = t.diff ? set.difficulties.find((d) => d.file === t.diff!.file) : null;
-        if (t.diff && !diff) return;
+        const targetDiff = t.diff;
+        const diff = targetDiff ? set.difficulties.find((candidate) => candidate.file === targetDiff.file) : null;
+        if (targetDiff && !diff) return;
         this.filter.search.blur();
         ContextMenu.open(diff ? diffMenu(this.menuHost, set, diff) : setMenu(this.menuHost, set), x, y);
     }

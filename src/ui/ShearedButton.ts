@@ -1,12 +1,10 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { type IconName, icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
+import { SHEAR } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
-
-/** lazer's global shear: the top edge leans right by 0.2 × height. */
-export const SHEAR = 0.2;
 
 /**
  * Parallelogram with rounded corners, `w` wide including the lean (the

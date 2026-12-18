@@ -1,3 +1,6 @@
+import { clamp } from "@/core/math";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
+import { elementAt } from "@/core/typeHelpers";
 /**
  * The HUD layout model (lazer's SerialisedDrawableInfo + the skin
  * editor's anchoring maths), free of Pixi so it can be tested.
@@ -51,7 +54,7 @@ export function anchorFactor(a: Anchor): { x: number; y: number } {
 export function anchorFromFactors(fx: number, fy: number): Anchor {
     const col = fx === 0 ? 0 : fx === 1 ? 2 : 1;
     const row = fy === 0 ? 0 : fy === 1 ? 2 : 1;
-    return ANCHORS[row * 3 + col];
+    return elementAt(ANCHORS, row * 3 + col);
 }
 
 /** lazer's Anchor names, spaced ("Top left"). */
@@ -221,7 +224,7 @@ export const MAX_SCALE = 10;
 
 /** One layout unit in pixels: lazer's 1024×768 HUD unit fitted inside the area, times the HUD scale. */
 export function layoutUnit(areaW: number, h: number, hudScale = 1): number {
-    return Math.max(1e-6, Math.min(areaW / 1024, h / 768) * hudScale);
+    return Math.max(1e-6, scaleToReferenceScreen(areaW, h) * hudScale);
 }
 
 export function anchorPoint(anchor: Anchor, area: Area): Point {
@@ -314,8 +317,8 @@ export function elementBounds(el: HudElementLayout, box: Rect, area: Area, unit:
 export function quadContains(q: readonly Point[], p: Point): boolean {
     let sign = 0;
     for (let i = 0; i < q.length; i++) {
-        const a = q[i],
-            b = q[(i + 1) % q.length];
+        const a = elementAt(q, i),
+            b = elementAt(q, (i + 1) % q.length);
         const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
         if (Math.abs(cross) < 1e-9) continue;
         const s = Math.sign(cross);
@@ -411,7 +414,7 @@ export function scaledAbout(
     area: Area,
     unit: number
 ): HudElementLayout {
-    const s = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+    const s = clamp(scale, MIN_SCALE, MAX_SCALE);
     const before = toArea(el, box, fixed, area, unit);
     const next = { ...el, scale: s };
     const after = toArea(next, box, fixed, area, unit);
@@ -574,7 +577,7 @@ export function parseLayout(raw: unknown): HudLayout | null {
             fixedAnchor: e.fixedAnchor === true,
             x: num(e.x, 0),
             y: num(e.y, 0),
-            scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, num(e.scale, 1))),
+            scale: clamp(num(e.scale, 1), MIN_SCALE, MAX_SCALE),
             rotation: normaliseDegrees(num(e.rotation, 0)),
             visible: e.visible !== false,
         });

@@ -1,5 +1,8 @@
+import { type HitWindows, hitWindowsForOd } from "@/beatmap/difficultyFormulas";
 import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { adjustDifficulty, type ModAcronym, type ModSettingsMap, sanitizeMods } from "@/gameplay/mods";
+import { goldGrade, isSsGrade, RANK_CUTOFFS } from "@/gameplay/scoring/grades";
 import type { Grade } from "@/storage/ScoreStore";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
@@ -8,12 +11,6 @@ import type { Grade } from "@/storage/ScoreStore";
 export const easeOutPow = (t: number, p: number): number => 1 - (1 - clamp01(t)) ** p;
 export const easeOutQuint = (t: number): number => 1 - (1 - clamp01(t)) ** 5;
 
-export interface HitWindows {
-    w300: number;
-    w100: number;
-    w50: number;
-}
-
 /** Stable hit windows for the difficulty's OD after EZ/HR or Difficulty Adjust (`settings`). */
 export function hitWindowsFor(
     od: number,
@@ -21,7 +18,7 @@ export function hitWindowsFor(
     settings: ModSettingsMap | undefined
 ): HitWindows {
     const adj = adjustDifficulty({ cs: 5, ar: 5, od, hp: 5 }, sanitizeMods(mods, settings));
-    return { w300: 80 - 6 * adj.od, w100: 140 - 8 * adj.od, w50: 200 - 10 * adj.od };
+    return hitWindowsForOd(adj.od);
 }
 
 export interface ErrorStats {
@@ -52,14 +49,16 @@ export function timingHistogram(
     range: number,
     bins = 51
 ): { counts: number[]; binWidth: number; range: number } {
+    // A non-finite error can't land in a bin (and would stretch the range to Infinity).
+    const finiteErrors = errors.filter(Number.isFinite);
     let r = Math.max(1, range);
-    for (const e of errors) if (Math.abs(e) > r) r = Math.abs(e);
+    for (const e of finiteErrors) if (Math.abs(e) > r) r = Math.abs(e);
     r = Math.ceil(r / 5) * 5;
     const binWidth = (2 * r) / bins;
     const counts = new Array<number>(bins).fill(0);
-    for (const e of errors) {
+    for (const e of finiteErrors) {
         const i = Math.min(bins - 1, Math.max(0, Math.floor((e + r) / binWidth)));
-        counts[i]++;
+        counts[i] = elementAt(counts, i) + 1;
     }
     return { counts, binWidth, range: r };
 }
@@ -77,8 +76,6 @@ export function formatSigned(ms: number, digits = 1): string {
     return ms >= 0 ? `+${v}` : v;
 }
 
-/** Accuracy cut-offs of lazer's rank bands (D < 70% < C < 80% < B < 90% < A < 95% < S < 100% = SS). */
-export const RANK_CUTOFFS = { D: 0, C: 0.7, B: 0.8, A: 0.9, S: 0.95, X: 1 } as const;
 /** SS is drawn as a 1% region so it stays visible (lazer's VIRTUAL_SS_PERCENTAGE). */
 export const VIRTUAL_SS = 0.01;
 /** Gap, in accuracy units, between the coloured rank bands (2°). */
@@ -86,12 +83,10 @@ export const GRADE_SPACING = 2 / 360;
 
 /** The rank band (in gauge units) a grade letter belongs to. */
 export function gradeBand(grade: Grade): [number, number] {
-    switch (grade) {
+    switch (goldGrade(grade)) {
         case "X":
-        case "XH":
             return [1 - VIRTUAL_SS, 1];
         case "S":
-        case "SH":
             return [RANK_CUTOFFS.S, 1 - VIRTUAL_SS];
         case "A":
             return [RANK_CUTOFFS.A, RANK_CUTOFFS.S];
@@ -113,7 +108,7 @@ export function gradeBand(grade: Grade): [number, number] {
  */
 export function gaugeTarget(accuracy: number, grade: Grade, passed: boolean): number {
     const acc = Number.isFinite(accuracy) ? clamp01(accuracy) : 0;
-    if (passed && (grade === "X" || grade === "XH")) return 1;
+    if (passed && isSsGrade(grade)) return 1;
     const half = GRADE_SPACING / 2;
     if (!passed) return Math.min(acc, 1 - VIRTUAL_SS - half);
     const [lo, hi] = gradeBand(grade);

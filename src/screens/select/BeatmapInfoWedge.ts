@@ -2,7 +2,9 @@ import { Container, Graphics, type Text, type Texture } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "@/gameplay/mods";
 import { effectiveAr, effectiveOd } from "@/screens/select/filter";
 import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
@@ -18,9 +20,8 @@ import {
     wedgeShade,
 } from "@/screens/select/visuals";
 import { type IconName, icon } from "@/ui/icons";
-import { SHEAR } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
-import { Colors, starColor, starTextColor } from "@/ui/theme";
+import { Colors, SHEAR, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const WEDGE_HEIGHT = 210;
@@ -206,7 +207,7 @@ export class BeatmapInfoWedge extends UIComponent {
         const y = h - 30;
         this.stats.forEach((st, i) => {
             st.glyph.position.set(x + 7, y);
-            st.text.text = values[i];
+            st.text.text = elementAt(values, i);
             st.text.position.set(x + 18, y);
             x += 18 + st.text.width + 22;
         });
@@ -219,11 +220,10 @@ export class BeatmapInfoWedge extends UIComponent {
         const px = w - pillW - 18;
         this.starPill.clear().roundRect(px, 16, pillW, 22, 11).fill(starColor(stars));
         this.starText.position.set(px + pillW / 2, 27);
-        this.drawBars(rate);
+        this.drawBars(d, rate);
     }
 
-    private drawBars(rate: number): void {
-        const d = this.diff!;
+    private drawBars(d: DifficultySummary, rate: number): void {
         const w = this._w;
         const adj = adjustDifficulty({ cs: d.cs, ar: d.ar, od: d.od, hp: d.hp }, this.mods);
         const rows: [number, number, number][] = [
@@ -238,7 +238,7 @@ export class BeatmapInfoWedge extends UIComponent {
         const barW = Math.max(40, w - barX - 70);
         const top = 56;
         rows.forEach(([base, eff, max], i) => {
-            const bar = this.bars[i];
+            const bar = elementAt(this.bars, i);
             const y = top + i * 24;
             bar.caption.position.set(left, y);
             const isStars = i === 4;
@@ -250,8 +250,8 @@ export class BeatmapInfoWedge extends UIComponent {
             g.clear()
                 .roundRect(barX, y - 3, barW, 6, 3)
                 .fill({ color: 0x000000, alpha: 0.4 });
-            const baseT = Math.min(1, Math.max(0, base / max));
-            const effT = Math.min(1, Math.max(0, eff / max));
+            const baseT = clamp01(base / max);
+            const effT = clamp01(eff / max);
             const color = isStars ? starColor(this.stars) : 0xffffff;
             if (Math.abs(eff - base) < 0.01) {
                 if (baseT > 0) g.roundRect(barX, y - 3, Math.max(6, barW * baseT), 6, 3).fill(color);

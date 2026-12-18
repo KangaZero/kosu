@@ -1,6 +1,7 @@
 import { BitmapText, Container, Graphics, Rectangle, Sprite } from "pixi.js";
 import { formatAccuracy } from "@/core/format";
 import { clamp01 } from "@/core/math";
+import { REFERENCE_HEIGHT, REFERENCE_WIDTH } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
 import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
@@ -20,6 +21,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { modIconElement } from "@/skin/modIcons";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { SkinChain } from "@/skin/SkinChain";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { fitText, label } from "@/ui/text";
 import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
@@ -100,7 +102,7 @@ export class LegacyRanking extends UIComponent {
     private readonly mods = new Container();
     private readonly buttons: { button: RankingButton; y: number }[] = [];
     private gradeShown = false;
-    private wide = 1024;
+    private wide = REFERENCE_WIDTH;
     /** Fired once when the grade lands (the screen plays the applause). */
     onGradeShown: (() => void) | null = null;
 
@@ -245,7 +247,7 @@ export class LegacyRanking extends UIComponent {
             color: Colors.grayD,
             shadow: true,
         });
-        const player = label(`Played by ${r.player || "Guest"} on ${formatDate(r.date)}.`, {
+        const player = label(`Played by ${r.player || DEFAULT_PLAYER_NAME} on ${formatDate(r.date)}.`, {
             size: 15,
             weight: "500",
             color: Colors.grayD,
@@ -337,7 +339,7 @@ export class LegacyRanking extends UIComponent {
         const wide = w / s;
         this.wide = wide;
         // Narrower than 4:3: centre the 768-high space vertically.
-        this.content.position.set(0, Math.max(0, (h - 768 * s) / 2));
+        this.content.position.set(0, Math.max(0, (h - REFERENCE_HEIGHT * s) / 2));
         this.header.clear().rect(0, 0, wide, L.headerHeight).fill({ color: 0x000000, alpha: 0.8 });
         if (this.title) {
             this.title.position.set(wide - L.title.right, L.title.y);

@@ -10,6 +10,7 @@
  * uniformly and the menu visualiser sees exactly the music.
  */
 import { setParam } from "@/audio/base";
+import { clamp01 } from "@/core/math";
 
 export interface AudioLevels {
     bass: number;
@@ -33,7 +34,8 @@ function contextConstructor(): AudioContextCtor | null {
 
 /** getByteFrequencyData's loudest bin. */
 const MAX_FREQUENCY_BIN = 255;
-const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+/** A volume an AudioParam accepts: clamped to 0–1, with NaN or ±Infinity as silence. */
+const safeVolume = (value: number): number => (Number.isFinite(value) ? clamp01(value) : 0);
 
 interface Graph {
     readonly context: AudioContext;
@@ -69,7 +71,16 @@ export class AudioEngine {
 
     /** Create the context and mixing graph now (idempotent). */
     start(): void {
-        if (!this.graph) this.graph = this.build(new this.Ctor!({ latencyHint: "interactive" }));
+        this.ensureGraph();
+    }
+
+    /** The mixing graph, creating its context on first use. */
+    private ensureGraph(): Graph {
+        if (this.graph) return this.graph;
+        // The constructor already threw when neither a context nor a constructor exists.
+        if (!this.Ctor) throw new Error("Web Audio is not supported in this browser");
+        this.graph = this.build(new this.Ctor({ latencyHint: "interactive" }));
+        return this.graph;
     }
 
     /** The context exists (it is created lazily; see the constructor). */
@@ -78,8 +89,7 @@ export class AudioEngine {
     }
 
     private get g(): Graph {
-        this.start();
-        return this.graph!;
+        return this.ensureGraph();
     }
 
     get context(): AudioContext {
@@ -172,9 +182,9 @@ export class AudioEngine {
     }
 
     setVolumes(v: Partial<AudioVolumes>): void {
-        if (v.master !== undefined) this.volumes.master = clamp01(v.master);
-        if (v.music !== undefined) this.volumes.music = clamp01(v.music);
-        if (v.effects !== undefined) this.volumes.effects = clamp01(v.effects);
+        if (v.master !== undefined) this.volumes.master = safeVolume(v.master);
+        if (v.music !== undefined) this.volumes.music = safeVolume(v.music);
+        if (v.effects !== undefined) this.volumes.effects = safeVolume(v.effects);
         const g = this.graph;
         if (!g) return; // applied when the context is created
         const now = g.context.currentTime;

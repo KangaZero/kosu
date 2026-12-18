@@ -7,14 +7,15 @@ import type { MusicTrack } from "@/audio/MusicTrack";
 import type { LoopHandle } from "@/audio/SampleBank";
 import { LEAVE_FADE_MS, type SoundHandle } from "@/audio/SoundHandle";
 import { calculateDifficulty } from "@/beatmap/difficulty";
-import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
+import { buildPlayableBeatmap, maxComboOf, playableOptions } from "@/beatmap/processing";
 import type { Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData, PlayableBeatmap, PlayableSlider } from "@/beatmap/types";
+import { packColor } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { tween, tweener } from "@/core/Tweener";
 import { BackgroundVideo } from "@/gameplay/BackgroundVideo";
 import { comboColor } from "@/gameplay/drawables/context";
-import { PLAYFIELD_H, PLAYFIELD_W, Playfield } from "@/gameplay/drawables/Playfield";
+import { Playfield } from "@/gameplay/drawables/Playfield";
 import { SmokeLayer } from "@/gameplay/drawables/Smoke";
 import { Flashlight } from "@/gameplay/Flashlight";
 import { GameplayClock } from "@/gameplay/GameplayClock";
@@ -45,6 +46,7 @@ import {
 } from "@/gameplay/mods";
 import { NightcoreBeats, nightcorePlaysHats } from "@/gameplay/NightcoreBeats";
 import { formatBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibration";
+import { playfieldFrame } from "@/gameplay/playfieldFrame";
 import { RulesDriver } from "@/gameplay/RulesDriver";
 import { clampReplaySpeed, replayTrackRate } from "@/gameplay/replay/playbackSpeed";
 import { buttonMask, encodeReplay, type ReplayInfo, SMOKE_BIT } from "@/gameplay/replay/Replay";
@@ -68,6 +70,7 @@ import { ratingMods } from "@/screens/select/modStars";
 import type { LegacySkin } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
@@ -418,7 +421,11 @@ export class PlayerScreen extends Screen {
             legacyLayout: g.skins.current.value !== null,
             // lazer names Autoplay's score "Autoplay"; a replay shows its player.
             playerName:
-                this.mode === "autoplay" ? "Autoplay" : o.replay ? o.replay.player || "Guest" : g.profile.name.value,
+                this.mode === "autoplay"
+                    ? "Autoplay"
+                    : o.replay
+                      ? o.replay.player || DEFAULT_PLAYER_NAME
+                      : g.profile.name.value,
             introStart: start,
             // The selected skin's saved layout (skin editor), and what its extra components show.
             skinId: g.skins.currentInfo.value?.id ?? "",
@@ -489,7 +496,7 @@ export class PlayerScreen extends Screen {
         if (o.replay) {
             const { set, diff } = o.selection;
             this.replayIndicator = new ReplayIndicator(
-                `Watching ${o.replay.player || "Guest"} play ${set.artist} - ${set.title} [${diff.version}]`
+                `Watching ${o.replay.player || DEFAULT_PLAYER_NAME} play ${set.artist} - ${set.title} [${diff.version}]`
             );
             this.failContent.addChild(this.replayIndicator);
             const rs = new ReplaySettingsOverlay(
@@ -731,11 +738,7 @@ export class PlayerScreen extends Screen {
 
     protected override onResize(w: number, h: number): void {
         if (!this.playfield) return;
-        // osu!'s 640×480 virtual screen scaled to fit; the 512×384 field
-        // sits in its middle, nudged down 8px like stable.
-        const scale = Math.min(w / 640, h / 480);
-        const x = (w - PLAYFIELD_W * scale) / 2;
-        const y = (h - PLAYFIELD_H * scale) / 2 + 8 * scale;
+        const { scale, x, y } = playfieldFrame(w, h);
         this.view = { scale, x, y };
         this.fieldWrap.scale.set(scale);
         this.fieldWrap.position.set(x, y);
@@ -1576,7 +1579,7 @@ export class PlayerScreen extends Screen {
         // lazer's FailAnimation: objects drop away, everything fades to grey.
         this.playfield.failDrop(t);
         const grey = Math.round(255 - (255 - 128) * t);
-        this.failContent.tint = (grey << 16) | (grey << 8) | grey;
+        this.failContent.tint = packColor(grey, grey, grey);
         this.hud.alpha = 1 - t;
         if (this.failClock >= FAIL_DURATION && !this.menu.shown) {
             this.menu.show({
@@ -1676,10 +1679,7 @@ export class PlayerScreen extends Screen {
         const errors = this.rules.hitErrors.slice();
         const mean = errors.length ? errors.reduce((a, b) => a + b, 0) / errors.length : 0;
         const variance = errors.length ? errors.reduce((a, b) => a + (b - mean) ** 2, 0) / errors.length : 0;
-        const mapMaxCombo = this.beatmap.hitObjects.reduce(
-            (n, h) => n + (h.kind === "slider" ? h.events.length : 1),
-            0
-        );
+        const mapMaxCombo = maxComboOf(this.beatmap);
         this.healthGraph.push([this.beatmap.endTime, this.health.hp]);
         return {
             setKey: set.key,
@@ -1772,6 +1772,7 @@ export class PlayerScreen extends Screen {
                     countKatu: r.countKatu,
                     grade: r.grade,
                     passed: r.passed,
+                    perfect: r.perfect,
                     date: r.date,
                     player: r.player,
                     mechanics: replay.mechanics,

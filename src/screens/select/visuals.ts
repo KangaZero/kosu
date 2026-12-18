@@ -1,6 +1,7 @@
 import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
+import { clamp01 } from "@/core/math";
 import { textureFromBlob, textureFromUrl } from "@/graphics/textures";
 import { coverUrl } from "@/online/providers";
 
@@ -96,7 +97,7 @@ export function drawStarRow(
 ): number {
     const step = size * 2.2;
     for (let i = 0; i < 10; i++) {
-        const v = stars === null ? 0 : Math.min(1, Math.max(0, stars - i));
+        const v = stars === null ? 0 : clamp01(stars - i);
         const r = size * (0.45 + 0.55 * v);
         g.star(x + i * step + size, y, 5, r, r * 0.45).fill({ color, alpha: v > 0 ? 1 : 0.2 });
     }
@@ -116,14 +117,4 @@ export function formatBpm(min: number, max: number, main: number, rate = 1): str
     const r = (v: number) => Math.round(v * rate);
     if (Math.abs(max - min) < 1) return String(r(main));
     return `${r(min)}-${r(max)} (${r(main)})`;
-}
-
-export function relativeDate(ts: number): string {
-    const s = Math.max(0, (Date.now() - ts) / 1000);
-    if (s < 60) return "now";
-    if (s < 3600) return `${Math.floor(s / 60)}m`;
-    if (s < 86400) return `${Math.floor(s / 3600)}h`;
-    if (s < 86400 * 30) return `${Math.floor(s / 86400)}d`;
-    if (s < 86400 * 365) return `${Math.floor(s / (86400 * 30))}mo`;
-    return `${Math.floor(s / (86400 * 365))}y`;
 }

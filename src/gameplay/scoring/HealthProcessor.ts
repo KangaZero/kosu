@@ -1,5 +1,6 @@
+import { difficultyRange } from "@/beatmap/difficultyFormulas";
 import type { BreakPeriod, PlayableHitObject } from "@/beatmap/types";
-import { difficultyRange } from "@/core/math";
+import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import {
     BONUS_SPINS_GAP,
@@ -220,7 +221,7 @@ export class HealthProcessor {
 
     private change(delta: number, canFail = true): void {
         if (this.failed) return;
-        this.hp = Math.max(0, Math.min(1, this.hp + delta));
+        this.hp = clamp01(this.hp + delta);
         if (!canFail || this.hp > 0 || this.o.noFail) return;
         if (this.livesLeft > 0) {
             // ModEasyWithExtraLives: refill instead of failing.
@@ -348,7 +349,7 @@ export function computeLegacyDrain(
         const increase = (amount: number): void => {
             const a = amount * multiplier;
             currentHpUncapped += a;
-            currentHp = Math.max(0, Math.min(1, currentHp + a));
+            currentHp = clamp01(currentHp + a);
         };
         for (let i = 0; i < objects.length; i++) {
             const h = objects[i];

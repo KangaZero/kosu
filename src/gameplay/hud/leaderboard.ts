@@ -1,3 +1,5 @@
+import { elementAt } from "@/core/typeHelpers";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 /**
  * The gameplay leaderboard's data (lazer's GameplayLeaderboardScore +
  * SoloGameplayLeaderboardProvider), kept free of drawing so it can be
@@ -57,7 +59,7 @@ export class GameplayLeaderboardModel {
         this.partial = shown.length < scores.length;
         shown.forEach((s, i) => {
             this.entries.push({
-                name: s.player || "Guest",
+                name: s.player || DEFAULT_PLAYER_NAME,
                 score: s.score,
                 accuracy: s.accuracy,
                 combo: s.maxCombo,
@@ -69,7 +71,7 @@ export class GameplayLeaderboardModel {
             });
         });
         this.tracked = {
-            name: playerName || "Guest",
+            name: playerName || DEFAULT_PLAYER_NAME,
             score: 0,
             accuracy: 1,
             combo: 0,
@@ -108,14 +110,14 @@ export class GameplayLeaderboardModel {
         let changed = false;
         let delta = 0;
         for (let i = 0; i < ordered.length; i++) {
-            const e = ordered[i];
+            const e = elementAt(ordered, i);
             let position: number | null;
             if (!this.partial) position = i + 1;
             else if (e.tracked) {
                 // A partial board has gaps: the live score only gets a rank when it sits between two
                 // neighbouring known positions, and pushes every score below it down one.
-                const prev = i > 0 ? ordered[i - 1].initialPosition : 0;
-                const next = i < ordered.length - 1 ? ordered[i + 1].initialPosition : null;
+                const prev = i > 0 ? elementAt(ordered, i - 1).initialPosition : 0;
+                const next = i < ordered.length - 1 ? elementAt(ordered, i + 1).initialPosition : null;
                 if (prev !== null && next !== null && prev + 1 === next) {
                     position = prev + 1;
                     delta++;

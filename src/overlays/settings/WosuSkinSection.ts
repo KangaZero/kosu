@@ -1,15 +1,8 @@
 import { type Zippable, zipSync } from "fflate";
 import type { Game } from "@/app/Game";
 import { Bindable, BindableNumber } from "@/core/Bindable";
-import {
-    buttonRow,
-    checkboxRow,
-    dropdownRow,
-    mult,
-    SettingsRow,
-    sliderRow,
-    textBoxRow,
-} from "@/overlays/settings/rows";
+import { formatMultiplier } from "@/core/format";
+import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { WosuSkinPreview } from "@/overlays/settings/WosuSkinPreview";
 import { wosuSkinFiles } from "@/skin/wosu/export";
@@ -159,7 +152,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
             ...when,
             keywords: "wosu skin numbers digits default font",
         }),
-        sliderRow("Combo number size", number("numberSize"), mult, {
+        sliderRow("Combo number size", number("numberSize"), formatMultiplier, {
             ...when,
             keywords: "wosu skin numbers digits size",
         }),

@@ -8,10 +8,11 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { formatTime, lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
+import { formatCompactNumber, formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
-import { formatCount, StarPill, Statistic, StatusPill } from "@/overlays/listing/drawing";
+import { StarPill, Statistic, StatusPill } from "@/overlays/listing/drawing";
 import type { ListingController } from "@/overlays/listing/ListingController";
 import { PreviewButton } from "@/overlays/listing/PreviewButton";
 import { drawRoundedRect } from "@/ui/Box";
@@ -242,7 +243,7 @@ export class DetailsPanel extends UIComponent {
             });
         }
         this.statusPill.setStatus(set.approved);
-        this.playStat.set(formatCount(set.playCount));
+        this.playStat.set(formatCompactNumber(set.playCount));
         this.playStat.visible = set.playCount > 0;
         this.favStat.visible = set.favouriteCount !== undefined;
         this.setDiffs(this.controller.difficulties(set));
@@ -306,7 +307,7 @@ export class DetailsPanel extends UIComponent {
         const set = this.set;
         if (!set) return;
         const lengths = (diffs ?? []).map((d) => d.length);
-        const bpm = set.bpm ?? (diffs?.length ? diffs[diffs.length - 1].bpm : undefined);
+        const bpm = set.bpm ?? diffs?.at(-1)?.bpm;
         const parts: string[] = [];
         if (lengths.length) parts.push(`length ${formatTime(Math.max(...lengths) * 1000)}`);
         if (bpm) parts.push(`${Math.round(bpm)} bpm`);
@@ -323,7 +324,11 @@ export class DetailsPanel extends UIComponent {
         const fav = this.controller.isFavourite(set.sid);
         this.favButton.active = fav;
         this.favButton.tooltip = fav ? "unfavourite" : "favourite";
-        this.favStat.set(formatCount((set.favouriteCount ?? 0) + (fav ? 1 : 0)), "heart", fav ? Colors.pink : 0xffffff);
+        this.favStat.set(
+            formatCompactNumber((set.favouriteCount ?? 0) + (fav ? 1 : 0)),
+            "heart",
+            fav ? Colors.pink : 0xffffff
+        );
         this.previewButton.setState(this.controller.previewState(set.sid));
         const st = this.controller.status(set.sid);
         const local = st.phase === "local";

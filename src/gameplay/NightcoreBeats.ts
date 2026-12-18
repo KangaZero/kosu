@@ -1,4 +1,6 @@
 import type { TimingPoint } from "@/beatmap/types";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 
 /**
  * The Nightcore mod's beat (lazer's ModNightcore.NightcoreBeatContainer,
@@ -42,21 +44,15 @@ export function redLines(points: readonly TimingPoint[]): TimingPoint[] {
 export function nightcoreBeatAt(lines: readonly TimingPoint[], time: number): NightcoreBeat | null {
     if (!lines.length) return null;
     // TimingPointAt: the last line at or before `time`, else the first.
-    let lo = 0,
-        hi = lines.length - 1;
-    while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (lines[mid].time <= time) lo = mid;
-        else hi = mid - 1;
-    }
-    const tp = lines[lo];
+    const lineIndex = Math.max(0, lastIndexAtOrBefore(lines, time));
+    const tp = elementAt(lines, lineIndex);
     let beatLength = tp.beatLength / DIVISOR;
     while (beatLength < MIN_BEAT_LENGTH) beatLength *= 2;
     let index = Math.trunc((time - tp.time) / beatLength) - (tp.omitFirstBarLine ? 1 : 0);
     if (time < tp.time) index--;
     let until = (tp.time - time) % beatLength;
     if (until <= 0) until += beatLength;
-    return { line: lo, index, since: beatLength - until };
+    return { line: lineIndex, index, since: beatLength - until };
 }
 
 /** The samples for half-beat `index` of a line (lazer's playBeatFor); none before the line's first beat. */
@@ -120,7 +116,7 @@ export class NightcoreBeats {
         this.lastIndex = beat.index;
         const allowance = frame >= 0 && frame <= MAX_FRAME ? Math.max(LATE_ALLOWANCE, frame) : LATE_ALLOWANCE;
         if (beat.since > allowance) return;
-        const tp = this.lines[beat.line];
+        const tp = elementAt(this.lines, beat.line);
         for (const s of nightcoreSamples(beat.index, tp.meter, tp.omitFirstBarLine, this.playHats))
             this.play(s, time - beat.since);
     }

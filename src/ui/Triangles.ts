@@ -1,5 +1,6 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
-import { lerpColor, mulberry32 } from "@/core/math";
+import { lerpColor } from "@/core/color";
+import { clamp, mulberry32 } from "@/core/math";
 import { drawRoundedRect } from "@/ui/Box";
 import { UIComponent } from "@/ui/UIComponent";
 
@@ -71,12 +72,9 @@ export class Triangles extends UIComponent {
             this.maskG.clear();
             drawRoundedRect(this.maskG, 0, 0, w, h, this.opts.maskRadius ?? 0).fill(0xffffff);
         }
-        const target = Math.max(4, Math.min(200, Math.round(((w * h) / 10000) * this.opts.density * 0.8)));
+        const target = clamp(Math.round(((w * h) / 10000) * this.opts.density * 0.8), 4, 200);
         while (this.tris.length < target) this.spawn(true);
-        while (this.tris.length > target) {
-            const t = this.tris.pop()!;
-            this.particles.removeParticle(t.p);
-        }
+        for (const surplus of this.tris.splice(target)) this.particles.removeParticle(surplus.p);
         for (const t of this.tris) t.p.x = t.x * w;
     }
 

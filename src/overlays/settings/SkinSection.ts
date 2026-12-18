@@ -1,14 +1,7 @@
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
-import {
-    buttonRow,
-    checkboxRow,
-    dropdownRow,
-    mult,
-    type SettingsRow,
-    sliderRow,
-    textRow,
-} from "@/overlays/settings/rows";
+import { formatMultiplier } from "@/core/format";
+import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { wosuSkinSubsection } from "@/overlays/settings/WosuSkinSection";
 import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
@@ -196,8 +189,8 @@ export function skinSection(game: Game): SectionDef {
             {
                 title: "Cursor",
                 rows: [
-                    sliderRow("Menu cursor size", s.menuCursorSize, mult, { keywords: "cursor scale" }),
-                    sliderRow("Gameplay cursor size", s.cursorSize, mult, { keywords: "cursor scale" }),
+                    sliderRow("Menu cursor size", s.menuCursorSize, formatMultiplier, { keywords: "cursor scale" }),
+                    sliderRow("Gameplay cursor size", s.cursorSize, formatMultiplier, { keywords: "cursor scale" }),
                     checkboxRow("Adjust gameplay cursor size based on current beatmap", s.autoCursorSize, {
                         keywords: "cursor circle size auto",
                     }),

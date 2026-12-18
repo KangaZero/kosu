@@ -3,6 +3,7 @@
  * mirror can honour, and a pager that streams result pages for one query
  * (dedupes, applies the client-side status filter, aborts on dispose).
  */
+
 import { Signal } from "@/core/Signal";
 import { isAbortError, type ListOptions, type ListResult } from "@/online/BeatmapApi";
 import {
@@ -14,6 +15,7 @@ import {
     type ProviderId,
     statusFilter,
 } from "@/online/providers";
+import { RankStatus } from "@/online/rankStatus";
 
 export type ListingTab = "latest" | "popular" | "random" | "favourites" | "search";
 export type StatusChoice = "any" | "ranked" | "loved" | "qualified" | "pending" | "graveyard";
@@ -53,11 +55,11 @@ export const STATUSES: Choice<StatusChoice>[] = [
 /** `approved` codes per status choice (ranked includes approved, pending includes WIP). */
 const STATUS_CODES: Record<StatusChoice, number[]> = {
     any: [],
-    ranked: [1, 2],
-    loved: [4],
-    qualified: [3],
-    pending: [0, -1],
-    graveyard: [-2],
+    ranked: [RankStatus.Ranked, RankStatus.Approved],
+    loved: [RankStatus.Loved],
+    qualified: [RankStatus.Qualified],
+    pending: [RankStatus.Pending, RankStatus.Wip],
+    graveyard: [RankStatus.Graveyard],
 };
 
 // Masks from the old genres page (SayoBot's bit values).

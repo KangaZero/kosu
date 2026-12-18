@@ -1,13 +1,8 @@
 import type { Game } from "@/app/Game";
+import { formatBytes } from "@/core/format";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Colors } from "@/ui/theme";
-
-function formatBytes(n: number): string {
-    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-    if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-    return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}
 
 export function maintenanceSection(game: Game): SectionDef {
     const stats = textRow("", { color: Colors.grayA, size: 12, keywords: "library storage" });

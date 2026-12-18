@@ -1,4 +1,5 @@
 import { FillGradient, Graphics } from "pixi.js";
+import { cssRgba } from "@/core/color";
 import { UIComponent } from "@/ui/UIComponent";
 
 export interface BoxOptions {
@@ -69,8 +70,8 @@ export class Box extends UIComponent {
                 start: { x: 0, y: 0 },
                 end: { x: 0, y: 1 },
                 colorStops: [
-                    { offset: 0, color: colorWithAlpha(o.color ?? 0xffffff, 1) },
-                    { offset: 1, color: colorWithAlpha(o.gradientTo, o.gradientAlphaTo ?? 1) },
+                    { offset: 0, color: cssRgba(o.color ?? 0xffffff, 1) },
+                    { offset: 1, color: cssRgba(o.gradientTo, o.gradientAlphaTo ?? 1) },
                 ],
                 textureSpace: "local",
             });
@@ -84,13 +85,6 @@ export class Box extends UIComponent {
             g.stroke({ width: bw, color: o.border.color, alpha: o.border.alpha ?? 1 });
         }
     }
-}
-
-function colorWithAlpha(c: number, a: number): string {
-    const r = (c >> 16) & 255,
-        g = (c >> 8) & 255,
-        b = c & 255;
-    return `rgba(${r},${g},${b},${a})`;
 }
 
 export function drawRoundedRect(

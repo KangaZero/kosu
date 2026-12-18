@@ -1,4 +1,5 @@
 import type { OnlineSet } from "@/online/providers";
+import { RankStatus } from "@/online/rankStatus";
 
 /**
  * Re-ranks beatmap search results. The mirrors return matches in their
@@ -31,7 +32,7 @@ function coverage(words: readonly string[], field: string): number {
     return hit / words.length;
 }
 
-const RANKED_LIKE = new Set([1, 2, 3, 4]); // ranked, approved, qualified, loved
+const RANKED_LIKE = new Set<number>([RankStatus.Ranked, RankStatus.Approved, RankStatus.Qualified, RankStatus.Loved]);
 
 /** Text relevance: title and artist matter most, then mapper, source and tags; whole-phrase titles on top. */
 export function textRelevance(set: OnlineSet, query: string): number {

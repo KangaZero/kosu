@@ -11,6 +11,7 @@
  * on typical maps, not the official figure.
  */
 import type { OsuDifficultyAttributes } from "@/beatmap/difficulty";
+import { clamp01 } from "@/core/math";
 
 /** Scales the final value to stay around what it used to be as the formula changes. */
 export const PERFORMANCE_BASE_MULTIPLIER = 1.15;
@@ -176,7 +177,7 @@ export function erfInv(y: number): number {
 }
 // biome-ignore-end lint/correctness/noPrecisionLoss: end of the coefficient tables
 
-const reverseLerp = (x: number, start: number, end: number) => Math.max(0, Math.min(1, (x - start) / (end - start)));
+const reverseLerp = (x: number, start: number, end: number) => clamp01((x - start) / (end - start));
 
 /** pp for a (possibly partial) score against the attributes of the part of the map it covers. */
 export function calculatePerformance(attr: OsuDifficultyAttributes, score: PerformanceScore): PerformanceResult {

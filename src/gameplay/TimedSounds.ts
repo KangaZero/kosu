@@ -1,3 +1,4 @@
+import { clamp } from "@/core/math";
 /**
  * Look-ahead scheduling for sounds that belong to the music rather than
  * to the player's input: slider ticks, repeats and ends, Nightcore's beat
@@ -42,7 +43,7 @@ const KEEP_S = 2;
  */
 export function lookaheadMs(frameMs: number): number {
     const f = Number.isFinite(frameMs) && frameMs > 0 ? frameMs : 0;
-    return Math.min(LOOKAHEAD_MAX_MS, Math.max(LOOKAHEAD_MIN_MS, 2 * f));
+    return clamp(2 * f, LOOKAHEAD_MIN_MS, LOOKAHEAD_MAX_MS);
 }
 
 /**

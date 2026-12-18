@@ -1,7 +1,7 @@
 import { FillGradient, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { DifficultySummary } from "@/beatmap/types";
-import { lerpColor, scaleColor } from "@/core/math";
+import { lerpColor, scaleColor } from "@/core/color";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
 import type { FilterEntry } from "@/screens/select/filter";
 import { scoreKeyFor } from "@/screens/select/Leaderboard";

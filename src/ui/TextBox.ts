@@ -1,6 +1,7 @@
 import { CanvasTextMetrics, Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
+import { partitionPoint } from "@/core/search";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { type IconName, icon } from "@/ui/icons";
@@ -249,17 +250,13 @@ export class TextBox extends UIComponent implements TextSink {
 
     private indexAt(localX: number): number {
         const x = localX - this.textLeft + this.scrollX;
-        const v = this._value;
-        let lo = 0,
-            hi = v.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >> 1;
-            const a = this.measure(v.slice(0, mid));
-            const b = this.measure(v.slice(0, mid + 1));
-            if (x < (a + b) / 2) hi = mid;
-            else lo = mid + 1;
-        }
-        return lo;
+        const value = this._value;
+        // The caret goes before the first character whose middle is right of `x`.
+        return partitionPoint(value.length, (index) => {
+            const characterStart = this.measure(value.slice(0, index));
+            const characterEnd = this.measure(value.slice(0, index + 1));
+            return x >= (characterStart + characterEnd) / 2;
+        });
     }
 
     private onPointerDown(e: FederatedPointerEvent): void {
@@ -346,12 +343,12 @@ export class TextBox extends UIComponent implements TextSink {
         const isWord = (c: string) => /[\p{L}\p{N}_]/u.test(c);
         // Prefer the character after the caret, else the one before it.
         const at = i < v.length ? i : v.length - 1;
-        const kind = isWord(v[at]) ? 1 : v[at] === " " ? 2 : 3;
+        const kind = isWord(v.charAt(at)) ? 1 : v.charAt(at) === " " ? 2 : 3;
         const same = (c: string) => (kind === 1 ? isWord(c) : kind === 2 ? c === " " : !isWord(c) && c !== " ");
         let a = at,
             b = at + 1;
-        while (a > 0 && same(v[a - 1])) a--;
-        while (b < v.length && same(v[b])) b++;
+        while (a > 0 && same(v.charAt(a - 1))) a--;
+        while (b < v.length && same(v.charAt(b))) b++;
         return [a, b];
     }
 

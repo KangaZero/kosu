@@ -1,19 +1,12 @@
 import type { PlayableBeatmap } from "@/beatmap/types";
+import { mulberry32 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import type { HUDState } from "@/gameplay/hud/HUDOverlay";
 import type { LiveScoreStats } from "@/gameplay/hud/livePerformance";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { lazerGrade } from "@/gameplay/scoring/grades";
 
-/** A tiny seeded PRNG (mulberry32), so the preview plays the same every loop. */
-function rng(seed: number): () => number {
-    let a = seed >>> 0;
-    return () => {
-        a = (a + 0x6d2b79f5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+const PREVIEW_SEED = 7;
 
 export interface SimEvents {
     /** Hit errors of objects hit this step (the error meters). */
@@ -34,7 +27,8 @@ export interface SimEvents {
 export class PreviewSimulation {
     private time: number;
     private next = 0;
-    private random = rng(7);
+    /** Seeded, so the preview plays the same every loop. */
+    private random = mulberry32(PREVIEW_SEED);
     private readonly start: number;
     private readonly end: number;
     readonly errors: number[] = [];
@@ -70,7 +64,7 @@ export class PreviewSimulation {
     private reset(): void {
         this.time = this.start;
         this.next = 0;
-        this.random = rng(7);
+        this.random = mulberry32(PREVIEW_SEED);
         this.errors.length = 0;
         this.score = this.combo = this.maxCombo = 0;
         this.hp = 1;
@@ -108,8 +102,8 @@ export class PreviewSimulation {
         const objs = this.beatmap.hitObjects;
         const d = this.beatmap.difficulty;
         const s = this.stats;
-        while (this.next < objs.length && objs[this.next].time <= this.time) {
-            const h = objs[this.next++];
+        while (this.next < objs.length && elementAt(objs, this.next).time <= this.time) {
+            const h = elementAt(objs, this.next++);
             // A steady player: errors around -2 ms (σ 14 ms), judged by the map's windows; a few misses.
             const miss = h.kind !== "spinner" && this.random() < 0.015;
             const e = Math.max(-d.window50, Math.min(d.window50, -2 + this.gaussian() * 14));
@@ -173,7 +167,7 @@ export class PreviewSimulation {
             combo: this.combo,
             maxCombo: this.maxCombo,
             hp: this.hp,
-            grade: s.accuracy >= 0.95 ? "S" : s.accuracy >= 0.9 ? "A" : "B",
+            grade: lazerGrade(s.accuracy, s.miss, false),
             down: this.down,
             counts: this.counts,
             playing: false,

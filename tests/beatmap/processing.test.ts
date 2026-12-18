@@ -7,8 +7,10 @@ import {
     DEFAULT_COMBO_COLORS,
     difficultyAttributes,
     generateSliderEvents,
+    maxComboOf,
     playableOptions,
 } from "@/beatmap/processing";
+import { summarizeDifficulty } from "@/beatmap/summary";
 import type { PlayableSlider, TimingPoint } from "@/beatmap/types";
 import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 import { MAP_BASIC, makeMap } from "./helpers";
@@ -270,5 +272,16 @@ describe("buildPlayableBeatmap", () => {
         const s = noTiming.hitObjects[0] as PlayableSlider;
         expect(Number.isFinite(s.duration)).toBe(true);
         expect(s.control.beatLength).toBe(500);
+    });
+});
+
+describe("maxComboOf", () => {
+    it("counts circles and spinners once, and every slider event", () => {
+        const data = parseOsu(MAP_BASIC);
+        const playable = buildPlayableBeatmap(data, NO_MODS);
+        const sliderEvents = playable.hitObjects.flatMap((object) => (object.kind === "slider" ? object.events : []));
+        const others = playable.hitObjects.filter((object) => object.kind !== "slider").length;
+        expect(maxComboOf(playable)).toBe(others + sliderEvents.length);
+        expect(maxComboOf(playable)).toBe(summarizeDifficulty(data, "basic.osu").maxCombo);
     });
 });

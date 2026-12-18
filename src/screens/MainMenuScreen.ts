@@ -1,7 +1,10 @@
 import { Container, Graphics, Sprite, type Text, Texture } from "pixi.js";
 import type { NowPlaying } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
+import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { delay, tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { MENU_BUTTON_HEIGHT, MENU_WEDGE, MenuButton, type MenuButtonState } from "@/screens/menu/MenuButton";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
@@ -328,7 +331,7 @@ export class MainMenuScreen extends Screen {
         const w = this._w,
             h = this._h;
         // lazer's DrawSizePreservingFillContainer: 1024×768 target, minimum strategy.
-        this.menuScale = Math.min(w / 1024, h / 768);
+        this.menuScale = scaleToReferenceScreen(w, h);
         this.logo.setDiameter(this.bigLogoDiameter);
         this.moveLogo(this.state, false);
         this.buttonLayer.scale.set(this.menuScale);
@@ -371,7 +374,7 @@ export class MainMenuScreen extends Screen {
         }
         x = -facadeHalf + MENU_WEDGE;
         for (let i = this.leftFlow.length - 1; i >= 0; i--) {
-            const button = this.leftFlow[i].button;
+            const button = elementAt(this.leftFlow, i).button;
             button.sync();
             if (!button.present) continue;
             x -= button.slotWidth;
@@ -455,7 +458,11 @@ export class MainMenuScreen extends Screen {
                 : [beat.beatIndex % 2 === 0 ? this.leftFlash : this.rightFlash];
             for (const f of targets) {
                 f.alpha = strength;
-                tween(f, { alpha: 0 }, { duration: Math.max(300, (beat.beatLength || 500) * 1.5), ease: "OutQuint" });
+                tween(
+                    f,
+                    { alpha: 0 },
+                    { duration: Math.max(300, (beat.beatLength || DEFAULT_BEAT_LENGTH) * 1.5), ease: "OutQuint" }
+                );
             }
             for (const f of this.rightFlow) f.button.onBeat(beat.beatLength);
             for (const f of this.leftFlow) f.button.onBeat(beat.beatLength);

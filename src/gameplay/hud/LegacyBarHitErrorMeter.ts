@@ -1,5 +1,7 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { Easing } from "@/core/easing";
+import { clamp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { Colors } from "@/ui/theme";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR. */
@@ -84,11 +86,11 @@ export class LegacyBarHitErrorMeter extends Container {
 
     /** -0.5..0.5 across the meter (lazer's getRelativeJudgementPosition). */
     private relative(error: number): number {
-        return Math.max(-0.5, Math.min(0.5, error / Math.max(1, this.w300, this.w100, this.w50) / 2));
+        return clamp(error / Math.max(1, this.w300, this.w100, this.w50) / 2, -0.5, 0.5);
     }
 
     add(error: number): void {
-        const l = this.lines[this.next];
+        const l = elementAt(this.lines, this.next);
         this.next = (this.next + 1) % POOL;
         const abs = Math.abs(error);
         const rel = this.relative(error);

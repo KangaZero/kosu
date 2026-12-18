@@ -195,27 +195,6 @@ export function statusFilter(code: string | number | null | undefined): ((s: Onl
     return (s) => s.approved === x;
 }
 
-export function approvedText(status: number): string {
-    switch (status) {
-        case 4:
-            return "LOVED";
-        case 3:
-            return "QUALIFIED";
-        case 2:
-            return "APPROVED";
-        case 1:
-            return "RANKED";
-        case 0:
-            return "PENDING";
-        case -1:
-            return "WIP";
-        case -2:
-            return "GRAVEYARD";
-        default:
-            return "UNKNOWN";
-    }
-}
-
 // ---------------------------------------------------------------------------
 // SayoBot
 // ---------------------------------------------------------------------------

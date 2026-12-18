@@ -1,4 +1,5 @@
 import { Graphics, Sprite, type Text, type Texture } from "pixi.js";
+import { formatMultiplier } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { type ModSet, scoreMultiplier, sortedMods } from "@/gameplay/mods";
 import { ModIconRow, modCategoryColor } from "@/overlays/mods/ModIcon";
@@ -106,7 +107,7 @@ export class FooterModsButton extends FooterButton {
         const m = scoreMultiplier(mods);
         this.multiplier.visible = list.length > 0;
         this.icons.visible = list.length > 0;
-        this.multiplier.text = `${m.toFixed(2)}x`;
+        this.multiplier.text = formatMultiplier(m);
         this.multiplier.tint =
             m > 1.0001 ? modCategoryColor("increase") : m < 0.9999 ? modCategoryColor("reduction") : 0xffffff;
         const content = list.length ? this.text.width + 12 + this.icons.rowWidth + 10 + this.multiplier.width + 32 : 0;

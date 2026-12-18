@@ -450,9 +450,7 @@ export class Game {
         // Already fetched: still pick up always-included maps added since (once each).
         const sets =
             s.bundledBeatmapsFetched.value && this.library.sets.length > 0
-                ? ALWAYS_BUNDLED.filter(
-                      (b) => !s.bundledSeen.value.includes(b.sid) && !this.library.get(`osu-${b.sid}`)
-                  )
+                ? ALWAYS_BUNDLED.filter((b) => !s.bundledSeen.value.includes(b.sid) && !this.library.getOnline(b.sid))
                 : bundledSelection();
         let any = false;
         for (const set of sets) {
@@ -872,7 +870,7 @@ export class Game {
         set: Pick<OnlineSet, "sid" | "title" | "artist">,
         opts: { video?: boolean } = {}
     ): Promise<LibrarySet | null> {
-        const existing = this.library.get(`osu-${set.sid}`);
+        const existing = this.library.getOnline(set.sid);
         if (existing) return existing;
         const pending = this.imports.get(set.sid);
         if (pending) return pending;
@@ -907,7 +905,7 @@ export class Game {
                 n.text.value = `Importing ${task.title}…`;
                 n.progress.value = NaN;
                 // Import runs in downloadSet; however long a big set takes.
-                const set = (await this.imports.get(task.sid)) ?? this.library.get(`osu-${task.sid}`) ?? null;
+                const set = (await this.imports.get(task.sid)) ?? this.library.getOnline(task.sid) ?? null;
                 if (set) n.complete(`Downloaded ${set.artist} - ${set.title}`, () => this.selectAndShow(set));
                 else n.fail(`Import failed: ${task.title}`);
             })

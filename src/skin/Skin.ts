@@ -1,4 +1,5 @@
 import { Assets, BufferImageSource, Texture } from "pixi.js";
+import { canvasTexture } from "@/graphics/canvasTexture";
 import { BALL_SIZE, makeSliderBallData } from "@/skin/ballData";
 
 const BASE = import.meta.env.BASE_URL;
@@ -148,18 +149,4 @@ function premultipliedTexture(data: Uint8Array, width: number, height: number): 
             format: "rgba8unorm",
         }),
     });
-}
-
-function canvasTexture(
-    w: number,
-    h: number,
-    draw: (g: CanvasRenderingContext2D, w: number, h: number) => void
-): Texture {
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const g = canvas.getContext("2d");
-    if (!g) return Texture.WHITE;
-    draw(g, w, h);
-    return Texture.from(canvas);
 }

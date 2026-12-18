@@ -12,9 +12,14 @@ import { OszArchive } from "@/beatmap/archive";
 import { parseOsu } from "@/beatmap/parser";
 import { summarizeDifficulty } from "@/beatmap/summary";
 import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
+import { LruCache } from "@/core/LruCache";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
+
+/** The library key of a set imported for an osu! beatmap set id. */
+export const onlineSetKey = (onlineSetId: number): string => `osu-${onlineSetId}`;
 
 export interface LibrarySet {
     /** 'osu-<sid>' for sets with an online id, else 'local-<hash>'. */
@@ -101,9 +106,9 @@ export function setIdFromFilename(name: string | undefined): number | null {
 function fallbackHash(bytes: Uint8Array): string {
     let h1 = 0x811c9dc5,
         h2 = 0x01000193 ^ 0x5bd1e995;
-    for (let i = 0; i < bytes.length; i++) {
-        h1 = Math.imul(h1 ^ bytes[i], 0x01000193);
-        h2 = Math.imul(h2 ^ bytes[i], 0x5bd1e995);
+    for (const byte of bytes) {
+        h1 = Math.imul(h1 ^ byte, 0x01000193);
+        h2 = Math.imul(h2 ^ byte, 0x5bd1e995);
     }
     return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
 }
@@ -156,7 +161,7 @@ export class BeatmapLibrary {
     private readonly byKey = new Map<string, LibrarySet>();
     private db: AppDatabase | null = null;
     private ready: Promise<void> | null = null;
-    private readonly archives = new Map<string, Promise<OszArchive>>();
+    private readonly archives = new LruCache<string, Promise<OszArchive>>(ARCHIVE_CACHE);
     private readonly legacySource: LegacySource;
     private readonly makeThumbnail: (image: Blob) => Promise<Blob | null>;
 
@@ -213,8 +218,13 @@ export class BeatmapLibrary {
         return this.byKey.get(key);
     }
 
+    /** The set imported for an osu! beatmap set id. */
+    getOnline(onlineSetId: number): LibrarySet | undefined {
+        return this.byKey.get(onlineSetKey(onlineSetId));
+    }
+
     has(onlineSetId: number): boolean {
-        return this.byKey.has(`osu-${onlineSetId}`);
+        return this.byKey.has(onlineSetKey(onlineSetId));
     }
 
     findByBeatmapId(beatmapId: number): { set: LibrarySet; difficulty: DifficultySummary } | undefined {
@@ -256,11 +266,11 @@ export class BeatmapLibrary {
         const std = parsed.filter((p) => p.data.general.mode === 0 && p.data.hitObjects.length > 0);
         if (!std.length) throw new Error("No osu!standard difficulties");
 
-        const first = std[0].data;
+        const first = elementAt(std, 0).data;
         const metaSetId = std.map((p) => p.data.metadata.beatmapSetId).find((id) => id > 0);
         const hinted = opts.onlineSetId !== undefined && opts.onlineSetId > 0 ? opts.onlineSetId : null;
         const onlineSetId: number | null = metaSetId ?? hinted ?? setIdFromFilename(opts.filename);
-        const key = onlineSetId ? `osu-${onlineSetId}` : `local-${await contentHash(texts)}`;
+        const key = onlineSetId ? onlineSetKey(onlineSetId) : `local-${await contentHash(texts)}`;
         const previous = this.byKey.get(key);
 
         const previousDiffs = previous ? [...previous.difficulties, ...(previous.hidden ?? [])] : [];
@@ -357,12 +367,7 @@ export class BeatmapLibrary {
     /** Open a set's archive (LRU-cached). */
     openArchive(key: string): Promise<OszArchive> {
         const hit = this.archives.get(key);
-        if (hit) {
-            // refresh recency
-            this.archives.delete(key);
-            this.archives.set(key, hit);
-            return hit;
-        }
+        if (hit) return hit;
         const p = (async () => {
             await this.init();
             const blob = await this.db!.blobs.get(key);
@@ -371,13 +376,9 @@ export class BeatmapLibrary {
         })();
         // Failed opens must not stay cached.
         p.catch(() => {
-            if (this.archives.get(key) === p) this.archives.delete(key);
+            if (this.archives.peek(key) === p) this.archives.delete(key);
         });
         this.archives.set(key, p);
-        while (this.archives.size > ARCHIVE_CACHE) {
-            const oldest = this.archives.keys().next().value as string;
-            this.archives.delete(oldest);
-        }
         return p;
     }
 

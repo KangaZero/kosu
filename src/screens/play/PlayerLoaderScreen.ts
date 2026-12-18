@@ -8,6 +8,7 @@ import type { OszArchive } from "@/beatmap/archive";
 import { parseStoryboard, type Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData } from "@/beatmap/types";
 import { Bindable } from "@/core/Bindable";
+import { formatOffsetMs } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import { audioPitch, type ModSet, playbackRate, preservesPitch, sortedMods, withSettings } from "@/gameplay/mods";
 import { trackOffset } from "@/gameplay/offsetCalibration";
@@ -226,9 +227,8 @@ export class PlayerLoaderScreen extends Screen {
             // An offset set against the clock before the 2026-11 sync fix keeps its feel (once).
             const migrated = migrateAudioOffsetSetting(g.settings, g.audio.outputLatencyMs);
             if (migrated) {
-                const ms = (v: number) => `${v > 0 ? "+" : ""}${v} ms`;
                 g.notifications.info(
-                    `Audio sync was fixed: 0 ms offset now suits most setups. Your audio offset moved from ${ms(migrated.from)} to ${ms(migrated.to)} so your timing feels the same; set it to 0 ms if you only changed it because hits felt off.`
+                    `Audio sync was fixed: 0 ms offset now suits most setups. Your audio offset moved from ${formatOffsetMs(migrated.from)} to ${formatOffsetMs(migrated.to)} so your timing feels the same; set it to 0 ms if you only changed it because hits felt off.`
                 );
             }
             // The global audio offset plus this difficulty's (lazer's user + beatmap offset clocks).
@@ -569,7 +569,7 @@ class SettingsPanel extends UIComponent {
                 title: "Audio settings",
                 rows: [
                     new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
-                    slider("Audio offset", s.audioOffset, (v) => `${v > 0 ? "+" : ""}${Math.round(v)} ms`),
+                    slider("Audio offset", s.audioOffset, formatOffsetMs),
                     ...(loader.replay ? [] : [this.offsetControl(loader)]),
                 ],
             },

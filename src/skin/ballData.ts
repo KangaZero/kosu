@@ -1,3 +1,4 @@
+import { clamp } from "@/core/math";
 // Procedural osu!-style slider ball + cursor trail textures (ported verbatim
 // from the tuned scripts/sliderBall.js; shading constants are deliberate).
 // The atlas sliderb.png center is ~12% opaque black: the clipped body
@@ -33,7 +34,7 @@ export function makeSliderBallData(): { data: Uint8Array; width: number; height:
                     hy = y - (CENTER - 38);
                 const hd = Math.hypot(hx, hy) / 55;
                 const sheen = hd >= 1 ? 0 : 8 * (1 - hd * hd) * (1 - hd * hd);
-                rgb = Math.round(Math.min(255, Math.max(0, 255 - 18 * u * u + dir + sheen)));
+                rgb = Math.round(clamp(255 - 18 * u * u + dir + sheen, 0, 255));
                 alpha = 255;
             } else if (d <= 108) {
                 // defined gray rim (237 -> 140), still opaque

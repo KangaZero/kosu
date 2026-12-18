@@ -1,5 +1,5 @@
 import type { Container, FederatedPointerEvent } from "pixi.js";
-import type { UISampleName } from "@/audio/UISounds";
+import type { UISampleName, UISampleSet } from "@/audio/UISounds";
 import type { UIComponent } from "@/ui/UIComponent";
 
 /**
@@ -7,7 +7,6 @@ import type { UIComponent } from "@/ui/UIComponent";
  * every constructor: popup layer (dropdowns must escape scroll masks),
  * tooltips, sounds and the text-entry bridge. Installed once at boot.
  */
-export type UISampleSet = "default" | "button" | "toolbar" | "tab" | "submit" | "sidebar" | "menu";
 
 export interface UISoundsLike {
     /** `skin`: osu!stable sounds the menu skin may replace the set's sample with. */

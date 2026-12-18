@@ -1,3 +1,4 @@
+import { parseRgbTriplet } from "@/core/color";
 /**
  * osu!'s skin.ini (the osu!standard parts lazer's LegacySkinDecoder reads):
  * [General], [Colours] and [Fonts]. Values a skin leaves out stay
@@ -161,7 +162,7 @@ export function parseSkinIni(text: string): SkinConfig {
                 }
             }
         } else if (section === "colours") {
-            const c = colour(value);
+            const c = parseRgbTriplet(value);
             if (c === null) continue;
             const m = /^combo(\d+)$/.exec(key);
             if (m) combos.push([Number(m[1]), c]);
@@ -210,14 +211,6 @@ function bool(v: string): boolean {
 function setNum<K extends keyof SkinConfig>(out: SkinConfig, key: K, v: string): void {
     const n = Number(v);
     if (Number.isFinite(n)) (out as Record<string, unknown>)[key] = n;
-}
-
-/** "r,g,b" (alpha ignored) → 0xRRGGBB. */
-function colour(v: string): number | null {
-    const p = v.split(",").map((s) => Number(s.trim()));
-    if (p.length < 3 || p.slice(0, 3).some((n) => !Number.isFinite(n))) return null;
-    const c = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-    return (c(p[0]) << 16) | (c(p[1]) << 8) | c(p[2]);
 }
 
 /** Font prefixes are paths inside the skin ("fonts\\score" → "fonts/score"). */

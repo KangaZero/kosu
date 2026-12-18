@@ -1,7 +1,8 @@
 import type { RendererPreference } from "@/app/App";
 import { frameLimitOptions } from "@/app/frameLimit";
 import type { Game } from "@/app/Game";
-import { checkboxRow, dropdownRow, mult, noticeRow, pct, sliderRow, textRow } from "@/overlays/settings/rows";
+import { formatMultiplier, formatPercent } from "@/core/format";
+import { checkboxRow, dropdownRow, noticeRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Colors } from "@/ui/theme";
 
@@ -69,10 +70,10 @@ export function graphicsSection(game: Game): SectionDef {
             {
                 title: "Layout",
                 rows: [
-                    sliderRow("Render resolution", s.resolutionScale, pct, {
+                    sliderRow("Render resolution", s.resolutionScale, formatPercent, {
                         description: "Lower values improve performance on slow devices.",
                     }),
-                    sliderRow("UI scale", s.uiScale, mult, { keywords: "size interface" }),
+                    sliderRow("UI scale", s.uiScale, formatMultiplier, { keywords: "size interface" }),
                     checkboxRow("Background parallax", s.parallax, { keywords: "parallax motion" }),
                 ],
             },

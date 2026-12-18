@@ -1,6 +1,7 @@
 import { Application, Container, type Renderer } from "pixi.js";
 import { FrameLoop } from "@/app/FrameLoop";
 import { frame, frameStats, scene } from "@/core/frame";
+import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tweener } from "@/core/Tweener";
 
@@ -179,7 +180,7 @@ export class App {
 
     private targetResolution(): number {
         const dpr = window.devicePixelRatio || 1;
-        return Math.max(0.5, Math.min(3, dpr * this.resolutionScale));
+        return clamp(dpr * this.resolutionScale, 0.5, 3);
     }
 
     private queueResize(): void {
@@ -199,7 +200,7 @@ export class App {
         this.renderer.resize(vw, vh, res);
         // Small screens (phones) get a smaller UI automatically so osu!'s
         // desktop layout still fits; the user's UI scale multiplies on top.
-        const auto = Math.min(1, Math.max(0.6, Math.min(vw / 1100, vh / 640)));
+        const auto = clamp(Math.min(vw / 1100, vh / 640), 0.6, 1);
         this.uiScale = auto * this.userUiScale;
         this.root.scale.set(this.uiScale);
         this.width = vw / this.uiScale;
@@ -266,14 +267,13 @@ export class App {
         return true;
     }
 
+    /** One update step. FrameLoop already clamps `dt` (MAX_STEP_MS), so a tab switch can't make animations jump. */
     private tick(dt: number): void {
-        // Clamp huge gaps (tab switch, breakpoint) so animations don't jump.
-        const step = Math.min(dt, 100);
         frameStats.count++;
-        frameStats.time += step;
-        tweener.update(step);
-        this.frame.emit(step);
-        frame.emit(step);
+        frameStats.time += dt;
+        tweener.update(dt);
+        this.frame.emit(dt);
+        frame.emit(dt);
     }
 
     /** Convert client (CSS px) coordinates to logical UI coordinates. */

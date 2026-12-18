@@ -9,23 +9,18 @@
  */
 import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from "@/beatmap/types";
 import { clamp } from "@/core/math";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 
-const DEFAULT_BEAT_LENGTH = 500; // 120 BPM
+/** The beat length (ms) assumed before or without a timing point: 120 BPM. */
+export const DEFAULT_BEAT_LENGTH = 500;
 
 class Timeline implements ControlPointTimeline {
     constructor(readonly points: readonly ControlPoint[]) {}
 
     at(time: number): ControlPoint {
-        const pts = this.points;
-        if (time < pts[0].time) return pts[0];
-        let lo = 0;
-        let hi = pts.length - 1;
-        while (lo < hi) {
-            const mid = (lo + hi + 1) >> 1;
-            if (pts[mid].time <= time) lo = mid;
-            else hi = mid - 1;
-        }
-        return pts[lo];
+        // Before the first point, the first one applies.
+        return elementAt(this.points, Math.max(0, lastIndexAtOrBefore(this.points, time)));
     }
 }
 
@@ -99,7 +94,7 @@ export function buildControlPointTimeline(
             ...(rawBeatLength !== undefined ? { rawBeatLength } : {}),
         };
         // Points sharing a timestamp collapse into the last one.
-        if (out.length > 0 && out[out.length - 1].time === p.time) out[out.length - 1] = cp;
+        if (out.length > 0 && elementAt(out, out.length - 1).time === p.time) out[out.length - 1] = cp;
         else out.push(cp);
     }
     return new Timeline(out);

@@ -16,3 +16,93 @@ export function formatAccuracy(accuracy: number): string {
     const steps = Math.floor(fraction * PERCENT_PER_UNIT * STEPS_PER_PERCENT + FLOAT_TOLERANCE);
     return `${(steps / STEPS_PER_PERCENT).toFixed(ACCURACY_DECIMALS)}%`;
 }
+
+/** A 0–1 fraction as a whole percentage: 0.456 → "46%". */
+export function formatPercent(fraction: number): string {
+    return `${Math.round(fraction * PERCENT_PER_UNIT)}%`;
+}
+
+const MULTIPLIER_DECIMALS = 2;
+
+/** A rate or score multiplier: 1.3 → "1.30x". */
+export function formatMultiplier(value: number, fractionDigits = MULTIPLIER_DECIMALS): string {
+    return `${value.toFixed(fractionDigits)}x`;
+}
+
+/**
+ * A signed millisecond offset: "+5 ms", "-2.5 ms". Zero (after rounding)
+ * reads "0 ms", never "+0" or "-0".
+ */
+export function formatOffsetMs(milliseconds: number, fractionDigits = 0): string {
+    const magnitude = Math.abs(milliseconds).toFixed(fractionDigits);
+    if (Number(magnitude) === 0) return "0 ms";
+    return `${milliseconds > 0 ? "+" : "-"}${magnitude} ms`;
+}
+
+const MILLISECONDS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+
+/** A song position as "m:ss" ("-0:03" before the start). */
+export function formatTime(milliseconds: number): string {
+    const sign = milliseconds < 0 ? "-" : "";
+    const totalSeconds = Math.floor(Math.abs(milliseconds) / MILLISECONDS_PER_SECOND);
+    const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+    const seconds = totalSeconds % SECONDS_PER_MINUTE;
+    return `${sign}${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** A whole number with thousands separators: 1234567 → "1,234,567". */
+export function formatNumber(value: number): string {
+    return Math.round(value).toLocaleString("en-US");
+}
+
+const THOUSAND = 1e3;
+const MILLION = 1e6;
+const BILLION = 1e9;
+/** From this value on, a compact number drops its decimal ("123k", not "123.4k"). */
+const COMPACT_WHOLE_FROM = 100;
+
+/** lazer's compact statistic: 1234 → "1.2k", 12345678 → "12.3M". */
+export function formatCompactNumber(value: number): string {
+    if (!Number.isFinite(value) || value < 0) return "0";
+    if (value < THOUSAND) return String(Math.round(value));
+    const [scaled, unit] =
+        value < MILLION ? [value / THOUSAND, "k"] : value < BILLION ? [value / MILLION, "M"] : [value / BILLION, "B"];
+    return `${scaled >= COMPACT_WHOLE_FROM ? Math.round(scaled) : scaled.toFixed(1).replace(/\.0$/, "")}${unit}`;
+}
+
+const BYTES_PER_KILOBYTE = 1024;
+const BYTES_PER_MEGABYTE = BYTES_PER_KILOBYTE * 1024;
+const BYTES_PER_GIGABYTE = BYTES_PER_MEGABYTE * 1024;
+
+/** A file size in binary units: "0 KB", "1 KB" (the least a non-empty file shows), "3.4 MB", "1.25 GB". */
+export function formatBytes(bytes: number): string {
+    if (bytes < BYTES_PER_MEGABYTE) {
+        const kilobytes = bytes > 0 ? Math.max(1, Math.round(bytes / BYTES_PER_KILOBYTE)) : 0;
+        return `${kilobytes} KB`;
+    }
+    if (bytes < BYTES_PER_GIGABYTE) return `${(bytes / BYTES_PER_MEGABYTE).toFixed(1)} MB`;
+    return `${(bytes / BYTES_PER_GIGABYTE).toFixed(2)} GB`;
+}
+
+const SECONDS_PER_HOUR = 3600;
+const SECONDS_PER_DAY = 86_400;
+const SECONDS_PER_MONTH = SECONDS_PER_DAY * 30;
+const SECONDS_PER_YEAR = SECONDS_PER_DAY * 365;
+
+/** How long ago, compactly: "now", "5m", "3h", "2d", "4mo", "1y". */
+export function formatAge(elapsedMs: number): string {
+    const seconds = Math.max(0, elapsedMs / MILLISECONDS_PER_SECOND);
+    if (seconds < SECONDS_PER_MINUTE) return "now";
+    if (seconds < SECONDS_PER_HOUR) return `${Math.floor(seconds / SECONDS_PER_MINUTE)}m`;
+    if (seconds < SECONDS_PER_DAY) return `${Math.floor(seconds / SECONDS_PER_HOUR)}h`;
+    if (seconds < SECONDS_PER_MONTH) return `${Math.floor(seconds / SECONDS_PER_DAY)}d`;
+    if (seconds < SECONDS_PER_YEAR) return `${Math.floor(seconds / SECONDS_PER_MONTH)}mo`;
+    return `${Math.floor(seconds / SECONDS_PER_YEAR)}y`;
+}
+
+/** How long ago, as a phrase: "just now", "5m ago", "2d ago". */
+export function formatTimeAgo(elapsedMs: number): string {
+    const age = formatAge(elapsedMs);
+    return age === "now" ? "just now" : `${age} ago`;
+}

@@ -12,7 +12,12 @@
  */
 import type { Vec2 } from "@/core/math";
 
-export type SampleSet = 0 | 1 | 2 | 3; // 0 = inherit, 1 = normal, 2 = soft, 3 = drum
+/** A sample set index as .osu files write it (0 inherits the timing point's). */
+export const SampleSetIndex = { Inherit: 0, Normal: 1, Soft: 2, Drum: 3 } as const;
+export type SampleSet = (typeof SampleSetIndex)[keyof typeof SampleSetIndex];
+
+/** The bits of a hit object's hitSound mask. */
+export const HitSoundFlag = { Normal: 1, Whistle: 2, Finish: 4, Clap: 8 } as const;
 
 export interface HitSampleInfo {
     normalSet: SampleSet;
@@ -74,7 +79,8 @@ export interface HitObjectData {
     time: number;
     newCombo: boolean;
     comboSkip: number;
-    hitSound: number; // bitmask: 1 normal, 2 whistle, 4 finish, 8 clap
+    /** HitSoundFlag bits. */
+    hitSound: number;
     hitSample: HitSampleInfo;
     // slider
     curveType?: CurveType;

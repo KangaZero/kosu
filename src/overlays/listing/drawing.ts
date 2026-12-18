@@ -6,14 +6,6 @@ import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { label } from "@/ui/text";
 import { starColor, starTextColor, statusInfo } from "@/ui/theme";
 
-/** 1234 → "1.2k", 12345678 → "12.3M" (lazer's compact statistic). */
-export function formatCount(n: number): string {
-    if (!Number.isFinite(n) || n < 0) return "0";
-    if (n < 1000) return String(Math.round(n));
-    const [v, unit] = n < 1e6 ? [n / 1e3, "k"] : n < 1e9 ? [n / 1e6, "M"] : [n / 1e9, "B"];
-    return `${v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")}${unit}`;
-}
-
 /** Ranked-status pill (lazer's BeatmapSetOnlineStatusPill). */
 export class StatusPill extends Container {
     private readonly bg = new Graphics();

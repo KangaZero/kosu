@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { difficultyRange } from "@/beatmap/difficultyFormulas";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
-import { difficultyRange } from "@/core/math";
 import { NO_MODS } from "@/gameplay/mods";
+import { lazerGrade } from "@/gameplay/scoring/grades";
 import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import {
     difficultyMultiplier,
-    lazerGrade,
     resultForError,
     ScoreProcessor,
     sliderResult,

@@ -7,7 +7,9 @@
  * then writes a per-fragment distance coverage with MAX blending, which
  * resolves overlaps, kinks and folds exactly without CPU geometry work.
  */
+
 import type { PathPoint } from "@/beatmap/types";
+import { normalizedChannels, scaleColor } from "@/core/color";
 
 export interface CapsuleQuads {
     pos: Float32Array;
@@ -190,18 +192,11 @@ export function sliderLutData(
     for (let k = 0; k < rows; k++) {
         const base = trackOverride ?? colors[k] ?? 0xffffff;
         const keep = 1 - profile.shade;
-        const tint =
-            (Math.round(((base >> 16) & 255) * keep) << 16) |
-            (Math.round(((base >> 8) & 255) * keep) << 8) |
-            Math.round((base & 255) * keep);
+        const tint = scaleColor(base, keep);
         const bordertint = profile.comboBorder ? (colors[k] ?? 0xffffff) : (border ?? 0xffffff);
-        const borderR = ((bordertint >> 16) & 255) / 255;
-        const borderG = ((bordertint >> 8) & 255) / 255;
-        const borderB = (bordertint & 255) / 255;
+        const [borderR, borderG, borderB] = normalizedChannels(bordertint);
         const borderA = 1.0;
-        const innerR = ((tint >> 16) & 255) / 255;
-        const innerG = ((tint >> 8) & 255) / 255;
-        const innerB = (tint & 255) / 255;
+        const [innerR, innerG, innerB] = normalizedChannels(tint);
         const innerA = 1.0;
         for (let i = 0; i < width; i++) {
             const position = i / width;

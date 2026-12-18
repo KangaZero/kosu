@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { difficultyRange } from "@/beatmap/difficultyFormulas";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
 import type { BeatmapData, PlayableSlider } from "@/beatmap/types";
-import { difficultyRange } from "@/core/math";
 import { GameplayRules, type SpinnerState, sliderBallPosition } from "@/gameplay/GameplayRules";
 import { AutoPlayer } from "@/gameplay/input/AutoPlayer";
 import { type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "@/gameplay/mods";

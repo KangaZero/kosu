@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import {
-    approvedText,
     coverUrl,
     isStandardSet,
     type ListRequest,
@@ -12,6 +12,8 @@ import {
     resolveProviders,
     statusFilter,
 } from "@/online/providers";
+import { RankStatus } from "@/online/rankStatus";
+import { statusInfo } from "@/ui/theme";
 
 function v2set(over: Record<string, unknown> = {}) {
     return {
@@ -105,7 +107,7 @@ describe("sayobot", () => {
             playCount: 817,
             video: false,
         });
-        expect(rows[0].titleUnicode).toBeUndefined();
+        expect(elementAt(rows, 0).titleUnicode).toBeUndefined();
         expect(s.rawCount(json)).toBe(3);
         expect(s.normalizeList({}, req({}))).toEqual([]);
 
@@ -184,7 +186,7 @@ describe("sayobot", () => {
         expect(set.playCount).toBe(105);
         expect(set.genreId).toBe(2);
         expect(set.difficulties).toHaveLength(2);
-        expect(set.difficulties![0].creator).toBe("peppy"); // inherited from the set
+        expect(elementAt(set.difficulties ?? [], 0).creator).toBe("peppy"); // inherited from the set
         expect(s.normalizeSet({ status: -1, data: null })).toBeNull();
         expect(s.normalizeSet("x")).toBeNull();
     });
@@ -196,14 +198,14 @@ describe("mino", () => {
     it("normalizes v2 sets incl. video, modes and difficulties", () => {
         const out = m.normalizeList([v2set({ video: true }), v2set({ id: 12, video: false })], req({}));
         expect(out).toHaveLength(2);
-        expect(out[0].sid).toBe(11);
-        expect(out[0].video).toBe(true);
-        expect(out[1].video).toBe(false);
-        expect(out[0].modes & 1).toBe(1);
-        expect(out[0].modes & 8).toBe(8);
-        expect(out[0].approved).toBe(1);
-        expect(out[0].titleUnicode).toBe("Ｔ");
-        expect(out[0].difficulties![0]).toEqual({
+        expect(elementAt(out, 0).sid).toBe(11);
+        expect(elementAt(out, 0).video).toBe(true);
+        expect(elementAt(out, 1).video).toBe(false);
+        expect(elementAt(out, 0).modes & 1).toBe(1);
+        expect(elementAt(out, 0).modes & 8).toBe(8);
+        expect(elementAt(out, 0).approved).toBe(1);
+        expect(elementAt(out, 0).titleUnicode).toBe("Ｔ");
+        expect(elementAt(elementAt(out, 0).difficulties ?? [], 0)).toEqual({
             bid: 101,
             mode: 0,
             stars: 4.2,
@@ -218,7 +220,7 @@ describe("mino", () => {
             maxCombo: 900,
         });
         expect(m.normalizeDifficulties(v2set())).toHaveLength(2);
-        expect(m.normalizeDifficulties([v2set()])[0].bid).toBe(101);
+        expect(elementAt(m.normalizeDifficulties([v2set()]), 0).bid).toBe(101);
         expect(m.normalizeSet(v2set())!.difficulties).toHaveLength(2);
         expect(m.normalizeSet({ error: "x" })).toBeNull();
         expect(m.normalizeList({ beatmapsets: [v2set()] }, req({}))).toHaveLength(1);
@@ -310,7 +312,7 @@ describe("helpers", () => {
         expect(statusFilter("x")).toBeNull();
         expect(isStandardSet({ modes: 5 } as never)).toBe(true);
         expect(isStandardSet({ modes: 4 } as never)).toBe(false);
-        expect(approvedText(-2)).toBe("GRAVEYARD");
-        expect(approvedText(99)).toBe("UNKNOWN");
+        expect(statusInfo(RankStatus.Graveyard).label).toBe("GRAVEYARD");
+        expect(statusInfo(RankStatus.Unknown).label).toBe("UNKNOWN");
     });
 });

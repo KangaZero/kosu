@@ -1,7 +1,9 @@
 import { BitmapText, Container, FillGradient, Graphics, Sprite, type Texture } from "pixi.js";
+import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { RANK_CUTOFFS } from "@/gameplay/scoring/grades";
 import { isGradeLetterSized } from "@/screens/results/rankingLayout";
-import { GRADE_SPACING, RANK_CUTOFFS, VIRTUAL_SS } from "@/screens/results/resultsMath";
+import { GRADE_SPACING, VIRTUAL_SS } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { Grade } from "@/storage/ScoreStore";
@@ -217,7 +219,7 @@ export class AccuracyCircle extends UIComponent {
 
     /** Reveal of the coloured rank bands (0..1, sweeping clockwise). */
     setBandsProgress(progress: number): void {
-        const p = Math.max(0, Math.min(1, progress));
+        const p = clamp01(progress);
         if (Math.abs(p - this.bandsProgress) < 1e-4) return;
         this.bandsProgress = p;
         const g = this.bandRing.clear();
@@ -243,7 +245,7 @@ export class AccuracyCircle extends UIComponent {
      * has `started` (else the D badge, at 0%, would pop before the gauge).
      */
     setProgress(progress: number, started = progress > 0): void {
-        const p = Math.max(0, Math.min(1, progress));
+        const p = clamp01(progress);
         if (started) this.lightBadges(p);
         if (Math.abs(p - this.progress) < 1e-5) return;
         this.progress = p;

@@ -1,7 +1,9 @@
 import type { FederatedPointerEvent, Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
+import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import {
     type Action,
     BINDING_SECTIONS,
@@ -57,7 +59,7 @@ class BindingSlot extends UIComponent {
 
     /** Width this slot wants for its label. */
     get preferredWidth(): number {
-        return Math.max(SLOT_MIN_W, Math.min(SLOT_MAX_W, this.text.width + 20));
+        return clamp(this.text.width + 20, SLOT_MIN_W, SLOT_MAX_W);
     }
 
     setBinding(binding: string | null): void {
@@ -186,7 +188,7 @@ export class ActionBindControl extends UIComponent {
             h = this._h;
         let x = w;
         for (let i = this.slots.length - 1; i >= 0; i--) {
-            const s = this.slots[i];
+            const s = elementAt(this.slots, i);
             if (!s.visible) continue;
             const sw = s.preferredWidth;
             x -= sw;
@@ -247,7 +249,7 @@ export function actionBindingSubsections(game: Game): SubsectionDef[] {
         title: `${section.title} key bindings`,
         rows: section.actions.map((a) => actionBindRow(game, a.action, `${section.title} ${a.keywords ?? ""}`)),
     }));
-    subsections[subsections.length - 1].rows.push(
+    elementAt(subsections, subsections.length - 1).rows.push(
         buttonRow(
             "Reset all key bindings",
             () => {

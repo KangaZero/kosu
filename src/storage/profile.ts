@@ -1,3 +1,4 @@
+import { clamp } from "@/core/math";
 /**
  * The local player's profile rules, kept free of the DOM and Pixi so they
  * can be tested: display name validation (osu!'s 15-character usernames)
@@ -93,7 +94,7 @@ export function clampCropCentre(
 }
 
 export function clampZoom(zoom: number): number {
-    return Number.isFinite(zoom) ? Math.min(CROP_ZOOM_MAX, Math.max(CROP_ZOOM_MIN, zoom)) : CROP_ZOOM_MIN;
+    return Number.isFinite(zoom) ? clamp(zoom, CROP_ZOOM_MIN, CROP_ZOOM_MAX) : CROP_ZOOM_MIN;
 }
 
 /**

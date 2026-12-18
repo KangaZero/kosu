@@ -1,12 +1,12 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
 import type { UISampleName } from "@/audio/UISounds";
-import { lerpColor } from "@/core/math";
+import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, SHEAR } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 export interface ButtonOptions {
@@ -233,7 +233,7 @@ export class BackButton extends UIComponent {
     private redraw(): void {
         const h = this._h;
         const w = 120 + this.extend;
-        const shear = h * 0.2;
+        const shear = h * SHEAR;
         const g = this.shape;
         g.clear();
         g.poly([0, 0, w + shear, 0, w, h, 0, h]).fill(Colors.pink);

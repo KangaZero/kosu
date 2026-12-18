@@ -1,5 +1,7 @@
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "@/beatmap/types";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import type { ModSet } from "@/gameplay/mods";
 import { ComboEndTracker, type ComboEndVariant } from "@/gameplay/scoring/comboEnd";
 import type { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
@@ -199,6 +201,13 @@ export class GameplayRules {
         });
     }
 
+    /** The spinner's counter; the constructor builds one for every spinner index. */
+    private spinCounterAt(objectIndex: number): SpinCounter {
+        const counter = elementAt(this.spinCounters, objectIndex);
+        if (!counter) throw new RangeError(`hit object ${objectIndex} is not a spinner`);
+        return counter;
+    }
+
     private spinCounter(h: PlayableHitObject, od: number): SpinCounter {
         const duration = h.endTime - h.time;
         const rpm = spinnerClearRpm(od);
@@ -233,7 +242,7 @@ export class GameplayRules {
                 judgedAt: 0,
             };
         }
-        const c = this.spinCounters[i]!;
+        const c = this.spinCounterAt(i);
         const required = this.mechanics === "lazer" ? c.spinsRequired * TWO_PI : c.halfSpinsRequired * Math.PI;
         return {
             kind: "spinner",
@@ -249,7 +258,7 @@ export class GameplayRules {
         };
     }
 
-    get windows(): { w300: number; w100: number; w50: number } {
+    get windows(): HitWindows {
         return { w300: this.w300, w100: this.w100, w50: this.w50 };
     }
 
@@ -591,7 +600,7 @@ export class GameplayRules {
         const instRpm = dt > 0 ? (Math.abs(delta) / dt) * (60000 / TWO_PI) : 0;
         s.rpm += (instRpm - s.rpm) * Math.min(1, dt / 200);
         if (delta === 0) return;
-        const c = this.spinCounters[i]!;
+        const c = this.spinCounterAt(i);
         if (stable) this.spinStable(i, s, c, delta);
         else this.spinLazer(i, s, c, delta);
     }

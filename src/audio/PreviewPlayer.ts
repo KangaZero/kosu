@@ -11,6 +11,7 @@
 
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam } from "@/audio/base";
+import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
 
 interface Clip {
@@ -73,7 +74,7 @@ export class PreviewPlayer {
     async play(url: string, opts: PreviewPlayOptions): Promise<void> {
         const gen = ++this.generation;
         const fadeInMs = opts.fadeInMs ?? 200;
-        const volume = Math.max(0, Math.min(1, opts.volume ?? 1));
+        const volume = clamp01(opts.volume ?? 1);
         if (this.current) {
             const old = this.current;
             this.current = null;
@@ -194,7 +195,7 @@ export class PreviewPlayer {
         const apply = (level: number): void => {
             clip.level = level;
             try {
-                clip.el.volume = Math.max(0, Math.min(1, level * this.busLevel()));
+                clip.el.volume = clamp01(level * this.busLevel());
             } catch {
                 /* ignore */
             }
