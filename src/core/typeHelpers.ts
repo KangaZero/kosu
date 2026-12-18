@@ -31,3 +31,15 @@ export type LiteralKeys<T> = {
 export function typedKeys<Key extends string>(record: Readonly<Record<Key, unknown>>): Key[] {
     return Object.keys(record) as Key[];
 }
+
+/**
+ * `array[index]` for an index the caller knows is in range, typed without
+ * `| undefined`. Like LINQ's `ElementAt`, an index out of range throws: that
+ * is a broken invariant, never a data condition (check data with `.at()`).
+ * Not for arrays that hold `undefined` as a value.
+ */
+export function elementAt<Element>(array: readonly Element[], index: number): Element {
+    const element = array[index];
+    if (element === undefined) throw new RangeError(`Index ${index} is out of range (length ${array.length}).`);
+    return element;
+}

@@ -9,58 +9,80 @@ import {
 } from "@/beatmap/curves";
 import type { CurveType, SliderPath } from "@/beatmap/types";
 import type { Vec2 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 
-function polylineLength(pts: readonly Vec2[]): number {
-    let l = 0;
-    for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    return l;
+function polylineLength(points: readonly Vec2[]): number {
+    let length = 0;
+    for (let index = 1; index < points.length; index++) {
+        const start = elementAt(points, index - 1);
+        const end = elementAt(points, index);
+        length += Math.hypot(end.x - start.x, end.y - start.y);
+    }
+    return length;
+}
+
+/** Interior points of a linear control polygon that lie within `length` of its head. */
+function cornersWithin(points: readonly Vec2[], length: number): Vec2[] {
+    const corners: Vec2[] = [];
+    let distance = 0;
+    for (let index = 1; index < points.length - 1; index++) {
+        const previous = elementAt(points, index - 1);
+        const corner = elementAt(points, index);
+        distance += Math.hypot(corner.x - previous.x, corner.y - previous.y);
+        if (distance < length) corners.push(corner);
+    }
+    return corners;
 }
 
 function expectWellFormed(path: SliderPath): void {
-    expect(path.points.length).toBeGreaterThanOrEqual(2);
-    expect(path.points[0].t).toBe(0);
-    expect(path.points[path.points.length - 1].t).toBe(1);
-    for (let i = 0; i < path.points.length; i++) {
-        const p = path.points[i];
-        expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.t)).toBe(true);
-        if (i > 0) expect(p.t).toBeGreaterThanOrEqual(path.points[i - 1].t);
-    }
+    const { points } = path;
+    expect(points.length).toBeGreaterThanOrEqual(2);
+    expect(points[0].t).toBe(0);
+    expect(points.at(-1)?.t).toBe(1);
+    const nonFinite = points.filter(
+        (point) => !(Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.t))
+    );
+    expect(nonFinite).toEqual([]);
+    const progress = points.map((point) => point.t);
+    expect(progress).toEqual(progress.toSorted((first, second) => first - second));
 }
 
 describe("approximators", () => {
     it("bezier keeps endpoints and stays near a straight line", () => {
-        const pts = approximateBezier([
+        const points = approximateBezier([
             { x: 0, y: 0 },
             { x: 10, y: 0 },
         ]);
-        expect(pts[0]).toEqual({ x: 0, y: 0 });
-        expect(pts[pts.length - 1]).toEqual({ x: 10, y: 0 });
+        expect(points.at(0)).toEqual({ x: 0, y: 0 });
+        expect(points.at(-1)).toEqual({ x: 10, y: 0 });
     });
 
     it("bezier subdivides curved control polygons adaptively", () => {
-        const pts = approximateBezier([
+        const points = approximateBezier([
             { x: 0, y: 0 },
             { x: 100, y: 200 },
             { x: 200, y: 0 },
         ]);
-        expect(pts.length).toBeGreaterThan(10);
+        expect(points.length).toBeGreaterThan(10);
         // apex of a quadratic is at t=0.5: (100, 100)
-        const apex = pts.reduce((a, b) => (b.y > a.y ? b : a));
+        const apex = points.reduce((highest, point) => (point.y > highest.y ? point : highest));
         expect(apex.y).toBeCloseTo(100, 0);
     });
 
     it("perfect circle traces the circumscribed circle", () => {
-        const cp = [
+        const controlPoints = [
             { x: 0, y: 0 },
             { x: 50, y: 50 },
             { x: 100, y: 0 },
         ];
-        const pr = circularArcProperties(cp);
-        expect(pr.valid).toBe(true);
-        expect(pr.centre.x).toBeCloseTo(50);
-        expect(pr.centre.y).toBeCloseTo(0);
-        expect(pr.radius).toBeCloseTo(50);
-        for (const p of approximateCircularArc(cp)) expect(Math.hypot(p.x - 50, p.y)).toBeCloseTo(50, 5);
+        const arc = circularArcProperties(controlPoints);
+        expect(arc.valid).toBe(true);
+        expect(arc.centre.x).toBeCloseTo(50);
+        expect(arc.centre.y).toBeCloseTo(0);
+        expect(arc.radius).toBeCloseTo(50);
+        for (const point of approximateCircularArc(controlPoints)) {
+            expect(Math.hypot(point.x - 50, point.y)).toBeCloseTo(50, 5);
+        }
     });
 
     it("collinear perfect circle is flagged invalid", () => {
@@ -74,14 +96,14 @@ describe("approximators", () => {
     });
 
     it("catmull passes through its control points", () => {
-        const cp = [
+        const controlPoints = [
             { x: 0, y: 0 },
             { x: 50, y: 30 },
             { x: 100, y: 0 },
         ];
-        const pts = approximateCatmull(cp);
-        expect(pts.some((p) => Math.abs(p.x - 50) < 1e-6 && Math.abs(p.y - 30) < 1e-6)).toBe(true);
-        expect(pts[pts.length - 1].x).toBeCloseTo(100);
+        const points = approximateCatmull(controlPoints);
+        expect(points.some((point) => Math.abs(point.x - 50) < 1e-6 && Math.abs(point.y - 30) < 1e-6)).toBe(true);
+        expect(points.at(-1)?.x).toBeCloseTo(100);
     });
 });
 
@@ -183,7 +205,7 @@ describe("createSliderPath", () => {
             200
         );
         expectWellFormed(path);
-        expect(path.points.some((p) => p.x === 100 && p.y === 0)).toBe(true);
+        expect(path.points.some((point) => point.x === 100 && point.y === 0)).toBe(true);
         expect(path.pointAt(0.5).x).toBeCloseTo(100);
         expect(path.pointAt(0.5).y).toBeCloseTo(0);
     });
@@ -216,8 +238,8 @@ describe("createSliderPath", () => {
     });
 
     it("degenerate paths collapse to the head", () => {
-        for (const cps of [[], [{ x: 10, y: 10 }]]) {
-            const path = createSliderPath({ x: 10, y: 10 }, "B", cps, 100);
+        for (const controlPoints of [[], [{ x: 10, y: 10 }]]) {
+            const path = createSliderPath({ x: 10, y: 10 }, "B", controlPoints, 100);
             expect(path.points).toEqual([
                 { x: 10, y: 10, t: 0 },
                 { x: 10, y: 10, t: 1 },
@@ -238,9 +260,9 @@ describe("createSliderPath", () => {
             200
         );
         expect(path.directionAt(0.25)).toEqual({ x: 1, y: 0 });
-        const d = path.directionAt(0.75);
-        expect(d.x).toBeCloseTo(0);
-        expect(d.y).toBeCloseTo(1);
+        const direction = path.directionAt(0.75);
+        expect(direction.x).toBeCloseTo(0);
+        expect(direction.y).toBeCloseTo(1);
     });
 
     it("offsetSliderPath translates every point and pointAt", () => {
@@ -252,7 +274,8 @@ describe("createSliderPath", () => {
 
     // Sharp/unnatural corners (ported from the old slider-shapes battery):
     // every shape must stay finite, keep its corners and match pixelLength.
-    const SHAPES: [string, CurveType, Vec2[], number][] = [
+    type Shape = readonly [name: string, type: CurveType, points: readonly [Vec2, ...Vec2[]], length: number];
+    const SHAPES: readonly Shape[] = [
         [
             "L-left",
             "L",
@@ -351,20 +374,23 @@ describe("createSliderPath", () => {
             150,
         ],
     ];
-    for (const [name, type, pts, length] of SHAPES) {
+    for (const [name, type, [head, ...controlPoints], length] of SHAPES) {
         it(`shape ${name} is well formed`, () => {
-            const path = createSliderPath(pts[0], type, pts.slice(1), length);
+            const path = createSliderPath(head, type, controlPoints, length);
             expectWellFormed(path);
             expect(path.length).toBeCloseTo(length, 3);
             expect(polylineLength(path.points)).toBeCloseTo(length, 3);
-            if (type === "L") {
-                // interior corners within the length survive as vertices
-                let acc = 0;
-                for (let i = 1; i < pts.length - 1; i++) {
-                    acc += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-                    if (acc < length) expect(path.points.some((p) => p.x === pts[i].x && p.y === pts[i].y)).toBe(true);
-                }
-            }
+        });
+    }
+
+    for (const [name, , points, length] of SHAPES.filter(([, type]) => type === "L")) {
+        it(`linear shape ${name} keeps its corners as vertices`, () => {
+            const [head, ...controlPoints] = points;
+            const path = createSliderPath(head, "L", controlPoints, length);
+            const missing = cornersWithin(points, length).filter(
+                (corner) => !path.points.some((point) => point.x === corner.x && point.y === corner.y)
+            );
+            expect(missing).toEqual([]);
         });
     }
 });

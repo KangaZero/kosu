@@ -161,13 +161,13 @@ export interface BeatmapData {
  * parameter (0 at head, 1 at tail), strictly non-decreasing.
  */
 export interface SliderPath {
-    readonly points: readonly PathPoint[];
+    readonly points: PathPoints;
     /** Arc length in osu! px (equals the slider's pixelLength). */
     readonly length: number;
-    /** Position at normalized progress t in [0, 1] (clamped). */
-    pointAt(t: number): Vec2;
-    /** Unit tangent direction at t (pointing toward the tail). */
-    directionAt(t: number): Vec2;
+    /** Position at normalized progress in [0, 1] (clamped). */
+    pointAt(progress: number): Vec2;
+    /** Unit tangent direction at progress (pointing toward the tail). */
+    directionAt(progress: number): Vec2;
 }
 
 export interface PathPoint {
@@ -175,6 +175,9 @@ export interface PathPoint {
     y: number;
     t: number;
 }
+
+/** A slider path's polyline: its head, its tail, and any bends between. */
+export type PathPoints = readonly [PathPoint, PathPoint, ...PathPoint[]];
 
 export type SliderEventKind = "head" | "tick" | "repeat" | "tail";
 
