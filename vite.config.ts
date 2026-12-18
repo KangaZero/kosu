@@ -2,9 +2,9 @@
 import { execSync } from 'node:child_process';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
-import { assetPacks } from './tools/assetPacks';
-import { iconFont } from './tools/iconFont';
-import { pixiBindGroupCache } from './tools/pixiBindGroupCache';
+import { assetPacks } from './tools/assetPacks.ts';
+import { iconFont } from './tools/iconFont.ts';
+import { pixiBindGroupCache } from './tools/pixiBindGroupCache.ts';
 
 function buildInfo(): string {
     const sha = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA)?.slice(0, 7);
@@ -24,6 +24,8 @@ export default defineConfig({
     // Relative base: the build works from the site root and from any
     // sub-path preview without rebuilding.
     base: './',
+    // Warn when our plugins (tools/) use APIs slated for removal in the next major.
+    future: 'warn',
     define: {
         __BUILD_INFO__: JSON.stringify(buildInfo()),
         ...packs.define,
@@ -32,26 +34,29 @@ export default defineConfig({
     plugins: [packs.plugin, icons.plugin, pixiBindGroupCache],
     // The dependency pre-bundle resolves pixi's internal imports itself (dev only).
     optimizeDeps: { rolldownOptions: { plugins: [pixiBindGroupCache] } },
-    resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
-    },
+    // `@/*` comes from tsconfig.json `paths`: one source of truth for tsc and Vite.
+    resolve: { tsconfigPaths: true },
     build: {
         target: 'es2022',
         sourcemap: true,
         chunkSizeWarningLimit: 1500,
-        rollupOptions: {
+        // Emit dist/.vite/license.md with every bundled dependency's license.
+        license: true,
+        rolldownOptions: {
             output: {
-                // Keep the renderer library in its own long-cached chunk.
-                manualChunks(id) {
-                    if (id.includes('node_modules/pixi.js')) return 'pixi';
-                    return undefined;
+                codeSplitting: {
+                    // Keep the renderer library in its own long-cached chunk.
+                    groups: [{ name: 'pixi', test: /node_modules[\\/]pixi\.js[\\/]/ }],
                 },
             },
         },
     },
-    server: { host: true },
+    // Dev server stays on localhost; use `just dev-host` to expose it on the LAN.
     test: {
         include: ['tests/**/*.test.ts'],
         environment: 'node',
+        // Undo vi.spyOn / vi.fn implementations and vi.stubGlobal after every test.
+        restoreMocks: true,
+        unstubGlobals: true,
     },
 });
