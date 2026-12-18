@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import type { SampleBank } from "@/audio/SampleBank";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
@@ -82,21 +82,25 @@ describe("HitsoundPlayer", () => {
     });
 
     it("ignores the map's samples at index 0 or when beatmap hitsounds are off", () => {
-        const circle = beatmap.hitObjects.find((h) => h.kind === "circle")!;
-        const cp = beatmap.controlPoints.at(circle.time);
-        const set = setName(circle.hitSample.normalSet || cp.sampleSet);
-        const skin = fakeSkin({ [`${set}-hitnormal`]: { name: "mine" }, [`${set}-hitnormal2`]: { name: "mine2" } });
-        const zero = { ...circle, hitSample: { ...circle.hitSample, index: 0 } };
+        // The fixture's timing points all use custom index 1: reset them to 0 (the skin's samples).
+        const timingPoints = data.timingPoints.map((timingPoint) => ({ ...timingPoint, sampleIndex: 0 }));
+        const defaultIndexBeatmap = buildPlayableBeatmap({ ...data, timingPoints }, NO_MODS);
+        const circle = defaultIndexBeatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const controlPoint = defaultIndexBeatmap.controlPoints.at(circle.time);
+        const sampleSet = setName(circle.hitSample.normalSet || controlPoint.sampleSet);
+        const skin = fakeSkin({
+            [`${sampleSet}-hitnormal`]: { name: "mine" },
+            [`${sampleSet}-hitnormal2`]: { name: "mine2" },
+        });
         const { bank, calls } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap, skin);
-        if (cp.sampleIndex === 0) {
-            player.hit(zero);
-            expect(calls[0].fn).toBe("play");
-        }
+        const player = new HitsoundPlayer(bank, defaultIndexBeatmap, skin);
+        player.hit({ ...circle, hitSample: { ...circle.hitSample, index: 0 } });
+        expect(calls.at(0)?.fn).toBe("play");
         calls.length = 0;
         player.useBeatmapSamples = false;
         player.hit({ ...circle, hitSample: { ...circle.hitSample, index: 2 } });
-        expect(calls[0].fn).toBe("play");
+        expect(calls.at(0)?.fn).toBe("play");
     });
 
     it("pans by horizontal position", () => {
