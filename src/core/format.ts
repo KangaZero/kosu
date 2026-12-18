@@ -2,10 +2,20 @@
 import { clamp01 } from "@/core/math";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 
-const ACCURACY_DECIMALS = 2;
-const STEPS_PER_PERCENT = 10 ** ACCURACY_DECIMALS;
 /** Absorbs float error: 0.29 × 10 000 is 2899.9999…, which must still floor to 2900. */
 const FLOAT_TOLERANCE = 1e-6;
+
+/**
+ * lazer's FloorToDecimalDigits: `value` floored to `decimals` places, so it
+ * never reads rounded up. Unlike lazer, float error is absorbed first:
+ * 2.01 × 100 is 200.9999…, and plain flooring would show 2.00.
+ */
+export function floorToDecimals(value: number, decimals: number): number {
+    const scale = 10 ** decimals;
+    return Math.floor(value * scale + FLOAT_TOLERANCE) / scale;
+}
+
+const ACCURACY_DECIMALS = 2;
 
 /**
  * lazer's FormatAccuracy: a 0–1 accuracy as a percentage floored (never
@@ -13,8 +23,18 @@ const FLOAT_TOLERANCE = 1e-6;
  */
 export function formatAccuracy(accuracy: number): string {
     const fraction = Number.isFinite(accuracy) ? clamp01(accuracy) : 0;
-    const steps = Math.floor(fraction * PERCENT_PER_UNIT * STEPS_PER_PERCENT + FLOAT_TOLERANCE);
-    return `${(steps / STEPS_PER_PERCENT).toFixed(ACCURACY_DECIMALS)}%`;
+    return `${floorToDecimals(fraction * PERCENT_PER_UNIT, ACCURACY_DECIMALS).toFixed(ACCURACY_DECIMALS)}%`;
+}
+
+/** Star ratings show (and the song select filter compares them) at this many decimals. */
+export const STAR_DECIMALS = 2;
+
+/**
+ * lazer's FormatStarRating: floored, never rounded up, so a 6.9999★ map
+ * reads 6.99 (star medals cut off at whole numbers). "?" while unknown.
+ */
+export function formatStars(stars: number | null): string {
+    return stars === null ? "?" : floorToDecimals(stars, STAR_DECIMALS).toFixed(STAR_DECIMALS);
 }
 
 /** A 0–1 fraction as a whole percentage: 0.456 → "46%". */

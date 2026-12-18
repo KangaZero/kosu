@@ -237,9 +237,10 @@ export class DrawableSpinner extends Container implements Drawable {
     }
 
     /**
-     * spinner-clear on completion: fades in over 400ms (Out) while scaling
-     * 2 → 0.8 (240ms, Out) → 1 (160ms), started early enough to finish
-     * 400ms before the end, then fades out over the last 50ms.
+     * spinner-clear on completion (lazer's LegacySpinner): fades in over
+     * 400ms (Out) while scaling 2 → 0.8 (240ms, Out) → 1 (160ms), starting
+     * at completion or 400ms before the end, whichever is earlier, so the
+     * fade-in is done by the end at the latest; fades out over the last 50ms.
      */
     private updateClear(time: number, judged: number): void {
         if (time < this.completedAt) {
