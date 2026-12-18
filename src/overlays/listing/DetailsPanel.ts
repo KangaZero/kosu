@@ -219,9 +219,11 @@ export class DetailsPanel extends UIComponent {
         this.addChild(this.backdrop, this.card);
         this.visible = false;
         this.eventMode = "none";
-        controller.changed.add((sid) => {
-            if (this.set && (sid === null || sid === this.set.sid)) this.refreshState();
-        });
+        this.disposer.add(
+            controller.changed.add((sid) => {
+                if (this.set && (sid === null || sid === this.set.sid)) this.refreshState();
+            })
+        );
     }
 
     get isOpen(): boolean {

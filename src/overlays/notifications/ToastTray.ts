@@ -1,4 +1,5 @@
 import { Container, Graphics, type Text } from "pixi.js";
+import { Disposer } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
 import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
 import { Box } from "@/ui/Box";
@@ -135,16 +136,27 @@ export class ToastTray extends Container {
     suppressed: () => boolean = () => false;
     private viewportW = 0;
 
+    private readonly disposer = new Disposer();
+
     constructor(private readonly manager: NotificationManager) {
         super();
-        manager.posted.add((n) => {
-            // With the panel open, notifications go straight into it.
-            if (n.silent || manager.panelOpen.value || this.suppressed()) return;
-            this.add(n);
-        });
-        manager.panelOpen.bind((open) => {
-            if (open) for (const t of this.toasts) t.close();
-        });
+        this.disposer.add(
+            manager.posted.add((n) => {
+                // With the panel open, notifications go straight into it.
+                if (n.silent || manager.panelOpen.value || this.suppressed()) return;
+                this.add(n);
+            })
+        );
+        this.disposer.add(
+            manager.panelOpen.bind((open) => {
+                if (open) for (const t of this.toasts) t.close();
+            })
+        );
+    }
+
+    override destroy(options?: Parameters<Container["destroy"]>[0]): void {
+        this.disposer.dispose();
+        super.destroy(options);
     }
 
     private add(n: Notification): void {

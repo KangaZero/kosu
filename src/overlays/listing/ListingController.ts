@@ -1,6 +1,6 @@
 import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
-import { Signal } from "@/core/Signal";
+import { Disposer, Signal } from "@/core/Signal";
 import { standardDifficulties } from "@/online/BeatmapApi";
 import type { DownloadTask } from "@/online/Downloader";
 import { type CoverUrl, coverUrl, type OnlineDifficulty, type OnlineSet } from "@/online/providers";
@@ -39,20 +39,31 @@ export class ListingController {
     /** Whether the listing is still showing (navigation after a download needs it). */
     isActive: () => boolean = () => true;
 
+    /** Subscriptions to the game's signals, which outlive the listing. */
+    private readonly disposer = new Disposer();
+
     constructor(private readonly game: Game) {
-        game.library.changed.add(() => {
-            for (const sid of this.importing) if (game.library.has(sid)) this.importing.delete(sid);
-            this.changed.emit(null);
-        });
-        game.favourites.changed.add(() => this.changed.emit(null));
-        game.downloads.added.add((task) => this.watch(task));
+        const refreshAll = () => this.changed.emit(null);
+        this.disposer.add(
+            game.library.changed.add(() => {
+                for (const sid of this.importing) if (game.library.has(sid)) this.importing.delete(sid);
+                refreshAll();
+            })
+        );
+        this.disposer.add(game.favourites.changed.add(refreshAll));
+        this.disposer.add(game.downloads.added.add((task) => this.watch(task)));
         for (const t of game.downloads.tasks) if (t.active) this.watch(t);
         const music = game.music;
-        music.current.changed.add(() => this.changed.emit(null));
-        music.playingState.changed.add(() => this.changed.emit(null));
+        this.disposer.add(music.current.changed.add(refreshAll));
+        this.disposer.add(music.playingState.changed.add(refreshAll));
         // A clip ending on its own changes neither of those when nothing
         // follows it (song select underneath): refresh the stop buttons.
-        game.preview.ended.add(() => this.changed.emit(null));
+        this.disposer.add(game.preview.ended.add(refreshAll));
+    }
+
+    /** Stop listening to the game (the listing overlay was destroyed). */
+    dispose(): void {
+        this.disposer.dispose();
     }
 
     // ------------------------------------------------------------------

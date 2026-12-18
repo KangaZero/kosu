@@ -75,6 +75,7 @@ export class BeatmapListingOverlay extends Overlay {
         this.provider = this.browseProvider();
         this.controller = new ListingController(game);
         this.controller.isActive = () => this.isOpen;
+        this.disposer.add(() => this.controller.dispose());
         this.source = {
             list: (kind, opts) => game.api.list(kind, opts),
             setInfo: (sid, signal) => game.api.setInfo(sid, signal),
@@ -109,11 +110,13 @@ export class BeatmapListingOverlay extends Overlay {
         this.header.patched.add((p) => this.applyPatch(p));
         this.controller.changed.add((sid) => this.grid.refresh(sid));
         this.scroll.scrolled.add(() => this.updateGrid());
-        game.settings.browseProvider.bind(() => this.onProviderChanged());
+        this.disposer.add(game.settings.browseProvider.bind(() => this.onProviderChanged()));
         // Favourites changed elsewhere while that tab is open: show them.
-        game.favourites.changed.add(() => {
-            if (!this.isOpen && this.query.tab === "favourites") this.dropPager();
-        });
+        this.disposer.add(
+            game.favourites.changed.add(() => {
+                if (!this.isOpen && this.query.tab === "favourites") this.dropPager();
+            })
+        );
     }
 
     /** Open the listing searching for `query` (a set id works too). */

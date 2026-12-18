@@ -201,7 +201,7 @@ export class NowPlayingOverlay extends Overlay {
             const d = music.duration;
             if (Number.isFinite(d) && d > 0) music.seek(f * d);
         };
-        music.current.bind((n) => this.onTrack(n), true);
+        this.disposer.add(music.current.bind((n) => this.onTrack(n), true));
 
         this.state.bind((open) => {
             this.outsideOff?.();
