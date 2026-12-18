@@ -14,6 +14,10 @@
  * 0.65 to 1 over 1.2 s and turns by up to ±0.25 rad over 0.5 s.
  */
 
+import { clamp01 } from "@/core/math";
+import { firstIndexAfter, firstIndexAtOrAfter } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
+
 // fade anim values
 const INITIAL_FADE_OUT_DURATION = 4000;
 const RE_FADE_IN_SPEED = 3;
@@ -31,6 +35,26 @@ const FINAL_SCALE = 1;
 // rotation anim values
 const ROTATION_DURATION = 500;
 const MAX_ROTATION = 0.25;
+
+/** Power of the OutQuint-like ^5 easing curves. */
+const QUINT_POWER = 5;
+/** Points are laid this fraction of the half width apart: numerator, denominator (7/8). */
+const POINT_SPACING_NUMERATOR = 7;
+const POINT_SPACING_DENOMINATOR = 8;
+/** Largest signed 32-bit integer: rotation seeds are drawn below it. */
+const MAX_SEED = 0x7fffffff;
+/**
+ * statelessSingle's hash constants: the seed's salt and multiplier, the
+ * index's offset and multiplier, and two mix multipliers.
+ */
+const HASH_SEED_SALT = 0x9e3779b9;
+const HASH_SEED_MULTIPLIER = 0x85ebca6b;
+const HASH_INDEX_OFFSET = 0x632be5ab;
+const HASH_INDEX_MULTIPLIER = 0xc2b2ae35;
+const HASH_FIRST_MIX_MULTIPLIER = 0x7feb352d;
+const HASH_SECOND_MIX_MULTIPLIER = 0x846ca68b;
+/** 2^24: the 24 hash bits left after `>>> 8`, divided by this, give [0, 1). */
+const HASH_BITS_RANGE = 0x1000000;
 
 /** A point's half extent is the texture's display size × this (SmokeSegment.width / height). */
 export const SMOKE_SIZE_FACTOR = 0.165;
@@ -59,18 +83,19 @@ export interface SmokeQuad {
     angle: number;
 }
 
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const outQuint = (f: number) => 1 - Math.pow(1 - f, 5);
+const outQuint = (f: number) => 1 - (1 - f) ** QUINT_POWER;
 
 /** osu-framework's StatelessRNG.NextSingle: a uniform [0, 1) from (seed, index), without state. */
 export function statelessSingle(seed: number, index: number): number {
-    let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 0x632be5ab, 0xc2b2ae35);
+    let h =
+        Math.imul(seed ^ HASH_SEED_SALT, HASH_SEED_MULTIPLIER) ^
+        Math.imul(index + HASH_INDEX_OFFSET, HASH_INDEX_MULTIPLIER);
     h ^= h >>> 16;
-    h = Math.imul(h, 0x7feb352d);
+    h = Math.imul(h, HASH_FIRST_MIX_MULTIPLIER);
     h ^= h >>> 15;
-    h = Math.imul(h, 0x846ca68b);
+    h = Math.imul(h, HASH_SECOND_MIX_MULTIPLIER);
     h ^= h >>> 16;
-    return (h >>> 8) / 0x1000000;
+    return (h >>> 8) / HASH_BITS_RANGE;
 }
 
 export class SmokeSegment {
@@ -94,11 +119,11 @@ export class SmokeSegment {
         startTime: number,
         readonly halfWidth: number,
         readonly halfHeight: number,
-        private readonly random: () => number = Math.random,
+        private readonly random: () => number
     ) {
         this.startTime = startTime;
-        this.rotationSeed = Math.floor(random() * 0x7fffffff);
-        this.pointInterval = (halfWidth * 7) / 8;
+        this.rotationSeed = Math.floor(random() * MAX_SEED);
+        this.pointInterval = (halfWidth * POINT_SPACING_NUMERATOR) / POINT_SPACING_DENOMINATOR;
         // StartDrawing: the first position always lays a point.
         this.totalDistance = this.pointInterval;
     }
@@ -115,17 +140,20 @@ export class SmokeSegment {
             this.lastY = y;
         }
         const interval = this.pointInterval;
-        const dx = x - this.lastX, dy = y - this.lastY;
+        const dx = x - this.lastX,
+            dy = y - this.lastY;
         const delta = Math.hypot(dx, dy);
         this.totalDistance += delta;
         const count = interval > 0 ? Math.floor(this.totalDistance / interval) : 0;
         if (count > 0) {
-            const ux = delta > 0 ? dx / delta : 0, uy = delta > 0 ? dy / delta : 0;
+            const ux = delta > 0 ? dx / delta : 0,
+                uy = delta > 0 ? dy / delta : 0;
             const along = interval - (this.totalDistance - delta);
-            let px = this.lastX + ux * along, py = this.lastY + uy * along;
+            let px = this.lastX + ux * along,
+                py = this.lastY + uy * along;
             this.totalDistance %= interval;
             const pts = this.points;
-            if (pts.length === 0 || pts[pts.length - 1].time <= time) {
+            if (pts.length === 0 || elementAt(pts, pts.length - 1).time <= time) {
                 for (let i = 0; i < count; i++) {
                     pts.push({ x: px, y: py, time, angle: this.random() * 2 * Math.PI });
                     px += ux * interval;
@@ -167,16 +195,16 @@ export class SmokeSegment {
         const reFadeInTime = now - trunc - firstAfterEnd * (1 - 1 / RE_FADE_IN_SPEED);
         const finalFadeOutTime = now - trunc - firstAfterEnd * (1 - 1 / FINAL_FADE_OUT_SPEED);
         const firstVisibleTime = Math.min(end, now) - trunc;
-        const first = lowerBound(pts, firstVisibleTime);
-        const future = upperBound(pts, now);
+        const first = firstIndexAtOrAfter(pts, firstVisibleTime);
+        const future = firstIndexAfter(pts, now);
         const q: SmokeQuad = { x: 0, y: 0, alpha: 0, scale: 0, angle: 0 };
         for (let i = first; i < future; i++) {
-            const p = pts[i];
+            const p = elementAt(pts, i);
             // PointColour
             let alpha = 1;
             const finalFade = finalFadeOutTime - p.time / FINAL_FADE_OUT_SPEED;
             if (finalFade > 0 && p.time >= firstAfterEnd) {
-                const f = Math.pow(clamp01(finalFade / FINAL_FADE_OUT_DURATION), 5);
+                const f = clamp01(finalFade / FINAL_FADE_OUT_DURATION) ** QUINT_POWER;
                 alpha = (1 - f) * RE_FADE_IN_ALPHA;
             } else {
                 const initialFade = initialFadeOutTime - p.time;
@@ -205,28 +233,6 @@ export class SmokeSegment {
     }
 }
 
-/** First index with time >= t (SmokePoint.LowerBoundComparer). */
-function lowerBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0, hi = pts.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time < t) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
-}
-
-/** First index with time > t (SmokePoint.UpperBoundComparer). */
-function upperBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0, hi = pts.length;
-    while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time <= t) lo = mid + 1;
-        else hi = mid;
-    }
-    return lo;
-}
-
 /**
  * lazer's SmokeContainer for one player: a new segment each time the smoke
  * key goes down, finished when it comes up, dropped once fully faded.
@@ -238,7 +244,7 @@ export class SmokeTrail {
     constructor(
         readonly halfWidth: number,
         readonly halfHeight: number,
-        private readonly random: () => number = Math.random,
+        private readonly random: () => number = Math.random
     ) {}
 
     get drawing(): boolean {
@@ -247,13 +253,15 @@ export class SmokeTrail {
 
     /** The smoke key's state at `time`. Returns true on a press (a new segment). */
     setDrawing(on: boolean, time: number): boolean {
-        if (on === !!this.current) return false;
+        const drawing = this.current;
         if (on) {
+            if (drawing) return false;
             this.current = new SmokeSegment(time, this.halfWidth, this.halfHeight, this.random);
             this.segments.push(this.current);
             return true;
         }
-        this.current!.finish(time);
+        if (!drawing) return false;
+        drawing.finish(time);
         this.current = null;
         return false;
     }
@@ -266,7 +274,7 @@ export class SmokeTrail {
     draw(now: number, out: (q: SmokeQuad) => void): void {
         const segs = this.segments;
         for (let i = segs.length - 1; i >= 0; i--) {
-            if (now > segs[i].lifetimeEnd) segs.splice(i, 1);
+            if (now > elementAt(segs, i).lifetimeEnd) segs.splice(i, 1);
         }
         for (const s of segs) {
             if (now >= s.startTime) s.draw(now, out);

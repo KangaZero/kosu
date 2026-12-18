@@ -1,11 +1,18 @@
-import { Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import type { PlayableBeatmap, PlayableHitObject } from '../../beatmap/types';
-import { Easing } from '../../core/easing';
-import type { SliderResources } from '../../graphics/slider/SliderRenderer';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import type { SkinConfig } from '../../skin/SkinIni';
-import type { GameplayRules } from '../GameplayRules';
+import { Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { hiddenFadeOut } from "@/beatmap/difficultyFormulas";
+import type { PlayableBeatmap, PlayableHitObject } from "@/beatmap/types";
+import { colorChannels, packColor } from "@/core/color";
+import { Easing } from "@/core/easing";
+import { clamp01 } from "@/core/math";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import type { GameplayRules } from "@/gameplay/GameplayRules";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import type { SliderResources } from "@/graphics/slider/SliderRenderer";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
 
 /**
  * Everything a drawable hit object needs, shared by the whole playfield.
@@ -17,7 +24,8 @@ export interface DrawableContext {
     /** The skins in effect (beatmap → selected → default); every element comes from here. */
     readonly skin: SkinChain;
     readonly beatmap: PlayableBeatmap;
-    readonly rules: GameplayRules;
+    /** Only the per-object states and the hit windows: drawables read judgements, never make them. */
+    readonly rules: Pick<GameplayRules, "states" | "hitWindows">;
     readonly sliders: SliderResources;
     /** Approach circles render above every object (lazer's proxy layer). */
     readonly approachLayer: Container;
@@ -60,10 +68,12 @@ export interface DrawableContext {
  *
  * Whether a circle piece hit at `hitAt` still draws its hit animation at `time`.
  */
-export const hitAnimationShown = (time: number, hitAt: number, instafade: boolean): boolean => !instafade || time < hitAt;
+export const hitAnimationShown = (time: number, hitAt: number, instafade: boolean): boolean =>
+    !instafade || time < hitAt;
 
 /** Whether a slider ending at `endTime` is still drawn at `time` (with instafade sliders, nothing of it once it ends). */
-export const sliderShown = (time: number, endTime: number, instafade: boolean): boolean => !instafade || time <= endTime;
+export const sliderShown = (time: number, endTime: number, instafade: boolean): boolean =>
+    !instafade || time <= endTime;
 
 /** lazer's KiaiFlash: flash_opacity, fade_length (and EarlyActivationMilliseconds). */
 export const KIAI_FLASH_OPACITY = 0.25;
@@ -78,16 +88,16 @@ const MIN_BEAT_LENGTH = 50;
  * length), from the governing uninherited timing point; inherited points
  * can sit off-beat, so they're skipped. Null before any timing point.
  */
-export function makeBeatLookup(beatmap: PlayableBeatmap): (time: number) => { beat: number; beatLength: number } | null {
-    const reds = beatmap.data.timingPoints.filter(p => p.uninherited && p.beatLength > 0).sort((a, b) => a.time - b.time);
+export function makeBeatLookup(
+    beatmap: PlayableBeatmap
+): (time: number) => { beat: number; beatLength: number } | null {
+    const reds = beatmap.data.timingPoints
+        .filter((p) => p.uninherited && p.beatLength > 0)
+        .sort((a, b) => a.time - b.time);
     return (time: number) => {
         if (!reds.length) return null;
-        let lo = 0, hi = reds.length - 1;
-        while (lo < hi) {
-            const mid = (lo + hi + 1) >> 1;
-            if (reds[mid].time <= time) lo = mid; else hi = mid - 1;
-        }
-        const red = reds[lo];
+        // The red line in effect at `time`, else the first one.
+        const red = elementAt(reds, Math.max(0, lastIndexAtOrBefore(reds, time)));
         let beatLength = red.beatLength;
         while (beatLength < MIN_BEAT_LENGTH) beatLength *= 2;
         return { beat: red.time + Math.floor((time - red.time) / beatLength) * beatLength, beatLength };
@@ -110,7 +120,8 @@ export function makeKiaiFlash(beatmap: PlayableBeatmap, enabled: () => boolean):
         if (!b) return 0;
         // BeatSyncedContainer reads the effect point at the beat itself.
         if (!beatmap.controlPoints.at(b.beat).kiai) return 0;
-        if (time < b.beat) return KIAI_FLASH_OPACITY * Easing.OutQuint(clamp01((time - (b.beat - KIAI_FADE)) / KIAI_FADE));
+        if (time < b.beat)
+            return KIAI_FLASH_OPACITY * Easing.OutQuint(clamp01((time - (b.beat - KIAI_FADE)) / KIAI_FADE));
         const fade = Math.max(KIAI_FADE, b.beatLength - KIAI_FADE);
         return KIAI_FLASH_OPACITY * (1 - Easing.OutSine(clamp01((time - b.beat) / fade)));
     };
@@ -134,23 +145,41 @@ export function makeLegacyKiaiFlash(beatmap: PlayableBeatmap): (time: number) =>
     };
 }
 
+const KIAI_TINT_MIN_BOOST = 25;
+const KIAI_TINT_BOOST_TOTAL = 300;
+
 /**
  * LegacyMainCirclePiece's kiai glow colour: the combo colour with
  * max(25, 300 − r − g − b) added to each channel (dark colours brighten more).
  */
 export function legacyKiaiTint(color: number): number {
-    const r = (color >> 16) & 0xff, g = (color >> 8) & 0xff, b = color & 0xff;
-    const add = Math.max(25, 300 - r - g - b);
-    return (Math.min(255, r + add) << 16) | (Math.min(255, g + add) << 8) | Math.min(255, b + add);
+    const [red, green, blue] = colorChannels(color);
+    const boost = Math.max(KIAI_TINT_MIN_BOOST, KIAI_TINT_BOOST_TOTAL - red - green - blue);
+    return packColor(red + boost, green + boost, blue + boost);
 }
-
-/** osu! skin scale: at 1x a 128px hit circle spans one diameter (@2x textures carry 0.5). */
-export const legacyScale = (radius: number, t: SkinTexture | null): number => (radius / 64) * (t?.scale ?? 1);
 
 /** lazer's OsuHitObject.OBJECT_DIMENSIONS (one circle diameter, in osu! units at circle scale 1). */
 export const OBJECT_SIZE = 128;
+/** Half of OBJECT_SIZE: the radius a 1x hit circle image is drawn at. */
+export const OBJECT_RADIUS = OBJECT_SIZE / 2;
 /** lazer's LegacySkinExtensions.SIXTY_FRAME_TIME: the default legacy animation frame length. */
-export const SIXTY_FRAME_TIME = 1000 / 60;
+export const SIXTY_FRAME_TIME = MILLISECONDS_PER_SECOND / 60;
+/** Opacity (0–1) at or below which a fading sprite is hidden instead of drawn. */
+export const MIN_VISIBLE_ALPHA = 0.001;
+/** How long (ms) a missed circle piece takes to fade out from the opacity it had. */
+export const MISS_FADE = 100;
+/** Degrees in half a turn (π radians), for degree → radian conversions. */
+export const DEGREES_PER_HALF_TURN = 180;
+/** The pixi tint that leaves a sprite's own colours unchanged. */
+export const NO_TINT = 0xffffff;
+/** The combo colour when the beatmap has none. */
+const FALLBACK_COMBO_COLOR = 0xffffff;
+/** osu!'s combo number size relative to the circle (0.8 × the circle scale). */
+const COMBO_NUMBER_SCALE = 0.8;
+
+/** osu! skin scale: at 1x a 128px hit circle spans one diameter (@2x textures carry 0.5). */
+export const legacyScale = (radius: number, t: SkinTexture | null): number =>
+    (radius / OBJECT_RADIUS) * (t?.scale ?? 1);
 
 const cropped = new WeakMap<Texture, Map<string, Texture>>();
 
@@ -166,7 +195,10 @@ export function capped(t: SkinTexture | null, maxW: number, maxH = maxW): SkinTe
     if (tex.width * t.scale <= maxW && tex.height * t.scale <= maxH) return t;
     const key = `${maxW}x${maxH}`;
     let byKey = cropped.get(tex);
-    if (!byKey) cropped.set(tex, (byKey = new Map()));
+    if (!byKey) {
+        byKey = new Map();
+        cropped.set(tex, byKey);
+    }
     let out = byKey.get(key);
     if (!out) {
         const w = Math.min(tex.width, Math.floor(maxW / t.scale));
@@ -183,7 +215,7 @@ export function capped(t: SkinTexture | null, maxW: number, maxH = maxW): SkinTe
 
 /** Every frame of an animation through `capped`. */
 export const cappedFrames = (frames: SkinTexture[], maxW: number, maxH = maxW): SkinTexture[] =>
-    frames.map(f => capped(f, maxW, maxH) as SkinTexture);
+    frames.map((f) => capped(f, maxW, maxH) as SkinTexture);
 
 /**
  * Index of the first layer of the chain that provides `name` (as a still
@@ -191,7 +223,7 @@ export const cappedFrames = (frames: SkinTexture[], maxW: number, maxH = maxW): 
  */
 export function providerOf(chain: SkinChain, name: string, animatable = false): number {
     for (let i = 0; i < chain.layers.length; i++) {
-        const l = chain.layers[i];
+        const l = elementAt(chain.layers, i);
         if (!l.skin || l.textures === false) continue;
         if (animatable ? l.skin.frames(name).length : l.skin.texture(name)) return i;
     }
@@ -199,8 +231,8 @@ export function providerOf(chain: SkinChain, name: string, animatable = false): 
 }
 
 /**
- * Whether `name` comes from wosu!'s own default skin (the chain's last
- * layer). The default skin is drawn with wosu!'s own animations (modelled
+ * Whether `name` comes from kosu's own default skin (the chain's last
+ * layer). The default skin is drawn with kosu's own animations (modelled
  * on lazer's default skin), so it keeps its look; every other skin's
  * elements animate like lazer's legacy-skin pieces.
  */
@@ -220,26 +252,25 @@ export function legacyVersion(chain: SkinChain): number {
         if (!l.skin || l.config !== undefined) continue;
         return layerVersion(l.skin.config);
     }
-    return 2.7;
+    return LATEST_SKIN_VERSION;
 }
 
-export const layerVersion = (cfg: SkinConfig): number => cfg.version ?? (Object.keys(cfg).length ? 1 : 2.7);
+export const layerVersion = (cfg: SkinConfig): number =>
+    cfg.version ?? (Object.keys(cfg).length ? 1 : LATEST_SKIN_VERSION);
 
 /** The frame of an animation `elapsed` ms in, `frameLength` ms per frame; looping, or holding the last frame. */
 export function frameAt<T>(frames: T[], elapsed: number, frameLength: number, loop: boolean): T {
     const n = frames.length;
-    if (n <= 1) return frames[0];
+    if (n <= 1) return elementAt(frames, 0);
     const i = Math.floor(Math.max(0, elapsed) / frameLength);
-    return frames[loop ? i % n : Math.min(n - 1, i)];
+    return elementAt(frames, loop ? i % n : Math.min(n - 1, i));
 }
-
-export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export const ease = Easing;
 
 export function comboColor(ctx: DrawableContext, h: PlayableHitObject): number {
     const c = ctx.beatmap.comboColors;
-    return c[h.comboColorIndex % c.length] ?? 0xffffff;
+    return c[h.comboColorIndex % c.length] ?? FALLBACK_COMBO_COLOR;
 }
 
 /**
@@ -251,29 +282,30 @@ export function approachAlpha(ctx: DrawableContext, time: number, start: number,
     const appear = start - ctx.preempt;
     const a = clamp01((time - appear) / ctx.fadeIn);
     if (!hiddenApplies) return a;
-    const fadeOutStart = appear + ctx.fadeIn;
-    return Math.min(a, 1 - clamp01((time - fadeOutStart) / (ctx.preempt * 0.3)));
+    return Math.min(a, hiddenFadeOut(time, start, ctx.preempt, ctx.fadeIn));
 }
 
 export function sprite(tex: Texture, scale = 1, anchor = 0.5): Sprite {
     const s = new Sprite(tex);
     s.anchor.set(anchor);
     s.scale.set(scale);
-    s.eventMode = 'none';
+    s.eventMode = "none";
     return s;
 }
 
 /** A combo number in the skin's hit circle font, centred on (0, 0), at osu!'s 0.8 circle scale. */
 export function comboNumber(chain: SkinChain, n: number, radius: number): Container | null {
-    const digits = String(n).split('').map(ch => chain.glyph('hitCirclePrefix', ch));
-    if (digits.some(d => !d)) return null;
-    const overlap = chain.config('hitCircleOverlap');
+    const digits = String(n)
+        .split("")
+        .map((ch) => chain.glyph("hitCirclePrefix", ch));
+    if (digits.some((d) => !d)) return null;
+    const overlap = chain.config("hitCircleOverlap");
     const c = new Container();
     let x = 0;
     const parts: Sprite[] = [];
     for (const d of digits as SkinTexture[]) {
         const s = sprite(d.texture, d.scale, 0);
-        s.anchor.set(0, 0.5);
+        s.anchor.set(0, ANCHOR_CENTRE);
         s.x = x;
         x += d.texture.width * d.scale - overlap;
         parts.push(s);
@@ -281,7 +313,7 @@ export function comboNumber(chain: SkinChain, n: number, radius: number): Contai
     }
     const width = x + overlap;
     for (const s of parts) s.x -= width / 2;
-    c.scale.set((radius / 64) * 0.8);
+    c.scale.set((radius / OBJECT_RADIUS) * COMBO_NUMBER_SCALE);
     return c;
 }
 
@@ -289,17 +321,30 @@ export function comboNumber(chain: SkinChain, n: number, radius: number): Contai
 const CIRCLE_MAX = OBJECT_SIZE * 2;
 /** LegacyMainCirclePiece's legacy_fade_duration. */
 export const CIRCLE_HIT_FADE = 240;
+/** How much the body and overlay grow over the hit animation (1× → 1.4×). */
+const CIRCLE_HIT_SWELL = 0.4;
+/** Skins of Version 2.0+ fade the combo number out on a hit over CIRCLE_HIT_FADE divided by this (60 ms). */
+const SHORT_NUMBER_FADE_DIVISOR = 4;
+/** The approach circle's full opacity (0–1) and its starting scale (it shrinks to 1× over the preempt). */
+const APPROACH_CIRCLE_ALPHA = 0.9;
+const APPROACH_START_SCALE = 4;
 
 /**
  * LegacyMainCirclePiece's lookup (see CirclePiece). `blank`: the body is a
  * 1-2px placeholder with no overlay (a skin hiding slider end circles).
  */
-export function resolveCircle(chain: SkinChain, prefix: string | null): {
-    body: SkinTexture | null; ring: SkinTexture | null; providerIndex: number; blank: boolean;
+export function resolveCircle(
+    chain: SkinChain,
+    prefix: string | null
+): {
+    body: SkinTexture | null;
+    ring: SkinTexture | null;
+    providerIndex: number;
+    blank: boolean;
 } {
-    const base = 'hitcircle';
+    const base = "hitcircle";
     const providerIndex = providerOf(chain, base);
-    const provider = providerIndex >= 0 ? chain.layers[providerIndex].skin : null;
+    const provider = providerIndex >= 0 ? elementAt(chain.layers, providerIndex).skin : null;
     const hasPrefix = prefix !== null && !!(provider ? provider.texture(prefix) : chain.texture(prefix));
     const name = hasPrefix ? (prefix as string) : base;
     const body = capped(chain.texture(name), CIRCLE_MAX);
@@ -325,7 +370,7 @@ export class CirclePiece extends Container {
     readonly base: Sprite;
     readonly overlay: Sprite | null;
     /**
-     * The kiai flash: an additive copy of the body. wosu!'s default skin
+     * The kiai flash: an additive copy of the body. kosu's default skin
      * uses lazer's KiaiFlash (an opt-in extra: white, under the overlay);
      * osu! skins get osu!stable's (lazer's LegacyKiaiFlashingDrawable: in
      * the brightened combo colour, above the overlay and number).
@@ -338,12 +383,12 @@ export class CirclePiece extends Container {
     private readonly overlayScale: number;
     private readonly numberScale: number;
     /**
-     * How the number leaves on a hit: wosu!'s default skin hides it at once;
+     * How the number leaves on a hit: kosu's default skin hides it at once;
      * legacy skins of Version 2.0+ fade it over 60ms, older ones swell and
      * fade it with the circle.
      */
-    private readonly numberHit: 'hide' | 'short' | 'full';
-    /** The kiai flash's opacity at a song time (none for wosu!'s default slider ends, as in lazer's default skin). */
+    private readonly numberHit: "hide" | "short" | "full";
+    /** The kiai flash's opacity at a song time (none for kosu's default slider ends, as in lazer's default skin). */
     private readonly flash: ((time: number) => number) | null;
     private readonly legacyFlash: boolean;
 
@@ -357,30 +402,30 @@ export class CirclePiece extends Container {
         this.base = sprite(body?.texture ?? Texture.EMPTY, this.baseScale);
         this.base.tint = color;
         this.kiai = sprite(body?.texture ?? Texture.EMPTY, this.baseScale);
-        this.kiai.blendMode = 'add';
+        this.kiai.blendMode = "add";
         this.kiai.visible = false;
         const defaultLook = providerIndex === chain.layers.length - 1;
         this.legacyFlash = !defaultLook && !blank;
-        this.flash = this.legacyFlash ? ctx.legacyKiaiFlash : prefix === 'sliderendcircle' ? null : ctx.kiaiFlash;
+        this.flash = this.legacyFlash ? ctx.legacyKiaiFlash : prefix === "sliderendcircle" ? null : ctx.kiaiFlash;
         if (this.legacyFlash) this.kiai.tint = legacyKiaiTint(color);
         this.overlay = ring ? sprite(ring.texture, this.overlayScale) : null;
         this.number = withNumber && !ctx.hideNumbers ? comboNumber(chain, h.comboNumber, ctx.radius) : null;
         this.numberScale = this.number?.scale.x ?? 1;
         this.blank = blank;
-        this.numberHit = defaultLook ? 'hide' : legacyVersion(chain) > 1 ? 'short' : 'full';
+        this.numberHit = defaultLook ? "hide" : legacyVersion(chain) > 1 ? "short" : "full";
         this.addChild(this.base);
         if (!this.legacyFlash) this.addChild(this.kiai);
         const parts = [this.overlay, this.number].filter((p): p is Container => !!p);
-        if (!chain.config('hitCircleOverlayAboveNumber')) parts.reverse();
+        if (!chain.config("hitCircleOverlayAboveNumber")) parts.reverse();
         if (parts.length) this.addChild(...parts);
         // LegacyMainCirclePiece proxies the flash above the overlay and number.
         if (this.legacyFlash) this.addChild(this.kiai);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
-    /** Idle (approaching) look at opacity `a`, with the kiai flash for song time `time` (if given). */
-    showIdle(a: number, time?: number): void {
-        this.visible = a > 0.001;
+    /** Idle (approaching) look at opacity `a`, with the kiai flash for song time `time`. */
+    showIdle(a: number, time: number): void {
+        this.visible = a > MIN_VISIBLE_ALPHA;
         this.alpha = a;
         this.setParts(1, 1, 1, 1);
         this.setFlash(time, 1, 1);
@@ -392,7 +437,7 @@ export class CirclePiece extends Container {
      * 240ms; the number goes as `numberHit` says. An osu! skin's kiai
      * flash (at song time `time`) fades and swells with the body.
      */
-    showHit(dt: number, time?: number): boolean {
+    showHit(dt: number, time: number): boolean {
         if (dt >= CIRCLE_HIT_FADE) {
             this.visible = false;
             return false;
@@ -400,9 +445,15 @@ export class CirclePiece extends Container {
         const k = clamp01(dt / CIRCLE_HIT_FADE);
         this.visible = true;
         this.alpha = 1;
-        const a = 1 - k, s = 1 + 0.4 * Easing.OutQuad(k);
-        const numberAlpha = this.numberHit === 'hide' ? 0 : this.numberHit === 'short' ? 1 - clamp01(dt / (CIRCLE_HIT_FADE / 4)) : a;
-        this.setParts(a, s, numberAlpha, this.numberHit === 'full' ? s : 1);
+        const a = 1 - k,
+            s = 1 + CIRCLE_HIT_SWELL * Easing.OutQuad(k);
+        const numberAlpha =
+            this.numberHit === "hide"
+                ? 0
+                : this.numberHit === "short"
+                  ? 1 - clamp01(dt / (CIRCLE_HIT_FADE / SHORT_NUMBER_FADE_DIVISOR))
+                  : a;
+        this.setParts(a, s, numberAlpha, this.numberHit === "full" ? s : 1);
         if (this.legacyFlash) this.setFlash(time, a, s);
         else this.kiai.visible = false;
         return true;
@@ -410,17 +461,17 @@ export class CirclePiece extends Container {
 
     /** Miss: quick fade from the alpha it had. */
     showMiss(dt: number, from: number): boolean {
-        const a = from * (1 - clamp01(dt / 100));
-        this.visible = a > 0.001;
+        const a = from * (1 - clamp01(dt / MISS_FADE));
+        this.visible = a > MIN_VISIBLE_ALPHA;
         this.alpha = a;
         this.setParts(1, 1, 1, 1);
         this.kiai.visible = false;
         return this.visible;
     }
 
-    private setFlash(time: number | undefined, alpha: number, scale: number): void {
-        const k = time === undefined || !this.flash ? 0 : this.flash(time) * alpha;
-        this.kiai.visible = k > 0.001;
+    private setFlash(time: number, alpha: number, scale: number): void {
+        const k = this.flash ? this.flash(time) * alpha : 0;
+        this.kiai.visible = k > MIN_VISIBLE_ALPHA;
         if (!this.kiai.visible) return;
         this.kiai.alpha = k;
         this.kiai.scale.set(this.baseScale * scale);
@@ -435,7 +486,7 @@ export class CirclePiece extends Container {
             this.overlay.scale.set(this.overlayScale * scale);
         }
         if (this.number) {
-            this.number.visible = numberAlpha > 0.001;
+            this.number.visible = numberAlpha > MIN_VISIBLE_ALPHA;
             this.number.alpha = numberAlpha;
             this.number.scale.set(this.numberScale * numberScale);
         }
@@ -448,12 +499,12 @@ export class ApproachCircle extends Sprite {
 
     constructor(ctx: DrawableContext, color: number) {
         // lazer's LegacyApproachCircle crops the image to two circle diameters.
-        const t = capped(ctx.skin.texture('approachcircle'), CIRCLE_MAX);
+        const t = capped(ctx.skin.texture("approachcircle"), CIRCLE_MAX);
         super(t?.texture ?? Texture.EMPTY);
         this.baseScale = legacyScale(ctx.radius, t);
-        this.anchor.set(0.5);
+        this.anchor.set(ANCHOR_CENTRE);
         this.tint = color;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.visible = false;
     }
 
@@ -466,7 +517,7 @@ export class ApproachCircle extends Sprite {
         const t = clamp01((time - appear) / ctx.preempt);
         this.visible = true;
         this.position.set(x, y);
-        this.alpha = 0.9 * clamp01((time - appear) / Math.min(ctx.fadeIn * 2, ctx.preempt));
-        this.scale.set(this.baseScale * (4 - 3 * t));
+        this.alpha = APPROACH_CIRCLE_ALPHA * clamp01((time - appear) / Math.min(ctx.fadeIn * 2, ctx.preempt));
+        this.scale.set(this.baseScale * (APPROACH_START_SCALE - (APPROACH_START_SCALE - 1) * t));
     }
 }

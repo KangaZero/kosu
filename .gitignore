@@ -1,13 +1,70 @@
-_site/
-*.swp
-env.sh
-defaultskin
-lazerskin
+
+# Dependencies
+
 node_modules/
+
+.pnpm-store/
+
+
+
+# Build output
+
 dist/
+
+build/
+
+out/
+
 coverage/
+
+
+
+# TypeScript cache
+
+*.tsbuildinfo
+
+
+
+# Logs
+
+*.log
+
+pnpm-debug.log*
+
+npm-debug.log*
+
+
+
+# Environment variables (keep .env.example committed)
+
+.env
+
+.env.*
+
+!.env.example
+
+
+
+# Tool caches
+
+.cache/
+
+.eslintcache
+
+.turbo/
+
 .vite/
-test-results/
+
+
+
+# OS files
+
 .DS_Store
-.claude/
-.vercel/
+
+Thumbs.db
+
+
+
+# Nix build output links (`nix build`)
+result
+result-*

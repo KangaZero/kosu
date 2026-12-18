@@ -1,6 +1,7 @@
-import { SKIN_DEFAULTS, type SkinConfig } from './SkinIni';
-import type { LegacySkin, SkinTexture } from './LegacySkin';
-import type { WosuSkinExtras } from './wosu/elements';
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import type { KosuSkinExtras } from "@/skin/kosu/elements";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
 
 /** One source in a chain, with what it may provide (lazer's beatmap skin toggles). */
 export interface SkinLayer {
@@ -17,7 +18,7 @@ type Resolved = typeof SKIN_DEFAULTS;
 
 /**
  * The skins in effect, highest priority first (lazer's skin source chain):
- * beatmap skin → the selected skin → wosu!'s default skin. Every element,
+ * beatmap skin → the selected skin → kosu's default skin. Every element,
  * sound and setting comes from the first layer that has it, so a beatmap
  * that only ships a hitcircle.png still gets the rest from the skin below.
  */
@@ -45,9 +46,9 @@ export class SkinChain {
 
     /** ms per frame for an animation of `count` frames (skin.ini AnimationFramerate; -1 = all frames over a second). */
     frameDuration(count: number): number {
-        const fps = this.config('animationFramerate');
-        if (fps > 0) return 1000 / fps;
-        return 1000 / Math.max(1, count);
+        const fps = this.config("animationFramerate");
+        if (fps > 0) return MILLISECONDS_PER_SECOND / fps;
+        return MILLISECONDS_PER_SECOND / Math.max(1, count);
     }
 
     /** A sample from the first layer that has it; undefined if none (use the game's own). */
@@ -71,11 +72,11 @@ export class SkinChain {
     }
 
     /**
-     * The extras of wosu!'s generated skin (slider body profile, trail)
+     * The extras of kosu's generated skin (slider body profile, trail)
      * when it is the skin in effect: no imported skin above it. Beatmap
      * skins (layers that bring their own config) don't count.
      */
-    wosuExtras(): WosuSkinExtras | null {
+    kosuExtras(): KosuSkinExtras | null {
         for (const l of this.layers) {
             if (!l.skin) continue;
             if (l.skin.extras) return l.skin.extras;
@@ -85,9 +86,9 @@ export class SkinChain {
     }
 
     /** The skin's name of a font glyph ("score" + "3" → score-3, "." → score-dot). */
-    glyph(prefix: 'hitCirclePrefix' | 'scorePrefix' | 'comboPrefix', ch: string): SkinTexture | null {
+    glyph(prefix: "hitCirclePrefix" | "scorePrefix" | "comboPrefix", ch: string): SkinTexture | null {
         const p = this.config(prefix);
-        const suffix = ch === '.' ? 'dot' : ch === ',' ? 'comma' : ch === '%' ? 'percent' : ch;
+        const suffix = ch === "." ? "dot" : ch === "," ? "comma" : ch === "%" ? "percent" : ch;
         return this.texture(`${p}-${suffix}`);
     }
 }

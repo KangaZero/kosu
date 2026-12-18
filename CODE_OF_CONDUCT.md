@@ -19,23 +19,23 @@ diverse, inclusive, and healthy community.
 Examples of behavior that contributes to a positive environment for our
 community include:
 
-* Demonstrating empathy and kindness toward others
-* Being respectful of differing opinions, viewpoints, and experiences
-* Giving and gracefully accepting constructive feedback
-* Accepting responsibility and apologizing to those affected by our mistakes,
+- Demonstrating empathy and kindness toward others
+- Being respectful of differing opinions, viewpoints, and experiences
+- Giving and gracefully accepting constructive feedback
+- Accepting responsibility and apologizing to those affected by our mistakes,
   and learning from the experience
-* Focusing on what is best not just for us as individuals, but for the
+- Focusing on what is best not just for us as individuals, but for the
   overall community
 
 Examples of unacceptable behavior include:
 
-* The use of sexualized language or imagery, and sexual attention or
+- The use of sexualized language or imagery, and sexual attention or
   advances of any kind
-* Trolling, insulting or derogatory comments, and personal or political attacks
-* Public or private harassment
-* Publishing others' private information, such as a physical or email
+- Trolling, insulting or derogatory comments, and personal or political attacks
+- Public or private harassment
+- Publishing others' private information, such as a physical or email
   address, without their explicit permission
-* Other conduct which could reasonably be considered inappropriate in a
+- Other conduct which could reasonably be considered inappropriate in a
   professional setting
 
 Community leaders are expected to model appropriate behavior and are equally subject to these standards.
@@ -45,7 +45,7 @@ Community leaders are expected to model appropriate behavior and are equally sub
 Community leaders are responsible for clarifying and enforcing our standards of
 acceptable behavior and will take appropriate and fair corrective action in
 response to any behavior that they deem inappropriate, threatening, offensive,
-or harmful. 
+or harmful.
 
 Community leaders have the right and responsibility to remove, edit, or reject
 comments, commits, code, wiki edits, issues, and other contributions that are
@@ -55,14 +55,14 @@ decisions when appropriate.
 ## Scope
 
 This Code of Conduct applies within all community spaces, such as GitHub repositories, forums, chat rooms (e.g., Discord), and other public spaces where members interact, and also applies when
-an individual is officially representing the community in public spaces. 
+an individual is officially representing the community in public spaces.
 Examples of representing our community include using an official e-mail address,
 posting via an official social media account, or acting as an appointed
 representative at an online or offline event.
 
 ## Enforcement
 
-Reports of abusive, harassing, or otherwise unacceptable behavior should be directed to community leaders responsible for enforcement, who can be contacted through mostlime@outlook.com.
+Reports of abusive, harassing, or otherwise unacceptable behavior should be directed to community leaders responsible for enforcement, who can be contacted privately through GitHub: use **Report content** in the ⋯ menu of the issue, pull request or comment, which reaches the repository's maintainers.
 All complaints will be reviewed and investigated promptly and fairly.
 
 Information will be shared only with those responsible for resolving the issue and only as necessary to address the situation.
@@ -114,7 +114,7 @@ Violating these terms may lead to a permanent ban.
 ### 4. Permanent Ban
 
 **Community Impact**: Demonstrating a pattern of violation of community
-standards, including sustained inappropriate behavior,  harassment of an
+standards, including sustained inappropriate behavior, harassment of an
 individual, or aggression toward or disparagement of classes of individuals.
 
 **Consequence**: A permanent ban from any sort of public interaction within

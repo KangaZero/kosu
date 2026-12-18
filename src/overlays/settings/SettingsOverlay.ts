@@ -1,29 +1,81 @@
-import { Container, Graphics, type Text } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import { Overlay } from '../../app/Overlay';
-import { tween } from '../../core/Tweener';
-import type { Action } from '../../input/bindings';
-import { icon, type IconName } from '../../ui/icons';
-import { ScrollContainer } from '../../ui/ScrollContainer';
-import { label } from '../../ui/text';
-import { TextBox } from '../../ui/TextBox';
-import { ColorProvider, Colors, Metrics } from '../../ui/theme';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { audioSection } from './AudioSection';
-import { gameplaySection } from './GameplaySection';
-import { generalSection } from './GeneralSection';
-import { graphicsSection } from './GraphicsSection';
-import { inputSection } from './InputSection';
-import { maintenanceSection } from './MaintenanceSection';
-import { onlineSection } from './OnlineSection';
-import type { SettingsRow } from './rows';
-import { skinSection } from './SkinSection';
-import type { SectionDef } from './types';
+import { Container, Graphics, type Text } from "pixi.js";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
+import type { Action } from "@/input/bindings";
+import { audioSection } from "@/overlays/settings/AudioSection";
+import { gameplaySection } from "@/overlays/settings/GameplaySection";
+import { generalSection } from "@/overlays/settings/GeneralSection";
+import { graphicsSection } from "@/overlays/settings/GraphicsSection";
+import { inputSection } from "@/overlays/settings/InputSection";
+import { maintenanceSection } from "@/overlays/settings/MaintenanceSection";
+import { onlineSection } from "@/overlays/settings/OnlineSection";
+import { ROW_PAD, type SettingsRow } from "@/overlays/settings/rows";
+import { skinSection } from "@/overlays/settings/SkinSection";
+import type { SectionDef } from "@/overlays/settings/types";
+import { type IconName, icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { TextBox } from "@/ui/TextBox";
+import { label } from "@/ui/text";
+import { ColorProvider, Colors, Metrics } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 const SIDEBAR = Metrics.settingsSidebarWidth;
 const CONTENT = Metrics.settingsWidth;
 const HEADER = 136;
-const colors = new ColorProvider('purple');
+const colors = new ColorProvider("purple");
+
+/** Sidebar section button: its icon size and height (px). */
+const SIDEBAR_ICON_SIZE = 18;
+const SIDEBAR_BUTTON_HEIGHT = 52;
+/** Space above the first sidebar button (px). */
+const SIDEBAR_TOP_PADDING = 8;
+/** Duration (ms) of a sidebar button's select / deselect fades. */
+const SIDEBAR_SELECT_DURATION = 200;
+/** Duration (ms) of a sidebar button's hover fade. */
+const SIDEBAR_HOVER_DURATION = 150;
+/** White wash over a sidebar button (0–1 alpha) while selected or hovered. */
+const SELECTED_WASH_ALPHA = 0.08;
+const HOVERED_WASH_ALPHA = 0.05;
+/** The selected button's left bar: its width and its inset from the top and bottom (px). */
+const SELECTION_BAR_WIDTH = 3;
+const SELECTION_BAR_INSET = 6;
+/** Alpha (0–1) of a section's sidebar button while search hides the section. */
+const HIDDEN_SECTION_BUTTON_ALPHA = 0.35;
+
+/** Backdrop dim behind the panel (0–1 alpha). */
+const BACKDROP_ALPHA = 0.3;
+/** Empty space (px) the scroll view keeps below the last row. */
+const SCROLL_BOTTOM_PADDING = 120;
+
+/** Panel header layout (px): the top of the title, subtitle and search box, and the search box's height. */
+const TITLE_TOP = 16;
+const SUBTITLE_TOP = 54;
+const SEARCH_TOP = 84;
+const SEARCH_HEIGHT = 38;
+
+/** The pink underline under a section title: width, thickness and top (px). */
+const UNDERLINE_WIDTH = 36;
+const UNDERLINE_THICKNESS = 3;
+const UNDERLINE_TOP = 36;
+
+/**
+ * Content layout (px): a section title's gap above it and the height it
+ * takes, and a subsection header's gap above it and the height it takes.
+ */
+const SECTION_HEADER_TOP_GAP = 12;
+const SECTION_HEADER_HEIGHT = 62;
+const SUBHEADER_TOP_GAP = 6;
+const SUBHEADER_HEIGHT = 30;
+/** Content height (px) while search matches nothing (just the "no matching settings" line). */
+const EMPTY_CONTENT_HEIGHT = 80;
+/** A sidebar jump scrolls to this far (px) above the section's top. */
+const SECTION_JUMP_MARGIN = 4;
+/** A section counts as active once its top is within this many px below the scroll position. */
+const ACTIVE_SECTION_LOOKAHEAD = 40;
+/** How far (px) past fully hidden the panel slides on its way out. */
+const POP_OUT_OVERSHOOT = 20;
 
 class SidebarButton extends UIComponent {
     private readonly wash = new Graphics();
@@ -35,29 +87,38 @@ class SidebarButton extends UIComponent {
         super();
         this.wash.alpha = 0;
         this.bar.alpha = 0;
-        this.glyph = icon(iconName, 18, 0xffffff);
+        this.glyph = icon(iconName, SIDEBAR_ICON_SIZE, Colors.white);
         this.addChild(this.wash, this.bar, this.glyph);
         this.tooltip = title;
-        this.makeInteractive({ sounds: 'sidebar' });
-        this.resize(SIDEBAR, 52);
+        this.makeInteractive({ sounds: "sidebar" });
+        this.resize(SIDEBAR, SIDEBAR_BUTTON_HEIGHT);
     }
 
     set selected(v: boolean) {
         if (v === this._selected) return;
         this._selected = v;
-        tween(this.bar, { alpha: v ? 1 : 0 }, { duration: 200 });
-        tweenTint(this.glyph, v ? Colors.pink : 0xffffff, 200);
-        tween(this.wash, { alpha: v ? 0.08 : this.hovered ? 0.05 : 0 }, { duration: 200 });
+        tween(this.bar, { alpha: v ? 1 : 0 }, { duration: SIDEBAR_SELECT_DURATION });
+        tweenTint(this.glyph, v ? Colors.pink : Colors.white, SIDEBAR_SELECT_DURATION);
+        tween(
+            this.wash,
+            { alpha: v ? SELECTED_WASH_ALPHA : this.hovered ? HOVERED_WASH_ALPHA : 0 },
+            { duration: SIDEBAR_SELECT_DURATION }
+        );
     }
 
     protected override onResize(w: number, h: number): void {
-        this.wash.clear().rect(0, 0, w, h).fill(0xffffff);
-        this.bar.clear().rect(0, 6, 3, h - 12).fill(Colors.pink);
+        this.wash.clear().rect(0, 0, w, h).fill(Colors.white);
+        this.bar
+            .clear()
+            .rect(0, SELECTION_BAR_INSET, SELECTION_BAR_WIDTH, h - SELECTION_BAR_INSET * 2)
+            .fill(Colors.pink);
         this.glyph.position.set(w / 2, h / 2);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this._selected) tween(this.wash, { alpha: hovered ? 0.05 : 0 }, { duration: 150 });
+        if (!this._selected) {
+            tween(this.wash, { alpha: hovered ? HOVERED_WASH_ALPHA : 0 }, { duration: SIDEBAR_HOVER_DURATION });
+        }
     }
 }
 
@@ -77,8 +138,8 @@ interface BuiltSection {
  * while it's open searches; rows that don't match collapse.
  */
 export class SettingsOverlay extends Overlay {
-    protected override readonly popInSample = 'UI/settings-pop-in';
-    protected override readonly popOutSample = 'UI/overlay-pop-out';
+    protected override readonly popInSample = "UI/settings-pop-in";
+    protected override readonly popOutSample = "UI/overlay-pop-out";
     override readonly exclusive = false;
     private readonly panel = new Container();
     private readonly sidebarBg = new Graphics();
@@ -93,29 +154,50 @@ export class SettingsOverlay extends Overlay {
     private readonly sections: BuiltSection[] = [];
     private readonly rows: SettingsRow[] = [];
     private layoutQueued = false;
-    private query = '';
+    private query = "";
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.3;
-        this.title = label('settings', { size: 30, weight: '700' });
-        this.subtitle = label('change the way wosu! behaves', { size: 14, weight: '500', color: colors.light3 });
-        this.search = new TextBox({ placeholder: 'type to search', icon: 'search', color: colors.background6, alpha: 1, keepFocusOnCommit: true });
-        this.empty = label('no matching settings', { size: 15, weight: '600', color: Colors.gray9 });
+        this.backdropAlpha = BACKDROP_ALPHA;
+        this.title = label("settings", { size: 30, weight: "700" });
+        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: colors.light3 });
+        this.search = new TextBox({
+            placeholder: "type to search",
+            icon: "search",
+            color: colors.background6,
+            alpha: 1,
+            keepFocusOnCommit: true,
+        });
+        this.empty = label("no matching settings", { size: 15, weight: "600", color: Colors.gray9 });
         this.empty.visible = false;
-        this.scroll.padBottom = 120;
+        this.scroll.padBottom = SCROLL_BOTTOM_PADDING;
 
-        this.panel.addChild(this.contentBg, this.sidebarBg, this.edge, this.sidebar, this.title, this.subtitle, this.search, this.scroll);
+        this.panel.addChild(
+            this.contentBg,
+            this.sidebarBg,
+            this.edge,
+            this.sidebar,
+            this.title,
+            this.subtitle,
+            this.search,
+            this.scroll
+        );
         this.scroll.content.addChild(this.empty);
-        this.panel.eventMode = 'static';
+        this.panel.eventMode = "static";
         this.addChild(this.panel);
 
         const defs = [
-            generalSection(game), graphicsSection(game), gameplaySection(game), audioSection(game),
-            inputSection(game), skinSection(game), onlineSection(game), maintenanceSection(game),
+            generalSection(game, this.disposer),
+            graphicsSection(game),
+            gameplaySection(game),
+            audioSection(game),
+            inputSection(game, this.disposer),
+            skinSection(game, this.disposer),
+            onlineSection(game),
+            maintenanceSection(game, this.disposer),
         ];
         for (const def of defs) this.build(def);
-        this.search.changed.add(v => {
+        this.search.changed.add((v) => {
             this.query = v.trim().toLowerCase();
             this.scroll.scrollTo(0, false);
             this.queueLayout();
@@ -131,14 +213,21 @@ export class SettingsOverlay extends Overlay {
 
     private build(def: SectionDef): void {
         const header = new Container();
-        const title = label(def.title, { size: 24, weight: '700' });
-        const underline = new Graphics().roundRect(0, 0, 36, 3, 1.5).fill(Colors.pink);
-        underline.position.set(0, 36);
+        const title = label(def.title, { size: 24, weight: "700" });
+        const underline = new Graphics()
+            .roundRect(0, 0, UNDERLINE_WIDTH, UNDERLINE_THICKNESS, UNDERLINE_THICKNESS / 2)
+            .fill(Colors.pink);
+        underline.position.set(0, UNDERLINE_TOP);
         header.addChild(title, underline);
         this.scroll.content.addChild(header);
         const subheaders: Text[] = [];
         for (const sub of def.subsections) {
-            const t = label(sub.title.toUpperCase(), { size: 12, weight: '800', color: Colors.pinkLight, letterSpacing: 1 });
+            const t = label(sub.title.toUpperCase(), {
+                size: 12,
+                weight: "800",
+                color: Colors.pinkLight,
+                letterSpacing: 1,
+            });
             subheaders.push(t);
             this.scroll.content.addChild(t);
             for (const row of sub.rows) {
@@ -149,8 +238,8 @@ export class SettingsOverlay extends Overlay {
         }
         const button = new SidebarButton(def.icon, def.title);
         button.onActivate = () => {
-            const s = this.sections.find(x => x.def === def);
-            if (s) this.scroll.scrollTo(s.top - 4);
+            const s = this.sections.find((x) => x.def === def);
+            if (s) this.scroll.scrollTo(s.top - SECTION_JUMP_MARGIN);
         };
         this.sidebar.addChild(button);
         this.sections.push({ def, header, title, subheaders, button, top: 0, shown: true });
@@ -181,23 +270,26 @@ export class SettingsOverlay extends Overlay {
             s.shown = sectionShown;
             s.header.visible = sectionShown;
             if (!sectionShown) {
-                s.subheaders.forEach(t => (t.visible = false));
+                s.subheaders.forEach((t) => {
+                    t.visible = false;
+                });
                 for (const sub of s.def.subsections) for (const row of sub.rows) row.visible = false;
                 continue;
             }
             any = true;
             s.top = y;
-            s.header.position.set(20, y + 12);
-            y += 62;
+            s.header.position.set(ROW_PAD, y + SECTION_HEADER_TOP_GAP);
+            y += SECTION_HEADER_HEIGHT;
             s.def.subsections.forEach((sub, i) => {
-                const t = s.subheaders[i];
-                t.visible = subVisible[i];
-                if (!subVisible[i]) {
+                const subheader = elementAt(s.subheaders, i);
+                const subsectionVisible = elementAt(subVisible, i);
+                subheader.visible = subsectionVisible;
+                if (!subsectionVisible) {
                     for (const row of sub.rows) row.visible = false;
                     return;
                 }
-                t.position.set(20, y + 6);
-                y += 30;
+                subheader.position.set(ROW_PAD, y + SUBHEADER_TOP_GAP);
+                y += SUBHEADER_HEIGHT;
                 for (const row of sub.rows) {
                     row.visible = row.shown;
                     if (!row.shown) continue;
@@ -210,49 +302,55 @@ export class SettingsOverlay extends Overlay {
             y += 24;
         }
         this.empty.visible = !any;
-        this.empty.position.set(20, 24);
-        this.scroll.contentHeight = any ? y : 80;
-        for (const s of this.sections) s.button.alpha = s.shown ? 1 : 0.35;
+        this.empty.position.set(ROW_PAD, 24);
+        this.scroll.contentHeight = any ? y : EMPTY_CONTENT_HEIGHT;
+        for (const s of this.sections) s.button.alpha = s.shown ? 1 : HIDDEN_SECTION_BUTTON_ALPHA;
         this.updateActiveSection();
     }
 
     private updateActiveSection(): void {
-        const y = this.scroll.scrollY + 40;
+        const y = this.scroll.scrollY + ACTIVE_SECTION_LOOKAHEAD;
         let active: BuiltSection | null = null;
         for (const s of this.sections) if (s.shown && s.top <= y) active = s;
-        active ??= this.sections.find(s => s.shown) ?? null;
+        active ??= this.sections.find((s) => s.shown) ?? null;
         for (const s of this.sections) s.button.selected = s === active;
     }
 
     protected popIn(): void {
         this.relayout();
         this.panel.x = -(SIDEBAR + CONTENT);
-        tween(this.panel, { x: 0 }, { duration: 500, ease: 'OutQuint' });
+        tween(this.panel, { x: 0 }, { duration: 500, ease: "OutQuint" });
     }
 
     protected async popOut(): Promise<void> {
         this.search.blur();
         // Open dropdown menus live in the popup layer: don't leave them behind.
         for (const row of this.rows) row.onPanelHide?.();
-        await tween(this.panel, { x: -(SIDEBAR + CONTENT) - 20 }, { duration: 400, ease: 'OutQuint' }).finished;
+        await tween(this.panel, { x: -(SIDEBAR + CONTENT) - POP_OUT_OVERSHOOT }, { duration: 400, ease: "OutQuint" })
+            .finished;
     }
 
     protected layout(_w: number, h: number): void {
         const top = this.game.toolbarOffset;
         const ph = h - top;
         this.panel.y = top;
-        this.panel.hitArea = { contains: (x: number, y: number) => x >= 0 && x <= SIDEBAR + CONTENT && y >= 0 && y <= ph };
+        this.panel.hitArea = {
+            contains: (x: number, y: number) => x >= 0 && x <= SIDEBAR + CONTENT && y >= 0 && y <= ph,
+        };
         this.sidebarBg.clear().rect(0, 0, SIDEBAR, ph).fill(colors.background6);
         this.contentBg.clear().rect(SIDEBAR, 0, CONTENT, ph).fill(colors.background5);
-        this.edge.clear().rect(SIDEBAR + CONTENT, 0, 2, ph).fill({ color: 0x000000, alpha: 0.35 });
-        this.title.position.set(SIDEBAR + 20, 16);
-        this.subtitle.position.set(SIDEBAR + 20, 54);
-        this.search.position.set(SIDEBAR + 20, 84);
-        this.search.resize(CONTENT - 40, 38);
+        this.edge
+            .clear()
+            .rect(SIDEBAR + CONTENT, 0, 2, ph)
+            .fill({ color: 0x000000, alpha: 0.35 });
+        this.title.position.set(SIDEBAR + ROW_PAD, TITLE_TOP);
+        this.subtitle.position.set(SIDEBAR + ROW_PAD, SUBTITLE_TOP);
+        this.search.position.set(SIDEBAR + ROW_PAD, SEARCH_TOP);
+        this.search.resize(CONTENT - ROW_PAD * 2, SEARCH_HEIGHT);
         this.scroll.position.set(SIDEBAR, HEADER);
         this.scroll.resize(CONTENT, Math.max(0, ph - HEADER));
         this.sections.forEach((s, i) => {
-            s.button.position.set(0, 8 + i * 52);
+            s.button.position.set(0, SIDEBAR_TOP_PADDING + i * SIDEBAR_BUTTON_HEIGHT);
         });
         this.layoutContent();
     }
@@ -260,7 +358,7 @@ export class SettingsOverlay extends Overlay {
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
         if (super.onKey(e, action)) return true;
         // Type-to-search, like lazer.
-        if (!this.search.isFocused && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && e.key !== ' ') {
+        if (!this.search.isFocused && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && e.key !== " ") {
             this.search.focus();
             this.search.setValue(this.search.value + e.key);
             return true;

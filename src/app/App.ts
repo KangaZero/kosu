@@ -1,11 +1,20 @@
-import { Application, Container, type Renderer } from 'pixi.js';
-import { Signal } from '../core/Signal';
-import { tweener } from '../core/Tweener';
-import { frame, frameStats, scene } from '../core/frame';
-import { FrameLoop } from './FrameLoop';
+import { Application, Container, type Renderer } from "pixi.js";
+import { FrameLoop } from "@/app/FrameLoop";
+import { frame, frameStats, scene } from "@/core/frame";
+import { clamp } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import { tweener } from "@/core/Tweener";
+import type { RendererPreference } from "@/settings/Settings";
 
-export type RendererPreference = 'auto' | 'webgl' | 'webgpu';
-export type RendererKind = 'webgl' | 'webgpu';
+export type RendererKind = "webgl" | "webgpu";
+
+/** Render resolution range (device pixels per logical px), after the resolution scale. */
+const MIN_RESOLUTION = 0.5;
+const MAX_RESOLUTION = 3;
+/** Screens smaller than this (logical px) get a smaller UI automatically, down to the minimum scale. */
+const AUTO_SCALE_REFERENCE_WIDTH = 1100;
+const AUTO_SCALE_REFERENCE_HEIGHT = 640;
+const MIN_AUTO_UI_SCALE = 0.6;
 
 export interface AppOptions {
     host: HTMLElement;
@@ -25,21 +34,30 @@ export interface AppOptions {
 export class App {
     readonly pixi = new Application();
     readonly resized = new Signal<[width: number, height: number]>();
-    /** Per-frame hook (dt in ms), run before rendering. */
+    /**
+     * The root update (dt in ms): Game's, which steps screens, overlays and
+     * input. It runs before the per-component callbacks on core/frame, as a
+     * parent updates before its children.
+     */
     readonly frame = new Signal<[dt: number]>();
 
-    readonly root = new Container({ label: 'root' });
-    readonly backgroundLayer = new Container({ label: 'background' });
-    readonly screenLayer = new Container({ label: 'screens' });
-    readonly overlayLayer = new Container({ label: 'overlays' });
-    readonly toolbarLayer = new Container({ label: 'toolbar' });
-    readonly popupLayer = new Container({ label: 'popups' });
-    readonly toastLayer = new Container({ label: 'toasts' });
-    readonly tooltipLayer = new Container({ label: 'tooltips' });
-    readonly cursorLayer = new Container({ label: 'cursor' });
-    readonly debugLayer = new Container({ label: 'debug' });
+    /**
+     * Left passive on purpose: under a `static` ancestor Pixi hit-tests every
+     * descendant as interactive, so any plain Graphics drawn over a button
+     * (a fade, a dim) would take its presses.
+     */
+    readonly root = new Container({ label: "root" });
+    readonly backgroundLayer = new Container({ label: "background" });
+    readonly screenLayer = new Container({ label: "screens" });
+    readonly overlayLayer = new Container({ label: "overlays" });
+    readonly toolbarLayer = new Container({ label: "toolbar" });
+    readonly popupLayer = new Container({ label: "popups" });
+    readonly toastLayer = new Container({ label: "toasts" });
+    readonly tooltipLayer = new Container({ label: "tooltips" });
+    readonly cursorLayer = new Container({ label: "cursor" });
+    readonly debugLayer = new Container({ label: "debug" });
 
-    rendererKind: RendererKind = 'webgl';
+    rendererKind: RendererKind = "webgl";
     /** Logical size in UI units (CSS px / uiScale). */
     width = 0;
     height = 0;
@@ -50,7 +68,7 @@ export class App {
     /** Set when WebGPU was requested but we had to fall back. */
     fellBackFrom: RendererKind | null = null;
     /** The renderer setting this session started with. */
-    bootPreference: RendererPreference = 'auto';
+    bootPreference: RendererPreference = "auto";
     /** The low latency setting this session started with. */
     bootLowLatency = false;
     /** Antialiasing the renderer was created with (changing it needs a restart). */
@@ -81,12 +99,12 @@ export class App {
         // Low latency needs WebGL: WebGPU canvases have no desynchronized mode.
         const desync = opts.lowLatency ? createLowLatencyContext(opts.antialias) : null;
         this.lowLatencyUnsupported = opts.lowLatency && !desync;
-        const order: RendererKind[] = desync || opts.preference === 'webgl' ? ['webgl'] : ['webgpu', 'webgl'];
-        const explicit = opts.preference === 'webgpu';
+        const order: RendererKind[] = desync || opts.preference === "webgl" ? ["webgl"] : ["webgpu", "webgl"];
+        const explicit = opts.preference === "webgpu";
         let lastError: unknown = null;
         for (const kind of order) {
-            if (kind === 'webgpu' && !(await webGpuAvailable())) {
-                if (explicit) this.fellBackFrom = 'webgpu';
+            if (kind === "webgpu" && !(await webGpuAvailable())) {
+                if (explicit) this.fellBackFrom = "webgpu";
                 continue;
             }
             try {
@@ -98,32 +116,32 @@ export class App {
                     autoDensity: true,
                     antialias: opts.antialias,
                     backgroundColor: 0x000000,
-                    powerPreference: 'high-performance',
+                    powerPreference: "high-performance",
                     hello: false,
                     preserveDrawingBuffer: false,
                     // Pixi's own resize plugin is bypassed; we resize in
                     // `applyResize` so UI scaling and DPR changes stay in sync.
                     // Its ticker is too: the FrameLoop drives update and render.
                     autoStart: false,
-                    ...(desync && kind === 'webgl' ? { canvas: desync.canvas, context: desync.context } : {}),
+                    ...(desync && kind === "webgl" ? { canvas: desync.canvas, context: desync.context } : {}),
                 });
-                this.lowLatency = !!desync && this.pixi.renderer.name === 'webgl';
-                this.rendererKind = this.pixi.renderer.name === 'webgpu' ? 'webgpu' : 'webgl';
-                if (explicit && kind === 'webgpu' && this.rendererKind !== 'webgpu') this.fellBackFrom = 'webgpu';
+                this.lowLatency = !!desync && this.pixi.renderer.name === "webgl";
+                this.rendererKind = this.pixi.renderer.name === "webgpu" ? "webgpu" : "webgl";
+                if (explicit && kind === "webgpu" && this.rendererKind !== "webgpu") this.fellBackFrom = "webgpu";
                 lastError = null;
                 break;
             } catch (e) {
                 console.error(`${kind} renderer failed to initialise`, e);
                 lastError = e;
-                if (explicit && kind === 'webgpu') this.fellBackFrom = 'webgpu';
+                if (explicit && kind === "webgpu") this.fellBackFrom = "webgpu";
             }
         }
-        if (lastError || !this.pixi.renderer) throw lastError ?? new Error('No renderer available');
+        if (lastError || !this.pixi.renderer) throw lastError ?? new Error("No renderer available");
 
         const canvas = this.pixi.canvas;
         canvas.tabIndex = 0;
-        canvas.setAttribute('aria-label', 'wosu! game');
-        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        canvas.setAttribute("aria-label", "kosu game");
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
         opts.host.appendChild(canvas);
 
         scene.stage = this.pixi.stage;
@@ -137,7 +155,7 @@ export class App {
             this.toastLayer,
             this.tooltipLayer,
             this.cursorLayer,
-            this.debugLayer,
+            this.debugLayer
         );
         // Whole-layer render groups: their transforms are applied on the GPU,
         // so moving/fading a layer doesn't re-walk its subtree on the CPU.
@@ -146,13 +164,17 @@ export class App {
         this.overlayLayer.isRenderGroup = true;
 
         this.pixi.ticker.stop();
-        this.loop = new FrameLoop({ update: dt => this.tick(dt), draw: () => this.draw(), ready: () => this.gpuCaughtUp() });
+        this.loop = new FrameLoop({
+            update: (dt) => this.tick(dt),
+            draw: () => this.draw(),
+            ready: () => this.gpuCaughtUp(),
+        });
         this.loop.setLowLatency(this.lowLatency);
         this.loop.start();
 
         const queue = () => this.queueResize();
-        window.addEventListener('resize', queue);
-        window.visualViewport?.addEventListener('resize', queue);
+        window.addEventListener("resize", queue);
+        window.visualViewport?.addEventListener("resize", queue);
         // DPR changes (moving between monitors, browser zoom).
         this.watchDevicePixelRatio();
         this.applyResize();
@@ -175,7 +197,7 @@ export class App {
 
     private targetResolution(): number {
         const dpr = window.devicePixelRatio || 1;
-        return Math.max(0.5, Math.min(3, dpr * this.resolutionScale));
+        return clamp(dpr * this.resolutionScale, MIN_RESOLUTION, MAX_RESOLUTION);
     }
 
     private queueResize(): void {
@@ -195,7 +217,11 @@ export class App {
         this.renderer.resize(vw, vh, res);
         // Small screens (phones) get a smaller UI automatically so osu!'s
         // desktop layout still fits; the user's UI scale multiplies on top.
-        const auto = Math.min(1, Math.max(0.6, Math.min(vw / 1100, vh / 640)));
+        const auto = clamp(
+            Math.min(vw / AUTO_SCALE_REFERENCE_WIDTH, vh / AUTO_SCALE_REFERENCE_HEIGHT),
+            MIN_AUTO_UI_SCALE,
+            1
+        );
         this.uiScale = auto * this.userUiScale;
         this.root.scale.set(this.uiScale);
         this.width = vw / this.uiScale;
@@ -206,10 +232,14 @@ export class App {
     private watchDevicePixelRatio(): void {
         const listen = () => {
             const mq = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-            mq.addEventListener('change', () => {
-                this.queueResize();
-                listen();
-            }, { once: true });
+            mq.addEventListener(
+                "change",
+                () => {
+                    this.queueResize();
+                    listen();
+                },
+                { once: true }
+            );
         };
         try {
             listen();
@@ -230,12 +260,18 @@ export class App {
     private gpuFrames = 0;
 
     private trackGpuWork(): void {
-        if (this.loop.currentPlan.driver !== 'timer') return;
-        const r = this.renderer as Renderer & { gl?: WebGL2RenderingContext; gpu?: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } } };
+        if (this.loop.currentPlan.driver !== "timer") return;
+        const r = this.renderer as Renderer & {
+            gl?: WebGL2RenderingContext;
+            gpu?: { device: { queue: { onSubmittedWorkDone(): Promise<void> } } };
+        };
         if (r.gpu) {
             this.gpuFrames++;
-            r.gpu.device.queue.onSubmittedWorkDone().then(() => this.gpuFrames--, () => this.gpuFrames--);
-        } else if (r.gl && typeof r.gl.fenceSync === 'function') {
+            r.gpu.device.queue.onSubmittedWorkDone().then(
+                () => this.gpuFrames--,
+                () => this.gpuFrames--
+            );
+        } else if (r.gl && typeof r.gl.fenceSync === "function") {
             if (this.gpuFence) r.gl.deleteSync(this.gpuFence);
             this.gpuFence = r.gl.fenceSync(r.gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
             r.gl.flush();
@@ -252,14 +288,13 @@ export class App {
         return true;
     }
 
+    /** One update step. FrameLoop already clamps `dt` (MAX_STEP_MS), so a tab switch can't make animations jump. */
     private tick(dt: number): void {
-        // Clamp huge gaps (tab switch, breakpoint) so animations don't jump.
-        const step = Math.min(dt, 100);
         frameStats.count++;
-        frameStats.time += step;
-        tweener.update(step);
-        this.frame.emit(step);
-        frame.emit(step);
+        frameStats.time += dt;
+        tweener.update(dt);
+        this.frame.emit(dt);
+        frame.emit(dt);
     }
 
     /** Convert client (CSS px) coordinates to logical UI coordinates. */
@@ -275,22 +310,24 @@ export class App {
  * Android: the canvas then skips the compositor and frames show as soon
  * as they're drawn (front-buffer or overlay presentation, which can tear).
  */
-function createLowLatencyContext(antialias: boolean): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext } | null {
+function createLowLatencyContext(
+    antialias: boolean
+): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext } | null {
     try {
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('webgl2', {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("webgl2", {
             // What Pixi would ask for itself (opaque background, stencil for masks).
             alpha: false,
             premultipliedAlpha: true,
             antialias,
             stencil: true,
             preserveDrawingBuffer: false,
-            powerPreference: 'high-performance',
+            powerPreference: "high-performance",
             desynchronized: true,
         });
         if (!context) return null;
         if (!context.getContextAttributes()?.desynchronized) {
-            context.getExtension('WEBGL_lose_context')?.loseContext();
+            context.getExtension("WEBGL_lose_context")?.loseContext();
             return null;
         }
         return { canvas, context };

@@ -1,10 +1,11 @@
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MusicTrack, type StretchFactory } from '../../src/audio/MusicTrack';
-import { makeEngine, tick, type ContextStub, type SourceStub } from './stubs';
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MusicTrack, type StretchFactory } from "@/audio/MusicTrack";
+import { elementAt } from "@/core/typeHelpers";
+import { type ContextStub, lastSource, makeEngine, tick } from "./stubs";
 
-const STRETCH_PATH = resolve(__dirname, '../../public/vendor/SignalsmithStretch.mjs');
+const STRETCH_PATH = resolve(__dirname, "../../public/vendor/SignalsmithStretch.mjs");
 
 interface WorkletNodeStub {
     options: AudioWorkletNodeOptions;
@@ -31,8 +32,9 @@ function installWorklet(ctx: ContextStub): { urls: string[]; nodes: WorkletNodeS
             return Promise.resolve();
         },
     };
-    (globalThis as Record<string, unknown>).AudioWorkletNode = function (_c: unknown, _key: string, options: AudioWorkletNodeOptions) {
-        if (!ready) throw new Error('processor not registered');
+    // A function declaration, not an arrow: MusicTrack calls `new AudioWorkletNode(...)`.
+    function AudioWorkletNodeStub(_c: unknown, _key: string, options: AudioWorkletNodeOptions): WorkletNodeStub {
+        if (!ready) throw new Error("processor not registered");
         const node: WorkletNodeStub & Record<string, unknown> = {
             options,
             startMessages: [],
@@ -43,26 +45,37 @@ function installWorklet(ctx: ContextStub): { urls: string[]; nodes: WorkletNodeS
             portClosed: false,
             port: {
                 onmessage: null as null | ((e: { data: unknown[] }) => void),
-                close() { node.portClosed = true; },
+                close() {
+                    node.portClosed = true;
+                },
                 postMessage(message: unknown[], transfer: unknown[]) {
                     const id = message[0];
                     const method = message[1];
                     const port = node.port as { onmessage: (e: { data: unknown[] }) => void };
-                    if (method === 'start') node.startMessages.push(message.slice(2));
-                    else if (method === 'stop') node.stopMessages.push([]);
-                    if (method === 'addBuffers') node.uploadTransfers = transfer;
-                    setTimeout(() => port.onmessage({ data: [id, method === 'addBuffers' ? 180 : null] }), 0);
+                    if (method === "start") node.startMessages.push(message.slice(2));
+                    else if (method === "stop") node.stopMessages.push([]);
+                    if (method === "addBuffers") node.uploadTransfers = transfer;
+                    setTimeout(() => port.onmessage({ data: [id, method === "addBuffers" ? 180 : null] }), 0);
                 },
             },
-            connect() { node.connected++; },
-            disconnect() { node.disconnected++; },
+            connect() {
+                node.connected++;
+            },
+            disconnect() {
+                node.disconnected++;
+            },
         };
-        setTimeout(() => (node.port as { onmessage: (e: { data: unknown[] }) => void }).onmessage({
-            data: ['ready', { start: 5, stop: 1, addBuffers: 1 }],
-        }), 0);
+        setTimeout(
+            () =>
+                (node.port as { onmessage: (e: { data: unknown[] }) => void }).onmessage({
+                    data: ["ready", { start: 5, stop: 1, addBuffers: 1 }],
+                }),
+            0
+        );
         nodes.push(node);
         return node;
-    };
+    }
+    (globalThis as Record<string, unknown>).AudioWorkletNode = AudioWorkletNodeStub;
     return { urls, nodes };
 }
 
@@ -70,29 +83,30 @@ async function loadRealStretch(): Promise<StretchFactory> {
     const url = pathToFileURL(STRETCH_PATH).href;
     const mod = (await import(/* @vite-ignore */ url)) as { default: StretchFactory };
     // Same contract as the production loader: module and worklet share a URL.
-    mod.default.moduleUrl = 'https://example.test/app/vendor/SignalsmithStretch.mjs';
+    mod.default.moduleUrl = "https://example.test/app/vendor/SignalsmithStretch.mjs";
     return mod.default;
 }
 
-function lastSource(ctx: ContextStub): SourceStub {
-    return ctx.sources[ctx.sources.length - 1];
+/** The arguments of the worklet's latest "start" message. */
+function lastStartMessage(node: WorkletNodeStub): unknown[] {
+    return elementAt(node.startMessages, node.startMessages.length - 1);
 }
 
 async function makeTrack(opts: Parameters<typeof makeEngine>[0] & { filename?: string } = {}) {
     const { engine, ctx } = makeEngine({ currentTime: 100, ...opts });
-    const track = await MusicTrack.decode(engine, new ArrayBuffer(8), opts.filename ?? 'song.ogg');
+    const track = await MusicTrack.decode(engine, new ArrayBuffer(8), opts.filename ?? "song.ogg");
     track.smoothClock = false;
     return { engine, ctx, track };
 }
 
-describe('MusicTrack', () => {
+describe("MusicTrack", () => {
     const originalLoader = MusicTrack.loadStretch;
     let diagnostics: string[];
     let offDiag: () => void;
 
     beforeEach(() => {
         diagnostics = [];
-        offDiag = MusicTrack.diagnostics.add(m => diagnostics.push(m));
+        offDiag = MusicTrack.diagnostics.add((m) => diagnostics.push(m));
         (globalThis as Record<string, unknown>).AudioWorkletNode = undefined;
     });
     afterEach(() => {
@@ -101,14 +115,14 @@ describe('MusicTrack', () => {
         vi.restoreAllMocks();
     });
 
-    it('decodes Ogg with no start offset and reports duration', async () => {
+    it("decodes Ogg with no start offset and reports duration", async () => {
         const { track } = await makeTrack({ duration: 120 });
         expect(track.startOffsetMs).toBe(0);
         expect(track.duration).toBe(120000);
         expect(track.isPlaying).toBe(false);
     });
 
-    it('lead-in: negative position, pausable, resumes as a scheduled wait', async () => {
+    it("lead-in: negative position, pausable, resumes as a scheduled wait", async () => {
         const { ctx, track } = await makeTrack();
         track.play(2000);
         expect(track.isPlaying).toBe(true);
@@ -128,7 +142,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('play() stops a leaked previous source', async () => {
+    it("play() stops a leaked previous source", async () => {
         const { ctx, track } = await makeTrack();
         track.play();
         const first = lastSource(ctx);
@@ -139,7 +153,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('stop() is idempotent and pause() when idle returns false', async () => {
+    it("stop() is idempotent and pause() when idle returns false", async () => {
         const { track } = await makeTrack();
         track.play();
         track.stop();
@@ -149,7 +163,7 @@ describe('MusicTrack', () => {
         expect(track.currentTime).toBeCloseTo(-track.posoffsetMs, 6);
     });
 
-    it('seek keeps playback state and rejects out-of-range targets', async () => {
+    it("seek keeps playback state and rejects out-of-range targets", async () => {
         const { ctx, track } = await makeTrack();
         track.play();
         expect(track.seek(30000)).toBe(true);
@@ -164,7 +178,7 @@ describe('MusicTrack', () => {
         expect(track.seek(Number.NaN)).toBe(false);
     });
 
-    it('advances song time at the playback rate (pitch fallback without worklet)', async () => {
+    it("advances song time at the playback rate (pitch fallback without worklet)", async () => {
         const { ctx, track } = await makeTrack();
         await track.setRate(1.5, true);
         expect(track.usesTimeStretch).toBe(false);
@@ -184,7 +198,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('setRate while playing preserves song position', async () => {
+    it("setRate while playing preserves song position", async () => {
         const { ctx, track } = await makeTrack();
         track.play();
         ctx.currentTime += 2;
@@ -195,7 +209,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('is the rendered position: output latency is not subtracted (hitsounds share it)', async () => {
+    it("is the rendered position: output latency is not subtracted (hitsounds share it)", async () => {
         const { ctx, track } = await makeTrack({ outputLatency: 0.02, baseLatency: 0.005 });
         expect(track.posoffsetMs).toBe(0);
         track.play();
@@ -206,7 +220,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('maps song time to the context time the music renders it, ignoring user offsets', async () => {
+    it("maps song time to the context time the music renders it, ignoring user offsets", async () => {
         const { ctx, track } = await makeTrack();
         expect(track.contextTimeAt(0)).toBeNaN();
         track.play(2000); // lead-in: song time 0 starts 2 s from now
@@ -224,7 +238,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('changes its timeline id whenever the song-to-context mapping does', async () => {
+    it("changes its timeline id whenever the song-to-context mapping does", async () => {
         const { ctx, track } = await makeTrack();
         const ids = [track.timelineId];
         track.play();
@@ -241,14 +255,14 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('applies the MP3 start offset for this browser\'s decoder', async () => {
-        const { track } = await makeTrack({ filename: 'song.mp3' });
+    it("applies the MP3 start offset for this browser's decoder", async () => {
+        const { track } = await makeTrack({ filename: "song.mp3" });
         // The stub decodes silence, so the decoder probe falls back to 529 samples:
         // an untagged stream then needs no offset.
         expect(track.startOffsetMs).toBe(0);
     });
 
-    it('positive user offset delays song time', async () => {
+    it("positive user offset delays song time", async () => {
         const { track } = await makeTrack();
         track.play();
         const base = track.currentTime;
@@ -259,7 +273,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('falls back to the last good clock value instead of NaN, reporting once', async () => {
+    it("falls back to the last good clock value instead of NaN, reporting once", async () => {
         const { ctx, track } = await makeTrack();
         track.play(1000);
         const good = track.currentTime;
@@ -268,16 +282,16 @@ describe('MusicTrack', () => {
         expect(track.currentTime).toBe(good);
         expect(track.currentTime).toBe(good);
         expect(diagnostics.length).toBe(1);
-        expect(diagnostics[0]).toContain('posoffset');
+        expect(diagnostics[0]).toContain("posoffset");
         ctx.currentTime = 100;
         track.stop();
     });
 
-    it('smooths the coarse clock: monotonic for small jitter, snaps on big jumps', async () => {
+    it("smooths the coarse clock: monotonic for small jitter, snaps on big jumps", async () => {
         const { ctx, track } = await makeTrack();
         track.smoothClock = true;
         let perf = 1000;
-        vi.spyOn(performance, 'now').mockImplementation(() => perf);
+        vi.spyOn(performance, "now").mockImplementation(() => perf);
         track.play();
         const a = track.currentTime;
         // 10 ms of wall time, context clock still on the previous quantum
@@ -298,7 +312,7 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('loops and emits ended on natural end', async () => {
+    it("loops and emits ended on natural end", async () => {
         const { ctx, track } = await makeTrack({ duration: 10 });
         let ended = 0;
         track.ended.add(() => ended++);
@@ -321,7 +335,7 @@ describe('MusicTrack', () => {
         track.dispose();
     });
 
-    it('playFrom fades in from the requested song time', async () => {
+    it("playFrom fades in from the requested song time", async () => {
         const { ctx, track } = await makeTrack();
         track.volume = 0.8;
         track.playFrom(42000, 300);
@@ -331,35 +345,37 @@ describe('MusicTrack', () => {
         track.stop();
     });
 
-    it('uploads to the stretch worklet by transfer and survives pause/seek', async () => {
+    it("uploads to the stretch worklet by transfer and survives pause/seek", async () => {
         const { ctx, track } = await makeTrack({ numberOfChannels: 2 });
         const worklet = installWorklet(ctx);
         MusicTrack.loadStretch = loadRealStretch;
         await track.setRate(1.5, true);
         expect(track.usesTimeStretch).toBe(true);
         expect(track.pitchPreserved).toBe(true);
-        const node = worklet.nodes[0];
+        const node = elementAt(worklet.nodes, 0);
         expect(node.options.numberOfInputs).toBe(1);
         expect((node.options.processorOptions as { internalBufferMode: boolean }).internalBufferMode).toBe(true);
         expect(node.uploadTransfers!.length).toBe(2);
-        expect(worklet.urls[0]).toBe('https://example.test/app/vendor/SignalsmithStretch.mjs');
+        expect(worklet.urls[0]).toBe("https://example.test/app/vendor/SignalsmithStretch.mjs");
 
         track.play();
         expect(node.startMessages.length).toBe(1);
-        expect(node.startMessages[0][2]).toBeUndefined();
-        expect(node.startMessages[0][3]).toBe(1.5);
+        const firstStart = elementAt(node.startMessages, 0);
+        expect(firstStart[2]).toBeUndefined();
+        expect(firstStart[3]).toBe(1.5);
         track.pause();
         track.play();
         expect(node.startMessages.length).toBe(2);
         track.seek(30000 - track.posoffsetMs);
-        expect(node.startMessages[2][1]).toBeCloseTo(30, 9);
-        expect(node.startMessages[2][2]).toBeUndefined();
+        const seekStart = elementAt(node.startMessages, 2);
+        expect(seekStart[1]).toBeCloseTo(30, 9);
+        expect(seekStart[2]).toBeUndefined();
         track.dispose();
         expect(node.portClosed).toBe(true);
         expect(track.usesTimeStretch).toBe(false);
     });
 
-    it('custom-rate Nightcore keeps its pitch through the worklet (lazer ModNightcore)', async () => {
+    it("custom-rate Nightcore keeps its pitch through the worklet (lazer ModNightcore)", async () => {
         const { ctx, track } = await makeTrack({ numberOfChannels: 2 });
         const worklet = installWorklet(ctx);
         MusicTrack.loadStretch = loadRealStretch;
@@ -368,21 +384,22 @@ describe('MusicTrack', () => {
         expect(track.usesTimeStretch).toBe(true);
         expect(track.playbackRate).toBe(1.2);
         track.play();
-        const node = worklet.nodes[0];
-        expect(node.startMessages[0][3]).toBe(1.2);
-        expect(node.startMessages[0][4] as number).toBeCloseTo(12 * Math.log2(1.5), 9);
+        const node = elementAt(worklet.nodes, 0);
+        const firstStart = elementAt(node.startMessages, 0);
+        expect(firstStart[3]).toBe(1.2);
+        expect(firstStart[4]).toBeCloseTo(12 * Math.log2(1.5), 9);
         // Default NC (pitch = speed): the worklet owns the song now, so it transposes by the rate.
         await track.setRate(1.5, false, 1.5);
-        expect(node.startMessages[node.startMessages.length - 1][3]).toBe(1.5);
-        expect(node.startMessages[node.startMessages.length - 1][4] as number).toBeCloseTo(12 * Math.log2(1.5), 9);
+        expect(lastStartMessage(node)[3]).toBe(1.5);
+        expect(lastStartMessage(node)[4]).toBeCloseTo(12 * Math.log2(1.5), 9);
         // DT keeps pitch: worklet, no transposition.
         await track.setRate(1.3, true, 1);
-        expect(node.startMessages[node.startMessages.length - 1][3]).toBe(1.3);
-        expect(node.startMessages[node.startMessages.length - 1][4]).toBe(0);
+        expect(lastStartMessage(node)[3]).toBe(1.3);
+        expect(lastStartMessage(node)[4]).toBe(0);
         track.dispose();
     });
 
-    it('stretch path finishes naturally and releases the DSP output', async () => {
+    it("stretch path finishes naturally and releases the DSP output", async () => {
         const { ctx, track } = await makeTrack({ duration: 0.05 });
         installWorklet(ctx);
         MusicTrack.loadStretch = loadRealStretch;
@@ -396,11 +413,11 @@ describe('MusicTrack', () => {
         track.dispose();
     });
 
-    it('falls back to pitch shifting when the worklet module fails to load', async () => {
+    it("falls back to pitch shifting when the worklet module fails to load", async () => {
         const { ctx, track } = await makeTrack();
         installWorklet(ctx);
-        MusicTrack.loadStretch = () => Promise.reject(new Error('blocked'));
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        MusicTrack.loadStretch = () => Promise.reject(new Error("blocked"));
+        vi.spyOn(console, "warn").mockImplementation(() => {});
         await track.setRate(1.5, true);
         expect(track.usesTimeStretch).toBe(false);
         expect(track.pitchPreserved).toBe(false);
@@ -410,17 +427,17 @@ describe('MusicTrack', () => {
         track.dispose();
     });
 
-    it('retries decoding from the next frame sync', async () => {
+    it("retries decoding from the next frame sync", async () => {
         const { engine, ctx } = makeEngine();
         // Junk prefix: fail unless the data starts at a frame sync.
-        ctx.decodeOk = data => {
+        ctx.decodeOk = (data) => {
             const b = new Uint8Array(data);
-            return b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
+            return b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0;
         };
         const bytes = new Uint8Array([1, 2, 3, 0xff, 0xfb, 0x90, 0x00, 0, 0, 0]);
-        const track = await MusicTrack.decode(engine, bytes.buffer, 'x.ogg');
+        const track = await MusicTrack.decode(engine, bytes.buffer, "x.ogg");
         expect(track.duration).toBeGreaterThan(0);
         ctx.decodeOk = () => false;
-        await expect(MusicTrack.decode(engine, new Uint8Array([1, 2, 3]).buffer, 'x.ogg')).rejects.toThrow();
+        await expect(MusicTrack.decode(engine, new Uint8Array([1, 2, 3]).buffer, "x.ogg")).rejects.toThrow();
     });
 });

@@ -1,31 +1,63 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import { Overlay } from '../../app/Overlay';
-import type { BeatmapCollection } from '../../beatmap/collections';
-import { tween } from '../../core/Tweener';
-import type { Action } from '../../input/bindings';
-import { collections } from '../../storage/Collections';
-import { IconButton } from '../../ui/Button';
-import { icon } from '../../ui/icons';
-import { ScrollContainer } from '../../ui/ScrollContainer';
-import { fitText, label } from '../../ui/text';
-import { TextBox } from '../../ui/TextBox';
-import { Colors } from '../../ui/theme';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import type { Game } from "@/app/Game";
+import { Overlay } from "@/app/Overlay";
+import type { BeatmapCollection } from "@/beatmap/collections";
+import { scaleColor } from "@/core/color";
+import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import type { Action } from "@/input/bindings";
+import { collections } from "@/storage/Collections";
+import { IconButton } from "@/ui/Button";
+import { icon } from "@/ui/icons";
+import { ScrollContainer } from "@/ui/ScrollContainer";
+import { TextBox } from "@/ui/TextBox";
+import { fitText, label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 // lazer's OsuColour.GreySeaFoam* (ManageCollectionsDialog / DrawableCollectionListItem).
 const SEAFOAM_DARK = 0x2c3532;
 const SEAFOAM_DARKER = 0x1e2422;
+/** osu-framework's Darken(0.5) on a named collection's box: every channel ÷ (1 + 0.5). */
+const COLLECTION_BOX_DARKEN = 0.5;
 const ITEM_H = 45;
-const BUTTON_W = ITEM_H * 0.75;
+/** Delete button width, as a fraction of the row height. */
+const DELETE_BUTTON_WIDTH_RATIO = 0.75;
+const BUTTON_W = ITEM_H * DELETE_BUTTON_WIDTH_RATIO;
 const GAP = 6;
+/** Trash icon size on the delete button (px). */
+const TRASH_ICON_SIZE = 13;
+/** Delete button colour while hovered, and how long the tint change takes (ms). */
+const DELETE_HOVER_COLOR = 0xff4455;
+const HOVER_TINT_DURATION = 150;
+/** Gap between the item count's right edge and the end of the name box (px). */
+const COUNT_TEXT_RIGHT_INSET = 14;
+/** Opacity (0–1) of the backdrop dimming the screen behind the card. */
+const BACKDROP_ALPHA = 0.5;
+/**
+ * Card size: it prefers this fraction of the viewport, at least the
+ * minimum width (less the margin on narrow screens) and at most the
+ * maximum (px).
+ */
+const CARD_WIDTH_FRACTION = 0.5;
+const MIN_CARD_WIDTH = 340;
+const MAX_CARD_WIDTH = 640;
+const VIEWPORT_MARGIN = 24;
+const CARD_HEIGHT_FRACTION = 0.8;
+const MAX_CARD_HEIGHT = 620;
+/** Header width kept clear of the title, for the close button (px). */
+const TITLE_RESERVED_WIDTH = 120;
+/** Gap between the top of the list and the "no collections" text (px). */
+const EMPTY_TEXT_TOP_GAP = 20;
+/** Card scale at the start of the pop-in. */
+const POP_IN_START_SCALE = 0.9;
 
 export interface ManageCollectionsOptions {
     /**
      * Opened from a context menu's "New collection…": focus the new
      * collection box; these difficulties join the collection created.
      */
-    addOnCreate?: { keys: string[]; label: string };
+    addOnCreate?: { keys: string[]; label: string } | undefined;
 }
 
 /** lazer's DeleteButton: red slab with a trash icon at the row's right end. */
@@ -35,20 +67,20 @@ class DeleteButton extends UIComponent {
 
     constructor() {
         super();
-        this.glyph = icon('trash', 13, 0xffffff);
+        this.glyph = icon("trash", TRASH_ICON_SIZE, Colors.white);
         this.bg.tint = Colors.red;
         this.addChild(this.bg, this.glyph);
-        this.makeInteractive({ sounds: 'button' });
+        this.makeInteractive({ sounds: "button" });
         this.resize(BUTTON_W, ITEM_H);
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().roundRect(0, 0, w, h, 10).fill(0xffffff);
+        this.bg.clear().roundRect(0, 0, w, h, 10).fill(Colors.white);
         this.glyph.position.set(w / 2, h / 2);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.bg, hovered ? 0xff4455 : Colors.red, 150);
+        tweenTint(this.bg, hovered ? DELETE_HOVER_COLOR : Colors.red, HOVER_TINT_DURATION);
     }
 }
 
@@ -61,20 +93,20 @@ class CollectionRow extends UIComponent {
     constructor(readonly collection: BeatmapCollection | null) {
         super();
         this.box = new TextBox({
-            placeholder: collection ? '' : 'Create a new collection',
-            color: collection ? lerpDark(SEAFOAM_DARKER) : SEAFOAM_DARKER,
+            placeholder: collection ? "" : "Create a new collection",
+            color: collection ? scaleColor(SEAFOAM_DARKER, 1 / (1 + COLLECTION_BOX_DARKEN)) : SEAFOAM_DARKER,
             alpha: 1,
             fontSize: 16,
             maxLength: 100,
             accent: Colors.yellow,
         });
-        this.countText = label('', { size: 11, weight: '600', color: Colors.yellow });
-        this.countText.anchor.set(1, 0.5);
+        this.countText = label("", { size: 11, weight: "600", color: Colors.yellow });
+        this.countText.anchor.set(1, ANCHOR_CENTRE);
         this.remove = collection ? new DeleteButton() : null;
         this.addChild(this.box, this.countText);
         if (this.remove) this.addChild(this.remove);
         if (collection) this.box.setValue(collection.name, false);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.refresh();
     }
 
@@ -82,7 +114,7 @@ class CollectionRow extends UIComponent {
         const c = this.collection;
         this.countText.visible = !!c;
         if (c) {
-            this.countText.text = `${c.items.length} item${c.items.length === 1 ? '' : 's'}`;
+            this.countText.text = `${c.items.length} item${c.items.length === 1 ? "" : "s"}`;
             if (!this.box.isFocused) this.box.setValue(c.name, false);
         }
     }
@@ -90,15 +122,9 @@ class CollectionRow extends UIComponent {
     protected override onResize(w: number, h: number): void {
         const boxW = this.remove ? w - BUTTON_W - GAP : w;
         this.box.resize(boxW, h);
-        this.countText.position.set(boxW - 14, h / 2);
+        this.countText.position.set(boxW - COUNT_TEXT_RIGHT_INSET, h / 2);
         this.remove?.position.set(w - BUTTON_W, 0);
     }
-}
-
-function lerpDark(c: number): number {
-    // GreySeaFoamDarker.Darken(0.5): every channel ÷ 1.5.
-    const r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
-    return (Math.round(r / 1.5) << 16) | (Math.round(g / 1.5) << 8) | Math.round(b / 1.5);
 }
 
 /**
@@ -120,30 +146,44 @@ export class ManageCollectionsDialog extends Overlay {
     private rows: CollectionRow[] = [];
     private cardW = 0;
     private cardH = 0;
-    private pendingAdd: ManageCollectionsOptions['addOnCreate'] | null = null;
+    private pendingAdd: ManageCollectionsOptions["addOnCreate"] | null = null;
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.5;
-        this.title = label('Manage collections', { size: 26, weight: '500' });
-        this.title.anchor.set(0.5);
-        this.closeButton = new IconButton('close', { size: 34, color: 0xffffff });
+        this.backdropAlpha = BACKDROP_ALPHA;
+        this.title = label("Manage collections", { size: 26, weight: "500" });
+        this.title.anchor.set(ANCHOR_CENTRE);
+        this.closeButton = new IconButton("close", { size: 34, color: 0xffffff });
         this.closeButton.onActivate = () => this.hide();
-        this.emptyText = label('No collections yet. Name one below to create it.', { size: 14, weight: '500', color: Colors.grayA });
-        this.emptyText.anchor.set(0.5, 0);
-        this.card.eventMode = 'static';
-        this.card.addChild(this.cardBg, this.inner, this.title, this.closeButton, this.scroll, this.emptyText, this.newRow);
+        this.emptyText = label("No collections yet. Name one below to create it.", {
+            size: 14,
+            weight: "500",
+            color: Colors.grayA,
+        });
+        this.emptyText.anchor.set(ANCHOR_CENTRE, 0);
+        this.card.eventMode = "static";
+        this.card.addChild(
+            this.cardBg,
+            this.inner,
+            this.title,
+            this.closeButton,
+            this.scroll,
+            this.emptyText,
+            this.newRow
+        );
         this.addChild(this.card);
-        this.newRow.box.committed.add(v => this.createFrom(v));
+        this.newRow.box.committed.add((v) => this.createFrom(v));
         const store = collections();
-        this.disposer.add(store.changed.add(() => {
-            if (this.visible) this.sync();
-        }));
+        this.disposer.add(
+            store.changed.add(() => {
+                if (this.visible) this.sync();
+            })
+        );
     }
 
     open(opts: ManageCollectionsOptions = {}): void {
         this.pendingAdd = opts.addOnCreate ?? null;
-        this.newRow.box.setValue('', false);
+        this.newRow.box.setValue("", false);
         this.sync();
         this.show();
         if (this.pendingAdd) this.newRow.box.focus();
@@ -152,7 +192,8 @@ export class ManageCollectionsDialog extends Overlay {
     /** Rebuild rows to match the store (keeps rows, and their focus, where it can). */
     private sync(): void {
         const list = collections().all;
-        const keep = new Map(this.rows.map(r => [r.collection!.id, r]));
+        const keep = new Map<BeatmapCollection["id"], CollectionRow>();
+        for (const row of this.rows) if (row.collection) keep.set(row.collection.id, row);
         const next: CollectionRow[] = [];
         for (const c of list) {
             let row = keep.get(c.id);
@@ -173,10 +214,10 @@ export class ManageCollectionsDialog extends Overlay {
     private createRow(c: BeatmapCollection): CollectionRow {
         const row = new CollectionRow(c);
         // lazer renames as you type; an emptied name snaps back on blur.
-        row.box.changed.add(v => {
+        row.box.changed.add((v) => {
             if (v.trim()) collections().rename(c.id, v);
         });
-        row.box.focusChanged.add(f => {
+        row.box.focusChanged.add((f) => {
             if (!f) row.refresh();
         });
         row.box.committed.add(() => row.box.blur());
@@ -188,12 +229,12 @@ export class ManageCollectionsDialog extends Overlay {
     private async deleteCollection(c: BeatmapCollection): Promise<void> {
         if (c.items.length > 0) {
             const ok = await this.game.dialog.confirm({
-                title: 'Confirm deletion of',
-                text: `${c.name} (${c.items.length} beatmap${c.items.length === 1 ? '' : 's'})`,
-                confirmText: 'Yes, delete it',
-                cancelText: 'No, keep it',
+                title: "Confirm deletion of",
+                text: `${c.name} (${c.items.length} beatmap${c.items.length === 1 ? "" : "s"})`,
+                confirmText: "Yes, delete it",
+                cancelText: "No, keep it",
                 danger: true,
-                icon: 'trash',
+                icon: "trash",
             });
             if (!ok) return;
         }
@@ -204,7 +245,7 @@ export class ManageCollectionsDialog extends Overlay {
         const pending = this.pendingAdd;
         const c = collections().create(value, pending?.keys ?? []);
         if (!c) return;
-        this.newRow.box.setValue('', false);
+        this.newRow.box.setValue("", false);
         if (pending) {
             this.pendingAdd = null;
             this.game.notifications.success(`Added ${pending.label} to "${c.name}"`);
@@ -213,7 +254,7 @@ export class ManageCollectionsDialog extends Overlay {
         }
         // Keep typing more names, like lazer's always-present new entry.
         this.newRow.box.focus();
-        const row = this.rows.find(r => r.collection?.id === c.id);
+        const row = this.rows.find((r) => r.collection?.id === c.id);
         if (row) this.scroll.scrollIntoView(row.y, row.y + ITEM_H, 10);
     }
 
@@ -230,39 +271,47 @@ export class ManageCollectionsDialog extends Overlay {
     }
 
     protected layout(w: number, h: number): void {
-        this.cardW = Math.round(Math.min(Math.max(w * 0.5, Math.min(340, w - 24)), 640));
-        this.cardH = Math.round(Math.min(h * 0.8, 620));
-        const cw = this.cardW, ch = this.cardH;
+        this.cardW = Math.round(
+            Math.min(Math.max(w * CARD_WIDTH_FRACTION, Math.min(MIN_CARD_WIDTH, w - VIEWPORT_MARGIN)), MAX_CARD_WIDTH)
+        );
+        this.cardH = Math.round(Math.min(h * CARD_HEIGHT_FRACTION, MAX_CARD_HEIGHT));
+        const cw = this.cardW,
+            ch = this.cardH;
         this.card.pivot.set(cw / 2, ch / 2);
         this.card.position.set(w / 2, h / 2);
         this.card.hitArea = new Rectangle(0, 0, cw, ch);
         this.cardBg.clear().roundRect(0, 0, cw, ch, 10).fill(SEAFOAM_DARK);
         const headerH = 56;
-        this.inner.clear().roundRect(0, headerH, cw, ch - headerH, 10).fill(SEAFOAM_DARKER).rect(0, headerH, cw, 10).fill(SEAFOAM_DARKER);
+        this.inner
+            .clear()
+            .roundRect(0, headerH, cw, ch - headerH, 10)
+            .fill(SEAFOAM_DARKER)
+            .rect(0, headerH, cw, 10)
+            .fill(SEAFOAM_DARKER);
         this.title.position.set(cw / 2, headerH / 2);
-        fitText(this.title, cw - 120, 'Manage collections');
+        fitText(this.title, cw - TITLE_RESERVED_WIDTH, "Manage collections");
         this.closeButton.position.set(cw - 10 - this.closeButton.w, (headerH - this.closeButton.h) / 2);
         const pad = 10;
         const listTop = headerH + pad;
         const newY = ch - pad - ITEM_H;
         this.scroll.position.set(pad, listTop);
         this.scroll.resize(cw - pad * 2, Math.max(0, newY - pad - listTop));
-        this.emptyText.position.set(cw / 2, listTop + 20);
+        this.emptyText.position.set(cw / 2, listTop + EMPTY_TEXT_TOP_GAP);
         this.newRow.position.set(pad, newY);
         this.newRow.resize(cw - pad * 2, ITEM_H);
         this.layoutRows();
     }
 
     protected popIn(): void {
-        this.card.scale.set(0.9);
+        this.card.scale.set(POP_IN_START_SCALE);
         this.card.alpha = 0;
-        tween(this.card, { scale: 1, alpha: 1 }, { duration: 400, ease: 'OutQuint' });
+        tween(this.card, { scale: 1, alpha: 1 }, { duration: 400, ease: "OutQuint" });
     }
 
     protected async popOut(): Promise<void> {
         for (const r of [...this.rows, this.newRow]) r.box.blur();
         this.pendingAdd = null;
-        await tween(this.card, { scale: 0.95, alpha: 0 }, { duration: 200, ease: 'OutQuint' }).finished;
+        await tween(this.card, { scale: 0.95, alpha: 0 }, { duration: 200, ease: "OutQuint" }).finished;
     }
 
     override onKey(e: KeyboardEvent, action: Action | null): boolean {

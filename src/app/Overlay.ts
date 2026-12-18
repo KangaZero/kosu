@@ -1,11 +1,13 @@
-import { Graphics } from 'pixi.js';
-import { Bindable } from '../core/Bindable';
-import { tween } from '../core/Tweener';
-import { UIComponent } from '../ui/UIComponent';
-import { uiSounds } from '../ui/UIContext';
-import type { Action } from '../input/bindings';
-import { KeyPriority } from '../input/InputManager';
-import type { Game } from './Game';
+import { Graphics } from "pixi.js";
+import type { Game } from "@/app/Game";
+import type { UISampleName } from "@/audio/UISounds";
+import { Bindable } from "@/core/Bindable";
+import { tween } from "@/core/Tweener";
+import type { Action } from "@/input/bindings";
+import { KeyPriority } from "@/input/InputManager";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /**
  * Base for full-screen and side overlays (settings, beatmap listing,
@@ -27,10 +29,10 @@ export abstract class Overlay extends UIComponent {
         super();
         this.visible = false;
         this.backdrop.alpha = 0;
-        this.backdrop.eventMode = 'static';
-        this.backdrop.on('pointertap', () => this.hide());
+        this.backdrop.eventMode = "static";
+        this.backdrop.on("pointertap", () => this.hide());
         this.addChild(this.backdrop);
-        this.state.bind(v => (v ? this.onShow() : this.onHide()));
+        this.state.bind((v) => (v ? this.onShow() : this.onHide()));
     }
 
     show(): void {
@@ -52,7 +54,7 @@ export abstract class Overlay extends UIComponent {
     private onShow(): void {
         this.game.overlays.notifyOpened(this);
         this.visible = true;
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.keyOff?.();
         this.keyOff = this.game.input.pushKeyHandler((e, a) => this.onKey(e, a), KeyPriority.overlay);
         if (this.modal) tween(this.backdrop, { alpha: this.backdropAlpha }, { duration: 300 });
@@ -63,7 +65,7 @@ export abstract class Overlay extends UIComponent {
     private onHide(): void {
         this.keyOff?.();
         this.keyOff = null;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         tween(this.backdrop, { alpha: 0 }, { duration: 300 });
         if (this.popOutSample) uiSounds()?.play(this.popOutSample);
         this.popOut().then(() => {
@@ -72,8 +74,8 @@ export abstract class Overlay extends UIComponent {
     }
 
     /** lazer's overlay sounds (null for silence). */
-    protected readonly popInSample: string | null = 'UI/overlay-pop-in';
-    protected readonly popOutSample: string | null = 'UI/overlay-pop-out';
+    protected readonly popInSample: UISampleName | null = "UI/overlay-pop-in";
+    protected readonly popOutSample: UISampleName | null = "UI/overlay-pop-out";
 
     /** Show animation. */
     protected abstract popIn(): void;
@@ -82,7 +84,7 @@ export abstract class Overlay extends UIComponent {
 
     /** Keys while open. Default: back closes. Return true when consumed. */
     onKey(_e: KeyboardEvent, action: Action | null): boolean {
-        if (action === 'back') {
+        if (action === "back") {
             this.hide();
             return true;
         }
@@ -91,7 +93,7 @@ export abstract class Overlay extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         this.backdrop.clear();
-        if (this.modal) this.backdrop.rect(0, 0, w, h).fill(0x000000);
+        if (this.modal) this.backdrop.rect(0, 0, w, h).fill(Colors.black);
         this.layout(w, h);
     }
 
@@ -128,7 +130,7 @@ export class OverlayManager {
     }
 
     get anyOpen(): boolean {
-        return this.all.some(o => o.isOpen) || this.pending.some(l => l.state.value);
+        return this.all.some((o) => o.isOpen) || this.pending.some((l) => l.state.value);
     }
 
     resize(w: number, h: number): void {

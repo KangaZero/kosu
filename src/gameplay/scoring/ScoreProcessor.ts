@@ -1,12 +1,20 @@
-import { Signal } from '../../core/Signal';
-import type { Grade } from '../../storage/ScoreStore';
-import type { ComboEndVariant } from './comboEnd';
-import { DEFAULT_MECHANICS, type GameplayMechanics } from './mechanics';
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
+import { clamp } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import type { ComboEndVariant } from "@/gameplay/scoring/comboEnd";
+import { lazerGrade, stableGrade } from "@/gameplay/scoring/grades";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import type { Grade } from "@/storage/ScoreStore";
 
 /** Main judgements (circles, slider ends, spinners). */
-export type HitResult = 'great' | 'ok' | 'meh' | 'miss';
+export type HitResult = "great" | "ok" | "meh" | "miss";
+/** The results a click's timing can earn; a miss means no click, or one outside every window. */
+export type TimedHitResult = Exclude<HitResult, "miss">;
+/** Timed results, narrowest window first. */
+export const TIMED_HIT_RESULTS: readonly TimedHitResult[] = ["great", "ok", "meh"];
 /** Judged parts of a slider (lazer's nested objects). */
-export type NestedKind = 'head' | 'tick' | 'repeat' | 'tail';
+export type NestedKind = "head" | "tick" | "repeat" | "tail";
 
 export const RESULT_VALUE: Record<HitResult, number> = { great: 300, ok: 100, meh: 50, miss: 0 };
 
@@ -26,6 +34,25 @@ export interface ScoreOptions {
  */
 const LAZER_TICK_VALUE = 30;
 const LAZER_TAIL_VALUE = 150;
+/** ScoreV1 for a slider tick, and for a head, repeat or tail. */
+const STABLE_TICK_SCORE = 10;
+const STABLE_SLIDER_PART_SCORE = 30;
+/** ScoreV1's combo bonus divisor: value × combo × difficulty × mods / this. */
+const COMBO_BONUS_DIVISOR = 25;
+/** ScoreV1 for a spinner spin, and for a bonus spin (stable's +1000 on top of the spin's 100). */
+const SPIN_SCORE = 100;
+const BONUS_SPIN_SCORE = 1100;
+/**
+ * Stable's difficulty points: objects per drain second × the density factor, capped at the
+ * density maximum, plus HP + CS + OD, ÷ the points divisor × the points scale.
+ */
+const DENSITY_FACTOR = 8;
+const DENSITY_MAX = 16;
+const DIFFICULTY_POINTS_DIVISOR = 38;
+const DIFFICULTY_POINTS_SCALE = 5;
+/** lazer's DrawableSpinner: progress past these earns an ok, a meh (a full spin earns a great). */
+const SPINNER_OK_PROGRESS = 0.9;
+const SPINNER_MEH_PROGRESS = 0.75;
 
 /**
  * osu!stable ScoreV1 rules:
@@ -59,6 +86,11 @@ export class ScoreProcessor {
     /** stable's combo-end judgements (see comboEnd): gekis, and katus (hit300k + hit100k). */
     countGeki = 0;
     countKatu = 0;
+    /**
+     * Slider ticks and repeats: lazer's LargeTickHit judgement covers both (a
+     * repeat is a SliderEndCircle judged as a large tick), and its "slider
+     * tick" statistic and pp's tick-miss count read that judgement.
+     */
     sliderTicksHit = 0;
     sliderTicksTotal = 0;
     /** Slider tails (lazer's "slider end" statistic). */
@@ -84,32 +116,46 @@ export class ScoreProcessor {
     }
 
     get accuracy(): number {
-        if (this.mechanics === 'lazer') return this.accuracyMax > 0 ? this.accuracyBase / this.accuracyMax : 1;
+        if (this.mechanics === "lazer") return this.accuracyMax > 0 ? this.accuracyBase / this.accuracyMax : 1;
         const n = this.judgedCount;
         if (n === 0) return 1;
-        return (300 * this.count300 + 100 * this.count100 + 50 * this.count50) / (300 * n);
+        return (
+            (RESULT_VALUE.great * this.count300 + RESULT_VALUE.ok * this.count100 + RESULT_VALUE.meh * this.count50) /
+            (RESULT_VALUE.great * n)
+        );
     }
 
     /**
      * An object's judgement: a circle, a spinner, and a slider's end
      * (stable) or head (lazer); `variant`: stable's geki / katu for a combo's last object.
      */
-    applyMain(result: HitResult, affectsCombo: boolean, variant: ComboEndVariant | null = null): void {
+    applyMain(result: HitResult, affectsCombo: boolean, variant: ComboEndVariant | null): void {
         const value = RESULT_VALUE[result];
         const comboBefore = this.combo;
         this.accuracyBase += value;
         this.accuracyMax += RESULT_VALUE.great;
-        this.score += value + (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) / 25;
+        this.score +=
+            value +
+            (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) /
+                COMBO_BONUS_DIVISOR;
         switch (result) {
-            case 'great': this.count300++; break;
-            case 'ok': this.count100++; break;
-            case 'meh': this.count50++; break;
-            case 'miss': this.countMiss++; break;
+            case "great":
+                this.count300++;
+                break;
+            case "ok":
+                this.count100++;
+                break;
+            case "meh":
+                this.count50++;
+                break;
+            case "miss":
+                this.countMiss++;
+                break;
         }
-        if (variant === 'geki') this.countGeki++;
-        else if (variant === 'katu') this.countKatu++;
+        if (variant === "geki") this.countGeki++;
+        else if (variant === "katu") this.countKatu++;
         if (affectsCombo) {
-            if (result === 'miss') this.breakCombo();
+            if (result === "miss") this.breakCombo();
             else this.incrementCombo();
         }
         this.judged.emit(result);
@@ -118,22 +164,22 @@ export class ScoreProcessor {
 
     /** Slider head (stable only; lazer's head goes through `applyMain`) / tick / repeat / tail. */
     applyNested(kind: NestedKind, hit: boolean): void {
-        if (kind === 'tick') {
+        if (kind === "tick" || kind === "repeat") {
             this.sliderTicksTotal++;
             if (hit) this.sliderTicksHit++;
-        } else if (kind === 'tail') {
+        } else if (kind === "tail") {
             this.sliderEndsTotal++;
             if (hit) this.sliderEndsHit++;
         }
-        if (kind !== 'head') {
-            const value = kind === 'tail' ? LAZER_TAIL_VALUE : LAZER_TICK_VALUE;
+        if (kind !== "head") {
+            const value = kind === "tail" ? LAZER_TAIL_VALUE : LAZER_TICK_VALUE;
             this.accuracyMax += value;
             if (hit) this.accuracyBase += value;
         }
         if (hit) {
-            this.score += kind === 'tick' ? 10 : 30;
+            this.score += kind === "tick" ? STABLE_TICK_SCORE : STABLE_SLIDER_PART_SCORE;
             this.incrementCombo();
-        } else if (kind !== 'tail') {
+        } else if (kind !== "tail") {
             this.breakCombo();
         }
         this.changed.emit();
@@ -141,7 +187,7 @@ export class ScoreProcessor {
 
     /** One scoring spinner rotation (bonus once the spinner is cleared). */
     applySpin(bonus: boolean): void {
-        this.score += bonus ? 1100 : 100;
+        this.score += bonus ? BONUS_SPIN_SCORE : SPIN_SCORE;
         this.changed.emit();
     }
 
@@ -159,33 +205,13 @@ export class ScoreProcessor {
 
     /** The mechanics' rank rules (silver ranks with HD/FL). */
     grade(silver: boolean, failed = false): Grade {
-        if (failed) return 'F';
-        if (this.mechanics === 'lazer') return lazerGrade(this.accuracy, this.countMiss, silver);
-        const total = this.judgedCount;
-        if (total === 0) return silver ? 'XH' : 'X';
-        const r300 = this.count300 / total;
-        const r50 = this.count50 / total;
-        const noMiss = this.countMiss === 0;
-        if (r300 === 1) return silver ? 'XH' : 'X';
-        if (r300 > 0.9 && r50 < 0.01 && noMiss) return silver ? 'SH' : 'S';
-        if ((r300 > 0.8 && noMiss) || r300 > 0.9) return 'A';
-        if ((r300 > 0.7 && noMiss) || r300 > 0.8) return 'B';
-        if (r300 > 0.6) return 'C';
-        return 'D';
+        if (failed) return "F";
+        if (this.mechanics === "lazer") return lazerGrade(this.accuracy, this.countMiss, silver);
+        return stableGrade(
+            { count300: this.count300, count50: this.count50, countMiss: this.countMiss, judged: this.judgedCount },
+            silver
+        );
     }
-}
-
-/**
- * lazer's rank (ScoreProcessor.RankFromScore + OsuScoreProcessor): SS at
- * 100%, S from 95%, A from 90%, B from 80%, C from 70%, else D; an S or
- * SS with any miss is an A. HD/FL make S and SS silver (ModHidden.AdjustRank).
- */
-export function lazerGrade(accuracy: number, misses: number, silver: boolean): Grade {
-    let rank: Grade = accuracy >= 1 ? 'X' : accuracy >= 0.95 ? 'S' : accuracy >= 0.9 ? 'A' : accuracy >= 0.8 ? 'B' : accuracy >= 0.7 ? 'C' : 'D';
-    if ((rank === 'X' || rank === 'S') && misses > 0) rank = 'A';
-    if (silver && rank === 'X') return 'XH';
-    if (silver && rank === 'S') return 'SH';
-    return rank;
 }
 
 /**
@@ -196,35 +222,35 @@ export function lazerGrade(accuracy: number, misses: number, silver: boolean): G
 export function difficultyMultiplier(
     d: { hp: number; cs: number; od: number },
     objectCount: number,
-    drainMs: number,
+    drainMs: number
 ): number {
-    const drainSeconds = Math.max(1, drainMs / 1000);
-    const density = Math.min(16, Math.max(0, (objectCount / drainSeconds) * 8));
-    return Math.round(((d.hp + d.cs + d.od + density) / 38) * 5);
+    const drainSeconds = Math.max(1, drainMs / MILLISECONDS_PER_SECOND);
+    const density = clamp((objectCount / drainSeconds) * DENSITY_FACTOR, 0, DENSITY_MAX);
+    return Math.round(((d.hp + d.cs + d.od + density) / DIFFICULTY_POINTS_DIVISOR) * DIFFICULTY_POINTS_SCALE);
 }
 
 /** Map a slider's fraction of hit parts to its final judgement (stable). */
 export function sliderResult(hitParts: number, totalParts: number): HitResult {
-    if (totalParts <= 0) return 'great';
-    if (hitParts >= totalParts) return 'great';
-    if (hitParts * 2 >= totalParts) return 'ok';
-    if (hitParts > 0) return 'meh';
-    return 'miss';
+    if (totalParts <= 0) return "great";
+    if (hitParts >= totalParts) return "great";
+    if (hitParts * 2 >= totalParts) return "ok";
+    if (hitParts > 0) return "meh";
+    return "miss";
 }
 
 /** Spinner judgement from progress (rotations / required), lazer's DrawableSpinner thresholds. */
 export function spinnerResult(progress: number): HitResult {
-    if (progress >= 1) return 'great';
-    if (progress > 0.9) return 'ok';
-    if (progress > 0.75) return 'meh';
-    return 'miss';
+    if (progress >= 1) return "great";
+    if (progress > SPINNER_OK_PROGRESS) return "ok";
+    if (progress > SPINNER_MEH_PROGRESS) return "meh";
+    return "miss";
 }
 
-/** Judgement for a click at `error` ms from the object's time. */
-export function resultForError(error: number, w300: number, w100: number, w50: number): HitResult | null {
-    const e = Math.abs(error);
-    if (e <= w300) return 'great';
-    if (e <= w100) return 'ok';
-    if (e <= w50) return 'meh';
+/** Judgement for a click at `error` ms from the object's time, or null outside every window. */
+export function resultForError(error: number, windows: HitWindows): TimedHitResult | null {
+    const distance = Math.abs(error);
+    if (distance <= windows.great) return "great";
+    if (distance <= windows.ok) return "ok";
+    if (distance <= windows.meh) return "meh";
     return null;
 }

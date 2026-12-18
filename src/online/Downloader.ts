@@ -6,10 +6,11 @@
  * (progress is NaN then; `loaded` still grows), can be cancelled, and
  * retry once on transient (network / 5xx) failures.
  */
-import { Signal } from '../core/Signal';
-import { abortError, isAbortError, type FetchFn, type ProviderSource } from './BeatmapApi';
+import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
+import { abortError, type FetchFn, isAbortError, type ProviderSource } from "@/online/BeatmapApi";
 
-export type DownloadState = 'queued' | 'downloading' | 'done' | 'failed' | 'cancelled';
+export type DownloadState = "queued" | "downloading" | "done" | "failed" | "cancelled";
 
 export interface DownloadMeta {
     title: string;
@@ -22,15 +23,23 @@ export interface DownloadOptions {
 
 /** Finished tasks kept for the downloads UI (each may pin its blob). */
 const FINISHED_HISTORY = 10;
+/** HTTP statuses: not found, and the first server error (5xx, worth one retry). */
+const HTTP_NOT_FOUND = 404;
+const HTTP_SERVER_ERROR = 500;
+/** The smallest valid zip (bytes): an empty archive is just its 22-byte end record. */
+const MIN_ZIP_SIZE = 22;
+/** "PK", the two bytes every zip starts with. */
+const ZIP_MAGIC_FIRST_BYTE = 0x50;
+const ZIP_MAGIC_SECOND_BYTE = 0x4b;
 
 class HttpError extends Error {
     constructor(readonly status: number) {
-        super(status === 404 ? 'Beatmap not found on this mirror' : `HTTP ${status}`);
+        super(status === HTTP_NOT_FOUND ? "Beatmap not found on this mirror" : `HTTP ${status}`);
     }
 }
 
 export class DownloadTask {
-    state: DownloadState = 'queued';
+    state: DownloadState = "queued";
     loaded = 0;
     total: number | null = null;
     error: string | null = null;
@@ -46,7 +55,7 @@ export class DownloadTask {
         readonly sid: number,
         readonly title: string,
         readonly artist: string,
-        readonly withVideo: boolean,
+        readonly withVideo: boolean
     ) {
         this.result = new Promise<Blob>((resolve, reject) => {
             this.resolveFn = resolve;
@@ -58,18 +67,18 @@ export class DownloadTask {
 
     /** 0..1, or NaN while the total size is unknown. */
     get progress(): number {
-        if (this.state === 'done') return 1;
+        if (this.state === "done") return 1;
         if (!this.total) return NaN;
         return Math.min(1, this.loaded / this.total);
     }
 
     get active(): boolean {
-        return this.state === 'queued' || this.state === 'downloading';
+        return this.state === "queued" || this.state === "downloading";
     }
 
     cancel(): void {
         if (!this.active) return;
-        if (this.state === 'queued') {
+        if (this.state === "queued") {
             this.onCancelQueued?.();
             this.finishCancelled();
             return;
@@ -81,13 +90,13 @@ export class DownloadTask {
         this.onCancelQueued = fn;
     }
 
-    /** @internal */ update(patch: Partial<Pick<DownloadTask, 'state' | 'loaded' | 'total' | 'error'>>): void {
+    /** @internal */ update(patch: Partial<Pick<DownloadTask, "state" | "loaded" | "total" | "error">>): void {
         Object.assign(this, patch);
         this.changed.emit();
     }
 
     /** @internal */ succeed(blob: Blob): void {
-        this.update({ state: 'done', loaded: blob.size, total: this.total ?? blob.size });
+        this.update({ state: "done", loaded: blob.size, total: this.total ?? blob.size });
         this.resolveFn(blob);
     }
 
@@ -97,12 +106,12 @@ export class DownloadTask {
             return;
         }
         const message = e instanceof Error ? e.message : String(e);
-        this.update({ state: 'failed', error: message });
+        this.update({ state: "failed", error: message });
         this.rejectFn(e instanceof Error ? e : new Error(message));
     }
 
     private finishCancelled(): void {
-        this.update({ state: 'cancelled', error: null });
+        this.update({ state: "cancelled", error: null });
         this.rejectFn(abortError());
     }
 }
@@ -116,7 +125,7 @@ export class DownloadManager {
     constructor(
         private readonly getProviders: ProviderSource,
         private readonly maxConcurrent = 2,
-        private readonly fetchImpl: FetchFn = (i, init) => fetch(i, init),
+        private readonly fetchImpl: FetchFn = (i, init) => fetch(i, init)
     ) {}
 
     /** Active tasks plus a few recently finished ones, oldest first. */
@@ -126,10 +135,10 @@ export class DownloadManager {
 
     /** The active task for a set, if any. */
     get(sid: number): DownloadTask | undefined {
-        return this.all.find(t => t.sid === sid && t.active);
+        return this.all.find((t) => t.sid === sid && t.active);
     }
 
-    download(sid: number, meta: DownloadMeta, opts: DownloadOptions = {}): DownloadTask {
+    download(sid: number, meta: DownloadMeta, opts: DownloadOptions): DownloadTask {
         const existing = this.get(sid);
         if (existing) return existing;
         const task = new DownloadTask(sid, meta.title, meta.artist, !!opts.withVideo);
@@ -148,8 +157,9 @@ export class DownloadManager {
     }
 
     private pump(): void {
-        while (this.running < this.maxConcurrent && this.queue.length) {
-            const task = this.queue.shift()!;
+        while (this.running < this.maxConcurrent) {
+            const task = this.queue.shift();
+            if (!task) break;
             if (!task.active) continue;
             this.running++;
             void this.run(task).finally(() => {
@@ -164,7 +174,7 @@ export class DownloadManager {
         for (let attempt = 0; ; attempt++) {
             const controller = new AbortController();
             task.controller = controller;
-            task.update({ state: 'downloading', loaded: 0, total: null, error: null });
+            task.update({ state: "downloading", loaded: 0, total: null, error: null });
             try {
                 const blob = await this.fetchOnce(url, task, controller.signal);
                 task.controller = null;
@@ -172,8 +182,9 @@ export class DownloadManager {
                 return;
             } catch (e) {
                 task.controller = null;
-                const transient = !isAbortError(e) &&
-                    (e instanceof TypeError || (e instanceof HttpError && e.status >= 500));
+                const transient =
+                    !isAbortError(e) &&
+                    (e instanceof TypeError || (e instanceof HttpError && e.status >= HTTP_SERVER_ERROR));
                 if (attempt === 0 && transient) continue;
                 task.fail(e);
                 return;
@@ -184,24 +195,23 @@ export class DownloadManager {
     private async fetchOnce(url: string, task: DownloadTask, signal: AbortSignal): Promise<Blob> {
         const res = await this.fetchImpl(url, { signal });
         if (!res.ok) throw new HttpError(res.status);
-        const type = (res.headers.get('content-type') ?? '').toLowerCase();
-        if (type.includes('json') || type.includes('text/html')) {
+        const type = (res.headers.get("content-type") ?? "").toLowerCase();
+        if (type.includes("json") || type.includes("text/html")) {
             // Mirrors answer missing/blocked maps with an error document.
-            throw new Error('Mirror returned an error instead of the beatmap');
+            throw new Error("Mirror returned an error instead of the beatmap");
         }
-        const lengthHeader = Number(res.headers.get('content-length'));
+        const lengthHeader = Number(res.headers.get("content-length"));
         const total = Number.isFinite(lengthHeader) && lengthHeader > 0 ? lengthHeader : null;
         task.update({ total });
 
         const chunks: Uint8Array[] = [];
         let loaded = 0;
-        if (res.body && typeof res.body.getReader === 'function') {
+        if (res.body && typeof res.body.getReader === "function") {
             const reader = res.body.getReader();
             try {
                 for (;;) {
                     const { done, value } = await reader.read();
                     if (done) break;
-                    if (!value) continue;
                     chunks.push(value);
                     loaded += value.byteLength;
                     // Content-Length counts compressed bytes when the server
@@ -218,18 +228,18 @@ export class DownloadManager {
             task.update({ loaded });
         }
         if (signal.aborted) throw abortError();
-        const head = chunks.find(c => c.byteLength >= 2) ?? new Uint8Array(0);
-        if (loaded < 22 || head[0] !== 0x50 || head[1] !== 0x4b) {
+        const head = chunks.find((c) => c.byteLength >= 2) ?? new Uint8Array(0);
+        if (loaded < MIN_ZIP_SIZE || head[0] !== ZIP_MAGIC_FIRST_BYTE || head[1] !== ZIP_MAGIC_SECOND_BYTE) {
             // Every zip starts with "PK"; anything else is an error page.
-            throw new Error('Download is not a valid .osz archive');
+            throw new Error("Download is not a valid .osz archive");
         }
-        return new Blob(chunks as BlobPart[], { type: 'application/x-osu-beatmap-archive' });
+        return new Blob(chunks as BlobPart[], { type: "application/x-osu-beatmap-archive" });
     }
 
     private prune(): void {
-        let finished = this.all.filter(t => !t.active).length;
+        let finished = this.all.filter((t) => !t.active).length;
         for (let i = 0; i < this.all.length && finished > FINISHED_HISTORY; ) {
-            if (!this.all[i].active) {
+            if (!elementAt(this.all, i).active) {
                 this.all.splice(i, 1);
                 finished--;
             } else {

@@ -1,11 +1,51 @@
-import { Container, Graphics, Rectangle, type FederatedPointerEvent, type FederatedWheelEvent } from 'pixi.js';
-import { Signal } from '../core/Signal';
-import { clamp, damp } from '../core/math';
-import { tween } from '../core/Tweener';
-import { UIComponent } from './UIComponent';
-import { gesture } from './UIContext';
+import { Container, type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Rectangle } from "pixi.js";
+import { clamp, damp } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import { tween } from "@/core/Tweener";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiContext } from "@/ui/UIContext";
 
 const DRAG_THRESHOLD = 6;
+/** Pixels scrolled per line when the wheel reports lines (deltaMode 1). */
+const LINE_SCROLL_PIXELS = 40;
+/** Wheel deltas at least this big come from a mouse wheel (trackpads send many small ones), px. */
+const MOUSE_WHEEL_MIN_DELTA = 50;
+/** Mouse wheels send about this much delta per notch, px. */
+const DELTA_PER_NOTCH = 100;
+/** Most notches one wheel event may scroll. */
+const MAX_NOTCHES_PER_EVENT = 3;
+/** Drag velocity smoothing: weights of the previous estimate and of the latest move. */
+const PREVIOUS_VELOCITY_WEIGHT = 0.6;
+const LATEST_VELOCITY_WEIGHT = 0.4;
+/** A drag whose last move is older than this on release doesn't fling, ms. */
+const FLING_STALE_AFTER = 80;
+/** Fling speed below which momentum stops, px/ms. */
+const MIN_FLING_VELOCITY = 0.01;
+/** Fling momentum decays by a factor of e every this long, ms. */
+const FLING_DECAY_TIME = 325;
+/** Eased scroll snaps to its target once this close, px. */
+const SNAP_DISTANCE = 0.05;
+/** Half-life of the eased scroll toward its target, ms. */
+const SCROLL_HALF_LIFE = 45;
+/** How long the scrollbar stays visible after a scroll, ms. */
+const BAR_SHOW_DURATION = 900;
+/** Scrollbar alpha while visible. */
+const BAR_VISIBLE_ALPHA = 0.5;
+/** The scrollbar fade stops once its alpha is this close to the goal. */
+const BAR_ALPHA_EPSILON = 0.01;
+/** Fixed step the scrollbar fade advances each frame, ms. */
+const BAR_FADE_STEP = 16;
+/** Shortest the scrollbar gets, px. */
+const MIN_BAR_HEIGHT = 30;
+/** Scrollbar width, its gap to the right edge, and its inset from its own top and bottom ends, px. */
+const BAR_WIDTH = 4;
+const BAR_RIGHT_GAP = 2;
+const BAR_END_INSET = 2;
+/** Distance from the right edge to the scrollbar's left side, px. */
+const BAR_LEFT_INSET = BAR_RIGHT_GAP + BAR_WIDTH;
+/** Content alpha at the start of a refresh flash. */
+const FLASH_ALPHA = 0.6;
 
 export interface ScrollContainerOptions {
     /**
@@ -35,6 +75,8 @@ export class ScrollContainer extends UIComponent {
     private velocity = 0;
     private dragging = false;
     private dragArmed = false;
+    /** The pointer whose press may become a drag. */
+    private dragPointer = 0;
     private dragStartY = 0;
     private dragStartScroll = 0;
     private lastMoveY = 0;
@@ -53,11 +95,11 @@ export class ScrollContainer extends UIComponent {
         this.addChild(this.content, this.maskG, this.bar);
         this.content.mask = this.maskG;
         this.bar.alpha = 0;
-        this.eventMode = 'static';
+        this.eventMode = "static";
         this.hitArea = new Rectangle(0, 0, 0, 0);
-        this.on('wheel', this.onWheel, this);
-        this.on('pointerdown', this.onDown, this);
-        this.onFrame(dt => this.update(dt));
+        this.on("wheel", this.onWheel, this);
+        this.on("pointerdown", this.onDown, this);
+        this.onFrame((dt) => this.update(dt));
     }
 
     get contentHeight(): number {
@@ -93,8 +135,8 @@ export class ScrollContainer extends UIComponent {
         this.showBar();
     }
 
-    /** Bring [top, bottom] into view with optional margin. */
-    scrollIntoView(top: number, bottom: number, margin = 0, animated = true): void {
+    /** Bring [top, bottom] into view, with `margin` px to spare on either side. */
+    scrollIntoView(top: number, bottom: number, margin: number, animated = true): void {
         if (top - margin < this.target) this.scrollTo(top - margin, animated);
         else if (bottom + margin > this.target + this._h) this.scrollTo(bottom + margin - this._h, animated);
     }
@@ -110,9 +152,12 @@ export class ScrollContainer extends UIComponent {
         if (this.shear > 0) {
             // Top edge spans [h·shear, w], bottom edge [0, w − h·shear].
             const s = h * this.shear;
-            this.maskG.clear().poly([s, 0, w, 0, w - s, h, 0, h]).fill(0xffffff);
+            this.maskG
+                .clear()
+                .poly([s, 0, w, 0, w - s, h, 0, h])
+                .fill(Colors.white);
         } else {
-            this.maskG.clear().rect(0, 0, w, h).fill(0xffffff);
+            this.maskG.clear().rect(0, 0, w, h).fill(Colors.white);
         }
         this.target = clamp(this.target, 0, this.maxScroll);
     }
@@ -122,10 +167,11 @@ export class ScrollContainer extends UIComponent {
         const max = this.maxScroll;
         if (max <= 0) return;
         let dy = e.deltaY;
-        if (e.deltaMode === 1) dy *= 40;
+        if (e.deltaMode === 1) dy *= LINE_SCROLL_PIXELS;
         else if (e.deltaMode === 2) dy *= this._h;
         // Trackpads send many small deltas; mouse wheels send ~100 per notch.
-        if (Math.abs(dy) >= 50) dy = Math.sign(dy) * this.wheelStep * Math.min(3, Math.abs(dy) / 100);
+        if (Math.abs(dy) >= MOUSE_WHEEL_MIN_DELTA)
+            dy = Math.sign(dy) * this.wheelStep * Math.min(MAX_NOTCHES_PER_EVENT, Math.abs(dy) / DELTA_PER_NOTCH);
         const before = this.target;
         this.target = clamp(this.target + dy, 0, max);
         this.velocity = 0;
@@ -136,6 +182,7 @@ export class ScrollContainer extends UIComponent {
     private onDown(e: FederatedPointerEvent): void {
         if (e.button > 0) return;
         this.dragArmed = true;
+        this.dragPointer = e.pointerId;
         this.dragging = false;
         this.dragStartY = e.global.y;
         this.dragStartScroll = this.current;
@@ -143,9 +190,9 @@ export class ScrollContainer extends UIComponent {
         this.lastMoveTime = performance.now();
         this.velocity = 0;
         this.target = this.current;
-        this.on('globalpointermove', this.onMove, this);
-        this.once('pointerup', this.onUp, this);
-        this.once('pointerupoutside', this.onUp, this);
+        this.on("globalpointermove", this.onMove, this);
+        this.once("pointerup", this.onUp, this);
+        this.once("pointerupoutside", this.onUp, this);
     }
 
     private onMove(e: FederatedPointerEvent): void {
@@ -155,12 +202,13 @@ export class ScrollContainer extends UIComponent {
         if (!this.dragging) {
             if (Math.abs(dy) < DRAG_THRESHOLD) return;
             this.dragging = true;
-            gesture.suppressClicks = true;
+            // The tap that ends this drag is not a click.
+            uiContext().tapGuard.claim(this.dragPointer);
         }
         const now = performance.now();
         const dt = Math.max(1, now - this.lastMoveTime);
         const instV = -((e.global.y - this.lastMoveY) / scale) / dt;
-        this.velocity = this.velocity * 0.6 + instV * 0.4;
+        this.velocity = this.velocity * PREVIOUS_VELOCITY_WEIGHT + instV * LATEST_VELOCITY_WEIGHT;
         this.lastMoveY = e.global.y;
         this.lastMoveTime = now;
         let y = this.dragStartScroll - dy;
@@ -173,30 +221,28 @@ export class ScrollContainer extends UIComponent {
     }
 
     private onUp(): void {
-        this.off('globalpointermove', this.onMove, this);
-        this.off('pointerup', this.onUp, this);
-        this.off('pointerupoutside', this.onUp, this);
+        this.off("globalpointermove", this.onMove, this);
+        this.off("pointerup", this.onUp, this);
+        this.off("pointerupoutside", this.onUp, this);
         this.dragArmed = false;
         if (this.dragging) {
             this.dragging = false;
             // Stale velocity (finger rested before lifting) shouldn't fling.
-            if (performance.now() - this.lastMoveTime > 80) this.velocity = 0;
-            // Let the tap that ends this drag be ignored, then re-enable.
-            setTimeout(() => (gesture.suppressClicks = false), 0);
+            if (performance.now() - this.lastMoveTime > FLING_STALE_AFTER) this.velocity = 0;
         }
     }
 
     private showBar(): void {
-        this.barVisibleUntil = this.clock + 900;
+        this.barVisibleUntil = this.clock + BAR_SHOW_DURATION;
     }
 
     update(dt: number): void {
         this.clock += dt;
         const max = this.maxScroll;
         if (!this.dragging) {
-            if (Math.abs(this.velocity) > 0.01) {
+            if (Math.abs(this.velocity) > MIN_FLING_VELOCITY) {
                 this.target += this.velocity * dt;
-                this.velocity *= Math.exp(-dt / 325);
+                this.velocity *= Math.exp(-dt / FLING_DECAY_TIME);
                 if (this.target < 0 || this.target > max) {
                     // Hitting an edge mid-fling: stop and spring back.
                     this.velocity = 0;
@@ -205,7 +251,10 @@ export class ScrollContainer extends UIComponent {
                 this.velocity = 0;
             }
             this.target = clamp(this.target, 0, max);
-            this.current = Math.abs(this.current - this.target) < 0.05 ? this.target : damp(this.current, this.target, 45, dt);
+            this.current =
+                Math.abs(this.current - this.target) < SNAP_DISTANCE
+                    ? this.target
+                    : damp(this.current, this.target, SCROLL_HALF_LIFE, dt);
         }
         const y = Math.round(this.current * 2) / 2;
         if (this.content.y !== -y) {
@@ -218,25 +267,33 @@ export class ScrollContainer extends UIComponent {
     private drawBar(): void {
         const max = this.maxScroll;
         const visible = max > 0 && (this.clock < this.barVisibleUntil || this.hovered || this.dragging);
-        const want = visible ? 0.5 : 0;
-        if (Math.abs(this.bar.alpha - want) > 0.01) this.bar.alpha = damp(this.bar.alpha, want, 60, 16);
+        const want = visible ? BAR_VISIBLE_ALPHA : 0;
+        if (Math.abs(this.bar.alpha - want) > BAR_ALPHA_EPSILON)
+            this.bar.alpha = damp(this.bar.alpha, want, 60, BAR_FADE_STEP);
         if (max <= 0) return;
         const h = this._h;
         const total = this._contentHeight + this.padBottom;
-        const barH = Math.max(30, (h * h) / total);
+        const barH = Math.max(MIN_BAR_HEIGHT, (h * h) / total);
         const t = clamp(this.current / max, 0, 1);
         const y = t * (h - barH);
         if (this.shear > 0) {
             // Slanted bar hugging the leaning right edge (x = w − y·shear).
-            const k = this.shear, w = this._w;
-            const y0 = y + 2, y1 = y + barH - 2;
+            const k = this.shear,
+                w = this._w;
+            const y0 = y + BAR_END_INSET,
+                y1 = y + barH - BAR_END_INSET;
             const pts = [
-                { x: w - y0 * k - 6, y: y0 }, { x: w - y0 * k - 2, y: y0 },
-                { x: w - y1 * k - 2, y: y1 }, { x: w - y1 * k - 6, y: y1 },
+                { x: w - y0 * k - BAR_LEFT_INSET, y: y0 },
+                { x: w - y0 * k - BAR_RIGHT_GAP, y: y0 },
+                { x: w - y1 * k - BAR_RIGHT_GAP, y: y1 },
+                { x: w - y1 * k - BAR_LEFT_INSET, y: y1 },
             ];
-            this.bar.clear().roundShape(pts, 2).fill(0xffffff);
+            this.bar.clear().roundShape(pts, 2).fill(Colors.white);
         } else {
-            this.bar.clear().roundRect(this._w - 6, y + 2, 4, barH - 4, 2).fill(0xffffff);
+            this.bar
+                .clear()
+                .roundRect(this._w - BAR_LEFT_INSET, y + BAR_END_INSET, BAR_WIDTH, barH - BAR_END_INSET * 2, 2)
+                .fill(Colors.white);
         }
     }
 
@@ -246,7 +303,7 @@ export class ScrollContainer extends UIComponent {
 
     /** Briefly flash content (used when a list is refreshed). */
     flash(): void {
-        this.content.alpha = 0.6;
+        this.content.alpha = FLASH_ALPHA;
         tween(this.content, { alpha: 1 }, { duration: 300 });
     }
 }
@@ -254,5 +311,5 @@ export class ScrollContainer extends UIComponent {
 function rubber(distance: number, size: number): number {
     // Diminishing returns: approaches size/2 asymptotically.
     const c = 0.55;
-    return (1 - 1 / ((distance * c) / size + 1)) * size * 0.5;
+    return ((1 - 1 / ((distance * c) / size + 1)) * size) / 2;
 }

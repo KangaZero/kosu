@@ -20,6 +20,7 @@
  * empirical table (41.9 ms for LAME 44.1 kHz, 22 ms untagged, 19 ms Ogg)
  * put the clock 17-22 ms behind the music.
  */
+import { elementAt } from "@/core/typeHelpers";
 
 export interface FrameHeader {
     offset: number;
@@ -38,31 +39,36 @@ export interface FrameHeader {
 }
 
 export type Mp3Tag =
-    | { type: 'ID3v2'; offset: number; byteLength: number }
+    | { type: "ID3v2"; offset: number; byteLength: number }
     | {
-        type: 'Xing';
-        offset: number;
-        byteLength: number;
-        identifier: 'Xing' | 'Info';
-        header: FrameHeader;
-        /** LAME encoder delay in samples, -1 when absent/implausible. */
-        encDelay: number;
-        encPadding: number;
-        lameVersion: string;
-    }
-    | { type: 'frame'; offset: number; byteLength: number; header: FrameHeader; sampleLength: number };
+          type: "Xing";
+          offset: number;
+          byteLength: number;
+          identifier: "Xing" | "Info";
+          header: FrameHeader;
+          /** LAME encoder delay in samples, -1 when absent/implausible. */
+          encDelay: number;
+          encPadding: number;
+          lameVersion: string;
+      }
+    | { type: "frame"; offset: number; byteLength: number; header: FrameHeader; sampleLength: number };
 
-const BITRATES: Record<string, readonly number[]> = {
+/** MPEG audio layer (I, II or III). */
+type Layer = 1 | 2 | 3;
+/** A bitrate table: version class (1 for MPEG-1, 2 for MPEG-2 and 2.5) and layer. */
+type BitrateKey = `${1 | 2}-${Layer}`;
+
+const BITRATES: Record<BitrateKey, readonly number[]> = {
     // [version-class][layer] -> kbps by index (index 0 = free, 15 = bad)
-    '1-1': [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
-    '1-2': [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
-    '1-3': [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
-    '2-1': [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256],
-    '2-2': [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
-    '2-3': [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+    "1-1": [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
+    "1-2": [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
+    "1-3": [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+    "2-1": [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256],
+    "2-2": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
+    "2-3": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
 };
 
-const SAMPLE_RATES: Record<number, readonly number[]> = {
+const SAMPLE_RATES: Record<1 | 2 | 2.5, readonly number[]> = {
     1: [44100, 48000, 32000],
     2: [22050, 24000, 16000],
     2.5: [11025, 12000, 8000],
@@ -78,16 +84,16 @@ export function parseFrameHeader(view: DataView, offset: number): FrameHeader | 
     const layerBits = (b1 >> 1) & 3;
     if (versionBits === 1 || layerBits === 0) return null; // reserved
     const version = versionBits === 3 ? 1 : versionBits === 2 ? 2 : 2.5;
-    const layer = 4 - layerBits; // 3 -> I, 2 -> II, 1 -> III
+    const layer: Layer = layerBits === 3 ? 1 : layerBits === 2 ? 2 : 3; // 3 -> I, 2 -> II, 1 -> III
 
     const b2 = view.getUint8(offset + 2);
     const bitrateIndex = b2 >> 4;
     if (bitrateIndex === 15) return null;
-    const table = BITRATES[`${version === 1 ? 1 : 2}-${layer}`];
-    const bitrateKbps = table[bitrateIndex];
+    const bitrateKey: BitrateKey = `${version === 1 ? 1 : 2}-${layer}`;
+    const bitrateKbps = elementAt(BITRATES[bitrateKey], bitrateIndex);
     const srIndex = (b2 >> 2) & 3;
     if (srIndex === 3) return null;
-    const sampleRate = SAMPLE_RATES[version][srIndex];
+    const sampleRate = elementAt(SAMPLE_RATES[version], srIndex);
     const padding = ((b2 >> 1) & 1) === 1;
     const channelMode = (view.getUint8(offset + 3) >> 6) & 3;
 
@@ -117,7 +123,7 @@ function isSeq(view: DataView, offset: number, seq: string): boolean {
 
 function readId3v2(view: DataView, offset: number): Mp3Tag | null {
     if (view.byteLength - offset < 10) return null;
-    if (!isSeq(view, offset, 'ID3')) return null;
+    if (!isSeq(view, offset, "ID3")) return null;
     if (view.getUint8(offset + 3) === 0xff || view.getUint8(offset + 4) === 0xff) return null;
     let size = 0;
     for (let i = 0; i < 4; i++) {
@@ -126,7 +132,7 @@ function readId3v2(view: DataView, offset: number): Mp3Tag | null {
         size = (size << 7) | b;
     }
     const hasFooter = (view.getUint8(offset + 5) & 0x10) !== 0;
-    return { type: 'ID3v2', offset, byteLength: 10 + size + (hasFooter ? 10 : 0) };
+    return { type: "ID3v2", offset, byteLength: 10 + size + (hasFooter ? 10 : 0) };
 }
 
 function readXing(view: DataView, offset: number): Mp3Tag | null {
@@ -134,12 +140,14 @@ function readXing(view: DataView, offset: number): Mp3Tag | null {
     if (!header) return null;
     const idAt = offset + xingOffset(header);
     if (view.byteLength < idAt + 4) return null;
-    const identifier = isSeq(view, idAt, 'Xing') ? 'Xing' : isSeq(view, idAt, 'Info') ? 'Info' : null;
+    const identifier = isSeq(view, idAt, "Xing") ? "Xing" : isSeq(view, idAt, "Info") ? "Info" : null;
     if (!identifier) return null;
 
     let pos = idAt + 4;
     const inRange = (n: number): boolean => pos + n <= view.byteLength;
-    let encDelay = -1, encPadding = -1, lameVersion = '';
+    let encDelay = -1,
+        encPadding = -1,
+        lameVersion = "";
     if (inRange(4)) {
         const flags = view.getUint32(pos);
         pos += 4;
@@ -159,7 +167,16 @@ function readXing(view: DataView, offset: number): Mp3Tag | null {
             if (encPadding > 3000) encPadding = -1;
         }
     }
-    return { type: 'Xing', offset, byteLength: header.frameLength, identifier, header, encDelay, encPadding, lameVersion };
+    return {
+        type: "Xing",
+        offset,
+        byteLength: header.frameLength,
+        identifier,
+        header,
+        encDelay,
+        encPadding,
+        lameVersion,
+    };
 }
 
 function readFrame(view: DataView, offset: number): Mp3Tag | null {
@@ -167,8 +184,8 @@ function readFrame(view: DataView, offset: number): Mp3Tag | null {
     if (!header) return null;
     // A frame carrying a Xing/Info tag is metadata, not audio.
     const idAt = offset + xingOffset(header);
-    if (isSeq(view, idAt, 'Xing') || isSeq(view, idAt, 'Info')) return null;
-    return { type: 'frame', offset, byteLength: header.frameLength, header, sampleLength: header.samplesPerFrame };
+    if (isSeq(view, idAt, "Xing") || isSeq(view, idAt, "Info")) return null;
+    return { type: "frame", offset, byteLength: header.frameLength, header, sampleLength: header.samplesPerFrame };
 }
 
 /**
@@ -186,7 +203,7 @@ export function readMp3Tags(view: DataView): Mp3Tag[] {
             const tag = read(view, n);
             if (!tag) continue;
             tags.push(tag);
-            if (tag.type === 'frame') break outer;
+            if (tag.type === "frame") break outer;
             n += Math.max(1, tag.byteLength);
             matched = true;
             break;
@@ -206,8 +223,8 @@ export const MP3_DECODER_DELAY = 529;
  * no iTunSMPB, no assumed 529 for untagged files).
  */
 export function osuStartTrim(tags: readonly Mp3Tag[]): number {
-    const xing = tags.find((t): t is Extract<Mp3Tag, { type: 'Xing' }> => t.type === 'Xing');
-    if (!xing || !xing.lameVersion || xing.lameVersion.charCodeAt(0) === 0) return 0;
+    const xing = tags.find((t): t is Extract<Mp3Tag, { type: "Xing" }> => t.type === "Xing");
+    if (!xing?.lameVersion || xing.lameVersion.charCodeAt(0) === 0) return 0;
     if (xing.encDelay < 0 || xing.encPadding < 0) return 0;
     if (xing.encDelay === 0 && xing.encPadding === 0) return 0;
     return xing.encDelay + MP3_DECODER_DELAY;
@@ -220,7 +237,11 @@ export function osuStartTrim(tags: readonly Mp3Tag[]): number {
  */
 export function predictMp3Offset(tags: readonly Mp3Tag[], decoderDelay = MP3_DECODER_DELAY): number {
     let sampleRate = 0;
-    for (const t of tags) if (t.type !== 'ID3v2') { sampleRate = t.header.sampleRate; break; }
+    for (const t of tags)
+        if (t.type !== "ID3v2") {
+            sampleRate = t.header.sampleRate;
+            break;
+        }
     if (!(sampleRate > 0)) return 0;
     return ((decoderDelay - MP3_DECODER_DELAY + osuStartTrim(tags)) / sampleRate) * 1000;
 }
@@ -242,7 +263,7 @@ export interface AudioAnalysis {
  */
 export function analyzeAudio(filename: string, buffer: ArrayBuffer, decoderDelay = MP3_DECODER_DELAY): AudioAnalysis {
     const name = filename.toLowerCase();
-    if (name.slice(-3) !== 'mp3') return { startOffsetMs: 0, buffer, strippedXing: false };
+    if (name.slice(-3) !== "mp3") return { startOffsetMs: 0, buffer, strippedXing: false };
 
     let tags: Mp3Tag[];
     try {
@@ -252,11 +273,11 @@ export function analyzeAudio(filename: string, buffer: ArrayBuffer, decoderDelay
     }
     const startOffsetMs = predictMp3Offset(tags, decoderDelay);
 
-    const xi = tags.findIndex(t => t.type === 'Xing');
-    const hasFrameAfter = xi !== -1 && tags.slice(xi + 1).some(t => t.type === 'frame');
+    const xi = tags.findIndex((t) => t.type === "Xing");
+    const hasFrameAfter = xi !== -1 && tags.slice(xi + 1).some((t) => t.type === "frame");
     if (!hasFrameAfter) return { startOffsetMs, buffer, strippedXing: false };
 
-    const xing = tags[xi];
+    const xing = elementAt(tags, xi);
     const cutStart = xing.offset;
     const cutEnd = Math.min(buffer.byteLength, xing.offset + xing.byteLength);
     const out = new Uint8Array(buffer.byteLength - (cutEnd - cutStart));

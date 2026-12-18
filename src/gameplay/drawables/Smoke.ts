@@ -1,7 +1,10 @@
-import { Particle, ParticleContainer, Rectangle, Texture } from 'pixi.js';
-import type { SkinChain } from '../../skin/SkinChain';
-import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, SmokeTrail, type SmokeQuad } from '../SmokeSegment';
-import { PLAYFIELD_H, PLAYFIELD_W } from './Playfield';
+import { Particle, ParticleContainer, Rectangle, Texture } from "pixi.js";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
+import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, type SmokeQuad, SmokeTrail } from "@/gameplay/SmokeSegment";
+import type { SkinChain } from "@/skin/SkinChain";
+
+/** The culling bounds span this many playfield widths and heights: the playfield and one more beyond each edge. */
+const BOUNDS_SPAN_PLAYFIELDS = 3;
 
 /**
  * Cursor smoke (lazer's SmokeContainer with Legacy/DefaultSmokeSegment):
@@ -21,9 +24,9 @@ export class SmokeLayer extends ParticleContainer {
 
     constructor(skin: SkinChain) {
         super({ dynamicProperties: { position: true, vertex: true, rotation: true, color: true, uvs: false } });
-        this.eventMode = 'none';
-        this.blendMode = 'add';
-        const t = skin.texture('cursor-smoke');
+        this.eventMode = "none";
+        this.blendMode = "add";
+        const t = skin.texture("cursor-smoke");
         this.tex = t?.texture ?? Texture.WHITE;
         // SmokeSegment.width / height: the texture's display size × 0.165 (half extents).
         const hw = t ? this.tex.width * t.scale * SMOKE_SIZE_FACTOR : SMOKE_FALLBACK_SIZE;
@@ -32,7 +35,12 @@ export class SmokeLayer extends ParticleContainer {
         this.sy = (2 * hh) / this.tex.height;
         this.trail = new SmokeTrail(hw, hh);
         // Smoke can be drawn anywhere the cursor goes; bounds are only for culling.
-        this.boundsArea = new Rectangle(-PLAYFIELD_W, -PLAYFIELD_H, PLAYFIELD_W * 3, PLAYFIELD_H * 3);
+        this.boundsArea = new Rectangle(
+            -PLAYFIELD_WIDTH,
+            -PLAYFIELD_HEIGHT,
+            PLAYFIELD_WIDTH * BOUNDS_SPAN_PLAYFIELDS,
+            PLAYFIELD_HEIGHT * BOUNDS_SPAN_PLAYFIELDS
+        );
     }
 
     /**

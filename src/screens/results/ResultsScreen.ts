@@ -1,25 +1,68 @@
-import { delay } from '../../core/Tweener';
-import { Container, Rectangle } from 'pixi.js';
-import { Screen } from '../../app/Screen';
-import { LEAVE_FADE_MS, type SoundHandle } from '../../audio/SoundHandle';
-import type { Selection } from '../../app/Game';
-import type { ReplayInfo } from '../../gameplay/replay/Replay';
-import type { ScoreResult } from '../../gameplay/ScoreResult';
-import type { Action } from '../../input/bindings';
-import type { LegacySkin } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import type { Grade } from '../../storage/ScoreStore';
-import { BackButton, Button } from '../../ui/Button';
-import { Colors } from '../../ui/theme';
-import { LEGACY_T_END, LEGACY_T_GRADE, LegacyRanking } from './LegacyRanking';
-import { importedSkinElement, legacyRankingSource, rankingGradeElements } from './rankingLayout';
-import { ScorePanel, PANEL_H, PANEL_W, T_END, T_RANK } from './ScorePanel';
-import { StatisticsPanel, STATS_W } from './StatisticsPanel';
-import { clamp01, easeOutQuint } from './resultsMath';
+import { Container, Rectangle } from "pixi.js";
+import type { Selection } from "@/app/Game";
+import { Screen } from "@/app/Screen";
+import { LEAVE_FADE_MS, type SoundHandle } from "@/audio/SoundHandle";
+import { clamp01 } from "@/core/math";
+import { delay } from "@/core/Tweener";
+import type { ReplayInfo } from "@/gameplay/replay/Replay";
+import type { ScoreResult } from "@/gameplay/ScoreResult";
+import { isSOrBetter, isSsGrade } from "@/gameplay/scoring/grades";
+import type { Action } from "@/input/bindings";
+import { LEGACY_T_END, LEGACY_T_GRADE, LegacyRanking } from "@/screens/results/LegacyRanking";
+import { importedSkinElement, legacyRankingSource, rankingGradeElements } from "@/screens/results/rankingLayout";
+import { easeOutQuint } from "@/screens/results/resultsMath";
+import { PANEL_H, PANEL_W, ScorePanel, T_END, T_RANK } from "@/screens/results/ScorePanel";
+import { STATS_W, StatisticsPanel } from "@/screens/results/StatisticsPanel";
+import type { LegacySkin } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import type { Grade } from "@/storage/ScoreStore";
+import { BackButton, Button } from "@/ui/Button";
+import { Colors } from "@/ui/theme";
 
 const GAP = 24;
 const MAX_SCALE = 1.3;
 const BUTTON_GAP = 10;
+/** The panels never scale below this. */
+const MIN_SCALE = 0.3;
+/** px kept beside the panel group, both sides together. */
+const HORIZONTAL_MARGIN = 32;
+/** Normal layout (px): the gap under the toolbar, and the space under the panels kept for the button row. */
+const NORMAL_TOP_MARGIN = 16;
+const NORMAL_BOTTOM_RESERVE = 76;
+/** px from the window's bottom edge to the top of the button row. */
+const BUTTON_ROW_BOTTOM = 60;
+/**
+ * Compact layout (px): the gap under the toolbar, the bottom margin, the
+ * clearance right of the back button, and the gap between the panels and
+ * the button column.
+ */
+const COMPACT_TOP_MARGIN = 8;
+const COMPACT_BOTTOM_MARGIN = 12;
+const BACK_BUTTON_CLEARANCE = 8;
+const BUTTON_COLUMN_GAP = 16;
+/** Only windows shorter than this (px) try the compact layout, and only when it makes the panels this much larger. */
+const COMPACT_MAX_HEIGHT = 700;
+const COMPACT_MIN_GAIN = 1.08;
+/** px between the stable screen's stand-in buttons and the right edge. */
+const LEGACY_BUTTONS_RIGHT_MARGIN = 16;
+
+/** Applause: ms after the rank lands, and its volume (0–1). */
+const APPLAUSE_DELAY = 200;
+const APPLAUSE_VOLUME = 0.8;
+/** Background on entry: blur and dim (0–1; stable's screen is unblurred), over BACKGROUND_TRANSITION ms. */
+const BACKGROUND_BLUR = 0.5;
+const BACKGROUND_DIM = 0.6;
+const LEGACY_BACKGROUND_DIM = 0.5;
+const BACKGROUND_TRANSITION = 800;
+/** ms the screen fades in and out. */
+const FADE_IN_DURATION = 300;
+const FADE_OUT_DURATION = 250;
+/** ms the clock keeps running past the end of the reveal sequence. */
+const CLOCK_RUN_ON = 1000;
+/** Reveals (ms): the panels fade in while rising PANEL_RISE_DISTANCE design px; the buttons fade in after the grade. */
+const PANEL_FADE_DURATION = 500;
+const PANEL_RISE_DISTANCE = 40;
+const BUTTONS_FADE_DURATION = 400;
 
 export interface ResultsOptions {
     /** The score's replay: offers "Watch replay" (lazer's ReplayDownloadButton). */
@@ -35,14 +78,33 @@ export interface ResultsOptions {
      * The skin's applause for this score (see skinApplause): played instead
      * of lazer's; null = the skin silences it; undefined = lazer's own.
      */
-    applause?: AudioBuffer | null;
+    applause?: AudioBuffer | null | undefined;
     /**
      * The play's skins (beatmap → selected → default): an imported skin
      * with a ranking-panel gets osu!stable's ranking screen (Settings →
      * Skin → "Use the skin's results screen"), and its grade letters show
-     * on wosu!'s results otherwise.
+     * on kosu's results otherwise.
      */
     skin?: SkinChain;
+}
+
+type ApplauseLetter = "s" | "a" | "b" | "c" | "d";
+
+/** Which applause a grade earns (S and SS share one); none for a fail. */
+function applauseLetter(grade: Grade): ApplauseLetter | null {
+    if (isSOrBetter(grade)) return "s";
+    switch (grade) {
+        case "A":
+            return "a";
+        case "B":
+            return "b";
+        case "C":
+            return "c";
+        case "D":
+            return "d";
+        default:
+            return null;
+    }
 }
 
 /**
@@ -52,15 +114,17 @@ export interface ResultsOptions {
  * grade). The first skin (beatmap, then the selected one) with either
  * decides; undefined when none has any.
  */
-export function skinApplause(skins: readonly (LegacySkin | null | undefined)[], grade: Grade): AudioBuffer | null | undefined {
-    const letter = grade === 'X' || grade === 'XH' || grade === 'S' || grade === 'SH' ? 's'
-        : grade === 'A' ? 'a' : grade === 'B' ? 'b' : grade === 'C' ? 'c' : grade === 'D' ? 'd' : null;
+export function skinApplause(
+    skins: readonly (LegacySkin | null | undefined)[],
+    grade: Grade
+): AudioBuffer | null | undefined {
+    const letter = applauseLetter(grade);
     if (!letter) return undefined;
     for (const skin of skins) {
         if (!skin) continue;
         const graded = skin.sample(`applause-${letter}`);
         if (graded !== undefined) return graded;
-        const any = skin.sample('applause');
+        const any = skin.sample("applause");
         if (any !== undefined) return any;
     }
     return undefined;
@@ -97,7 +161,11 @@ export class ResultsScreen extends Screen {
     /** Left (or covered, or the skin switched): the applause never starts or restarts from then on. */
     private quiet = false;
 
-    constructor(readonly result: ScoreResult, readonly selection: Selection, readonly options: ResultsOptions = {}) {
+    constructor(
+        readonly result: ScoreResult,
+        readonly selection: Selection,
+        readonly options: ResultsOptions
+    ) {
         super();
     }
 
@@ -124,7 +192,9 @@ export class ResultsScreen extends Screen {
             this.panelWrap.addChild(this.legacy);
         } else {
             // The skin's grade letter (ranking-A…) in the accuracy circle, when it has one.
-            const letter = this.result.passed ? importedSkinElement(chain.layers, g.skins.default, rankingGradeElements(this.result.grade)) : null;
+            const letter = this.result.passed
+                ? importedSkinElement(chain.layers, g.skins.default, rankingGradeElements(this.result.grade))
+                : null;
             this.panel = new ScorePanel(g, this.result, this.selection, letter);
             this.panel.onRankRevealed = () => this.playRankSounds();
             this.stats = new StatisticsPanel(this.result, this.selection);
@@ -132,16 +202,28 @@ export class ResultsScreen extends Screen {
             this.statsWrap.addChild(this.stats);
         }
 
-        const triangles = g.skin.tex('triangle');
+        const triangles = g.skin.tex("triangle");
         // The footer's back button already returns to song select (lazer has just Retry and the replay here).
         // The stable screen has the skin's ranking-retry / ranking-replay; ours stand in for any it lacks.
         if (this.options.allowRetry !== false && !this.legacy?.skinnedRetry) {
-            this.retryButton = new Button('Retry', { color: Colors.pink, icon: 'retry', triangles, width: 170, height: 44 });
+            this.retryButton = new Button("Retry", {
+                color: Colors.pink,
+                icon: "retry",
+                triangles,
+                width: 170,
+                height: 44,
+            });
             this.retryButton.onActivate = () => this.retry();
             this.buttons.addChild(this.retryButton);
         }
         if (this.options.replay && !this.legacy?.skinnedReplay) {
-            this.replayButton = new Button('Watch replay', { color: Colors.blueDarker, icon: 'circlePlay', triangles, width: 190, height: 44 });
+            this.replayButton = new Button("Watch replay", {
+                color: Colors.blueDarker,
+                icon: "circlePlay",
+                triangles,
+                width: 190,
+                height: 44,
+            });
             this.replayButton.onActivate = () => this.watchReplay();
             this.buttons.addChild(this.replayButton);
         }
@@ -154,7 +236,7 @@ export class ResultsScreen extends Screen {
         this.disposer.add(g.toolbarVisible.bind(() => this.relayout()));
         // Full-screen hit area: a click anywhere skips the reveal sequence.
         this.hitArea = new Rectangle(0, 0, 1, 1);
-        this.on('pointerdown', () => this.skip());
+        this.on("pointerdown", () => this.skip());
     }
 
     protected override onResize(w: number, h: number): void {
@@ -174,17 +256,27 @@ export class ResultsScreen extends Screen {
         // shrinks them a lot, so the buttons stack in a column on the right
         // (clear of the back button) and the panels use the full height.
         const colW = buttons.reduce((n, b) => Math.max(n, b.w), 0);
-        const normalTop = toolbar + 16;
-        const normalScale = Math.max(0.3, Math.min(MAX_SCALE, (h - normalTop - 76) / PANEL_H, (w - 32) / groupW));
-        const compactTop = toolbar + 8;
-        const left = back.w + 8;
-        const compactScale = Math.max(0.3, Math.min(MAX_SCALE, (h - compactTop - 12) / PANEL_H, (w - left - colW - 32) / groupW));
-        const compact = h < 700 && compactScale > normalScale * 1.08;
+        const normalTop = toolbar + NORMAL_TOP_MARGIN;
+        const normalScale = Math.max(
+            MIN_SCALE,
+            Math.min(MAX_SCALE, (h - normalTop - NORMAL_BOTTOM_RESERVE) / PANEL_H, (w - HORIZONTAL_MARGIN) / groupW)
+        );
+        const compactTop = toolbar + COMPACT_TOP_MARGIN;
+        const left = back.w + BACK_BUTTON_CLEARANCE;
+        const compactScale = Math.max(
+            MIN_SCALE,
+            Math.min(
+                MAX_SCALE,
+                (h - compactTop - COMPACT_BOTTOM_MARGIN) / PANEL_H,
+                (w - left - colW - HORIZONTAL_MARGIN) / groupW
+            )
+        );
+        const compact = h < COMPACT_MAX_HEIGHT && compactScale > normalScale * COMPACT_MIN_GAIN;
         let x0: number;
         if (compact) {
             this.top = compactTop;
             this.panelScale = compactScale;
-            const used = groupW * compactScale + 16 + colW;
+            const used = groupW * compactScale + BUTTON_COLUMN_GAP + colW;
             x0 = Math.max(left, Math.round((w - used) / 2));
             let y = 0;
             for (const b of buttons) {
@@ -192,7 +284,10 @@ export class ResultsScreen extends Screen {
                 y += b.h + BUTTON_GAP;
             }
             const stackH = Math.max(0, y - BUTTON_GAP);
-            this.buttons.position.set(Math.round(x0 + groupW * compactScale + 16), Math.round(this.top + (PANEL_H * compactScale - stackH) / 2));
+            this.buttons.position.set(
+                Math.round(x0 + groupW * compactScale + BUTTON_COLUMN_GAP),
+                Math.round(this.top + (PANEL_H * compactScale - stackH) / 2)
+            );
         } else {
             this.top = normalTop;
             this.panelScale = normalScale;
@@ -202,7 +297,7 @@ export class ResultsScreen extends Screen {
                 b.position.set(x, 0);
                 x += b.w + BUTTON_GAP;
             }
-            this.buttons.position.set(Math.round((w - rowW) / 2), h - 60);
+            this.buttons.position.set(Math.round((w - rowW) / 2), h - BUTTON_ROW_BOTTOM);
         }
         const s = this.panelScale;
         this.panelWrap.scale.set(s);
@@ -213,7 +308,7 @@ export class ResultsScreen extends Screen {
         this.applyTime();
     }
 
-    /** The stable screen fills the window; wosu!'s buttons for actions the skin lacks sit bottom right. */
+    /** The stable screen fills the window; kosu's buttons for actions the skin lacks sit bottom right. */
     private layoutLegacy(w: number, h: number): void {
         const legacy = this.legacy;
         if (!legacy) return;
@@ -224,7 +319,7 @@ export class ResultsScreen extends Screen {
             b.position.set(x, 0);
             x += b.w + BUTTON_GAP;
         }
-        this.buttons.position.set(Math.round(w - x + BUTTON_GAP - 16), h - 60);
+        this.buttons.position.set(Math.round(w - x + BUTTON_GAP - LEGACY_BUTTONS_RIGHT_MARGIN), h - BUTTON_ROW_BOTTOM);
         this.backButton.position.set(0, h - this.backButton.h);
         this.applyTime();
     }
@@ -232,24 +327,40 @@ export class ResultsScreen extends Screen {
     /** lazer's AccuracyCircle: rank impact, then applause for the grade (the skin's, if it has one). */
     private playRankSounds(): void {
         const s = this.game.uiSounds;
-        const grade = this.result.passed ? this.result.grade : 'F';
-        const impact = grade === 'X' || grade === 'XH' ? 'Results/rank-impact-pass-ss'
-            : grade === 'S' || grade === 'SH' || grade === 'A' ? 'Results/rank-impact-pass'
-                : grade === 'B' || grade === 'C' ? 'Results/rank-impact-fail'
-                    : 'Results/rank-impact-fail-d';
+        const grade = this.result.passed ? this.result.grade : "F";
+        const impact = isSsGrade(grade)
+            ? "Results/rank-impact-pass-ss"
+            : isSOrBetter(grade) || grade === "A"
+              ? "Results/rank-impact-pass"
+              : grade === "B" || grade === "C"
+                ? "Results/rank-impact-fail"
+                : "Results/rank-impact-fail-d";
         // osu!stable's ranking screen has no rank impact, just the applause.
         if (!this.legacy) s.play(impact);
-        const applause = grade === 'X' || grade === 'XH' || grade === 'S' || grade === 'SH' ? 'Results/applause-s'
-            : grade === 'A' ? 'Results/applause-a'
-                : grade === 'B' ? 'Results/applause-b'
-                    : grade === 'C' ? 'Results/applause-c'
-                        : grade === 'D' ? 'Results/applause-d' : null;
+        const letter = applauseLetter(grade);
+        const applause = letter ? (`Results/applause-${letter}` as const) : null;
         const own = this.options.applause;
         if (own !== undefined) {
-            if (own && grade !== 'F') delay(200, () => { if (!this.quiet && !this.destroyed) this.applause = this.game.samples.playStoppable(own, 0.8); }, this);
+            if (own && grade !== "F")
+                delay(
+                    APPLAUSE_DELAY,
+                    () => {
+                        if (!this.quiet && !this.destroyed)
+                            this.applause = this.game.samples.playStoppable(own, APPLAUSE_VOLUME);
+                    },
+                    this
+                );
             return;
         }
-        if (applause) delay(200, () => { if (!this.quiet && !this.destroyed) this.applause = s.playStoppable(applause, { volume: 0.8 }); }, this);
+        if (applause)
+            delay(
+                APPLAUSE_DELAY,
+                () => {
+                    if (!this.quiet && !this.destroyed)
+                        this.applause = s.playStoppable(applause, { volume: APPLAUSE_VOLUME });
+                },
+                this
+            );
     }
 
     /** Fade the applause out for good: leaving by any route, a screen pushed on top, or a skin switch. */
@@ -262,20 +373,20 @@ export class ResultsScreen extends Screen {
     override onEntering(): void {
         const bg = this.game.background;
         // stable's ranking screen shows the beatmap's background unblurred.
-        bg.setBlur(this.legacy ? 0 : 0.5, 800);
-        bg.setDim(this.legacy ? 0.5 : 0.6, 800);
+        bg.setBlur(this.legacy ? 0 : BACKGROUND_BLUR, BACKGROUND_TRANSITION);
+        bg.setDim(this.legacy ? LEGACY_BACKGROUND_DIM : BACKGROUND_DIM, BACKGROUND_TRANSITION);
         this.game.music.loopFromPreview = false;
         this.alpha = 0;
-        this.fadeIn(300);
+        this.fadeIn(FADE_IN_DURATION);
         this.clock = 0;
-        this.game.uiSounds.play('Results/swoosh-up', { volume: 0.6 });
+        this.game.uiSounds.play("Results/swoosh-up", { volume: 0.6 });
         this.applyTime();
     }
 
     override onExiting(): number {
         this.silence();
-        this.fadeOut(250);
-        return 250;
+        this.fadeOut(FADE_OUT_DURATION);
+        return FADE_OUT_DURATION;
     }
 
     override onSuspending(next: Screen): void {
@@ -283,13 +394,13 @@ export class ResultsScreen extends Screen {
         super.onSuspending(next);
     }
 
-    override destroy(options?: Parameters<Screen['destroy']>[0]): void {
+    override destroy(options?: Parameters<Screen["destroy"]>[0]): void {
         this.silence();
         super.destroy(options);
     }
 
     override update(dt: number): void {
-        if (this.clock < this.endTime + 1000) {
+        if (this.clock < this.endTime + CLOCK_RUN_ON) {
             this.clock += dt;
             this.applyTime();
         }
@@ -299,16 +410,16 @@ export class ResultsScreen extends Screen {
         const t = this.clock;
         if (this.legacy) {
             this.legacy.applyTime(t);
-            this.buttons.alpha = clamp01((t - LEGACY_T_GRADE) / 400);
+            this.buttons.alpha = clamp01((t - LEGACY_T_GRADE) / BUTTONS_FADE_DURATION);
             return;
         }
         if (!this.panel || !this.stats) return;
         this.panel.applyTime(t);
         this.stats.applyTime(t);
-        const a = clamp01(t / 500);
+        const a = clamp01(t / PANEL_FADE_DURATION);
         this.panelWrap.alpha = a;
-        this.panelWrap.y = this.top + (1 - easeOutQuint(a)) * 40 * this.panelScale;
-        this.buttons.alpha = clamp01((t - T_RANK) / 400);
+        this.panelWrap.y = this.top + (1 - easeOutQuint(a)) * PANEL_RISE_DISTANCE * this.panelScale;
+        this.buttons.alpha = clamp01((t - T_RANK) / BUTTONS_FADE_DURATION);
     }
 
     /** Jump every animation to its final state. */
@@ -350,15 +461,15 @@ export class ResultsScreen extends Screen {
 
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
         const is = (a: Action) => this.game.input.matches(e, a);
-        if (is('back') || is('quickExit')) {
+        if (is("back") || is("quickExit")) {
             this.goBack();
             return true;
         }
-        if (is('quickRetry')) {
+        if (is("quickRetry")) {
             this.retry(true);
             return true;
         }
-        if ((action === 'select' || e.code === 'Space') && this.clock < this.endTime) {
+        if ((action === "select" || e.code === "Space") && this.clock < this.endTime) {
             this.skip();
             return true;
         }

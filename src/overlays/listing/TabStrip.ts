@@ -1,14 +1,17 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import { Signal } from '../../core/Signal';
-import { tween } from '../../core/Tweener';
-import { label } from '../../ui/text';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { gesture, uiSounds } from '../../ui/UIContext';
-import type { Choice } from './ListingPager';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import type { Labelled } from "@/core/labelled";
+import { Signal } from "@/core/Signal";
+import { tween } from "@/core/Tweener";
+import { label } from "@/ui/text";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { onTap, uiSounds } from "@/ui/UIContext";
+
+/** How long an item's text takes to change colour (idle / hover / active), ms. */
+const TINT_DURATION = 150;
 
 export interface TabStripStyle {
     size: number;
-    weight: '500' | '600' | '700';
+    weight: "500" | "600" | "700";
     /** Horizontal space between items. */
     gap: number;
     rowHeight: number;
@@ -20,7 +23,7 @@ export interface TabStripStyle {
 }
 
 interface Item<T> {
-    choice: Choice<T>;
+    choice: Labelled<T>;
     hit: Container;
     text: Text;
     x: number;
@@ -41,7 +44,11 @@ export class TabStrip<T> extends UIComponent {
     private _value: T;
     private barReady = false;
 
-    constructor(choices: Choice<T>[], value: T, private readonly style: TabStripStyle) {
+    constructor(
+        choices: Labelled<T>[],
+        value: T,
+        private readonly style: TabStripStyle
+    ) {
         super();
         this._value = value;
         this.addChild(this.bar);
@@ -58,7 +65,7 @@ export class TabStrip<T> extends UIComponent {
         this.refresh(true);
     }
 
-    setChoices(choices: Choice<T>[], value: T): void {
+    setChoices(choices: Labelled<T>[], value: T): void {
         for (const it of this.items) it.hit.destroy({ children: true });
         this.items.length = 0;
         this._value = value;
@@ -67,19 +74,19 @@ export class TabStrip<T> extends UIComponent {
             const text = label(choice.label, { size: this.style.size, weight: this.style.weight });
             text.tint = this.style.idle;
             hit.addChild(text);
-            hit.eventMode = 'static';
-            hit.cursor = 'pointer';
+            hit.eventMode = "static";
+            hit.cursor = "pointer";
             const item: Item<T> = { choice, hit, text, x: 0, y: 0, w: text.width };
-            hit.on('pointerover', () => {
+            hit.on("pointerover", () => {
                 this.hovered_ = item;
                 uiSounds()?.hover();
                 this.paint(item);
             });
-            hit.on('pointerout', () => {
+            hit.on("pointerout", () => {
                 if (this.hovered_ === item) this.hovered_ = null;
                 this.paint(item);
             });
-            hit.on('pointertap', () => this.pick(item));
+            onTap(hit, () => this.pick(item));
             this.addChild(hit);
             this.items.push(item);
         }
@@ -89,7 +96,8 @@ export class TabStrip<T> extends UIComponent {
 
     /** Height needed to fit every item at `width` (wrapping). */
     measure(width: number): number {
-        let x = 0, rows = 1;
+        let x = 0,
+            rows = 1;
         for (const it of this.items) {
             if (x > 0 && x + it.w > width) {
                 rows++;
@@ -101,8 +109,8 @@ export class TabStrip<T> extends UIComponent {
     }
 
     private pick(item: Item<T>): void {
-        if (gesture.suppressClicks || Object.is(item.choice.value, this._value)) return;
-        uiSounds()?.click('tab');
+        if (Object.is(item.choice.value, this._value)) return;
+        uiSounds()?.click("tab");
         this._value = item.choice.value;
         this.refresh(true);
         this.changed.emit(this._value);
@@ -111,12 +119,13 @@ export class TabStrip<T> extends UIComponent {
     private paint(item: Item<T>): void {
         const s = this.style;
         const color = Object.is(item.choice.value, this._value) ? s.active : this.hovered_ === item ? s.hover : s.idle;
-        tweenTint(item.text, color, 150);
+        tweenTint(item.text, color, TINT_DURATION);
     }
 
     protected override onResize(w: number): void {
         const s = this.style;
-        let x = 0, y = 0;
+        let x = 0,
+            y = 0;
         for (const it of this.items) {
             if (x > 0 && x + it.w > w) {
                 x = 0;
@@ -135,7 +144,7 @@ export class TabStrip<T> extends UIComponent {
     private refresh(animate: boolean): void {
         for (const it of this.items) this.paint(it);
         const bar = this.style.bar;
-        const sel = this.items.find(it => Object.is(it.choice.value, this._value));
+        const sel = this.items.find((it) => Object.is(it.choice.value, this._value));
         if (!bar) return;
         if (!sel) {
             tween(this.bar, { alpha: 0 }, { duration: 200 });
@@ -151,6 +160,6 @@ export class TabStrip<T> extends UIComponent {
             return;
         }
         this.bar.y = y;
-        tween(this.bar, { x: sel.x, scaleX: sel.w, alpha: 1 }, { duration: 500, ease: 'OutQuint' });
+        tween(this.bar, { x: sel.x, scaleX: sel.w, alpha: 1 }, { duration: 500, ease: "OutQuint" });
     }
 }

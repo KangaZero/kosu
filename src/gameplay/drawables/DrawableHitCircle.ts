@@ -1,13 +1,37 @@
-import { Container } from 'pixi.js';
-import type { PlayableCircle } from '../../beatmap/types';
-import type { CircleState } from '../GameplayRules';
-import { ApproachCircle, CirclePiece, approachAlpha, comboColor, hitAnimationShown, type DrawableContext } from './context';
+import { Container } from "pixi.js";
+import type { PlayableCircle } from "@/beatmap/types";
+import {
+    ApproachCircle,
+    approachAlpha,
+    CirclePiece,
+    comboColor,
+    type DrawableContext,
+    hitAnimationShown,
+    MISS_FADE,
+} from "@/gameplay/drawables/context";
+import type { CircleState } from "@/gameplay/GameplayRules";
 
-/** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */
+/**
+ * lazer's hit circle shake (ShakeContainer with ShakeDuration 30): one
+ * swing, from one side to the other, takes this long (ms).
+ */
+const SHAKE_SWING_DURATION = 30;
+/** The whole shake lasts this many swings: half out, three across, half back. */
+const SHAKE_SWINGS = 4;
+/** The whole shake (ms). */
+const SHAKE_DURATION = SHAKE_SWING_DURATION * SHAKE_SWINGS;
+/** How far the shake moves either side, in osu! px (lazer's shakeMagnitude). */
+const SHAKE_AMPLITUDE = 8;
+
+/**
+ * Shake on note lock / early clicks. lazer chains sine-eased moves to +8,
+ * −8, +8, −8 and back to 0; together they are exactly this sine, at full
+ * amplitude throughout.
+ */
 export function shakeOffset(time: number, shakeAt: number): number {
-    const dt = time - shakeAt;
-    if (dt < 0 || dt > 120) return 0;
-    return Math.sin((dt / 120) * Math.PI * 6) * 8 * (1 - dt / 120);
+    const elapsed = time - shakeAt;
+    if (elapsed < 0 || elapsed > SHAKE_DURATION) return 0;
+    return Math.sin((elapsed / SHAKE_SWING_DURATION) * Math.PI) * SHAKE_AMPLITUDE;
 }
 
 export interface Drawable extends Container {
@@ -22,7 +46,11 @@ export class DrawableHitCircle extends Container implements Drawable {
     private readonly approach: ApproachCircle;
     private lastAlpha = 1;
 
-    constructor(private readonly ctx: DrawableContext, private readonly h: PlayableCircle, private readonly hiddenApplies: boolean) {
+    constructor(
+        private readonly ctx: DrawableContext,
+        private readonly h: PlayableCircle,
+        private readonly hiddenApplies: boolean
+    ) {
         super();
         this.index = h.index;
         this.position.set(h.x, h.y);
@@ -30,11 +58,12 @@ export class DrawableHitCircle extends Container implements Drawable {
         this.addChild(this.piece);
         this.approach = new ApproachCircle(ctx, comboColor(ctx, h));
         if (!(ctx.hideApproachCircles && hiddenApplies)) ctx.approachLayer.addChild(this.approach);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     updateAt(time: number): boolean {
-        const ctx = this.ctx, h = this.h;
+        const ctx = this.ctx,
+            h = this.h;
         const s = ctx.rules.states[h.index] as CircleState;
         this.x = h.x + shakeOffset(time, s.shakeAt);
         if (s.result === null || time < s.judgedAt) {
@@ -46,7 +75,7 @@ export class DrawableHitCircle extends Container implements Drawable {
         }
         const dt = time - s.judgedAt;
         this.approach.visible = false;
-        if (s.result === 'miss') return this.piece.showMiss(dt, this.lastAlpha) || dt < 100;
+        if (s.result === "miss") return this.piece.showMiss(dt, this.lastAlpha) || dt < MISS_FADE;
         if (!hitAnimationShown(time, s.judgedAt, ctx.instafadeCircles)) {
             this.piece.visible = false;
             return false;

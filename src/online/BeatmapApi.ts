@@ -5,7 +5,8 @@
  * difficulty info is LRU-cached per provider (listing cards ask for the
  * same sets repeatedly as the user scrolls and switches tabs).
  */
-import { rankSearchResults } from './searchRank';
+
+import { LruCache } from "@/core/LruCache";
 import {
     isStandardSet,
     type ListKind,
@@ -13,13 +14,14 @@ import {
     type OnlineDifficulty,
     type OnlineSet,
     type Provider,
-} from './providers';
+} from "@/online/providers";
+import { rankSearchResults } from "@/online/searchRank";
 
 export type ProviderSource = () => { browse: Provider; download: Provider };
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface ListOptions {
-    offset?: number;
+    offset?: number | undefined;
     limit?: number;
     keyword?: string;
     genre?: number | null;
@@ -43,46 +45,20 @@ const RANDOM_OFFSET_RANGE = 20000;
 /** Pages fetched (and ranked) per search request. */
 const SEARCH_BATCH_PAGES = 5;
 
-export class LruCache<K, V> {
-    private readonly map = new Map<K, V>();
-
-    constructor(private readonly capacity: number) {}
-
-    get(key: K): V | undefined {
-        const v = this.map.get(key);
-        if (v !== undefined) {
-            this.map.delete(key);
-            this.map.set(key, v);
-        }
-        return v;
-    }
-
-    set(key: K, value: V): void {
-        this.map.delete(key);
-        this.map.set(key, value);
-        while (this.map.size > this.capacity) this.map.delete(this.map.keys().next().value as K);
-    }
-
-    has(key: K): boolean {
-        return this.map.has(key);
-    }
-
-    clear(): void {
-        this.map.clear();
-    }
-
-    get size(): number {
-        return this.map.size;
-    }
-}
+/** Sets (and their difficulty lists) kept per lookup cache. */
+const SET_CACHE_ENTRIES = 300;
+/** Search batches kept, keyed by request URL. */
+const SEARCH_CACHE_ENTRIES = 20;
+/** Rows per page when a listing doesn't ask for a count. */
+const DEFAULT_PAGE_SIZE = 20;
 
 export function abortError(): Error {
-    const e = new Error('The operation was aborted');
-    e.name = 'AbortError';
+    const e = new Error("The operation was aborted");
+    e.name = "AbortError";
     return e;
 }
 
-export const isAbortError = (e: unknown): boolean => e instanceof Error && e.name === 'AbortError';
+export const isAbortError = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
 
 interface Shared<T> {
     promise: Promise<T>;
@@ -92,37 +68,41 @@ interface Shared<T> {
 
 /** osu!standard difficulties sorted by stars. */
 export function standardDifficulties(diffs: readonly OnlineDifficulty[]): OnlineDifficulty[] {
-    return diffs.filter(d => d.mode === 0).sort((a, b) => a.stars - b.stars);
+    return diffs.filter((d) => d.mode === 0).sort((a, b) => a.stars - b.stars);
 }
 
 export class BeatmapApi {
-    private readonly setCache = new LruCache<string, OnlineSet>(300);
-    private readonly diffCache = new LruCache<string, OnlineDifficulty[]>(300);
+    private readonly setCache = new LruCache<string, OnlineSet>(SET_CACHE_ENTRIES);
+    private readonly diffCache = new LruCache<string, OnlineDifficulty[]>(SET_CACHE_ENTRIES);
     /** Ranked search batches by request URL, so paging through one costs no requests. */
-    private readonly searchCache = new LruCache<string, { sets: OnlineSet[]; full: boolean }>(20);
+    private readonly searchCache = new LruCache<string, { sets: OnlineSet[]; full: boolean }>(SEARCH_CACHE_ENTRIES);
     private readonly inflight = new Map<string, Shared<unknown>>();
 
-    constructor(private readonly getProviders: ProviderSource, private readonly fetchImpl: FetchFn = (i, init) => fetch(i, init)) {}
+    constructor(
+        private readonly getProviders: ProviderSource,
+        private readonly fetchImpl: FetchFn = (i, init) => fetch(i, init)
+    ) {}
 
-    async list(kind: ListKind, opts: ListOptions = {}): Promise<ListResult> {
-        if (kind === 'search') return this.search(opts);
+    async list(kind: ListKind, opts: ListOptions): Promise<ListResult> {
+        if (kind === "search") return this.search(opts);
         const browse = this.getProviders().browse;
-        const limit = Math.max(1, opts.limit ?? 20);
+        const limit = Math.max(1, opts.limit ?? DEFAULT_PAGE_SIZE);
         let offset = Math.max(0, opts.offset ?? 0);
-        if (kind === 'random' && opts.offset === undefined) offset = Math.floor(Math.random() * RANDOM_OFFSET_RANGE);
+        if (kind === "random" && opts.offset === undefined) offset = Math.floor(Math.random() * RANDOM_OFFSET_RANGE);
         const req: ListRequest = {
             kind,
             offset,
             limit,
-            keyword: opts.keyword ?? '',
+            keyword: opts.keyword ?? "",
             genre: opts.genre ?? null,
             lang: opts.lang ?? null,
         };
         const { url, fetchSize } = browse.listUrl(req);
         // Random pages are never shared: two random requests want different rows.
-        const json = kind === 'random'
-            ? await this.fetchJson(url, opts.signal)
-            : await this.shared(`list:${url}`, s => this.fetchJson(url, s), opts.signal);
+        const json =
+            kind === "random"
+                ? await this.fetchJson(url, opts.signal)
+                : await this.shared(`list:${url}`, (s) => this.fetchJson(url, s), opts.signal);
         let sets = browse.normalizeList(json, { ...req, fetchSize });
         for (const s of sets) {
             // Mino search rows carry difficulties: prime the caches.
@@ -142,16 +122,23 @@ export class BeatmapApi {
      */
     private async search(opts: ListOptions): Promise<ListResult> {
         const browse = this.getProviders().browse;
-        const limit = Math.max(1, opts.limit ?? 20);
+        const limit = Math.max(1, opts.limit ?? DEFAULT_PAGE_SIZE);
         const offset = Math.max(0, opts.offset ?? 0);
-        const keyword = opts.keyword ?? '';
+        const keyword = opts.keyword ?? "";
         const batchSize = limit * SEARCH_BATCH_PAGES;
         const batchStart = Math.floor(offset / batchSize) * batchSize;
-        const req: ListRequest = { kind: 'search', offset: batchStart, limit: batchSize, keyword, genre: opts.genre ?? null, lang: opts.lang ?? null };
+        const req: ListRequest = {
+            kind: "search",
+            offset: batchStart,
+            limit: batchSize,
+            keyword,
+            genre: opts.genre ?? null,
+            lang: opts.lang ?? null,
+        };
         const { url, fetchSize } = browse.listUrl(req);
         let batch = this.searchCache.get(url);
         if (!batch) {
-            const json = await this.shared(`list:${url}`, s => this.fetchJson(url, s), opts.signal);
+            const json = await this.shared(`list:${url}`, (s) => this.fetchJson(url, s), opts.signal);
             const sets = browse.normalizeList(json, { ...req, fetchSize });
             for (const s of sets) {
                 if (s.difficulties) {
@@ -174,9 +161,13 @@ export class BeatmapApi {
         const browse = this.getProviders().browse;
         const key = `${browse.id}:${sid}`;
         const hit = this.setCache.get(key);
-        if (hit && hit.difficulties) return hit;
+        if (hit?.difficulties) return hit;
         const url = browse.setInfoUrl(sid);
-        const set = await this.shared(`set:${url}`, async s => browse.normalizeSet(await this.fetchJson(url, s)), signal);
+        const set = await this.shared(
+            `set:${url}`,
+            async (s) => browse.normalizeSet(await this.fetchJson(url, s)),
+            signal
+        );
         if (set) {
             this.setCache.set(key, set);
             if (set.difficulties) this.diffCache.set(key, set.difficulties);
@@ -191,7 +182,11 @@ export class BeatmapApi {
         const hit = this.diffCache.get(key);
         if (hit) return hit;
         const url = browse.infoUrl(sid);
-        const diffs = await this.shared(`diffs:${url}`, async s => browse.normalizeDifficulties(await this.fetchJson(url, s)), signal);
+        const diffs = await this.shared(
+            `diffs:${url}`,
+            async (s) => browse.normalizeDifficulties(await this.fetchJson(url, s)),
+            signal
+        );
         if (diffs.length) this.diffCache.set(key, diffs);
         return diffs;
     }
@@ -210,7 +205,7 @@ export class BeatmapApi {
         try {
             return JSON.parse(text);
         } catch {
-            throw new Error('Mirror returned invalid JSON');
+            throw new Error("Mirror returned invalid JSON");
         }
     }
 
@@ -247,20 +242,20 @@ export class BeatmapApi {
                 }
                 reject(abortError());
             };
-            signal.addEventListener('abort', onAbort, { once: true });
+            signal.addEventListener("abort", onAbort, { once: true });
             e.promise.then(
-                v => {
+                (v) => {
                     if (settled) return;
                     settled = true;
-                    signal.removeEventListener('abort', onAbort);
+                    signal.removeEventListener("abort", onAbort);
                     resolve(v);
                 },
-                err => {
+                (err) => {
                     if (settled) return;
                     settled = true;
-                    signal.removeEventListener('abort', onAbort);
+                    signal.removeEventListener("abort", onAbort);
                     reject(err);
-                },
+                }
             );
         });
     }

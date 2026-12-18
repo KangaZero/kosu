@@ -1,13 +1,35 @@
-import { Container, Texture, type Sprite } from 'pixi.js';
-import type { PlayableSlider, SliderEvent } from '../../beatmap/types';
-import { SliderBody } from '../../graphics/slider/SliderRenderer';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { sliderBallPosition, sliderProgress, sliderSpan, type SliderState } from '../GameplayRules';
+import { Container, type Sprite, Texture } from "pixi.js";
+import { hiddenFadeOut } from "@/beatmap/difficultyFormulas";
+import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { clamp01 } from "@/core/math";
 import {
-    ApproachCircle, CirclePiece, OBJECT_SIZE, SIXTY_FRAME_TIME, approachAlpha, capped, cappedFrames, clamp01, comboColor, ease,
-    frameAt, fromDefaultSkin, hitAnimationShown, legacyScale, legacyVersion, resolveCircle, sliderShown, sprite, type DrawableContext,
-} from './context';
-import { shakeOffset, type Drawable } from './DrawableHitCircle';
+    ApproachCircle,
+    approachAlpha,
+    CirclePiece,
+    capped,
+    cappedFrames,
+    comboColor,
+    DEGREES_PER_HALF_TURN,
+    type DrawableContext,
+    ease,
+    frameAt,
+    fromDefaultSkin,
+    hitAnimationShown,
+    legacyScale,
+    legacyVersion,
+    MIN_VISIBLE_ALPHA,
+    MISS_FADE,
+    NO_TINT,
+    OBJECT_SIZE,
+    resolveCircle,
+    SIXTY_FRAME_TIME,
+    sliderShown,
+    sprite,
+} from "@/gameplay/drawables/context";
+import { type Drawable, shakeOffset } from "@/gameplay/drawables/DrawableHitCircle";
+import { type SliderState, sliderBallPosition, sliderProgress, sliderSpan } from "@/gameplay/GameplayRules";
+import { SliderBody } from "@/graphics/slider/SliderRenderer";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** Follow area while tracking, in circle radii (matches the rules). */
 const FOLLOW_SCALE = 2.4;
@@ -15,11 +37,59 @@ const FOLLOW_ANIM = 300;
 const BODY_FADE_OUT = 300;
 /** lazer's DrawableSlider fade_out_time: everything the slider owns fades once it's judged. */
 const SLIDER_FADE_OUT = 240;
+/** FOLLOW_AREA_MAX in circle diameters. */
+const FOLLOW_AREA_MAX_DIAMETERS = 3;
 /** lazer's OsuLegacySkinTransformer.MAX_FOLLOW_CIRCLE_AREA_SIZE (ball and follow circle images). */
-const FOLLOW_AREA_MAX = OBJECT_SIZE * 3;
+const FOLLOW_AREA_MAX = OBJECT_SIZE * FOLLOW_AREA_MAX_DIAMETERS;
 /** lazer's LegacyReverseArrow: a 300ms idle loop, with a ±5.625° wobble for Version 1 skins. */
 const ARROW_LOOP = 300;
-const ARROW_WOBBLE = (5.625 * Math.PI) / 180;
+const ARROW_WOBBLE_DEGREES = 5.625;
+const ARROW_WOBBLE = (ARROW_WOBBLE_DEGREES * Math.PI) / DEGREES_PER_HALF_TURN;
+/** Snaking in lasts the preempt divided by this (a third of the approach). */
+const SNAKE_IN_PREEMPT_DIVISOR = 3;
+/**
+ * A tick appears half its time into its span ahead of itself, plus a lead:
+ * this many ms for later spans, this fraction of the preempt for the first.
+ */
+const LATER_SPAN_TICK_LEAD = 200;
+const FIRST_SPAN_TICK_LEAD_FRACTION = 0.66;
+/** LegacySliderBall: each ball frame lasts this ÷ the slider velocity, in sixty-frame times (at least one). */
+const BALL_FRAME_VELOCITY_FACTOR = 0.15;
+/** LegacySliderBall's tint for the sliderb-nd underlay (near black). */
+const BALL_UNDERLAY_TINT = 0x050505;
+/** How long (ms) past the body's fade-out an ended slider is kept before it can be removed. */
+const REMOVAL_GRACE = 50;
+/** How long (ms) after a hit the head (its hit animation) keeps an ended slider from being removed. */
+const HEAD_HIT_LINGER = 800;
+/**
+ * Ticks fade in over TICK_FADE_IN (ms) while growing elastically from
+ * TICK_APPEAR_SCALE to 1× over TICK_GROW (ms); a hit tick swells by
+ * TICK_HIT_SWELL and a missed one turns TICK_MISS_TINT, both fading out over
+ * TICK_FADE_OUT (ms).
+ */
+const TICK_FADE_IN = 150;
+const TICK_APPEAR_SCALE = 0.5;
+const TICK_GROW = 600;
+const TICK_HIT_SWELL = 0.5;
+const TICK_MISS_TINT = 0xff3333;
+const TICK_FADE_OUT = 150;
+/** A hit repeat fades out over this long (ms), or over one span if that is shorter. */
+const REPEAT_HIT_FADE = 300;
+/** Reverse arrows fade in over this long (ms); later ones over one span if that is shorter. */
+const ARROW_FADE_IN = 150;
+/** A hit legacy reverse arrow swells by this (1× → 1.4×). */
+const ARROW_HIT_SWELL = 0.4;
+/** The legacy reverse arrow's idle loop: from ARROW_LOOP_START_SCALE down by ARROW_LOOP_SHRINK (to 1×). */
+const ARROW_LOOP_START_SCALE = 1.3;
+const ARROW_LOOP_SHRINK = 0.3;
+/** kosu's default-skin arrows swell by this on every beat. */
+const DEFAULT_ARROW_PULSE = 0.3;
+/** kosu's default-skin ball fades out over this long (ms) once the slider ends. */
+const BALL_FADE_OUT = 100;
+/** kosu's default-skin follow circle lingers this long (ms) after a tracked finish. */
+const FOLLOW_LINGER = 200;
+/** lazer's LegacyFollowCircle grows to 2× over this long (ms) when tracking starts. */
+const LEGACY_FOLLOW_GROW = 180;
 
 interface Tick {
     sprite: Sprite;
@@ -59,14 +129,18 @@ interface Tween {
 }
 
 const tweenAt = (w: Tween, time: number): number =>
-    time >= w.start + w.duration ? w.to : time <= w.start ? w.from : w.from + (w.to - w.from) * w.easing((time - w.start) / w.duration);
+    time >= w.start + w.duration
+        ? w.to
+        : time <= w.start
+          ? w.from
+          : w.from + (w.to - w.from) * w.easing((time - w.start) / w.duration);
 
 /**
  * One slider: GPU body (snaking in/out), end circles, ticks, repeat
  * arrows, head circle, ball and follow circle. Like every drawable it is
  * a pure function of song time and the rules' state for this object.
  *
- * Arrows, ball and follow circle from wosu!'s default skin keep wosu!'s
+ * Arrows, ball and follow circle from kosu's default skin keep kosu's
  * own animations; other skins get lazer's legacy pieces
  * (LegacyReverseArrow, LegacySliderBall, LegacyFollowCircle).
  */
@@ -97,7 +171,7 @@ export class DrawableSlider extends Container implements Drawable {
     private readonly ballFlip: boolean;
     private readonly hiddenOn: boolean;
     private readonly snakeDuration: number;
-    /** lazer's legacy pieces (true) or wosu!'s default-skin animations (false). */
+    /** lazer's legacy pieces (true) or kosu's default-skin animations (false). */
     private readonly legacyArrow: boolean;
     private readonly legacyBall: boolean;
     private readonly legacyFollow: boolean;
@@ -106,45 +180,57 @@ export class DrawableSlider extends Container implements Drawable {
     /** Times tracking began (lazer's FollowCircle.OnSliderPress), as the rules reported them. */
     private readonly presses: number[] = [];
 
-    constructor(private readonly ctx: DrawableContext, private readonly h: PlayableSlider, hiddenApplies: boolean) {
+    constructor(
+        private readonly ctx: DrawableContext,
+        private readonly h: PlayableSlider,
+        hiddenApplies: boolean
+    ) {
         super();
         this.index = h.index;
         this.hiddenOn = ctx.hidden && hiddenApplies;
-        this.snakeDuration = ctx.preempt / 3;
+        this.snakeDuration = ctx.preempt / SNAKE_IN_PREEMPT_DIVISOR;
         const color = comboColor(ctx, h);
         const rows = Math.max(1, ctx.beatmap.comboColors.length);
         this.body = new SliderBody(ctx.sliders, h.path.points, ctx.radius, h.comboColorIndex % rows);
         this.addChild(this.body);
 
         const chain = ctx.skin;
-        const tick = capped(chain.texture('sliderscorepoint'), OBJECT_SIZE);
-        const arrow = capped(chain.texture('reversearrow'), OBJECT_SIZE * 2);
+        const tick = capped(chain.texture("sliderscorepoint"), OBJECT_SIZE);
+        const arrow = capped(chain.texture("reversearrow"), OBJECT_SIZE * 2);
         this.tickScale = legacyScale(ctx.radius, tick);
         this.arrowScale = legacyScale(ctx.radius, arrow);
-        this.legacyArrow = !fromDefaultSkin(chain, 'reversearrow');
+        this.legacyArrow = !fromDefaultSkin(chain, "reversearrow");
         this.arrowWobble = legacyVersion(chain) <= 1;
         // Slider end circles; none when the skin's sliderendcircle is a blank placeholder.
-        const drawEnds = !resolveCircle(chain, 'sliderendcircle').blank;
+        const drawEnds = !resolveCircle(chain, "sliderendcircle").blank;
         h.events.forEach((ev, i) => {
-            if (ev.kind === 'tick') {
+            if (ev.kind === "tick") {
                 const t = sprite(tick?.texture ?? Texture.EMPTY, this.tickScale);
                 t.position.set(ev.x, ev.y);
                 const spanStart = h.time + ev.spanIndex * h.spanDuration;
-                const offset = ev.spanIndex > 0 ? 200 : ctx.preempt * 0.66;
-                this.ticks.push({ sprite: t, event: ev, eventIndex: i, appear: ev.time - ((ev.time - spanStart) / 2 + offset) });
+                const offset = ev.spanIndex > 0 ? LATER_SPAN_TICK_LEAD : ctx.preempt * FIRST_SPAN_TICK_LEAD_FRACTION;
+                this.ticks.push({
+                    sprite: t,
+                    event: ev,
+                    eventIndex: i,
+                    appear: ev.time - ((ev.time - spanStart) / 2 + offset),
+                });
                 this.overlays.addChild(t);
-            } else if (ev.kind === 'repeat' || ev.kind === 'tail') {
-                const isTail = ev.kind === 'tail';
+            } else if (ev.kind === "repeat" || ev.kind === "tail") {
+                const isTail = ev.kind === "tail";
                 if (isTail && !drawEnds) return;
                 const repeatIndex = isTail ? h.slides - 1 : ev.spanIndex;
                 // The tail's own time is the slider's end (only its judgement uses the legacy offset).
                 const at = isTail ? h.endTime : ev.time;
                 const end: SliderEnd = {
-                    event: ev, eventIndex: i, repeatIndex, isTail,
+                    event: ev,
+                    eventIndex: i,
+                    repeatIndex,
+                    isTail,
                     atEnd: repeatIndex % 2 === 0,
                     appear: repeatIndex === 0 ? h.time - ctx.preempt : at - h.spanDuration * 2,
                     delay: ctx.snakingIn && repeatIndex === 0 ? this.snakeDuration : 0,
-                    piece: drawEnds ? new CirclePiece(ctx, h, false, 'sliderendcircle') : null,
+                    piece: drawEnds ? new CirclePiece(ctx, h, false, "sliderendcircle") : null,
                     arrow: isTail ? null : sprite(arrow?.texture ?? Texture.EMPTY, this.arrowScale),
                 };
                 if (end.piece) {
@@ -160,45 +246,45 @@ export class DrawableSlider extends Container implements Drawable {
         });
         this.addChild(this.tailLayer, this.overlays, this.repeatLayer, this.arrowLayer);
 
-        this.followFrames = cappedFrames(chain.frames('sliderfollowcircle'), FOLLOW_AREA_MAX);
+        this.followFrames = cappedFrames(chain.frames("sliderfollowcircle"), FOLLOW_AREA_MAX);
         const follow = this.followFrames[0] ?? null;
         this.follow = sprite(follow?.texture ?? Texture.EMPTY, 0);
-        this.legacyFollow = !fromDefaultSkin(chain, 'sliderfollowcircle', true);
+        this.legacyFollow = !fromDefaultSkin(chain, "sliderfollowcircle", true);
         // Fully tracking, the follow circle shows the image at circle scale. lazer's
         // LegacyFollowCircle gets there from half size (1× → 2× of a 0.5× image).
         this.followBase = legacyScale(ctx.radius, follow) / (this.legacyFollow ? 2 : FOLLOW_SCALE);
         this.follow.visible = false;
         // lazer's LegacySliderBall: an underlay, the ball (tinted only if the skin allows it) and a
         // specular layer.
-        this.ballFrames = cappedFrames(chain.frames('sliderb'), FOLLOW_AREA_MAX);
-        this.ballFrameLength = Math.max((0.15 / h.velocity) * SIXTY_FRAME_TIME, SIXTY_FRAME_TIME);
-        this.legacyBall = !fromDefaultSkin(chain, 'sliderb', true);
+        this.ballFrames = cappedFrames(chain.frames("sliderb"), FOLLOW_AREA_MAX);
+        this.ballFrameLength = Math.max((BALL_FRAME_VELOCITY_FACTOR / h.velocity) * SIXTY_FRAME_TIME, SIXTY_FRAME_TIME);
+        this.legacyBall = !fromDefaultSkin(chain, "sliderb", true);
         const first = this.ballFrames[0] ?? null;
-        const nd = capped(chain.texture('sliderb-nd'), FOLLOW_AREA_MAX);
-        const spec = capped(chain.texture('sliderb-spec'), FOLLOW_AREA_MAX);
+        const nd = capped(chain.texture("sliderb-nd"), FOLLOW_AREA_MAX);
+        const spec = capped(chain.texture("sliderb-spec"), FOLLOW_AREA_MAX);
         if (nd) {
             const under = sprite(nd.texture, legacyScale(ctx.radius, nd));
-            under.tint = 0x050505;
+            under.tint = BALL_UNDERLAY_TINT;
             this.ball.addChild(under);
         }
         this.ballScale = legacyScale(ctx.radius, first);
         this.ballSprite = sprite(first?.texture ?? Texture.EMPTY, this.ballScale);
-        this.ballSprite.tint = chain.config('allowSliderBallTint') ? color : chain.config('sliderBall') ?? 0xffffff;
+        this.ballSprite.tint = chain.config("allowSliderBallTint") ? color : (chain.config("sliderBall") ?? NO_TINT);
         this.ball.addChild(this.ballSprite);
         if (spec) {
             const shine = sprite(spec.texture, legacyScale(ctx.radius, spec));
-            shine.blendMode = 'add';
+            shine.blendMode = "add";
             this.ball.addChild(shine);
         }
-        this.ballFlip = chain.config('sliderBallFlip');
+        this.ballFlip = chain.config("sliderBallFlip");
         this.ball.visible = false;
-        this.head = new CirclePiece(ctx, h, true, 'sliderstartcircle');
+        this.head = new CirclePiece(ctx, h, true, "sliderstartcircle");
         this.head.position.set(h.x, h.y);
         this.addChild(this.follow, this.ball, this.head);
 
         this.approach = new ApproachCircle(ctx, color);
         if (!(ctx.hideApproachCircles && hiddenApplies)) ctx.approachLayer.addChild(this.approach);
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     private get state(): SliderState {
@@ -206,7 +292,9 @@ export class DrawableSlider extends Container implements Drawable {
     }
 
     updateAt(time: number): boolean {
-        const ctx = this.ctx, h = this.h, s = this.state;
+        const ctx = this.ctx,
+            h = this.h,
+            s = this.state;
         const ended = time > h.endTime;
         if (!sliderShown(time, h.endTime, ctx.instafadeSliders)) {
             // Instafade sliders: nothing of the slider stays once it ends.
@@ -215,7 +303,8 @@ export class DrawableSlider extends Container implements Drawable {
             return s.headHit === null;
         }
         this.visible = true;
-        if (ended && time > h.endTime + BODY_FADE_OUT + 50 && s.headHit !== null && this.headDone(time, s)) return false;
+        if (ended && time > h.endTime + BODY_FADE_OUT + REMOVAL_GRACE && s.headHit !== null && this.headDone(time, s))
+            return false;
 
         // Body opacity: fade in with the approach, hidden mode fades it over the whole slider.
         let bodyAlpha = approachAlpha(ctx, time, h.time, false);
@@ -226,7 +315,8 @@ export class DrawableSlider extends Container implements Drawable {
         if (ended) bodyAlpha *= 1 - clamp01((time - h.endTime) / BODY_FADE_OUT);
 
         // Snaking.
-        let fromT = 0, toT = 1;
+        let fromT = 0,
+            toT = 1;
         if (ctx.snakingIn && time < h.time) toT = clamp01((time - (h.time - ctx.preempt)) / this.snakeDuration);
         const progress = sliderProgress(h, time);
         if (ctx.snakingOut && time >= h.time && sliderSpan(h, time) === h.slides - 1) {
@@ -247,7 +337,8 @@ export class DrawableSlider extends Container implements Drawable {
     }
 
     private headDone(time: number, s: SliderState): boolean {
-        if (s.headHit === true) return !hitAnimationShown(time, s.headAt, this.ctx.instafadeCircles) || time - s.headAt >= 800;
+        if (s.headHit === true)
+            return !hitAnimationShown(time, s.headAt, this.ctx.instafadeCircles) || time - s.headAt >= HEAD_HIT_LINGER;
         return true;
     }
 
@@ -268,18 +359,21 @@ export class DrawableSlider extends Container implements Drawable {
             sp.visible = true;
             const since = time - t.appear;
             if (hit === null || time < t.event.time) {
-                sp.alpha = clamp01(since / 150);
-                sp.scale.set(base * (0.5 + 0.5 * ease.OutElasticHalf(clamp01(since / 600))));
-                sp.tint = 0xffffff;
+                sp.alpha = clamp01(since / TICK_FADE_IN);
+                sp.scale.set(
+                    base *
+                        (TICK_APPEAR_SCALE + (1 - TICK_APPEAR_SCALE) * ease.OutElasticHalf(clamp01(since / TICK_GROW)))
+                );
+                sp.tint = NO_TINT;
                 continue;
             }
             const dt = time - t.event.time;
             if (hit) {
-                sp.alpha = 1 - clamp01(dt / 150);
-                sp.scale.set(base * (1 + 0.5 * ease.OutQuad(clamp01(dt / 150))));
+                sp.alpha = 1 - clamp01(dt / TICK_FADE_OUT);
+                sp.scale.set(base * (1 + TICK_HIT_SWELL * ease.OutQuad(clamp01(dt / TICK_FADE_OUT))));
             } else {
-                sp.alpha = 1 - clamp01(dt / 150);
-                sp.tint = 0xff3333;
+                sp.alpha = 1 - clamp01(dt / TICK_FADE_OUT);
+                sp.tint = TICK_MISS_TINT;
             }
             if (sp.alpha <= 0) sp.visible = false;
         }
@@ -297,16 +391,15 @@ export class DrawableSlider extends Container implements Drawable {
      * with a ±5.625° wobble for Version 1 skins.
      */
     private updateEnds(time: number, s: SliderState, snakeT: number): void {
-        const ctx = this.ctx, h = this.h;
+        const ctx = this.ctx,
+            h = this.h;
         const fade = this.sliderFade(time);
         const tail = h.path.pointAt(snakeT);
         const pathEnd = h.path.pointAt(1);
         const tailDir = h.path.directionAt(snakeT);
         const headDir = h.path.directionAt(0);
-        const hiddenFade = this.hiddenOn
-            ? 1 - clamp01((time - (h.time - ctx.preempt + ctx.fadeIn)) / (ctx.preempt * 0.3))
-            : 1;
-        const anim = Math.min(300, h.spanDuration);
+        const hiddenFade = this.hiddenOn ? hiddenFadeOut(time, h.time, ctx.preempt, ctx.fadeIn) : 1;
+        const anim = Math.min(REPEAT_HIT_FADE, h.spanDuration);
         for (const e of this.ends) {
             const result = s.eventHit[e.eventIndex];
             const judged = result !== null && time >= e.event.time;
@@ -317,7 +410,7 @@ export class DrawableSlider extends Container implements Drawable {
             // Repeats follow the snaking end until hit; the tail stays at the path's end.
             const at = !e.atEnd ? h : hit || e.isTail ? pathEnd : tail;
             let whole: number;
-            if (e.isTail) whole = !judged || hit ? 1 : 1 - clamp01(dt / 100);
+            if (e.isTail) whole = !judged || hit ? 1 : 1 - clamp01(dt / MISS_FADE);
             else if (!judged) whole = 1;
             else if (hit) whole = this.hiddenOn ? 0 : 1 - ease.OutQuad(clamp01(dt / anim));
             else whole = 1 - clamp01(dt / anim);
@@ -339,42 +432,46 @@ export class DrawableSlider extends Container implements Drawable {
                     p.showIdle(a * hiddenFade, time);
                     p.alpha *= whole;
                 }
-                p.visible = p.visible && p.alpha > 0.001;
+                p.visible = p.visible && p.alpha > MIN_VISIBLE_ALPHA;
             }
             const r = e.arrow;
             if (!r || !this.legacyArrow) continue;
-            const arrowFade = e.repeatIndex === 0 ? 150 : Math.min(h.spanDuration, 150);
+            const arrowFade = e.repeatIndex === 0 ? ARROW_FADE_IN : Math.min(h.spanDuration, ARROW_FADE_IN);
             const a = shown && !gone ? clamp01((time - start) / arrowFade) * whole : 0;
-            r.visible = a > 0.001;
+            r.visible = a > MIN_VISIBLE_ALPHA;
             if (!r.visible) continue;
             r.alpha = a;
             r.position.set(at.x, at.y);
             let rotation = e.atEnd ? Math.atan2(-tailDir.y, -tailDir.x) : Math.atan2(headDir.y, headDir.x);
             if (hit) {
-                r.scale.set(this.arrowScale * (1 + 0.4 * ease.OutQuad(clamp01(dt / anim))));
+                r.scale.set(this.arrowScale * (1 + ARROW_HIT_SWELL * ease.OutQuad(clamp01(dt / anim))));
             } else {
                 const loop = ((((time - e.appear) % ARROW_LOOP) + ARROW_LOOP) % ARROW_LOOP) / ARROW_LOOP;
                 if (this.arrowWobble) {
                     rotation += ARROW_WOBBLE * (1 - 2 * loop);
-                    r.scale.set(this.arrowScale * (1.3 - 0.3 * loop));
+                    r.scale.set(this.arrowScale * (ARROW_LOOP_START_SCALE - ARROW_LOOP_SHRINK * loop));
                 } else {
-                    r.scale.set(this.arrowScale * (1.3 - 0.3 * ease.OutQuad(loop)));
+                    r.scale.set(this.arrowScale * (ARROW_LOOP_START_SCALE - ARROW_LOOP_SHRINK * ease.OutQuad(loop)));
                 }
             }
             r.rotation = rotation;
         }
     }
 
-    /** wosu!'s default-skin arrows: the next pending repeat at each end, pulsing on the beat. */
+    /** kosu's default-skin arrows: the next pending repeat at each end, pulsing on the beat. */
     private updateDefaultArrows(time: number, s: SliderState, snakeT: number, bodyAlpha: number): void {
         const h = this.h;
         const tail = h.path.pointAt(snakeT);
         const tailDir = h.path.directionAt(snakeT);
         const headDir = h.path.directionAt(0);
-        let tailShown = false, headShown = false;
+        let tailShown = false,
+            headShown = false;
         const cp = this.ctx.beatmap.controlPoints.at(time);
-        const beat = cp.beatLength > 0 ? ((time - h.time) % cp.beatLength + cp.beatLength) % cp.beatLength / cp.beatLength : 0;
-        const pulse = 1 + 0.3 * (1 - ease.OutQuad(beat));
+        const beat =
+            cp.beatLength > 0
+                ? ((((time - h.time) % cp.beatLength) + cp.beatLength) % cp.beatLength) / cp.beatLength
+                : 0;
+        const pulse = 1 + DEFAULT_ARROW_PULSE * (1 - ease.OutQuad(beat));
         const base = this.arrowScale;
         for (const e of this.ends) {
             const r = e.arrow;
@@ -396,14 +493,15 @@ export class DrawableSlider extends Container implements Drawable {
                 r.position.set(h.x, h.y);
                 r.rotation = Math.atan2(headDir.y, headDir.x);
             }
-            r.alpha = (e.repeatIndex === 0 ? 1 : clamp01((time - appear) / 150)) * bodyAlpha;
+            r.alpha = (e.repeatIndex === 0 ? 1 : clamp01((time - appear) / ARROW_FADE_IN)) * bodyAlpha;
             r.scale.set(base * (time >= h.time ? pulse : 1));
         }
     }
 
     private updateHead(time: number, s: SliderState): void {
-        const ctx = this.ctx, h = this.h;
-        const w50 = ctx.rules.windows.w50;
+        const ctx = this.ctx,
+            h = this.h;
+        const mehWindow = ctx.rules.hitWindows.meh;
         if (s.headHit === null) {
             // Unhit heads ride along with the ball, like stable.
             const p = time > h.time ? sliderBallPosition(h, time) : { x: h.x, y: h.y };
@@ -421,7 +519,7 @@ export class DrawableSlider extends Container implements Drawable {
             else if (!hitAnimationShown(time, s.headAt, ctx.instafadeCircles)) this.head.visible = false;
             else this.head.showHit(time - s.headAt, time);
         } else {
-            this.head.showMiss(time - (h.time + w50), this.headAlpha);
+            this.head.showMiss(time - (h.time + mehWindow), this.headAlpha);
         }
     }
 
@@ -429,7 +527,8 @@ export class DrawableSlider extends Container implements Drawable {
         const h = this.h;
         if (s.tracking) {
             const at = Math.max(s.trackingChangedAt, h.time);
-            if (!this.presses.length || this.presses[this.presses.length - 1] < at) this.presses.push(at);
+            const lastPress = this.presses.at(-1);
+            if (lastPress === undefined || lastPress < at) this.presses.push(at);
         }
         if (time < h.time) {
             this.ball.visible = false;
@@ -463,11 +562,11 @@ export class DrawableSlider extends Container implements Drawable {
         const after = time - h.endTime;
         if (after > 0) {
             // LegacySliderBall disappears the moment the slider is judged.
-            this.ball.visible = !this.legacyBall && after < 100;
-            this.ball.alpha = 1 - clamp01(after / 100);
+            this.ball.visible = !this.legacyBall && after < BALL_FADE_OUT;
+            this.ball.alpha = 1 - clamp01(after / BALL_FADE_OUT);
             if (this.legacyFollow) return;
             // The follow circle lingers briefly after a tracked finish.
-            const fa = s.tracking || s.trackingChangedAt >= h.endTime - 1 ? 1 - clamp01(after / 200) : 0;
+            const fa = s.tracking || s.trackingChangedAt >= h.endTime - 1 ? 1 - clamp01(after / FOLLOW_LINGER) : 0;
             this.follow.visible = fa > 0;
             this.follow.alpha = fa;
             return;
@@ -480,7 +579,7 @@ export class DrawableSlider extends Container implements Drawable {
         const scale = s.tracking ? 1 + (FOLLOW_SCALE - 1) * k : FOLLOW_SCALE - (FOLLOW_SCALE - 1) * k;
         // Never tracked yet: nothing to shrink away from.
         const alpha = s.tracking ? k : s.trackingChangedAt < h.time ? 0 : 1 - ease.OutQuint(clamp01(since * 2));
-        this.follow.visible = alpha > 0.001;
+        this.follow.visible = alpha > MIN_VISIBLE_ALPHA;
         this.follow.alpha = alpha;
         this.follow.scale.set(this.followBase * scale);
     }
@@ -496,43 +595,50 @@ export class DrawableSlider extends Container implements Drawable {
      */
     private updateLegacyFollow(time: number, s: SliderState): void {
         const h = this.h;
-        const evs: { at: number; kind: 'press' | 'tick' | 'break' | 'end' }[] = [];
-        for (const at of this.presses) if (at <= time) evs.push({ at, kind: 'press' });
+        const evs: { at: number; kind: "press" | "tick" | "break" | "end" }[] = [];
+        for (const at of this.presses) if (at <= time) evs.push({ at, kind: "press" });
         h.events.forEach((ev, i) => {
             const r = s.eventHit[i];
-            if (ev.kind === 'head' || r === null || ev.time > time) return;
-            if (!r) evs.push({ at: ev.time, kind: 'break' });
-            else if (ev.kind !== 'tail') evs.push({ at: ev.time, kind: 'tick' });
-            else if (time >= h.endTime) evs.push({ at: h.endTime, kind: 'end' });
+            if (ev.kind === "head" || r === null || ev.time > time) return;
+            if (!r) evs.push({ at: ev.time, kind: "break" });
+            else if (ev.kind !== "tail") evs.push({ at: ev.time, kind: "tick" });
+            else if (time >= h.endTime) evs.push({ at: h.endTime, kind: "end" });
         });
         evs.sort((a, b) => a.at - b.at);
         const linear = ease.None;
         let scale: Tween = { from: 1, to: 1, start: -Infinity, duration: 0, easing: linear };
         let alpha: Tween = { from: 0, to: 0, start: -Infinity, duration: 0, easing: linear };
         for (const e of evs) {
-            const sc = tweenAt(scale, e.at), al = tweenAt(alpha, e.at);
+            const sc = tweenAt(scale, e.at),
+                al = tweenAt(alpha, e.at);
             switch (e.kind) {
-                case 'press': {
+                case "press": {
                     const remaining = Math.max(0, h.endTime - e.at);
-                    scale = { from: 1, to: 2, start: e.at, duration: Math.min(180, remaining), easing: ease.OutQuad };
+                    scale = {
+                        from: 1,
+                        to: 2,
+                        start: e.at,
+                        duration: Math.min(LEGACY_FOLLOW_GROW, remaining),
+                        easing: ease.OutQuad,
+                    };
                     alpha = { from: 0, to: 1, start: e.at, duration: Math.min(60, remaining), easing: linear };
                     break;
                 }
-                case 'tick':
+                case "tick":
                     if (sc >= 2) scale = { from: 2.2, to: 2, start: e.at, duration: 200, easing: linear };
                     break;
-                case 'break':
+                case "break":
                     scale = { from: sc, to: 4, start: e.at, duration: 100, easing: linear };
                     alpha = { from: al, to: 0, start: e.at, duration: 100, easing: linear };
                     break;
-                case 'end':
+                case "end":
                     scale = { from: sc, to: 1.6, start: e.at, duration: 200, easing: ease.OutQuad };
                     alpha = { from: al, to: 0, start: e.at, duration: 200, easing: ease.InQuad };
                     break;
             }
         }
         const a = tweenAt(alpha, time) * this.sliderFade(time);
-        this.follow.visible = a > 0.001;
+        this.follow.visible = a > MIN_VISIBLE_ALPHA;
         this.follow.alpha = a;
         this.follow.scale.set(this.followBase * tweenAt(scale, time));
     }

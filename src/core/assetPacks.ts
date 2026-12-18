@@ -1,5 +1,5 @@
-import { unzip } from 'fflate';
-import { resolveAssetUrl } from '../audio/base';
+import { unzip } from "fflate";
+import { resolveAssetUrl } from "@/audio/base";
 
 /**
  * Asset packs (built by tools/assetPacks.ts): the default skin, its
@@ -10,7 +10,7 @@ import { resolveAssetUrl } from '../audio/base';
 export type PackName = keyof typeof __ASSET_PACKS__;
 
 /** Duplicate files are stored once; this entry maps each duplicate to its original (tools/assetPacks.ts). */
-export const PACK_ALIASES = '.aliases.json';
+export const PACK_ALIASES = ".aliases.json";
 
 /** A pack's unzipped files with its duplicates restored under their own names. */
 export function packEntries(files: Readonly<Record<string, Uint8Array>>): Map<string, Uint8Array> {
@@ -25,7 +25,7 @@ export function packEntries(files: Readonly<Record<string, Uint8Array>>): Map<st
             if (bytes) out.set(dup, bytes);
         }
     } catch (e) {
-        console.warn('[assets] bad pack alias list', e);
+        console.warn("[assets] bad pack alias list", e);
     }
     return out;
 }
@@ -75,7 +75,7 @@ export function loadPack(name: PackName): Promise<AssetPack | null> {
  * on the first fetch (or an earlier loadPack call).
  */
 export function packFetch(name: PackName, baseUrl: string): (url: string) => Promise<Response> {
-    return async url => {
+    return async (url) => {
         const p = await loadPack(name);
         if (p && url.startsWith(baseUrl)) {
             const bytes = p.get(decodeURIComponent(url.slice(baseUrl.length)));

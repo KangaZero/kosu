@@ -4,7 +4,8 @@
  * skins ship a whole song as their death or results music), so the screen
  * that started one stops it, with a short fade, when it is left.
  */
-import { rampParam } from './base';
+import { rampParam } from "@/audio/base";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 export interface SoundHandle {
     /** Fade out over `fadeMs` (0: at once) and stop. Idempotent. */
@@ -17,11 +18,20 @@ export interface SoundHandle {
 export const LEAVE_FADE_MS = 300;
 
 /** A handle for a sound that never played. */
-export const SILENT_SOUND: SoundHandle = { stop() { /* nothing playing */ }, playing: false };
+export const SILENT_SOUND: SoundHandle = {
+    stop() {
+        /* nothing playing */
+    },
+    playing: false,
+};
 
 /** Play `buffer` once at `volume` into `destination`; null if playback failed. */
 export function playOneShot(
-    ctx: BaseAudioContext, buffer: AudioBuffer, volume: number, destination: AudioNode, opts: { rate?: number } = {},
+    ctx: BaseAudioContext,
+    buffer: AudioBuffer,
+    volume: number,
+    destination: AudioNode,
+    opts: { rate?: number | undefined } = {}
 ): SoundHandle | null {
     try {
         const src = ctx.createBufferSource();
@@ -34,7 +44,11 @@ export function playOneShot(
         let playing = true;
         src.onended = () => {
             playing = false;
-            try { gain.disconnect(); } catch { /* ignore */ }
+            try {
+                gain.disconnect();
+            } catch {
+                /* ignore */
+            }
         };
         src.start();
         return {
@@ -45,9 +59,13 @@ export function playOneShot(
                 if (!playing) return;
                 playing = false;
                 const now = ctx.currentTime;
-                const fade = Math.max(0, fadeMs) / 1000;
+                const fade = Math.max(0, fadeMs) / MILLISECONDS_PER_SECOND;
                 if (fade > 0) rampParam(gain.gain, 0, now, fade);
-                try { src.stop(now + fade); } catch { /* ignore */ }
+                try {
+                    src.stop(now + fade);
+                } catch {
+                    /* ignore */
+                }
             },
         };
     } catch {

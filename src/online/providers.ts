@@ -11,8 +11,9 @@
  * cannot be built from a cross-origin resource without CORS.
  */
 
-export type ProviderId = 'sayobot' | 'mino' | 'nerinyan';
-export type ListKind = 'latest' | 'popular' | 'random' | 'search' | 'genre';
+export const PROVIDER_IDS = ["sayobot", "mino", "nerinyan"] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
+export type ListKind = "latest" | "popular" | "random" | "search" | "genre";
 
 export interface OnlineDifficulty {
     bid: number;
@@ -23,19 +24,19 @@ export interface OnlineDifficulty {
     /** Drain/total length in seconds. */
     length: number;
     bpm: number;
-    cs?: number;
-    ar?: number;
-    od?: number;
-    hp?: number;
-    maxCombo?: number;
+    cs?: number | undefined;
+    ar?: number | undefined;
+    od?: number | undefined;
+    hp?: number | undefined;
+    maxCombo?: number | undefined;
 }
 
 export interface OnlineSet {
     sid: number;
     title: string;
-    titleUnicode?: string;
+    titleUnicode?: string | undefined;
     artist: string;
-    artistUnicode?: string;
+    artistUnicode?: string | undefined;
     creator: string;
     /** Ranked status: 4 loved, 3 qualified, 2 approved, 1 ranked, 0 pending, -1 WIP, -2 graveyard. */
     approved: number;
@@ -43,12 +44,12 @@ export interface OnlineSet {
     modes: number;
     video: boolean;
     playCount: number;
-    favouriteCount?: number;
-    genreId?: number;
-    languageId?: number;
-    bpm?: number;
-    source?: string;
-    tags?: string;
+    favouriteCount?: number | undefined;
+    genreId?: number | undefined;
+    languageId?: number | undefined;
+    bpm?: number | undefined;
+    source?: string | undefined;
+    tags?: string | undefined;
     difficulties?: OnlineDifficulty[];
 }
 
@@ -91,10 +92,13 @@ export interface Provider {
 // Shared helpers
 // ---------------------------------------------------------------------------
 
-const SAYO_CDN = 'https://cdn.sayobot.cn:25225';
+const SAYO_CDN = "https://cdn.sayobot.cn:25225";
+
+export type CoverFormat = "webp" | "jpg";
+export type CoverUrl = `${typeof SAYO_CDN}/beatmaps/${number}/covers/cover.${CoverFormat}`;
 
 /** CORS-enabled cover image (webp; jpg for engines without webp). */
-export function coverUrl(sid: number, format: 'webp' | 'jpg' = 'webp'): string {
+export function coverUrl(sid: number, format: CoverFormat = "webp"): CoverUrl {
     return `${SAYO_CDN}/beatmaps/${sid}/covers/cover.${format}`;
 }
 
@@ -105,28 +109,28 @@ export function previewUrl(sid: number): string {
 
 type Json = Record<string, unknown>;
 
-const isObj = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v);
-const str = (v: unknown): string => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v));
+const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown): string => (typeof v === "string" ? v : v === null || v === undefined ? "" : String(v));
 function n(v: unknown, fallback = 0): number {
-    const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    const x = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
     return Number.isFinite(x) ? x : fallback;
 }
 const optNum = (v: unknown): number | undefined => {
     const x = n(v, NaN);
     return Number.isFinite(x) ? x : undefined;
 };
-const truthy = (v: unknown): boolean => v === true || v === 1 || v === '1' || v === 'true';
+const truthy = (v: unknown): boolean => v === true || v === 1 || v === "1" || v === "true";
 
 /**
  * Parse selector values like "2+64+256" into a bitmask sum (the old pages
  * eval()'d these). Returns null for empty/junk input.
  */
 export function parseMaskSum(v: unknown): number | null {
-    if (v === null || v === undefined || v === '') return null;
-    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (v === null || v === undefined || v === "") return null;
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
     let sum = 0;
     let any = false;
-    for (const part of String(v).split('+')) {
+    for (const part of String(v).split("+")) {
         const p = part.trim();
         if (!p) continue;
         const x = Number(p);
@@ -137,64 +141,56 @@ export function parseMaskSum(v: unknown): number | null {
     return any ? sum : null;
 }
 
+/**
+ * SayoBot genre bitmask -> osu! genre_id: 4=Games, 8=Animation, 16=Rock, 128=Novelty, 1024=Electronic.
+ * 1 (All), 32 (SayoBot "Popular") and the combined "Others" have no v2 equivalent.
+ */
+const GENRE_ID_BY_SAYOBOT_MASK: Readonly<Record<number, number>> = { 4: 2, 8: 3, 16: 4, 128: 7, 1024: 10 };
+/**
+ * SayoBot language bitmask -> osu! language_id: 32=Instrumental, 4=English, 8=Japanese, 64=Korean,
+ * 16=Chinese, 128=French, 256=German (1 is All).
+ */
+const LANGUAGE_ID_BY_SAYOBOT_MASK: Readonly<Record<number, number>> = {
+    32: 5,
+    4: 2,
+    8: 3,
+    64: 6,
+    16: 4,
+    128: 7,
+    256: 8,
+};
+
+/** `table`'s osu! id for a SayoBot mask, as a one-id filter list (null = no filter). */
+function sayobotMaskIds(table: Readonly<Record<number, number>>, mask: number | null | undefined): number[] | null {
+    const id = mask === null || mask === undefined ? undefined : table[mask];
+    return id === undefined ? null : [id];
+}
+
 /** SayoBot genre bitmask -> osu! genre_id list (null = no filter). */
 export function minoGenreIds(mask: number | null | undefined): number[] | null {
-    // 1=All, 4=Games, 8=Animation, 16=Rock, 128=Novelty, 1024=Electronic.
-    // 32 (SayoBot "Popular") and the combined "Others" have no v2 equivalent.
-    switch (mask) {
-        case 4: return [2];
-        case 8: return [3];
-        case 16: return [4];
-        case 128: return [7];
-        case 1024: return [10];
-        default: return null;
-    }
+    return sayobotMaskIds(GENRE_ID_BY_SAYOBOT_MASK, mask);
 }
 
 /** SayoBot language bitmask -> osu! language_id list (null = no filter). */
 export function minoLangIds(mask: number | null | undefined): number[] | null {
-    // 1=All, 32=Instrumental, 4=English, 8=Japanese, 64=Korean,
-    // 16=Chinese, 128=French, 256=German.
-    switch (mask) {
-        case 32: return [5];
-        case 4: return [2];
-        case 8: return [3];
-        case 64: return [6];
-        case 16: return [4];
-        case 128: return [7];
-        case 256: return [8];
-        default: return null;
-    }
+    return sayobotMaskIds(LANGUAGE_ID_BY_SAYOBOT_MASK, mask);
 }
 
 export const isStandardSet = (s: OnlineSet): boolean => (s.modes & 1) !== 0;
 
 /** Ranked-status predicate for list filters ('any' = no filter). */
 export function statusFilter(code: string | number | null | undefined): ((s: OnlineSet) => boolean) | null {
-    if (code === 'any' || code === '' || code === null || code === undefined) return null;
+    if (code === "any" || code === "" || code === null || code === undefined) return null;
     const x = Number(code);
     if (!Number.isFinite(x)) return null;
-    return s => s.approved === x;
-}
-
-export function approvedText(status: number): string {
-    switch (status) {
-        case 4: return 'LOVED';
-        case 3: return 'QUALIFIED';
-        case 2: return 'APPROVED';
-        case 1: return 'RANKED';
-        case 0: return 'PENDING';
-        case -1: return 'WIP';
-        case -2: return 'GRAVEYARD';
-        default: return 'UNKNOWN';
-    }
+    return (s) => s.approved === x;
 }
 
 // ---------------------------------------------------------------------------
 // SayoBot
 // ---------------------------------------------------------------------------
 
-function sayoDifficulty(d: Json, fallbackCreator = ''): OnlineDifficulty {
+function sayoDifficulty(d: Json, fallbackCreator = ""): OnlineDifficulty {
     return {
         bid: n(d.bid),
         mode: n(d.mode),
@@ -228,24 +224,30 @@ function sayoListRow(r: Json): OnlineSet {
     };
 }
 
-const sayobot: Provider = {
-    id: 'sayobot',
-    name: 'SayoBot',
+const sayobot = {
+    id: "sayobot",
+    name: "SayoBot",
     browse: true,
     // "mini" builds exclude video; SayoBot has no verified full variant.
     downloadUrl: (sid) => `https://txy1.sayobot.cn/beatmaps/download/mini/${sid}`,
     listUrl(o) {
-        const base = 'https://api.sayobot.cn/beatmaplist';
+        const base = "https://api.sayobot.cn/beatmaplist";
         switch (o.kind) {
-            case 'latest':
+            case "latest":
                 return { url: `${base}?0=${o.limit}&1=${o.offset}&2=2&5=1`, fetchSize: o.limit };
-            case 'popular':
-            case 'random':
+            case "popular":
+            case "random":
                 return { url: `${base}?0=${o.limit}&1=${o.offset}&2=1&5=1`, fetchSize: o.limit };
-            case 'search':
-                return { url: `${base}?0=${o.limit}&1=${o.offset}&2=4&3=${encodeURIComponent(o.keyword)}&5=1`, fetchSize: o.limit };
-            case 'genre':
-                return { url: `${base}?0=${o.limit}&1=${o.offset}&2=4&5=1&7=${o.genre ?? 1}&8=${o.lang ?? 1}`, fetchSize: o.limit };
+            case "search":
+                return {
+                    url: `${base}?0=${o.limit}&1=${o.offset}&2=4&3=${encodeURIComponent(o.keyword)}&5=1`,
+                    fetchSize: o.limit,
+                };
+            case "genre":
+                return {
+                    url: `${base}?0=${o.limit}&1=${o.offset}&2=4&5=1&7=${o.genre ?? 1}&8=${o.lang ?? 1}`,
+                    fetchSize: o.limit,
+                };
         }
     },
     infoUrl: (sid) => `https://api.sayobot.cn/beatmapinfo?1=${sid}`,
@@ -253,17 +255,21 @@ const sayobot: Provider = {
     rawCount: (json) => (isObj(json) && Array.isArray(json.data) ? json.data.length : 0),
     normalizeList(json, o) {
         const rows = isObj(json) && Array.isArray(json.data) ? json.data : [];
-        return rows.filter(isObj).map(sayoListRow).filter(s => s.sid > 0).slice(0, o.limit);
+        return rows
+            .filter(isObj)
+            .map(sayoListRow)
+            .filter((s) => s.sid > 0)
+            .slice(0, o.limit);
     },
     normalizeDifficulties(json) {
         const rows = isObj(json) && Array.isArray(json.data) ? json.data : [];
-        return rows.filter(isObj).map(d => sayoDifficulty(d));
+        return rows.filter(isObj).map((d) => sayoDifficulty(d));
     },
     normalizeSet(json) {
         if (!isObj(json) || n(json.status, -1) !== 0 || !isObj(json.data)) return null;
         const d = json.data;
         const creator = str(d.creator);
-        const diffs = Array.isArray(d.bid_data) ? d.bid_data.filter(isObj).map(x => sayoDifficulty(x, creator)) : [];
+        const diffs = Array.isArray(d.bid_data) ? d.bid_data.filter(isObj).map((x) => sayoDifficulty(x, creator)) : [];
         let modes = 0;
         for (const x of diffs) modes |= 1 << x.mode;
         const sid = n(d.sid);
@@ -292,7 +298,7 @@ const sayobot: Provider = {
             difficulties: diffs,
         };
     },
-};
+} satisfies Provider;
 
 // ---------------------------------------------------------------------------
 // Mino (catboy.best, osu!api-v2 shaped)
@@ -308,7 +314,7 @@ function minoModes(set: Json): number {
 
 function minoDifficulties(set: Json): OnlineDifficulty[] {
     const creator = str(set.creator);
-    return (Array.isArray(set.beatmaps) ? set.beatmaps : []).filter(isObj).map(b => ({
+    return (Array.isArray(set.beatmaps) ? set.beatmaps : []).filter(isObj).map((b) => ({
         bid: n(b.id),
         mode: n(b.mode_int),
         stars: n(b.difficulty_rating),
@@ -358,19 +364,24 @@ function minoSingle(json: unknown): Json | null {
     return isObj(set) && n(set.id) > 0 ? set : null;
 }
 
-const mino: Provider = {
-    id: 'mino',
-    name: 'Mino',
+/** Mino listings: rows per popular batch (sorted client-side), and the pages a random listing picks from. */
+const MINO_POPULAR_BATCH_SIZE = 100;
+const MINO_RANDOM_PAGES = 50;
+
+const mino = {
+    id: "mino",
+    name: "Mino",
     browse: true,
     // "n" suffix strips the video (verified: 18MB -> 4MB on a video map).
     downloadUrl: (sid, withVideo) => (withVideo ? `https://catboy.best/d/${sid}` : `https://catboy.best/d/${sid}n`),
     listUrl(o) {
         // Popular is sorted client-side from 100-row batches (no play-count
         // order in the API); random jumps to a random page.
-        const fetchSize = o.kind === 'popular' ? 100 : o.limit;
-        const page = o.kind === 'random' ? Math.floor(Math.random() * 50) : Math.floor(o.offset / fetchSize);
+        const fetchSize = o.kind === "popular" ? MINO_POPULAR_BATCH_SIZE : o.limit;
+        const page =
+            o.kind === "random" ? Math.floor(Math.random() * MINO_RANDOM_PAGES) : Math.floor(o.offset / fetchSize);
         let url = `https://catboy.best/api/v2/search?limit=${fetchSize}&p=${page}&mode=0`;
-        if (o.kind === 'search') url += '&query=' + encodeURIComponent(o.keyword);
+        if (o.kind === "search") url += `&query=${encodeURIComponent(o.keyword)}`;
         return { url, fetchSize };
     },
     infoUrl: (sid) => `https://catboy.best/api/v2/s/${sid}`,
@@ -378,15 +389,16 @@ const mino: Provider = {
     rawCount: (json) => minoRows(json).length,
     normalizeList(json, o) {
         let rows = minoRows(json).slice();
-        if (o.kind === 'genre') {
-            const g = minoGenreIds(o.genre), l = minoLangIds(o.lang);
-            if (g) rows = rows.filter(s => g.includes(n(s.genre_id)));
-            if (l) rows = rows.filter(s => l.includes(n(s.language_id)));
+        if (o.kind === "genre") {
+            const g = minoGenreIds(o.genre),
+                l = minoLangIds(o.lang);
+            if (g) rows = rows.filter((s) => g.includes(n(s.genre_id)));
+            if (l) rows = rows.filter((s) => l.includes(n(s.language_id)));
         }
-        if (o.kind === 'popular') rows.sort((a, b) => n(b.play_count) - n(a.play_count));
-        const start = o.kind === 'random' ? 0 : o.offset % o.fetchSize;
+        if (o.kind === "popular") rows.sort((a, b) => n(b.play_count) - n(a.play_count));
+        const start = o.kind === "random" ? 0 : o.offset % o.fetchSize;
         // Search results already include difficulties: keep them (saves a lookup).
-        return rows.slice(start, start + o.limit).map(s => minoSet(s, true));
+        return rows.slice(start, start + o.limit).map((s) => minoSet(s, true));
     },
     normalizeDifficulties(json) {
         const set = minoSingle(json);
@@ -396,37 +408,38 @@ const mino: Provider = {
         const set = minoSingle(json);
         return set ? minoSet(set, true) : null;
     },
-};
+} satisfies Provider;
 
 // ---------------------------------------------------------------------------
 // NeriNyan (downloads only)
 // ---------------------------------------------------------------------------
 
-const nerinyan: Provider = {
-    id: 'nerinyan',
-    name: 'NeriNyan',
+const nerinyan = {
+    id: "nerinyan",
+    name: "NeriNyan",
     browse: false,
     downloadUrl: (sid, withVideo) =>
         withVideo ? `https://api.nerinyan.moe/d/${sid}` : `https://api.nerinyan.moe/d/${sid}?noVideo=1`,
     listUrl() {
-        throw new Error('NeriNyan offers no browse API');
+        throw new Error("NeriNyan offers no browse API");
     },
     infoUrl() {
-        throw new Error('NeriNyan offers no info API');
+        throw new Error("NeriNyan offers no info API");
     },
     setInfoUrl() {
-        throw new Error('NeriNyan offers no info API');
+        throw new Error("NeriNyan offers no info API");
     },
     rawCount: () => 0,
     normalizeList: () => [],
     normalizeDifficulties: () => [],
     normalizeSet: () => null,
-};
+} satisfies Provider;
 
-export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = { sayobot, mino, nerinyan };
+/** Keyed by id: the mapped type also checks each provider sits under its own `id`. */
+export const PROVIDERS: { readonly [K in ProviderId]: Provider & { readonly id: K } } = { sayobot, mino, nerinyan };
 
-export const DEFAULT_BROWSE: ProviderId = 'sayobot';
-export const DEFAULT_DOWNLOAD: ProviderId = 'mino';
+export const DEFAULT_BROWSE: ProviderId = "sayobot";
+export const DEFAULT_DOWNLOAD: ProviderId = "mino";
 
 export interface ResolvedProviders {
     browse: Provider;
@@ -436,27 +449,19 @@ export interface ResolvedProviders {
 }
 
 function isProviderId(id: unknown): id is ProviderId {
-    return typeof id === 'string' && Object.prototype.hasOwnProperty.call(PROVIDERS, id);
+    return typeof id === "string" && Object.hasOwn(PROVIDERS, id);
 }
 
 /**
- * Sanitize stored choices exactly like the old `currentProviders`:
- * missing values take the defaults, a browse choice that can't browse
- * falls back to SayoBot, and an unknown download id falls back to SayoBot.
+ * Sanitize stored choices: a missing or unknown id, or a browse choice
+ * that can't browse, takes the default.
  */
-export function resolveProviders(browseId?: string | null, downloadId?: string | null): ResolvedProviders {
-    let b: string = browseId || DEFAULT_BROWSE;
-    let d: string = downloadId || DEFAULT_DOWNLOAD;
-    if (!isProviderId(b) || !PROVIDERS[b].browse) b = 'sayobot';
-    if (!isProviderId(d)) d = 'sayobot';
-    const bid = b as ProviderId, did = d as ProviderId;
-    return { browse: PROVIDERS[bid], download: PROVIDERS[did], browseId: bid, downloadId: did };
-}
-
-export function downloadUrl(provider: Provider, sid: number, withVideo: boolean): string {
-    return provider.downloadUrl(sid, withVideo);
+export function resolveProviders(browseId: string | null, downloadId: string | null): ResolvedProviders {
+    const b = isProviderId(browseId) && PROVIDERS[browseId].browse ? browseId : DEFAULT_BROWSE;
+    const d = isProviderId(downloadId) ? downloadId : DEFAULT_DOWNLOAD;
+    return { browse: PROVIDERS[b], download: PROVIDERS[d], browseId: b, downloadId: d };
 }
 
 /** Providers selectable for browsing / downloading (settings dropdowns). */
-export const browseProviders = (): Provider[] => Object.values(PROVIDERS).filter(p => p.browse);
+export const browseProviders = (): Provider[] => Object.values(PROVIDERS).filter((p) => p.browse);
 export const downloadProviders = (): Provider[] => Object.values(PROVIDERS);

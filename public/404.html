@@ -2,10 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>wosu!</title>
-  <!-- Unknown paths fall back to the app at the site root. -->
-  <meta http-equiv="refresh" content="0; url=/" />
-  <script>location.replace('/' + location.search + location.hash);</script>
+  <title>kosu</title>
+  <!--
+    Unknown paths fall back to the app. On a GitHub Pages project site
+    (<user>.github.io/<repo>/) the app lives in the repo's folder, the path's
+    first segment; on any other host it is the site root. The guard stops a
+    reload loop when that folder itself is what's missing.
+  -->
+  <script>
+    const projectFolder = location.hostname.endsWith(".github.io") ? location.pathname.split("/")[1] : "";
+    const appRoot = projectFolder ? `/${projectFolder}/` : "/";
+    if (location.pathname !== appRoot) location.replace(`${appRoot}${location.search}${location.hash}`);
+  </script>
 </head>
-<body></body>
+<body><p>Page not found.</p></body>
 </html>

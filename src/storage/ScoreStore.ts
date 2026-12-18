@@ -4,16 +4,30 @@
  * All records are mirrored in memory after `init()`: even thousands of
  * scores are tiny, and song select queries them on every selection.
  */
-import { Signal } from '../core/Signal';
-import { modSettingsOf, parseLegacyModString, sortedMods, withSettings, type ModAcronym, type ModSettingsMap } from '../gameplay/mods';
-import type { GameplayMechanics } from '../gameplay/scoring/mechanics';
-import { openAppDatabase, type AppDatabase } from './idb';
-import { migrateOnce, readLegacyData, type LegacyHistoryEntry, type LegacySource } from './legacy';
+
+import { clamp01 } from "@/core/math";
+import { once } from "@/core/once";
+import { Signal } from "@/core/Signal";
+import { isOneOf, isRecord } from "@/core/typeHelpers";
+import { PERCENT_PER_UNIT } from "@/core/units";
+import {
+    isModAcronym,
+    type ModAcronym,
+    type ModSettingsMap,
+    modSettingsOf,
+    parseLegacyModString,
+    sortedMods,
+    withSettings,
+} from "@/gameplay/mods";
+import { GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
+import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
-export type Grade = 'XH' | 'X' | 'SH' | 'S' | 'A' | 'B' | 'C' | 'D' | 'F';
+export type Grade = (typeof GRADES)[number];
 
-export const GRADES: readonly Grade[] = ['XH', 'X', 'SH', 'S', 'A', 'B', 'C', 'D', 'F'];
+export const GRADES = ["XH", "X", "SH", "S", "A", "B", "C", "D", "F"] as const;
 
 export interface ScoreRecord {
     id?: number;
@@ -26,7 +40,7 @@ export interface ScoreRecord {
     creator: string;
     mods: ModAcronym[];
     /** Customised mod settings the score was set with (lazer stores them with the mods). */
-    modSettings?: ModSettingsMap;
+    modSettings?: ModSettingsMap | undefined;
     score: number;
     accuracy: number; // 0..1
     maxCombo: number;
@@ -35,10 +49,12 @@ export interface ScoreRecord {
     count50: number;
     countMiss: number;
     /** osu!stable's gekis and katus (absent on scores set before they were counted). */
-    countGeki?: number;
-    countKatu?: number;
+    countGeki?: number | undefined;
+    countKatu?: number | undefined;
     grade: Grade;
     passed: boolean;
+    /** A full combo, judged against the played beatmap when it was set (absent on older scores). */
+    perfect?: boolean;
     date: number;
     player: string;
     /** Imported from the old site's history (no hit counts). */
@@ -47,8 +63,45 @@ export interface ScoreRecord {
     mechanics?: GameplayMechanics;
     /** A replay is stored for this score (see `replay`). */
     hasReplay?: boolean;
-    /** Performance points when it was set (wosu!'s estimate; absent on older scores). */
+    /** Performance points when it was set (kosu's estimate; absent on older scores). */
     pp?: number;
+}
+
+/** Fields every stored score has had since the first version. */
+const SCORE_TEXT_FIELDS = ["beatmapKey", "title", "artist", "version", "creator", "player"] as const;
+const SCORE_NUMBER_FIELDS = [
+    "beatmapId",
+    "setId",
+    "score",
+    "accuracy",
+    "maxCombo",
+    "count300",
+    "count100",
+    "count50",
+    "countMiss",
+    "date",
+] as const;
+/** Fields added later: absent on older scores, typed when present. */
+const SCORE_OPTIONAL_NUMBER_FIELDS = ["id", "countGeki", "countKatu", "pp"] as const;
+const SCORE_OPTIONAL_FLAG_FIELDS = ["perfect", "legacy", "hasReplay"] as const;
+
+/** A stored score row with every field a ScoreRecord promises. */
+export function isScoreRecord(row: unknown): row is ScoreRecord {
+    if (!isRecord(row)) return false;
+    const optional = (field: string, check: (value: unknown) => boolean): boolean =>
+        row[field] === undefined || check(row[field]);
+    return (
+        SCORE_TEXT_FIELDS.every((field) => typeof row[field] === "string") &&
+        SCORE_NUMBER_FIELDS.every((field) => Number.isFinite(row[field])) &&
+        SCORE_OPTIONAL_NUMBER_FIELDS.every((field) => optional(field, Number.isFinite)) &&
+        SCORE_OPTIONAL_FLAG_FIELDS.every((field) => optional(field, (value) => typeof value === "boolean")) &&
+        typeof row.passed === "boolean" &&
+        isOneOf(GRADES, row.grade) &&
+        Array.isArray(row.mods) &&
+        row.mods.every(isModAcronym) &&
+        optional("mechanics", (value) => isOneOf(GAMEPLAY_MECHANICS, value)) &&
+        optional("modSettings", isRecord)
+    );
 }
 
 /**
@@ -61,59 +114,60 @@ export function beatmapKeyOf(b: { beatmapId: number; title: string; version: str
 }
 
 function num(v: unknown, fallback = 0): number {
-    if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
-    if (typeof v === 'string') {
-        const n = parseFloat(v.replace(/[,%\s]/g, ''));
+    if (typeof v === "number") return Number.isFinite(v) ? v : fallback;
+    if (typeof v === "string") {
+        const n = parseFloat(v.replace(/[,%\s]/g, ""));
         return Number.isFinite(n) ? n : fallback;
     }
     return fallback;
 }
 
 function legacyGrade(g: unknown): Grade {
-    const s = String(g ?? '').trim().toUpperCase();
-    if (s === 'SS') return 'X';
-    if (s === 'SSH') return 'XH';
-    return (GRADES as readonly string[]).includes(s) ? (s as Grade) : 'D';
+    const s = String(g ?? "")
+        .trim()
+        .toUpperCase();
+    if (s === "SS") return "X";
+    if (s === "SSH") return "XH";
+    return isOneOf(GRADES, s) ? s : "D";
 }
 
 /** Old site's mod strings used "RL" for Relax. */
 function legacyMods(s: unknown): ModAcronym[] {
-    const str = String(s ?? '').replace(/\bRL\b/g, 'RX');
+    const str = String(s ?? "").replace(/\bRL\b/g, "RX");
     return sortedMods(parseLegacyModString(str));
 }
 
 /** Convert one old `playhistory1000` row; null when unusable. */
 export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
-    if (!h || typeof h !== 'object') return null;
-    const title = String(h.title ?? '').trim();
-    const version = String(h.version ?? '').trim();
+    const title = String(h.title ?? "").trim();
+    const version = String(h.version ?? "").trim();
     if (!title && !h.bid) return null;
     const beatmapId = Math.max(0, Math.trunc(num(h.bid)));
     const setId = Math.max(0, Math.trunc(num(h.sid)));
     const grade = legacyGrade(h.grade);
     let acc = num(h.acc, 0);
     // "98.50%" strings and 0..100 numbers both mean percent.
-    if (typeof h.acc === 'string' || acc > 1) acc /= 100;
+    if (typeof h.acc === "string" || acc > 1) acc /= PERCENT_PER_UNIT;
     return {
         beatmapKey: beatmapKeyOf({ beatmapId, title, version, setId }),
         beatmapId,
         setId,
         title,
-        artist: '',
+        artist: "",
         version,
-        creator: '',
+        creator: "",
         mods: legacyMods(h.mods),
         score: Math.max(0, Math.round(num(h.score))),
-        accuracy: Math.min(1, Math.max(0, acc)),
+        accuracy: clamp01(acc),
         maxCombo: Math.max(0, Math.round(num(h.combo))),
         count300: 0,
         count100: 0,
         count50: 0,
         countMiss: 0,
         grade,
-        passed: grade !== 'F',
+        passed: grade !== "F",
         date: num(h.time, 0) || 0,
-        player: 'Guest',
+        player: DEFAULT_PLAYER_NAME,
         legacy: true,
     };
 }
@@ -122,10 +176,12 @@ export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
  * lazer's TopLocalRank: the grade of the best passed score (highest total
  * score; ties: the older one) on a difficulty, or null when it has none.
  */
-export function topLocalGrade(records: readonly Pick<ScoreRecord, 'score' | 'date' | 'grade' | 'passed'>[]): Grade | null {
-    let best: Pick<ScoreRecord, 'score' | 'date' | 'grade' | 'passed'> | null = null;
+export function topLocalGrade(
+    records: readonly Pick<ScoreRecord, "score" | "date" | "grade" | "passed">[]
+): Grade | null {
+    let best: Pick<ScoreRecord, "score" | "date" | "grade" | "passed"> | null = null;
     for (const r of records) {
-        if (!r.passed || r.grade === 'F') continue;
+        if (!r.passed || r.grade === "F") continue;
         if (!best || r.score > best.score || (r.score === best.score && r.date < best.date)) best = r;
     }
     return best?.grade ?? null;
@@ -133,12 +189,7 @@ export function topLocalGrade(records: readonly Pick<ScoreRecord, 'score' | 'dat
 
 /** topLocalGrade for every difficulty at once (beatmapKey → grade). */
 export function topLocalGrades(records: readonly ScoreRecord[]): Map<string, Grade> {
-    const byKey = new Map<string, ScoreRecord[]>();
-    for (const r of records) {
-        let list = byKey.get(r.beatmapKey);
-        if (!list) byKey.set(r.beatmapKey, (list = []));
-        list.push(r);
-    }
+    const byKey = Map.groupBy(records, (r) => r.beatmapKey);
     const out = new Map<string, Grade>();
     for (const [key, list] of byKey) {
         const g = topLocalGrade(list);
@@ -156,43 +207,55 @@ export class ScoreStore {
     /** Scores were deleted (one, or all). */
     readonly removed = new Signal<[]>();
     private records: ScoreRecord[] = [];
-    private db: AppDatabase | null = null;
-    private ready: Promise<void> | null = null;
     private readonly legacySource: LegacySource;
+    /** The database, once the stored scores are loaded from it (the first call loads them). */
+    private readonly database = once(() => this.load());
     /** topLocalGrades of `records`, rebuilt lazily after any change. */
     private grades: Map<string, Grade> | null = null;
     private loaded = false;
 
-    constructor(private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(), options: ScoreStoreOptions = {}) {
+    constructor(
+        private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(),
+        options: ScoreStoreOptions = {}
+    ) {
         this.legacySource = options.legacy ?? readLegacyData;
     }
 
-    init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+    async init(): Promise<void> {
+        await this.database();
     }
 
-    private async load(): Promise<void> {
-        const db = await this.dbSource;
-        this.db = db;
+    private async load(): Promise<AppDatabase> {
+        const database = await this.dbSource;
+        const scores = database.store("scores");
         try {
-            this.records = ((await db.scores.getAll()) as ScoreRecord[]).filter(r => r && typeof r === 'object');
+            const rows = await scores.getAll();
+            this.records = rows.filter(isScoreRecord);
+            const skipped = rows.length - this.records.length;
+            if (skipped) console.warn(`[scores] skipping ${skipped} saved scores with missing fields`);
         } catch (e) {
-            console.warn('[scores] load failed', e);
+            console.warn("[scores] load failed", e);
             this.records = [];
         }
-        await migrateOnce(db.kv, 'scores', async (data) => {
-            for (const h of data.history) {
-                const rec = migrateHistoryEntry(h);
-                if (!rec) continue;
-                // Skip duplicates if a partial earlier run already wrote it.
-                if (this.records.some(r => r.legacy && r.date === rec.date && r.beatmapKey === rec.beatmapKey)) continue;
-                rec.id = await db.scores.put(rec);
-                this.records.push(rec);
-            }
-        }, this.legacySource);
+        await migrateOnce(
+            database.store("kv"),
+            "scores",
+            async (data) => {
+                for (const h of data.history) {
+                    const rec = migrateHistoryEntry(h);
+                    if (!rec) continue;
+                    // Skip duplicates if a partial earlier run already wrote it.
+                    if (this.records.some((r) => r.legacy && r.date === rec.date && r.beatmapKey === rec.beatmapKey))
+                        continue;
+                    rec.id = await scores.put(rec);
+                    this.records.push(rec);
+                }
+            },
+            this.legacySource
+        );
         this.loaded = true;
         this.grades = null;
+        return database;
     }
 
     /**
@@ -207,8 +270,8 @@ export class ScoreStore {
     }
 
     /** Persist a new record, with its encoded replay if any; resolves with it (id assigned). */
-    async add(record: ScoreRecord, replay?: Uint8Array): Promise<ScoreRecord> {
-        await this.init();
+    async add(record: ScoreRecord, replay: Uint8Array | undefined): Promise<ScoreRecord> {
+        const database = await this.database();
         const rec: ScoreRecord = { ...record, mods: [...record.mods] };
         delete rec.id;
         delete rec.hasReplay;
@@ -216,17 +279,18 @@ export class ScoreStore {
         const settings = record.modSettings ? modSettingsOf(withSettings(record.mods, record.modSettings)) : {};
         if (Object.keys(settings).length) rec.modSettings = settings;
         else delete rec.modSettings;
+        if (replay) rec.hasReplay = true;
         try {
-            rec.id = await this.db!.scores.put(rec);
-            if (replay) {
-                // Written after the score (its key is the score's id); the flag only once it's stored.
-                await this.db!.replays.put(replay, rec.id);
-                rec.hasReplay = true;
-                await this.db!.scores.put(rec);
-            }
+            // One transaction: the flag is stored exactly when the replay is.
+            rec.id = await database.writeTogether(["scores", "replays"], async (transaction) => {
+                const id = await transaction.store("scores").put(rec);
+                if (replay) await transaction.store("replays").put(replay, id);
+                return id;
+            });
         } catch (e) {
-            // Keep the score for this session even if persistence fails.
-            console.warn('[scores] save failed', e);
+            // Neither was stored; keep the score for this session anyway.
+            delete rec.hasReplay;
+            console.warn("[scores] save failed", e);
         }
         this.records.push(rec);
         this.grades = null;
@@ -236,59 +300,56 @@ export class ScoreStore {
 
     /** Scores on one difficulty, best first (ties: older first). */
     async forBeatmap(key: string): Promise<ScoreRecord[]> {
-        await this.init();
-        return this.records
-            .filter(r => r.beatmapKey === key)
-            .sort((a, b) => b.score - a.score || a.date - b.date);
+        await this.database();
+        return this.records.filter((r) => r.beatmapKey === key).sort((a, b) => b.score - a.score || a.date - b.date);
     }
 
     async best(key: string): Promise<ScoreRecord | null> {
         const list = await this.forBeatmap(key);
-        return list.find(r => r.passed) ?? list[0] ?? null;
-    }
-
-    /** Most recent plays, newest first. */
-    async recent(limit = 50): Promise<ScoreRecord[]> {
-        await this.init();
-        return [...this.records].sort((a, b) => b.date - a.date).slice(0, limit);
+        return list.find((r) => r.passed) ?? list[0] ?? null;
     }
 
     async all(): Promise<ScoreRecord[]> {
-        await this.init();
+        await this.database();
         return [...this.records];
     }
 
     /** A score's encoded replay (see gameplay/replay), or null when it has none. */
     async replay(id: number): Promise<Uint8Array | null> {
-        await this.init();
+        const database = await this.database();
         try {
-            return (await this.db!.replays.get(id)) ?? null;
+            const stored = await database.store("replays").get(id);
+            return stored instanceof Uint8Array ? stored : null;
         } catch (e) {
-            console.warn('[scores] replay load failed', e);
+            console.warn("[scores] replay load failed", e);
             return null;
         }
     }
 
     async delete(id: number): Promise<void> {
-        await this.init();
-        this.records = this.records.filter(r => r.id !== id);
+        const database = await this.database();
+        this.records = this.records.filter((r) => r.id !== id);
         this.grades = null;
         try {
-            await this.db!.scores.delete(id);
-            await this.db!.replays.delete(id);
+            await database.writeTogether(["scores", "replays"], async (transaction) => {
+                await transaction.store("scores").delete(id);
+                await transaction.store("replays").delete(id);
+            });
         } catch (e) {
-            console.warn('[scores] delete failed', e);
+            console.warn("[scores] delete failed", e);
         }
         this.removed.emit();
     }
 
     async clear(): Promise<void> {
-        await this.init();
+        const database = await this.database();
         this.records = [];
         this.grades = null;
         try {
-            await this.db!.scores.clear();
-            await this.db!.replays.clear();
+            await database.writeTogether(["scores", "replays"], async (transaction) => {
+                await transaction.store("scores").clear();
+                await transaction.store("replays").clear();
+            });
         } finally {
             this.removed.emit();
         }

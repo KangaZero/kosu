@@ -1,5 +1,5 @@
-import type { Grade } from '../storage/ScoreStore';
-import type { ModAcronym, ModSettingsMap } from './mods';
+import type { ModAcronym, ModSettingsMap } from "@/gameplay/mods";
+import type { Grade } from "@/storage/ScoreStore";
 
 /** Final outcome of a play, handed from the Player to the Results screen. */
 export interface ScoreResult {
@@ -25,6 +25,10 @@ export interface ScoreResult {
     /** osu!stable's combo-end judgements (see scoring/comboEnd): gekis, and katus (hit300k + hit100k). */
     countGeki: number;
     countKatu: number;
+    /**
+     * Slider ticks and repeats hit / total (lazer's LargeTickHit). Scores saved
+     * before 2026-12 counted ticks only; their pp was computed when saved.
+     */
     sliderTicksHit: number;
     sliderTicksTotal: number;
     /** Slider tails hit / total: lazer's "slider end" statistic (lazer mechanics only). */
@@ -44,6 +48,6 @@ export interface ScoreResult {
     /** Map length in ms (for display). */
     length: number;
     stars: number | null;
-    /** Performance points (wosu!'s estimate of the osu! formula); null/absent when unknown (older scores). */
+    /** Performance points (kosu's estimate of the osu! formula); null/absent when unknown (older scores). */
     pp?: number | null;
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from "vitest";
 import {
     BREAK_TIME_SCALE,
     comboScaleFor,
@@ -6,15 +6,16 @@ import {
     FlashlightState,
     flashlightTargetSize,
     SLIDER_DIM,
-} from '../../src/gameplay/FlashlightState';
-import type { FlashlightSettings } from '../../src/gameplay/mods';
+} from "@/gameplay/FlashlightState";
+import type { FlashlightSettings } from "@/gameplay/mods";
 
 const DEFAULTS: FlashlightSettings = { sizeMultiplier: 1, comboBasedSize: true, followDelay: 120 };
-const frame = (o: Partial<{ cursorX: number; cursorY: number; combo: number; inBreak: boolean; sliderTracking: boolean }> = {}) =>
-    ({ cursorX: 0, cursorY: 0, combo: 0, inBreak: false, sliderTracking: false, ...o });
+const frame = (
+    o: Partial<{ cursorX: number; cursorY: number; combo: number; inBreak: boolean; sliderTracking: boolean }> = {}
+) => ({ cursorX: 0, cursorY: 0, combo: 0, inBreak: false, sliderTracking: false, ...o });
 
-describe('flashlight (lazer ModFlashlight / OsuModFlashlight)', () => {
-    it('GetComboScaleFor steps at 100 and 200 combo', () => {
+describe("flashlight (lazer ModFlashlight / OsuModFlashlight)", () => {
+    it("GetComboScaleFor steps at 100 and 200 combo", () => {
         expect(comboScaleFor(0)).toBe(1);
         expect(comboScaleFor(99)).toBe(1);
         expect(comboScaleFor(100)).toBe(0.8125);
@@ -23,7 +24,7 @@ describe('flashlight (lazer ModFlashlight / OsuModFlashlight)', () => {
         expect(comboScaleFor(5000)).toBe(0.625);
     });
 
-    it('GetSize applies multiplier, combo and break scale', () => {
+    it("GetSize applies multiplier, combo and break scale", () => {
         expect(flashlightTargetSize(DEFAULTS, 0, false)).toBe(125);
         expect(flashlightTargetSize(DEFAULTS, 250, false)).toBe(125 * 0.625);
         expect(flashlightTargetSize(DEFAULTS, 250, true)).toBe(125 * BREAK_TIME_SCALE);
@@ -31,7 +32,7 @@ describe('flashlight (lazer ModFlashlight / OsuModFlashlight)', () => {
         expect(flashlightTargetSize({ ...DEFAULTS, sizeMultiplier: 2 }, 100, false)).toBe(250 * 0.8125);
     });
 
-    it('size transitions at stable speed (0.1 units per 60 fps frame)', () => {
+    it("size transitions at stable speed (0.1 units per 60 fps frame)", () => {
         const s = new FlashlightState(DEFAULTS);
         expect(s.size).toBe(FLASHLIGHT_DEFAULT_SIZE);
         // 125 -> 101.5625 is 0.1875 of the default size: 100 ms.
@@ -49,7 +50,7 @@ describe('flashlight (lazer ModFlashlight / OsuModFlashlight)', () => {
         expect(s.size).toBeCloseTo(312.5);
     });
 
-    it('follows the cursor with Easing.Out over the follow delay', () => {
+    it("follows the cursor with Easing.Out over the follow delay", () => {
         const s = new FlashlightState(DEFAULTS);
         s.update(0, frame({ cursorX: 0, cursorY: 0 }));
         s.update(60, frame({ cursorX: 100, cursorY: 0 }));
@@ -67,7 +68,7 @@ describe('flashlight (lazer ModFlashlight / OsuModFlashlight)', () => {
         expect(slow.x).toBe(x);
     });
 
-    it('dims by 0.8 while a slider is tracked', () => {
+    it("dims by 0.8 while a slider is tracked", () => {
         const s = new FlashlightState(DEFAULTS);
         s.update(16, frame({ sliderTracking: true }));
         expect(s.dim).toBe(SLIDER_DIM);

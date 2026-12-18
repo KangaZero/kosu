@@ -1,0 +1,5 @@
+# Revisions skipped by `git blame` (GitHub reads this file automatically).
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# <style> Format codebase with Biome (4-space, double quotes, semicolons, 120 cols)
+806f5af9269dceb4117275eb027a59f2b7086d27

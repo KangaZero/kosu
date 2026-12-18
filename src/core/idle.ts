@@ -5,14 +5,18 @@
  * task holds the queue until it settles, so downloads queued here also
  * go one at a time.
  */
-type Task = () => void | Promise<unknown>;
+type Task = () => unknown;
+
+/** Where requestIdleCallback doesn't exist, each task waits this long instead (ms). */
+const FALLBACK_IDLE_DELAY = 50;
 
 const queue: Task[] = [];
 let running = false;
 
-const idle: (fn: () => void) => void = typeof requestIdleCallback === 'function'
-    ? fn => requestIdleCallback(() => fn(), { timeout: 2000 })
-    : fn => setTimeout(fn, 50);
+const idle: (fn: () => void) => void =
+    typeof requestIdleCallback === "function"
+        ? (fn) => requestIdleCallback(() => fn(), { timeout: 2000 })
+        : (fn) => setTimeout(fn, FALLBACK_IDLE_DELAY);
 
 function next(): void {
     const task = queue.shift();
@@ -21,13 +25,10 @@ function next(): void {
         return;
     }
     idle(() => {
-        let result: void | Promise<unknown> = undefined;
-        try {
-            result = task();
-        } catch (e) {
-            console.warn('[idle] task failed', e);
-        }
-        Promise.resolve(result).catch(e => console.warn('[idle] task failed', e)).finally(next);
+        // Promise.try: a sync throw and an async rejection land in the same catch.
+        Promise.try(task)
+            .catch((e) => console.warn("[idle] task failed", e))
+            .finally(next);
     });
 }
 
@@ -42,7 +43,7 @@ export function whenIdle(...tasks: Task[]): void {
 
 /** Run `fn` once the next frame has been presented (rAF, then a task after it). */
 export function afterNextFrame(fn: () => void): void {
-    if (typeof requestAnimationFrame !== 'function') {
+    if (typeof requestAnimationFrame !== "function") {
         setTimeout(fn, 0);
         return;
     }

@@ -1,8 +1,10 @@
-import { Container, Texture } from 'pixi.js';
-import type { LegacySkin, SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { ComboBurstSchedule, burstFrame, type BurstSide } from '../comboBurst';
-import { sprite } from '../drawables/context';
+import { Container, Texture } from "pixi.js";
+import { scaleToReferenceHeight } from "@/core/referenceScreen";
+import { elementAt } from "@/core/typeHelpers";
+import { type BurstSide, burstFrame, ComboBurstSchedule } from "@/gameplay/comboBurst";
+import { sprite } from "@/gameplay/drawables/context";
+import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
 
 /**
  * A skin's comboburst sounds: comboburst-0, comboburst-1… (or a lone
@@ -19,7 +21,7 @@ export function comboBurstSounds(skins: readonly (LegacySkin | null | undefined)
             out.push(s);
         }
         if (out.length) return out;
-        const single = skin.sample('comboburst');
+        const single = skin.sample("comboburst");
         if (single !== undefined) return [single];
     }
     return [];
@@ -31,7 +33,7 @@ export function comboBurstSounds(skins: readonly (LegacySkin | null | undefined)
  * from a side of the screen, sitting on its bottom edge, then fades; on
  * the right it's mirrored (the art faces right, toward the playfield).
  * Sizes follow stable's 1024×768 skin space scaled to the screen height.
- * Only skins with comboburst art show anything: wosu!'s default skin has
+ * Only skins with comboburst art show anything: kosu's default skin has
  * none. It runs on real time (stable's game clock), not song time.
  */
 export class ComboBursts extends Container {
@@ -40,7 +42,7 @@ export class ComboBursts extends Container {
     private readonly images: SkinTexture[];
     private readonly schedule: ComboBurstSchedule;
     private readonly burst = sprite(Texture.EMPTY, 1, 0);
-    private side: BurstSide = 'right';
+    private side: BurstSide = "right";
     private image: SkinTexture | null = null;
     /** ms since the current burst started (Infinity: none). */
     private elapsed = Infinity;
@@ -50,16 +52,16 @@ export class ComboBursts extends Container {
     constructor(
         chain: SkinChain,
         private readonly sounds: readonly (AudioBuffer | null)[],
-        private readonly play: (buffer: AudioBuffer) => void,
+        private readonly play: (buffer: AudioBuffer) => void
     ) {
         super();
-        this.eventMode = 'none';
-        this.images = chain.frames('comboburst');
+        this.eventMode = "none";
+        this.images = chain.frames("comboburst");
         this.schedule = new ComboBurstSchedule({
             images: this.images.length,
             sounds: sounds.length,
-            random: chain.config('comboBurstRandom'),
-            customSounds: chain.config('customComboBurstSounds'),
+            random: chain.config("comboBurstRandom"),
+            customSounds: chain.config("customComboBurstSounds"),
         });
         this.burst.anchor.set(0, 1);
         this.burst.visible = false;
@@ -74,7 +76,7 @@ export class ComboBursts extends Container {
         if (buffer) this.play(buffer);
         const ev = this.schedule.image(combo);
         if (!ev) return;
-        this.image = this.images[ev.image];
+        this.image = elementAt(this.images, ev.image);
         this.side = ev.side;
         this.burst.texture = this.image.texture;
         this.elapsed = 0;
@@ -101,9 +103,9 @@ export class ComboBursts extends Container {
             if (!f) this.elapsed = Infinity;
             return;
         }
-        const s = this.image.scale * (this.h / 768);
+        const s = this.image.scale * scaleToReferenceHeight(this.h);
         const width = this.image.texture.width * s;
-        const left = this.side === 'left';
+        const left = this.side === "left";
         this.burst.visible = true;
         this.burst.alpha = f.alpha;
         // Mirrored on the right: anchored at its (flipped) left edge, which rests on the screen's right edge.

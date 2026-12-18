@@ -1,20 +1,35 @@
-import { Container, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { damp } from '../../core/math';
-import { tween } from '../../core/Tweener';
-import type { Action } from '../../input/bindings';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { opaqueBounds } from '../../skin/opaqueBounds';
-import { UIComponent } from '../../ui/UIComponent';
-import { uiSounds } from '../../ui/UIContext';
-import type { GameplayMenuContent, MenuElement } from './GameplayMenu';
+import { Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { damp } from "@/core/math";
+import { scaleToReferenceHeight } from "@/core/referenceScreen";
+import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import type { Action } from "@/input/bindings";
+import { GAMEPLAY_MENU_LABEL, type GameplayMenuContent, type MenuElement } from "@/screens/play/GameplayMenu";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import { opaqueBounds } from "@/skin/opaqueBounds";
+import type { SkinChain } from "@/skin/SkinChain";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /** stable's button rows (768-high units, centred horizontally). */
 const BUTTON_Y: Record<MenuElement, number> = { continue: 224, retry: 400, back: 576 };
-const TEXTURE: Record<MenuElement, string> = { continue: 'pause-continue', retry: 'pause-retry', back: 'pause-back' };
+const TEXTURE: Record<MenuElement, string> = { continue: "pause-continue", retry: "pause-retry", back: "pause-back" };
 const TRANSITION_DURATION = 200;
 /** Gameplay is dimmed under the skin's overlay. */
 const DIM = 0.5;
+/** The blue tint on play-warningarrow when it stands in for arrow-pause. */
+const WARNING_ARROW_TINT = 0x3399ff;
+/** The arrows bob by this much (768-high units), their sine advancing one radian per this many milliseconds. */
+const ARROW_BOB_AMPLITUDE = 6;
+const ARROW_BOB_MILLISECONDS_PER_RADIAN = 150;
+/** Gap between the selected button's edge and the near edge of each arrow (768-high units). */
+const ARROW_GAP = 12;
+/** A button's selection glow: fade half-life (ms), growth (fraction of its size) and peak glow opacity (0–1). */
+const SELECT_HALF_LIFE = 50;
+const SELECTED_GROWTH = 0.05;
+const SELECTED_GLOW_ALPHA = 0.25;
 
 /** Plays the first of `names` the skins have; false when none has any. */
 export type SkinSamplePlayer = (names: readonly string[]) => boolean;
@@ -27,7 +42,7 @@ export type SkinSamplePlayer = (names: readonly string[]) => boolean;
  * play-warningarrow, tinted blue) pointing at the selected button from
  * both sides. Hover or ↑/↓ select, Enter or a click presses (with the
  * skin's pause-*-hover / -click sounds), Back presses Continue when
- * paused and Back when failed, as wosu!'s own menu does.
+ * paused and Back when failed, as kosu's own menu does.
  */
 export class LegacyGameplayMenu extends UIComponent {
     private readonly dim = new Graphics();
@@ -38,7 +53,7 @@ export class LegacyGameplayMenu extends UIComponent {
     private buttons: LegacyMenuButton[] = [];
     private actions: (() => void)[] = [];
     private selected = -1;
-    private back: 'first' | 'last' = 'last';
+    private back: "first" | "last" = "last";
     private overlayTex: SkinTexture | null = null;
     private stretchOverlay = false;
     private clock = 0;
@@ -46,21 +61,26 @@ export class LegacyGameplayMenu extends UIComponent {
 
     /** Whether the skins draw a stable pause screen (all three buttons). */
     static available(chain: SkinChain): boolean {
-        return Object.values(TEXTURE).every(t => chain.texture(t) !== null);
+        return Object.values(TEXTURE).every((t) => chain.texture(t) !== null);
     }
 
-    constructor(private readonly chain: SkinChain, private readonly playSample: SkinSamplePlayer) {
+    constructor(
+        private readonly chain: SkinChain,
+        private readonly playSample: SkinSamplePlayer
+    ) {
         super();
-        const pauseArrow = chain.texture('arrow-pause');
-        this.arrowTex = pauseArrow ?? chain.texture('play-warningarrow');
+        this.label = GAMEPLAY_MENU_LABEL;
+        const pauseArrow = chain.texture("arrow-pause");
+        const arrowTexture = pauseArrow ?? chain.texture("play-warningarrow");
+        this.arrowTex = arrowTexture;
         this.dim.alpha = DIM;
         this.addChild(this.dim, this.overlay, this.buttonLayer);
-        if (this.arrowTex) {
+        if (arrowTexture) {
             const make = () => {
-                const a = new Sprite(this.arrowTex!.texture);
-                a.anchor.set(0.5);
+                const a = new Sprite(arrowTexture.texture);
+                a.anchor.set(ANCHOR_CENTRE);
                 // play-warningarrow is tinted blue on the pause screen; arrow-pause is drawn as is.
-                if (!pauseArrow) a.tint = 0x3399ff;
+                if (!pauseArrow) a.tint = WARNING_ARROW_TINT;
                 a.visible = false;
                 return a;
             };
@@ -69,16 +89,16 @@ export class LegacyGameplayMenu extends UIComponent {
         }
         this.visible = false;
         this.alpha = 0;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         // Swallow clicks so nothing behind reacts while open.
         this.hitArea = new Rectangle(0, 0, 1, 1);
-        this.onFrame(dt => this.update(dt));
+        this.onFrame((dt) => this.update(dt));
     }
 
     show(c: GameplayMenuContent): void {
         this.back = c.back;
-        const failed = c.title === 'failed';
-        this.overlayTex = this.chain.texture(failed ? 'fail-background' : 'pause-overlay');
+        const failed = c.title === "failed";
+        this.overlayTex = this.chain.texture(failed ? "fail-background" : "pause-overlay");
         this.stretchOverlay = failed;
         this.overlay.visible = !!this.overlayTex;
         if (this.overlayTex) this.overlay.texture = this.overlayTex.texture;
@@ -92,7 +112,7 @@ export class LegacyGameplayMenu extends UIComponent {
             const b = new LegacyMenuButton(el, tex);
             const i = this.buttons.length;
             b.onActivate = () => this.choose(i);
-            b.onPointerSelect = sel => (sel ? this.select(i) : this.deselect(i));
+            b.onPointerSelect = (sel) => (sel ? this.select(i) : this.deselect(i));
             this.buttons.push(b);
             this.actions.push(e.action);
             this.buttonLayer.addChild(b);
@@ -100,17 +120,17 @@ export class LegacyGameplayMenu extends UIComponent {
         this.selected = -1;
         this.shown = true;
         this.visible = true;
-        this.eventMode = 'static';
-        tween(this, { alpha: 1 }, { duration: TRANSITION_DURATION, ease: 'In' });
+        this.eventMode = "static";
+        tween(this, { alpha: 1 }, { duration: TRANSITION_DURATION, ease: "In" });
         this.relayout();
     }
 
     hide(): void {
         if (!this.shown) return;
         this.shown = false;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.selected = -1;
-        tween(this, { alpha: 0 }, { duration: TRANSITION_DURATION, ease: 'In' }).finished.then(() => {
+        tween(this, { alpha: 0 }, { duration: TRANSITION_DURATION, ease: "In" }).finished.then(() => {
             if (!this.shown && !this.destroyed) this.visible = false;
         });
     }
@@ -118,7 +138,7 @@ export class LegacyGameplayMenu extends UIComponent {
     private choose(i: number): void {
         if (!this.shown) return;
         const b = this.buttons[i];
-        if (b && !this.playSample([`${TEXTURE[b.element]}-click`])) uiSounds()?.click('button');
+        if (b && !this.playSample([`${TEXTURE[b.element]}-click`])) uiSounds()?.click("button");
         this.actions[i]?.();
         this.hide();
     }
@@ -126,11 +146,11 @@ export class LegacyGameplayMenu extends UIComponent {
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
-        this.dim.clear().rect(0, 0, w, h).fill(0x000000);
-        const u = h / 768;
+        this.dim.clear().rect(0, 0, w, h).fill(Colors.black);
+        const u = scaleToReferenceHeight(h);
         const o = this.overlayTex;
         if (o) {
-            this.overlay.anchor.set(0.5);
+            this.overlay.anchor.set(ANCHOR_CENTRE);
             this.overlay.position.set(w / 2, h / 2);
             if (this.stretchOverlay) this.overlay.setSize(w, h);
             else this.overlay.scale.set(u * o.scale);
@@ -141,10 +161,12 @@ export class LegacyGameplayMenu extends UIComponent {
     private select(i: number, sound = true): void {
         if (i === this.selected) return;
         this.selected = i;
-        this.buttons.forEach((b, j) => (b.selected = j === i));
+        this.buttons.forEach((b, j) => {
+            b.selected = j === i;
+        });
         if (!sound) return;
         const el = this.buttons[i]?.element;
-        if (el && !this.playSample([`${TEXTURE[el]}-hover`, 'pause-hover'])) uiSounds()?.hover('button');
+        if (el && !this.playSample([`${TEXTURE[el]}-hover`, "pause-hover"])) uiSounds()?.hover("button");
     }
 
     private deselect(i: number): void {
@@ -161,11 +183,11 @@ export class LegacyGameplayMenu extends UIComponent {
         if (!this.arrows || !this.arrowTex) return;
         for (const a of this.arrows) a.visible = !!sel;
         if (!sel) return;
-        const u = this._h / 768;
+        const u = scaleToReferenceHeight(this._h);
         const s = u * this.arrowTex.scale;
         const aw = this.arrowTex.texture.width * s;
-        const bob = Math.sin(this.clock / 150) * 6 * u;
-        const reach = sel.halfWidth + aw / 2 + 12 * u + bob;
+        const bob = Math.sin(this.clock / ARROW_BOB_MILLISECONDS_PER_RADIAN) * ARROW_BOB_AMPLITUDE * u;
+        const reach = sel.halfWidth + aw / 2 + ARROW_GAP * u + bob;
         const [l, r] = this.arrows;
         l.scale.set(s);
         r.scale.set(-s, s);
@@ -178,17 +200,17 @@ export class LegacyGameplayMenu extends UIComponent {
         const n = this.buttons.length;
         if (!n) return false;
         switch (action) {
-            case 'up':
+            case "up":
                 this.select(this.selected < 0 ? n - 1 : (this.selected - 1 + n) % n);
                 return true;
-            case 'down':
+            case "down":
                 this.select(this.selected < 0 ? 0 : (this.selected + 1) % n);
                 return true;
-            case 'select':
-                if (this.selected >= 0) this.buttons[this.selected].activate();
+            case "select":
+                if (this.selected >= 0) elementAt(this.buttons, this.selected).activate();
                 return true;
-            case 'back':
-                this.buttons[this.back === 'first' ? 0 : n - 1]?.activate();
+            case "back":
+                this.buttons[this.back === "first" ? 0 : n - 1]?.activate();
                 return true;
             default:
                 return false;
@@ -209,17 +231,20 @@ class LegacyMenuButton extends UIComponent {
     /** The pointer moved onto (true) or left (false) this button. */
     onPointerSelect: ((selected: boolean) => void) | null = null;
 
-    constructor(readonly element: MenuElement, private readonly tex: SkinTexture) {
+    constructor(
+        readonly element: MenuElement,
+        private readonly tex: SkinTexture
+    ) {
         super();
         this.sprite = new Sprite(tex.texture);
         this.glow = new Sprite(tex.texture);
-        for (const s of [this.sprite, this.glow]) s.anchor.set(0.5);
-        this.glow.blendMode = 'add';
+        for (const s of [this.sprite, this.glow]) s.anchor.set(ANCHOR_CENTRE);
+        this.glow.blendMode = "add";
         this.glow.alpha = 0;
         this.addChild(this.sprite, this.glow);
         // Sounds are the skin's (see LegacyGameplayMenu.select / choose).
         this.makeInteractive({ sounds: false, rectHitArea: false });
-        this.on('pointermove', () => {
+        this.on("pointermove", () => {
             if (!this.selected) this.onPointerSelect?.(true);
         });
     }
@@ -236,9 +261,9 @@ class LegacyMenuButton extends UIComponent {
     }
 
     update(dt: number): void {
-        this.lit = damp(this.lit, this.selected ? 1 : 0, 50, dt);
-        this.scale.set(1 + 0.05 * this.lit);
-        this.glow.alpha = 0.25 * this.lit;
+        this.lit = damp(this.lit, this.selected ? 1 : 0, SELECT_HALF_LIFE, dt);
+        this.scale.set(1 + SELECTED_GROWTH * this.lit);
+        this.glow.alpha = SELECTED_GLOW_ALPHA * this.lit;
     }
 
     protected override onHoverChange(hovered: boolean): void {

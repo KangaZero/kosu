@@ -1,14 +1,47 @@
-import { Container, Graphics, type Renderer } from 'pixi.js';
-import type { PlayableBeatmap } from '../../beatmap/types';
-import { SliderResources } from '../../graphics/slider/SliderRenderer';
-import type { SkinChain } from '../../skin/SkinChain';
-import type { GameplayRules } from '../GameplayRules';
-import { OBJECT_SIZE, cappedFrames, fromDefaultSkin, legacyScale, makeKiaiFlash, makeLegacyKiaiFlash, type DrawableContext } from './context';
-import { DrawableHitCircle, type Drawable } from './DrawableHitCircle';
-import { DrawableSlider } from './DrawableSlider';
-import { DrawableSpinner } from './DrawableSpinner';
-import { FollowPoints } from './FollowPoints';
-import { Judgements } from './Judgements';
+import { Container, Graphics, type Renderer } from "pixi.js";
+import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
+import {
+    cappedFrames,
+    DEGREES_PER_HALF_TURN,
+    type DrawableContext,
+    fromDefaultSkin,
+    legacyScale,
+    MIN_VISIBLE_ALPHA,
+    makeKiaiFlash,
+    makeLegacyKiaiFlash,
+    NO_TINT,
+    OBJECT_SIZE,
+} from "@/gameplay/drawables/context";
+import { type Drawable, DrawableHitCircle } from "@/gameplay/drawables/DrawableHitCircle";
+import { DrawableSlider } from "@/gameplay/drawables/DrawableSlider";
+import { DrawableSpinner } from "@/gameplay/drawables/DrawableSpinner";
+import { FollowPoints } from "@/gameplay/drawables/FollowPoints";
+import { Judgements } from "@/gameplay/drawables/Judgements";
+import type { GameplayRules } from "@/gameplay/GameplayRules";
+import { SliderResources } from "@/graphics/slider/SliderRenderer";
+import { LEGACY_SLIDER_PROFILE } from "@/graphics/slider/sliderGeometry";
+import type { SkinChain } from "@/skin/SkinChain";
+
+/** The spinner fade cover reaches this many playfield widths and heights past each edge (far past any screen edge). */
+const SPINNER_FADE_MARGIN_PLAYFIELDS = 8;
+/** The spinner fade cover's whole width and height, in playfields: both margins and the playfield itself. */
+const SPINNER_FADE_SPAN_PLAYFIELDS = SPINNER_FADE_MARGIN_PLAYFIELDS * 2 + 1;
+/** The colour osu!stable's SpinnerFadePlayfield darkens the screen towards. */
+const SPINNER_FADE_COLOR = 0x000000;
+/** How many hit object kinds there are (circle, slider, spinner): the warm-up draws one of each. */
+const HIT_OBJECT_KIND_COUNT = 3;
+/** The warm-up draws every judgement this many ms into its animation. */
+const WARM_UP_JUDGEMENT_TIME = 50;
+/**
+ * lazer's fail animation: each object spins to a random angle within
+ * ±FAIL_SPIN_MAX_DEGREES (a FAIL_SPIN_RANGE_DEGREES spread) and falls
+ * FAIL_DROP_DISTANCE osu! px.
+ */
+const FAIL_SPIN_MAX_DEGREES = 90;
+const FAIL_SPIN_RANGE_DEGREES = FAIL_SPIN_MAX_DEGREES * 2;
+const FAIL_DROP_DISTANCE = 400;
 
 export interface PlayfieldOptions {
     renderer: Renderer;
@@ -18,22 +51,18 @@ export interface PlayfieldOptions {
     rules: GameplayRules;
     /** Hidden's object fading (off with HD's "Only fade approach circles"). */
     hidden: boolean;
-    /** lazer's IHidesApproachCircles (Hidden); defaults to `hidden`. */
-    hideApproachCircles?: boolean;
+    /** lazer's IHidesApproachCircles (Hidden). */
+    hideApproachCircles: boolean;
     hideNumbers: boolean;
     hideFollowPoints: boolean;
     snakingIn: boolean;
     snakingOut: boolean;
     /** Initial "Kiai flashes on hit objects" value (live via `kiaiFlashes`). */
-    kiaiFlashes?: boolean;
+    kiaiFlashes: boolean;
     /** Initial "Instant fade hit circles" / "Instant fade sliders" values (live via `instafade`). */
-    instafadeCircles?: boolean;
-    instafadeSliders?: boolean;
+    instafadeCircles: boolean;
+    instafadeSliders: boolean;
 }
-
-/** osu!'s playfield size in osu! pixels. */
-export const PLAYFIELD_W = 512;
-export const PLAYFIELD_H = 384;
 
 /**
  * The 512×384 osu! playfield. Objects are created shortly before they
@@ -63,11 +92,17 @@ export class Playfield extends Container {
 
     constructor(private readonly o: PlayfieldOptions) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         const b = o.beatmap;
         const d = b.difficulty;
-        // wosu!'s own skin can change the body's profile (its skin options).
-        this.sliderResources = new SliderResources(o.renderer, b.comboColors, b.data.sliderTrackOverride, b.data.sliderBorder, o.skin.wosuExtras()?.slider);
+        // kosu's own skin can change the body's profile (its skin options).
+        this.sliderResources = new SliderResources(
+            o.renderer,
+            b.comboColors,
+            b.data.sliderTrackOverride,
+            b.data.sliderBorder,
+            o.skin.kosuExtras()?.slider ?? LEGACY_SLIDER_PROFILE
+        );
         this.ctx = {
             skin: o.skin,
             beatmap: b,
@@ -78,32 +113,47 @@ export class Playfield extends Container {
             preempt: d.preempt,
             fadeIn: d.fadeIn,
             hidden: o.hidden,
-            hideApproachCircles: o.hideApproachCircles ?? o.hidden,
+            hideApproachCircles: o.hideApproachCircles,
             hideNumbers: o.hideNumbers,
             snakingIn: o.snakingIn,
             snakingOut: o.snakingOut,
             pixelsPerUnit: 1,
-            kiaiFlashes: o.kiaiFlashes ?? false,
+            kiaiFlashes: o.kiaiFlashes,
             kiaiFlash: () => 0,
             legacyKiaiFlash: makeLegacyKiaiFlash(b),
-            instafadeCircles: o.instafadeCircles ?? false,
-            instafadeSliders: o.instafadeSliders ?? false,
+            instafadeCircles: o.instafadeCircles,
+            instafadeSliders: o.instafadeSliders,
         };
         const ctx = this.ctx;
         ctx.kiaiFlash = makeKiaiFlash(b, () => ctx.kiaiFlashes);
         // lazer's legacy follow point: an animation (followpoint-0…) at the skin's frame rate,
         // cropped to a circle diameter by a radius.
-        const fpFrames = cappedFrames(o.skin.frames('followpoint'), OBJECT_SIZE, OBJECT_SIZE / 2);
+        const fpFrames = cappedFrames(o.skin.frames("followpoint"), OBJECT_SIZE, OBJECT_SIZE / 2);
         const fp = fpFrames[0] ?? null;
         // Built even when hidden: "Hide follow points" applies live.
-        this.followPoints = !fp ? null
-            : new FollowPoints(b, fpFrames, o.skin.frameDuration(fpFrames.length), d.preempt, d.fadeIn, d.circleRadius,
-                legacyScale(d.circleRadius, fp), fromDefaultSkin(o.skin, 'followpoint', true));
+        this.followPoints = !fp
+            ? null
+            : new FollowPoints(
+                  b,
+                  fpFrames,
+                  o.skin.frameDuration(fpFrames.length),
+                  d.preempt,
+                  d.fadeIn,
+                  legacyScale(d.circleRadius, fp),
+                  fromDefaultSkin(o.skin, "followpoint", true)
+              );
         this.judgements = new Judgements(o.skin, d.circleRadius);
-        this.fadeForSpinners = o.skin.config('spinnerFadePlayfield');
+        this.fadeForSpinners = o.skin.config("spinnerFadePlayfield");
         // Far past any screen edge in playfield units.
-        this.spinnerFade.rect(-PLAYFIELD_W * 8, -PLAYFIELD_H * 8, PLAYFIELD_W * 17, PLAYFIELD_H * 17).fill(0x000000);
-        this.spinnerFade.eventMode = 'none';
+        this.spinnerFade
+            .rect(
+                -PLAYFIELD_WIDTH * SPINNER_FADE_MARGIN_PLAYFIELDS,
+                -PLAYFIELD_HEIGHT * SPINNER_FADE_MARGIN_PLAYFIELDS,
+                PLAYFIELD_WIDTH * SPINNER_FADE_SPAN_PLAYFIELDS,
+                PLAYFIELD_HEIGHT * SPINNER_FADE_SPAN_PLAYFIELDS
+            )
+            .fill(SPINNER_FADE_COLOR);
+        this.spinnerFade.eventMode = "none";
         this.spinnerFade.visible = false;
         if (this.followPoints) {
             this.followPoints.visible = !o.hideFollowPoints;
@@ -113,13 +163,17 @@ export class Playfield extends Container {
         this.addChild(this.judgements.below, this.objectLayer, this.approachLayer, this.judgements);
         // Slider heads, ticks and repeats show slider point judgements when the skin has them.
         this.offNested = o.rules.nestedJudged.add((index, ev, hit) => {
-            if (ev.kind === 'tail') return;
+            if (ev.kind === "tail") return;
             // lazer judges the head like a hit circle (shown as the slider's judgement).
-            if (ev.kind === 'head' && o.rules.mechanics === 'lazer') return;
-            const s = o.rules.states[index];
-            const time = ev.kind !== 'head' ? ev.time
-                : hit && s.kind === 'slider' ? s.headAt : ev.time + o.rules.windows.w50;
-            this.judgements.addNested(hit, ev.x, ev.y, time, ev.kind === 'tick');
+            if (ev.kind === "head" && o.rules.mechanics === "lazer") return;
+            const state = elementAt(o.rules.states, index);
+            const time =
+                ev.kind !== "head"
+                    ? ev.time
+                    : hit && state.kind === "slider"
+                      ? state.headAt
+                      : ev.time + o.rules.hitWindows.meh;
+            this.judgements.addNested(hit, ev.x, ev.y, time, ev.kind === "tick");
         });
     }
 
@@ -134,7 +188,12 @@ export class Playfield extends Container {
     }
 
     /** Snaking sliders, combo numbers (objects created from now on) and follow points, applied live. */
-    setHitObjectOptions(o: { snakingIn: boolean; snakingOut: boolean; hideNumbers: boolean; hideFollowPoints: boolean }): void {
+    setHitObjectOptions(o: {
+        snakingIn: boolean;
+        snakingOut: boolean;
+        hideNumbers: boolean;
+        hideFollowPoints: boolean;
+    }): void {
         this.ctx.snakingIn = o.snakingIn;
         this.ctx.snakingOut = o.snakingOut;
         this.ctx.hideNumbers = o.hideNumbers;
@@ -157,18 +216,18 @@ export class Playfield extends Container {
         const objs = this.o.beatmap.hitObjects;
         const seen = new Set<string>();
         const temp: Drawable[] = [];
-        for (let i = 0; i < objs.length && seen.size < 3; i++) {
-            const h = objs[i];
-            if (seen.has(h.kind)) continue;
-            seen.add(h.kind);
-            const d = this.create(i);
-            this.objectLayer.addChild(d);
-            temp.push(d);
-            d.updateAt(h.kind === 'circle' ? h.time - this.ctx.preempt / 2 : h.time + 1);
+        for (let index = 0; index < objs.length && seen.size < HIT_OBJECT_KIND_COUNT; index++) {
+            const hitObject = elementAt(objs, index);
+            if (seen.has(hitObject.kind)) continue;
+            seen.add(hitObject.kind);
+            const drawable = this.create(index);
+            this.objectLayer.addChild(drawable);
+            temp.push(drawable);
+            drawable.updateAt(hitObject.kind === "circle" ? hitObject.time - this.ctx.preempt / 2 : hitObject.time + 1);
         }
-        const first = objs[0];
-        for (const r of ['great', 'ok', 'meh', 'miss'] as const) this.judgements.add(r, first.x, first.y, 0, 0xffffff);
-        this.judgements.update(50);
+        const first = elementAt(objs, 0);
+        for (const r of ["great", "ok", "meh", "miss"] as const) this.judgements.add(r, first.x, first.y, 0, NO_TINT);
+        this.judgements.update(WARM_UP_JUDGEMENT_TIME);
         render();
         for (const d of temp) d.destroy();
         this.judgements.clear();
@@ -177,7 +236,7 @@ export class Playfield extends Container {
     update(time: number): void {
         const objs = this.o.beatmap.hitObjects;
         const preempt = this.ctx.preempt;
-        while (this.next < objs.length && objs[this.next].time - preempt <= time) {
+        while (this.next < objs.length && elementAt(objs, this.next).time - preempt <= time) {
             const d = this.create(this.next);
             // Later objects go underneath everything already on screen.
             this.objectLayer.addChildAt(d, 0);
@@ -185,14 +244,14 @@ export class Playfield extends Container {
             this.next++;
         }
         let spinnerFade = 0;
-        for (let i = this.active.length - 1; i >= 0; i--) {
-            const d = this.active[i];
-            if (!d.updateAt(time)) {
-                this.active.splice(i, 1);
-                d.destroy();
-            } else if (d instanceof DrawableSpinner) spinnerFade = Math.max(spinnerFade, d.fadeAlpha);
+        for (let index = this.active.length - 1; index >= 0; index--) {
+            const drawable = elementAt(this.active, index);
+            if (!drawable.updateAt(time)) {
+                this.active.splice(index, 1);
+                drawable.destroy();
+            } else if (drawable instanceof DrawableSpinner) spinnerFade = Math.max(spinnerFade, drawable.fadeAlpha);
         }
-        this.spinnerFade.visible = this.fadeForSpinners && spinnerFade > 0.001;
+        this.spinnerFade.visible = this.fadeForSpinners && spinnerFade > MIN_VISIBLE_ALPHA;
         this.spinnerFade.alpha = spinnerFade;
         if (this.followPoints?.visible) this.followPoints.update(time);
         this.judgements.update(time);
@@ -211,14 +270,21 @@ export class Playfield extends Container {
             if (!f) {
                 // Spin around the object's own centre without moving it at t = 0.
                 const b = c.getLocalBounds();
-                const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+                const cx = b.x + b.width / 2,
+                    cy = b.y + b.height / 2;
                 c.pivot.set(cx, cy);
-                f = { spin: ((Math.random() * 180 - 90) * Math.PI) / 180, x: c.x + cx, y: c.y + cy };
+                f = {
+                    spin:
+                        ((Math.random() * FAIL_SPIN_RANGE_DEGREES - FAIL_SPIN_MAX_DEGREES) * Math.PI) /
+                        DEGREES_PER_HALF_TURN,
+                    x: c.x + cx,
+                    y: c.y + cy,
+                };
                 this.failState.set(d, f);
             }
-            c.position.set(f.x, f.y + 400 * t);
+            c.position.set(f.x, f.y + FAIL_DROP_DISTANCE * t);
             c.rotation = f.spin * t;
-            c.scale.set(1 - 0.5 * t);
+            c.scale.set(1 - t / 2);
         }
         const a = Math.max(0, 1 - t * 2);
         this.objectLayer.alpha = a;
@@ -229,13 +295,16 @@ export class Playfield extends Container {
     }
 
     private create(index: number): Drawable {
-        const h = this.o.beatmap.hitObjects[index];
+        const hitObject = elementAt(this.o.beatmap.hitObjects, index);
         // Hidden keeps the first object fully visible (lazer's IncreaseFirstObjectVisibility).
         const hiddenApplies = index > 0;
-        switch (h.kind) {
-            case 'circle': return new DrawableHitCircle(this.ctx, h, hiddenApplies);
-            case 'slider': return new DrawableSlider(this.ctx, h, hiddenApplies);
-            case 'spinner': return new DrawableSpinner(this.ctx, h);
+        switch (hitObject.kind) {
+            case "circle":
+                return new DrawableHitCircle(this.ctx, hitObject, hiddenApplies);
+            case "slider":
+                return new DrawableSlider(this.ctx, hitObject, hiddenApplies);
+            case "spinner":
+                return new DrawableSpinner(this.ctx, hitObject);
         }
     }
 

@@ -32,11 +32,14 @@
  * correction: its time map already absorbs its 120 ms block latency
  * (measured within 0-2.5 ms of a plain buffer source at 0.75x, 1x, 1.5x).
  */
-import { Signal } from '../core/Signal';
-import type { AudioEngine } from './AudioEngine';
-import { rampParam, resolveAssetUrl } from './base';
-import { measureMp3DecoderDelay } from './decoderDelay';
-import { analyzeAudio } from './mp3Info';
+
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { rampParam, resolveAssetUrl } from "@/audio/base";
+import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
+import { analyzeAudio } from "@/audio/mp3Info";
+import { Easing } from "@/core/easing";
+import { Signal } from "@/core/Signal";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 /** AudioWorkletNode extended with Signalsmith Stretch's remote methods. */
 export interface StretchNode extends AudioNode {
@@ -46,47 +49,89 @@ export interface StretchNode extends AudioNode {
     readonly port: MessagePort;
 }
 
-export type StretchFactory = ((context: BaseAudioContext, options?: AudioWorkletNodeOptions) => Promise<StretchNode>) & {
+export type StretchFactory = ((
+    context: BaseAudioContext,
+    options?: AudioWorkletNodeOptions
+) => Promise<StretchNode>) & {
     moduleUrl?: string;
 };
 
 const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
+/** Exponential smoothing: the fraction of the error still left after each half-life. */
+const REMAINING_PER_HALF_LIFE = 0.5;
+/** Rates and pitch ratios this close to each other (or to 1) count as equal. */
+const RATE_EPSILON = 1e-6;
+/** Pitch shift in semitones is this × log2 of the frequency ratio. */
+const SEMITONES_PER_OCTAVE = 12;
+/** Fail slowdown: the playback rate it ramps down to (just short of a stop). */
+const FAIL_END_RATE = 0.001;
+/** Fail filters (Hz): the high-pass, and the low-pass sweep's start (at most Nyquist) and end. */
+const FAIL_HIGH_PASS_HZ = 300;
+const FAIL_LOW_PASS_START_HZ = 22000;
+const FAIL_LOW_PASS_END_HZ = 300;
+/** Points in the fail low-pass sweep's value curve. */
+const FAIL_SWEEP_POINTS = 64;
 
 const perfNow = (): number =>
-    (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
+    typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string, onLateResolve?: (value: T) => void): Promise<T> {
+function withTimeout<T>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    label: string,
+    onLateResolve?: (value: T) => void
+): Promise<T> {
     let timedOut = false;
     const observed = Promise.resolve(promise);
     // A late success after the timeout still owns resources (e.g. a worklet
     // node); hand it to the cleanup callback instead of leaking it.
-    observed.then(value => {
-        if (timedOut && onLateResolve) {
-            try { onLateResolve(value); } catch { /* ignore late cleanup failure */ }
+    observed.then(
+        (value) => {
+            if (timedOut && onLateResolve) {
+                try {
+                    onLateResolve(value);
+                } catch {
+                    /* ignore late cleanup failure */
+                }
+            }
+        },
+        () => {
+            /* the raced path reports the original rejection */
         }
-    }, () => { /* the raced path reports the original rejection */ });
+    );
     return new Promise<T>((resolve, reject) => {
         const timer = setTimeout(() => {
             timedOut = true;
             reject(new Error(`${label} timed out after ${timeoutMs} ms`));
         }, timeoutMs);
-        observed.then(value => {
-            if (timedOut) return;
-            clearTimeout(timer);
-            resolve(value);
-        }, error => {
-            if (timedOut) return;
-            clearTimeout(timer);
-            reject(error);
-        });
+        observed.then(
+            (value) => {
+                if (timedOut) return;
+                clearTimeout(timer);
+                resolve(value);
+            },
+            (error) => {
+                if (timedOut) return;
+                clearTimeout(timer);
+                reject(error);
+            }
+        );
     });
 }
 
 function releaseStretchNode(node: StretchNode | null | undefined): void {
     if (!node) return;
-    try { node.disconnect(); } catch { /* ignore */ }
-    try { node.port.close(); } catch { /* ignore */ }
+    try {
+        node.disconnect();
+    } catch {
+        /* ignore */
+    }
+    try {
+        node.port.close();
+    } catch {
+        /* ignore */
+    }
 }
 
 let stretchModule: Promise<StretchFactory> | null = null;
@@ -98,13 +143,15 @@ let stretchModule: Promise<StretchFactory> | null = null;
  */
 function defaultLoadStretch(): Promise<StretchFactory> {
     if (!stretchModule) {
-        const url = resolveAssetUrl('vendor/SignalsmithStretch.mjs');
+        const url = resolveAssetUrl("vendor/SignalsmithStretch.mjs");
         stretchModule = import(/* @vite-ignore */ url).then((mod: { default: StretchFactory }) => {
             const factory = mod.default;
             factory.moduleUrl = url;
             return factory;
         });
-        stretchModule.catch(() => { stretchModule = null; });
+        stretchModule.catch(() => {
+            stretchModule = null;
+        });
     }
     return stretchModule;
 }
@@ -120,22 +167,29 @@ function decodeOnce(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuff
         const fail = (e?: unknown): void => {
             if (settled) return;
             settled = true;
-            reject(e instanceof Error ? e : new Error('audio decode failed'));
+            reject(e instanceof Error ? e : new Error("audio decode failed"));
         };
         try {
             // Callback form for old Safari; newer engines also return a promise.
             const p = ctx.decodeAudioData(data, ok, fail) as Promise<AudioBuffer> | undefined;
-            if (p && typeof p.then === 'function') p.then(ok, fail);
+            if (p && typeof p.then === "function") p.then(ok, fail);
         } catch (e) {
             fail(e);
         }
     });
 }
 
+/** An MPEG audio frame opens with 11 set bits: 0xFF, then a byte with its top three bits set. */
+const FRAME_SYNC_FIRST_BYTE = 0xff;
+const FRAME_SYNC_SECOND_BYTE_MASK = 0xe0;
+
 /** Index of the next plausible MPEG frame sync at or after `from`, or -1. */
 function findFrameSync(bytes: Uint8Array, from: number): number {
-    for (let i = Math.max(0, from); i + 1 < bytes.length; i++) {
-        if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return i;
+    let index = bytes.indexOf(FRAME_SYNC_FIRST_BYTE, Math.max(0, from));
+    while (index !== -1) {
+        const next = bytes[index + 1];
+        if (next !== undefined && (next & FRAME_SYNC_SECOND_BYTE_MASK) === FRAME_SYNC_SECOND_BYTE_MASK) return index;
+        index = bytes.indexOf(FRAME_SYNC_FIRST_BYTE, index + 1);
     }
     return -1;
 }
@@ -158,7 +212,7 @@ async function decodeWithResync(ctx: BaseAudioContext, buffer: ArrayBuffer, maxR
             bytes = bytes.subarray(next);
         }
     }
-    throw lastError instanceof Error ? lastError : new Error('audio decode failed');
+    throw lastError instanceof Error ? lastError : new Error("audio decode failed");
 }
 
 export class MusicTrack {
@@ -210,7 +264,7 @@ export class MusicTrack {
     private disposed = false;
 
     static async decode(engine: AudioEngine, bytes: ArrayBuffer, filename: string): Promise<MusicTrack> {
-        const mp3 = filename.toLowerCase().endsWith('mp3');
+        const mp3 = filename.toLowerCase().endsWith("mp3");
         const analysis = analyzeAudio(filename, bytes, mp3 ? await measureMp3DecoderDelay(engine.context) : undefined);
         const buffer = await decodeWithResync(engine.context, analysis.buffer);
         return new MusicTrack(engine, buffer, filename, analysis.startOffsetMs);
@@ -235,7 +289,7 @@ export class MusicTrack {
 
     /** Song duration in ms. */
     get duration(): number {
-        return this.durationSec * 1000;
+        return this.durationSec * MILLISECONDS_PER_SECOND;
     }
 
     get playbackRate(): number {
@@ -274,13 +328,13 @@ export class MusicTrack {
      */
     contextTimeAt(ms: number): number {
         if (!this.playing) return Number.NaN;
-        const sec = (ms + this.startOffsetMs) / 1000;
+        const sec = (ms + this.startOffsetMs) / MILLISECONDS_PER_SECOND;
         return this.started + (sec - this.position) / this.rate;
     }
 
     /** Song time in ms. Never NaN. */
     get currentTime(): number {
-        const raw = this.rawPositionSec() * 1000 - this.posoffsetMs;
+        const raw = this.rawPositionSec() * MILLISECONDS_PER_SECOND - this.posoffsetMs;
         if (!Number.isFinite(raw)) {
             if (!this.nanWarned) {
                 this.nanWarned = true;
@@ -292,8 +346,10 @@ export class MusicTrack {
                     rate: this.rate,
                     posoffset: this.posoffsetMs,
                 });
-                console.error('audio clock NaN; components:', info);
-                MusicTrack.diagnostics.emit(`Audio clock glitch detected (${info}). If the game misbehaves, please report this.`);
+                console.error("audio clock NaN; components:", info);
+                MusicTrack.diagnostics.emit(
+                    `Audio clock glitch detected (${info}). If the game misbehaves, please report this.`
+                );
             }
             return this.lastGood;
         }
@@ -315,8 +371,8 @@ export class MusicTrack {
     /** Ramp the track gain; resolves when the ramp is done. */
     fadeTo(volume: number, ms: number): Promise<void> {
         this._volume = Math.max(0, Number.isFinite(volume) ? volume : 0);
-        rampParam(this.gain.gain, this._volume, this.ctx.currentTime, Math.max(0, ms) / 1000);
-        return new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
+        rampParam(this.gain.gain, this._volume, this.ctx.currentTime, Math.max(0, ms) / MILLISECONDS_PER_SECOND);
+        return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
     }
 
     /**
@@ -326,11 +382,13 @@ export class MusicTrack {
      */
     play(leadInMs = 0): void {
         if (this.disposed) return;
-        if ((this.ctx.state as string) === 'suspended') {
-            try { void (this.ctx as AudioContext).resume(); } catch { /* ignore */ }
+        if ((this.ctx.state as string) === "suspended") {
+            (this.ctx as AudioContext).resume().catch(() => {
+                /* still blocked: the engine's unlock resumes it on the next gesture */
+            });
         }
         let wait = leadInMs;
-        if (!(wait > 0) && this.position < 0) wait = -this.position * 1000;
+        if (!(wait > 0) && this.position < 0) wait = -this.position * MILLISECONDS_PER_SECOND;
         if (!(wait > 0) && this.position >= this.durationSec) this.position = 0;
         // Never let a previous source survive a restart (echo/overlap bug).
         this.stopSource();
@@ -338,8 +396,8 @@ export class MusicTrack {
         this.started = this.ctx.currentTime;
         this.smoothValid = false;
         if (wait > 0) {
-            this.position = -wait / 1000;
-            this.startSource(this.ctx.currentTime + wait / 1000 / this.rate, 0);
+            this.position = -wait / MILLISECONDS_PER_SECOND;
+            this.startSource(this.ctx.currentTime + wait / MILLISECONDS_PER_SECOND / this.rate, 0);
         } else {
             this.startSource(this.ctx.currentTime, Math.max(0, this.position));
         }
@@ -370,7 +428,7 @@ export class MusicTrack {
      */
     seek(ms: number): boolean {
         if (this.disposed || (!this.decoded && !this.stretch)) return false;
-        const sec = (ms + this.posoffsetMs) / 1000;
+        const sec = (ms + this.posoffsetMs) / MILLISECONDS_PER_SECOND;
         if (!Number.isFinite(sec) || sec >= this.durationSec) return false;
         const wasPlaying = this.playing;
         this.stopSource();
@@ -387,12 +445,12 @@ export class MusicTrack {
         const startMs = Math.min(Math.max(0, Number.isFinite(ms) ? ms : 0), Math.max(0, this.duration - 1));
         this.stopSource();
         this.playing = false;
-        this.position = Math.max(0, (startMs + this.posoffsetMs) / 1000);
+        this.position = Math.max(0, (startMs + this.posoffsetMs) / MILLISECONDS_PER_SECOND);
         if (fadeInMs > 0) {
             const target = this._volume;
             rampParam(this.gain.gain, 0, this.ctx.currentTime, 0);
             this.play();
-            rampParam(this.gain.gain, target, this.ctx.currentTime, fadeInMs / 1000);
+            rampParam(this.gain.gain, target, this.ctx.currentTime, fadeInMs / MILLISECONDS_PER_SECOND);
         } else {
             this.play();
         }
@@ -405,16 +463,16 @@ export class MusicTrack {
      * ratio) overrides both: lazer's Nightcore at 1.2x keeps its 1.5x pitch
      * and time-stretches the rest, which the worklet does by transposing.
      */
-    async setRate(rate: number, preservePitch = true, pitch?: number): Promise<void> {
+    async setRate(rate: number, preservePitch: boolean, pitch?: number): Promise<void> {
         const r = Number(rate) > 0 && Number.isFinite(Number(rate)) ? Number(rate) : 1;
         if (this.pendingStretch) await this.pendingStretch;
         const wasPlaying = this.pause();
         this.rate = r;
         this.preservePitch = preservePitch;
         const freq = pitch !== undefined && pitch > 0 && Number.isFinite(pitch) ? pitch : preservePitch ? 1 : r;
-        this.semitones = Math.abs(freq - 1) < 1e-6 ? 0 : 12 * Math.log2(freq);
+        this.semitones = Math.abs(freq - 1) < RATE_EPSILON ? 0 : SEMITONES_PER_OCTAVE * Math.log2(freq);
         // A plain buffer source can only make pitch follow the speed.
-        if (Math.abs(freq - r) > 1e-6 && !this.stretch) {
+        if (Math.abs(freq - r) > RATE_EPSILON && !this.stretch) {
             this.pendingStretch = this.prepareStretch();
             try {
                 await this.pendingStretch;
@@ -435,35 +493,37 @@ export class MusicTrack {
     failSlowdown(ms: number): void {
         const ctx = this.ctx;
         const now = ctx.currentTime;
-        const end = now + ms / 1000;
+        const end = now + ms / MILLISECONDS_PER_SECOND;
         // Only a plain buffer source can bend speed; the stretch worklet fades out instead.
         const rate = (this.source as AudioBufferSourceNode | null)?.playbackRate;
-        if (rate && typeof rate.linearRampToValueAtTime === 'function') {
+        if (rate && typeof rate.linearRampToValueAtTime === "function") {
             try {
                 rate.cancelScheduledValues(now);
                 rate.setValueAtTime(rate.value, now);
-                rate.linearRampToValueAtTime(0.001, end);
-            } catch { /* ignore */ }
+                rate.linearRampToValueAtTime(FAIL_END_RATE, end);
+            } catch {
+                /* ignore */
+            }
         } else {
             void this.fadeTo(0, ms);
         }
-        rampParam(this.gain.gain, this._volume * 0.5, now, 0);
+        rampParam(this.gain.gain, this._volume / 2, now, 0);
         try {
             this.clearFailEffect();
             const hp = ctx.createBiquadFilter();
-            hp.type = 'highpass';
-            hp.frequency.value = 300;
+            hp.type = "highpass";
+            hp.frequency.value = FAIL_HIGH_PASS_HZ;
             const lp = ctx.createBiquadFilter();
-            lp.type = 'lowpass';
-            const from = Math.min(22000, ctx.sampleRate / 2);
-            const curve = new Float32Array(64);
+            lp.type = "lowpass";
+            const from = Math.min(FAIL_LOW_PASS_START_HZ, ctx.sampleRate / 2);
+            const curve = new Float32Array(FAIL_SWEEP_POINTS);
             for (let i = 0; i < curve.length; i++) {
                 const t = i / (curve.length - 1);
-                const k = 1 - Math.pow(1 - t, 3); // OutCubic
-                curve[i] = from + (300 - from) * k;
+                const k = Easing.OutCubic(t);
+                curve[i] = from + (FAIL_LOW_PASS_END_HZ - from) * k;
             }
             lp.frequency.setValueAtTime(from, now);
-            lp.frequency.setValueCurveAtTime(curve, now, ms / 1000);
+            lp.frequency.setValueCurveAtTime(curve, now, ms / MILLISECONDS_PER_SECOND);
             this.gain.disconnect();
             this.gain.connect(hp);
             hp.connect(lp);
@@ -477,9 +537,18 @@ export class MusicTrack {
     /** Remove the fail filters (a retry or the menu reuses this track). */
     private clearFailEffect(): void {
         if (!this.failFilters) return;
-        for (const f of this.failFilters) try { f.disconnect(); } catch { /* ignore */ }
+        for (const f of this.failFilters)
+            try {
+                f.disconnect();
+            } catch {
+                /* ignore */
+            }
         this.failFilters = null;
-        try { this.gain.disconnect(); } catch { /* ignore */ }
+        try {
+            this.gain.disconnect();
+        } catch {
+            /* ignore */
+        }
         this.gain.connect(this.engine.musicBus);
         // Undo the halved volume too.
         rampParam(this.gain.gain, this._volume, this.ctx.currentTime, 0);
@@ -490,13 +559,25 @@ export class MusicTrack {
         this.stopSource();
         this.playing = false;
         if (this.stretch) {
-            try { this.stretch.disconnect(); } catch { /* ignore */ }
-            try { this.stretch.port.close(); } catch { /* ignore */ }
+            try {
+                this.stretch.disconnect();
+            } catch {
+                /* ignore */
+            }
+            try {
+                this.stretch.port.close();
+            } catch {
+                /* ignore */
+            }
             this.stretch = null;
         }
         this.stretchConnected = false;
         this.decoded = null;
-        try { this.gain.disconnect(); } catch { /* ignore */ }
+        try {
+            this.gain.disconnect();
+        } catch {
+            /* ignore */
+        }
         this.disposed = true;
         this.ended.clear();
     }
@@ -521,7 +602,7 @@ export class MusicTrack {
         if (Math.abs(error) > SMOOTH_SNAP_MS) {
             next = raw;
         } else {
-            const k = 1 - Math.pow(0.5, dt / SMOOTH_HALF_LIFE_MS);
+            const k = 1 - REMAINING_PER_HALF_LIFE ** (dt / SMOOTH_HALF_LIFE_MS);
             next = Math.max(this.smoothMs, predicted + error * k);
         }
         this.smoothMs = next;
@@ -531,8 +612,8 @@ export class MusicTrack {
 
     private async prepareStretch(): Promise<void> {
         const ctx = this.ctx as BaseAudioContext & { audioWorklet?: AudioWorklet };
-        if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') {
-            this.reportPitchFallback('AudioWorklet is unavailable');
+        if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined") {
+            this.reportPitchFallback("AudioWorklet is unavailable");
             return;
         }
         const decoded = this.decoded;
@@ -540,7 +621,7 @@ export class MusicTrack {
         const timeout = MusicTrack.pitchStretchTimeoutMs;
         let stretch: StretchNode | null = null;
         try {
-            const factory = await withTimeout(MusicTrack.loadStretch(), timeout, 'Pitch-preserving audio module load');
+            const factory = await withTimeout(MusicTrack.loadStretch(), timeout, "Pitch-preserving audio module load");
             const channelCount = this.channelCount;
             stretch = await withTimeout(
                 factory(ctx, {
@@ -553,8 +634,8 @@ export class MusicTrack {
                     processorOptions: { internalBufferMode: true },
                 }),
                 timeout,
-                'Pitch-preserving audio initialization',
-                releaseStretchNode,
+                "Pitch-preserving audio initialization",
+                releaseStretchNode
             );
             const channels: Float32Array[] = [];
             const transfer: Transferable[] = [];
@@ -567,7 +648,7 @@ export class MusicTrack {
             this.stretchConnected = true;
             // Transfer ownership into the worklet: cloning would keep a second
             // full copy of the song in memory.
-            await withTimeout(stretch.addBuffers(channels, transfer), timeout, 'Pitch-preserving audio buffer upload');
+            await withTimeout(stretch.addBuffers(channels, transfer), timeout, "Pitch-preserving audio buffer upload");
             this.stretch = stretch;
             this.decoded = null;
         } catch (e) {
@@ -579,8 +660,10 @@ export class MusicTrack {
     }
 
     private reportPitchFallback(reason: unknown): void {
-        console.warn('Pitch-preserving rate adjustment unavailable; falling back.', reason ?? '');
-        MusicTrack.diagnostics.emit('Pitch-preserving speed is unavailable in this browser; DT/HT audio will change pitch.');
+        console.warn("Pitch-preserving rate adjustment unavailable; falling back.", reason ?? "");
+        MusicTrack.diagnostics.emit(
+            "Pitch-preserving speed is unavailable in this browser; DT/HT audio will change pitch."
+        );
     }
 
     private startSource(when: number, offset: number): void {
@@ -607,7 +690,7 @@ export class MusicTrack {
                     this.stretchStopTimer = null;
                     if (generation !== this.generation || this.source !== this.stretch || !this.playing) return;
                     this.handleNaturalEnd();
-                }, delay * 1000);
+                }, delay * MILLISECONDS_PER_SECOND);
                 (timer as { unref?: () => void }).unref?.();
                 this.stretchStopTimer = timer;
             }
@@ -637,13 +720,29 @@ export class MusicTrack {
         this.source = null;
         if (!src) return;
         if (src === this.stretch) {
-            try { void (src as StretchNode).stop(); } catch { /* ignore */ }
+            try {
+                void (src as StretchNode).stop();
+            } catch {
+                /* ignore */
+            }
             return;
         }
         const buf = src as AudioBufferSourceNode;
-        try { buf.onended = null; } catch { /* ignore */ }
-        try { buf.stop(); } catch { /* not started */ }
-        try { buf.disconnect(); } catch { /* ignore */ }
+        try {
+            buf.onended = null;
+        } catch {
+            /* ignore */
+        }
+        try {
+            buf.stop();
+        } catch {
+            /* not started */
+        }
+        try {
+            buf.disconnect();
+        } catch {
+            /* ignore */
+        }
     }
 
     private handleNaturalEnd(): void {
@@ -658,7 +757,11 @@ export class MusicTrack {
         }
         // Release the DSP node's output while idle; play() reconnects it.
         if (this.stretch && this.stretchConnected) {
-            try { this.stretch.disconnect(); } catch { /* ignore */ }
+            try {
+                this.stretch.disconnect();
+            } catch {
+                /* ignore */
+            }
             this.stretchConnected = false;
         }
         this.ended.emit();

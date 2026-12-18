@@ -1,6 +1,8 @@
-import { Container, Graphics, GraphicsContext, Sprite } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { Ease } from './transforms';
+import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
+import { Ease } from "@/app/cursor/transforms";
+import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import type { SkinTexture } from "@/skin/LegacySkin";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
 const DURATION = 700;
@@ -16,7 +18,9 @@ function defaultRing(): GraphicsContext {
     if (!ringContext) {
         const r = DEFAULT_SIZE / 2;
         // A masked border is drawn inside the edge: the stroke's centre sits half a border in.
-        ringContext = new GraphicsContext().circle(0, 0, r - DEFAULT_BORDER / 2).stroke({ width: DEFAULT_BORDER, color: 0xffffff });
+        ringContext = new GraphicsContext()
+            .circle(0, 0, r - DEFAULT_BORDER / 2)
+            .stroke({ width: DEFAULT_BORDER, color: 0xffffff });
     }
     return ringContext;
 }
@@ -46,7 +50,7 @@ export class CursorRipples extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     /** A ripple at (x, y) logical px; `unit` is logical px per playfield unit × the cursor's scale. */
@@ -57,7 +61,7 @@ export class CursorRipples extends Container {
         const t = this.texture;
         if (t) {
             const s = new Sprite(t.texture);
-            s.anchor.set(0.5);
+            s.anchor.set(ANCHOR_CENTRE);
             view = s;
             base = t.scale;
         } else {
@@ -65,7 +69,7 @@ export class CursorRipples extends Container {
             base = 1;
             own = DEFAULT_ALPHA;
         }
-        view.blendMode = 'add';
+        view.blendMode = "add";
         view.position.set(x, y);
         this.addChild(view);
         const r: Ripple = { view, base, unit, own, age: 0 };
@@ -83,15 +87,15 @@ export class CursorRipples extends Container {
 
     tick(dt: number): void {
         const list = this.ripples;
-        for (let i = list.length - 1; i >= 0; i--) {
-            const r = list[i];
-            r.age += dt;
-            if (r.age >= DURATION) {
-                r.view.destroy();
-                list.splice(i, 1);
+        for (let rippleIndex = list.length - 1; rippleIndex >= 0; rippleIndex--) {
+            const ripple = elementAt(list, rippleIndex);
+            ripple.age += dt;
+            if (ripple.age >= DURATION) {
+                ripple.view.destroy();
+                list.splice(rippleIndex, 1);
                 continue;
             }
-            this.apply(r);
+            this.apply(ripple);
         }
     }
 

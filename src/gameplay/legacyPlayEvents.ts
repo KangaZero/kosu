@@ -1,4 +1,6 @@
-import type { BreakPeriod } from '../beatmap/types';
+import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
+import type { BreakPeriod } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 
 /**
  * Timing of osu!stable's play-screen events that lazer doesn't have: the
@@ -7,7 +9,9 @@ import type { BreakPeriod } from '../beatmap/types';
  * song time, so seeking (skip) and pausing need no bookkeeping.
  */
 
-export type CountdownElement = 'ready' | 'count3' | 'count2' | 'count1' | 'go';
+/** The countdown sprites in the order they play. */
+export const COUNTDOWN_ELEMENTS = ["ready", "count3", "count2", "count1", "go"] as const;
+export type CountdownElement = (typeof COUNTDOWN_ELEMENTS)[number];
 
 export interface CountdownStep {
     element: CountdownElement;
@@ -27,15 +31,26 @@ export interface CountdownSchedule {
     end: number;
 }
 
-/** In beats before the first object (stable: ready, a beat of rest, 3, 2, 1, go). */
-const STEP_BEATS: readonly [CountdownElement, number, readonly string[]][] = [
-    ['ready', 6, ['readys']],
+/** General: Countdown values that have a countdown: normal, half and double speed (0 is none). */
+const COUNTDOWN_NORMAL = 1;
+const COUNTDOWN_HALF_SPEED = 2;
+const COUNTDOWN_DOUBLE_SPEED = 3;
+
+/**
+ * Each countdown step: its element, how many `beats` before the first
+ * object it plays (stable: ready, a beat of rest, 3, 2, 1, go), its samples.
+ */
+const STEP_BEATS: readonly { element: CountdownElement; beats: number; samples: readonly string[] }[] = [
+    { element: "ready", beats: 6, samples: ["readys"] },
     // count.wav stands in for the numbered voices when a skin wants one sound.
-    ['count3', 4, ['count3s', 'count']],
-    ['count2', 3, ['count2s', 'count']],
-    ['count1', 2, ['count1s', 'count']],
-    ['go', 1, ['gos']],
+    { element: "count3", beats: 4, samples: ["count3s", "count"] },
+    { element: "count2", beats: 3, samples: ["count2s", "count"] },
+    { element: "count1", beats: 2, samples: ["count1s", "count"] },
+    { element: "go", beats: 1, samples: ["gos"] },
 ];
+
+/** "ready" fades in, and out, over 1 / this of a countdown beat. */
+const READY_FADE_BEAT_DIVISOR = 4;
 
 /**
  * The beatmap's countdown (General: Countdown, CountdownOffset), or null
@@ -43,15 +58,24 @@ const STEP_BEATS: readonly [CountdownElement, number, readonly string[]][] = [
  * the first object: half speed counts every two beats, double speed every
  * half beat; CountdownOffset starts it that many (countdown) beats earlier.
  */
-export function countdownSchedule(firstObjectTime: number, beatLength: number, countdown: number, offset = 0): CountdownSchedule | null {
-    if (!(countdown >= 1 && countdown <= 3)) return null;
-    let beat = Number.isFinite(beatLength) && beatLength > 0 ? beatLength : 500;
-    if (countdown === 2) beat *= 2;
-    else if (countdown === 3) beat /= 2;
+export function countdownSchedule(
+    firstObjectTime: number,
+    beatLength: number,
+    countdown: number,
+    offset = 0
+): CountdownSchedule | null {
+    if (!(countdown >= COUNTDOWN_NORMAL && countdown <= COUNTDOWN_DOUBLE_SPEED)) return null;
+    let beat = Number.isFinite(beatLength) && beatLength > 0 ? beatLength : DEFAULT_BEAT_LENGTH;
+    if (countdown === COUNTDOWN_HALF_SPEED) beat *= 2;
+    else if (countdown === COUNTDOWN_DOUBLE_SPEED) beat /= 2;
     const shift = Math.max(0, Math.trunc(offset) || 0);
-    const steps = STEP_BEATS.map(([element, beats, samples]) => ({ element, time: firstObjectTime - (beats + shift) * beat, samples }));
-    const go = steps[steps.length - 1].time;
-    return { beat, steps, start: steps[0].time, end: go + 2 * beat };
+    const steps = STEP_BEATS.map(({ element, beats, samples }) => ({
+        element,
+        time: firstObjectTime - (beats + shift) * beat,
+        samples,
+    }));
+    const go = elementAt(steps, steps.length - 1).time;
+    return { beat, steps, start: elementAt(steps, 0).time, end: go + 2 * beat };
 }
 
 export interface CountdownFrame {
@@ -67,23 +91,39 @@ export interface CountdownFrame {
 export function countdownFrame(s: CountdownSchedule, time: number, stacked: boolean): CountdownFrame[] {
     if (time < s.start || time >= s.end) return [];
     const b = s.beat;
-    const at = (e: CountdownElement) => s.steps.find(x => x.element === e)!.time;
-    const ready = at('ready'), c3 = at('count3'), c2 = at('count2'), c1 = at('count1'), go = at('go');
+    const at = (element: CountdownElement): number => {
+        const step = s.steps.find((candidate) => candidate.element === element);
+        if (!step) throw new RangeError(`countdown schedule has no "${element}" step`);
+        return step.time;
+    };
+    const ready = at("ready"),
+        c3 = at("count3"),
+        c2 = at("count2"),
+        c1 = at("count1"),
+        go = at("go");
     const out: CountdownFrame[] = [];
     // "ready" fades in over a quarter beat and out over the quarter beat before it goes.
     const readyEnd = stacked ? c2 : c3;
     if (time < readyEnd) {
-        const fade = Math.min(b / 4, (readyEnd - ready) / 2);
-        out.push({ element: 'ready', alpha: Math.min(1, (time - ready) / fade, (readyEnd - time) / fade) });
+        const fade = Math.min(b / READY_FADE_BEAT_DIVISOR, (readyEnd - ready) / 2);
+        out.push({ element: "ready", alpha: Math.min(1, (time - ready) / fade, (readyEnd - time) / fade) });
     }
     const counts: [CountdownElement, number, number][] = stacked
-        ? [['count3', c3, go], ['count2', c2, go], ['count1', c1, go]]
-        : [['count3', c3, c2], ['count2', c2, c1], ['count1', c1, go]];
+        ? [
+              ["count3", c3, go],
+              ["count2", c2, go],
+              ["count1", c1, go],
+          ]
+        : [
+              ["count3", c3, c2],
+              ["count2", c2, c1],
+              ["count1", c1, go],
+          ];
     for (const [element, from, to] of counts) {
         if (time >= from && time < to) out.push({ element, alpha: 1 });
     }
     // "go" stays up for its beat, then fades over the next.
-    if (time >= go) out.push({ element: 'go', alpha: time < go + b ? 1 : Math.max(0, 1 - (time - go - b) / b) });
+    if (time >= go) out.push({ element: "go", alpha: time < go + b ? 1 : Math.max(0, 1 - (time - go - b) / b) });
     return out;
 }
 
@@ -92,8 +132,14 @@ export const SECTION_MIN_BREAK = 8000;
 /** How long the section pass / fail stays up (flashes included) before fading. */
 const SECTION_SHOW = 1000;
 const SECTION_FADE = 200;
-/** On/off flashes as it appears (ms from the start: visible while inside a span). */
-const SECTION_FLASHES: readonly [number, number][] = [[0, 100], [160, 260], [320, SECTION_SHOW + SECTION_FADE]];
+/** On/off flashes as it appears (ms from the start: visible from `start` until `end`). */
+const SECTION_FLASHES: readonly { start: number; end: number }[] = [
+    { start: 0, end: 100 },
+    { start: 160, end: 260 },
+    { start: 320, end: SECTION_SHOW + SECTION_FADE },
+];
+/** Section pass needs at least this much health (0–1). */
+const SECTION_PASS_HEALTH = 0.5;
 
 /** When a break's section pass / fail shows (its midpoint), or null for a short break. */
 export function sectionTime(b: BreakPeriod): number | null {
@@ -102,27 +148,30 @@ export function sectionTime(b: BreakPeriod): number | null {
 
 /** Pass with at least half health (stable: "about 50%"). */
 export function sectionPassed(hp: number): boolean {
-    return hp >= 0.5;
+    return hp >= SECTION_PASS_HEALTH;
 }
 
 /** The section image's alpha `t` ms after it appears: three flashes, a hold, a fade. */
 export function sectionAlpha(t: number): number {
     if (t < 0 || t >= SECTION_SHOW + SECTION_FADE) return 0;
-    if (!SECTION_FLASHES.some(([a, z]) => t >= a && t < z)) return 0;
+    if (!SECTION_FLASHES.some(({ start, end }) => t >= start && t < end)) return 0;
     return t < SECTION_SHOW ? 1 : 1 - (t - SECTION_SHOW) / SECTION_FADE;
 }
 
 /** Breaks shorter than this show nothing (stable's 650 ms threshold, as BreakOverlay). */
 export const MIN_BREAK = 650;
-/** The warning arrows flash on twice, for these spans before a break ends (ms before its end). */
-const ARROW_FLASHES: readonly [number, number][] = [[2000, 1500], [1000, 500]];
+/** The warning arrows flash on twice, for these spans before a break ends (ms before its end, `from` down to `to`). */
+const ARROW_FLASHES: readonly { from: number; to: number }[] = [
+    { from: 2000, to: 1500 },
+    { from: 1000, to: 500 },
+];
 
 /** The break-end warning arrows show at `time`: two 500 ms flashes in the last two seconds of a break. */
 export function warningArrowsShown(breaks: readonly BreakPeriod[], time: number): boolean {
     for (const b of breaks) {
         if (b.endTime - b.startTime < MIN_BREAK || time < b.startTime || time >= b.endTime) continue;
         const left = b.endTime - time;
-        if (ARROW_FLASHES.some(([from, to]) => left <= from && left > to)) return true;
+        if (ARROW_FLASHES.some(({ from, to }) => left <= from && left > to)) return true;
     }
     return false;
 }

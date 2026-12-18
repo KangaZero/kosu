@@ -1,4 +1,7 @@
-import { Signal } from './Signal';
+import { Signal } from "@/core/Signal";
+
+/** Decimal places a number bindable keeps after snapping to its precision, which drops the float noise. */
+const FLOAT_NOISE_DECIMALS = 6;
 
 /**
  * Observable value with a default, in the spirit of osu-framework's
@@ -30,8 +33,8 @@ export class Bindable<T> {
         return Object.is(this.current, this.defaultValue);
     }
 
-    set(v: T): void {
-        v = this.coerce(v);
+    set(value: T): void {
+        const v = this.coerce(value);
         if (Object.is(v, this.current)) return;
         const previous = this.current;
         this.current = v;
@@ -59,8 +62,8 @@ export class Bindable<T> {
         this.bound.push(other);
         other.bound.push(this);
         return () => {
-            this.bound = this.bound.filter(b => b !== other);
-            other.bound = other.bound.filter(b => b !== this);
+            this.bound = this.bound.filter((b) => b !== other);
+            other.bound = other.bound.filter((b) => b !== this);
         };
     }
 
@@ -82,16 +85,21 @@ export class Bindable<T> {
 
 /** Numeric bindable with range and step, used by sliders. */
 export class BindableNumber extends Bindable<number> {
-    constructor(defaultValue: number, readonly min = -Infinity, readonly max = Infinity, readonly precision = 0) {
+    constructor(
+        defaultValue: number,
+        readonly min: number,
+        readonly max: number,
+        readonly precision: number
+    ) {
         super(defaultValue);
     }
 
     protected override coerce(v: number): number {
-        if (!Number.isFinite(v)) return this.value ?? this.defaultValue;
+        if (!Number.isFinite(v)) return this.value;
         let n = Math.min(this.max, Math.max(this.min, v));
         if (this.precision > 0) n = Math.round(n / this.precision) * this.precision;
         // Remove float noise introduced by the rounding above.
-        return Number(n.toFixed(6));
+        return Number(n.toFixed(FLOAT_NOISE_DECIMALS));
     }
 
     get normalized(): number {
@@ -108,5 +116,5 @@ export class BindableNumber extends Bindable<number> {
 export interface ReadonlyBindable<T> {
     readonly value: T;
     readonly changed: Signal<[value: T, previous: T]>;
-    bind(fn: (value: T, previous: T) => void, immediate?: boolean): () => void;
+    bind(fn: (value: T, previous: T) => void, immediate: boolean): () => void;
 }

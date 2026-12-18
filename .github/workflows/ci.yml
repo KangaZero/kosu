@@ -1,33 +1,93 @@
 name: ci
-run-name: Typecheck, test and build
+run-name: Verify (lint, typecheck, test, build)
 
 on:
-  push:
-    branches: ["main"]
-  pull_request:
-    branches: ["main"]
+    push:
+        branches: ["main"]
+    pull_request:
+        branches: ["main"]
+    # Run it by hand from the Actions tab (on main that redeploys the site).
+    workflow_dispatch:
+
+# Least privilege: the job only reads the repository.
+permissions:
+    contents: read
+
+# A newer push to the same PR supersedes the running check. Runs on main queue
+# instead: each one deploys, and a deploy cut off halfway helps nobody.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+    verify:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        # Every `run:` step executes inside the flake's dev shell, so CI uses the
+        # exact Node, pnpm and just that flake.lock pins for local dev and the hooks.
+        defaults:
+            run:
+                shell: nix develop --command bash -euo pipefail {0}
+        steps:
+            # Actions are pinned to full commit SHAs (tags are mutable).
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: npm
+            - name: Install Nix
+              uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+              with:
+                  # Authenticated GitHub fetches for flake inputs (avoids API rate limits).
+                  github_access_token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install dependencies
-        run: npm ci
+            - name: Locate pnpm store
+              id: pnpm-store
+              run: echo "path=$(pnpm store path)" >> "$GITHUB_OUTPUT"
 
-      - name: Typecheck
-        run: npm run typecheck
+            - name: Cache pnpm store
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ steps.pnpm-store.outputs.path }}
+                  key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'flake.lock') }}
+                  restore-keys: pnpm-store-${{ runner.os }}-
 
-      - name: Unit tests
-        run: npm test
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
 
-      - name: Production build
-        run: npx vite build
+            # One gate for CI, the pre-push hook and local runs: lint typecheck test build.
+            - name: Verify
+              run: just verify
+
+            # Reproducible package build (package.nix). Fails when pnpm-lock.yaml
+            # changed without regenerating the `pnpmDeps` hash.
+            - name: Nix package build
+              shell: bash
+              run: nix build .#default --print-build-logs --no-link
+
+            # main's checked build (dist/ from `just verify`) becomes the site.
+            - name: Upload Pages artifact
+              if: github.ref == 'refs/heads/main'
+              uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+              with:
+                  path: dist
+
+    deploy:
+        # Only main deploys, and only after every check above passed.
+        if: github.ref == 'refs/heads/main'
+        needs: verify
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # Just this job may publish: Pages write access, plus an OIDC token
+        # (a short-lived signed identity for this run) that deploy-pages shows
+        # GitHub instead of a stored secret.
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - name: Deploy to GitHub Pages
+              id: deployment
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

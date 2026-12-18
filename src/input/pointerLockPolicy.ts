@@ -1,4 +1,4 @@
-import type { ConfineMouseMode } from '../settings/Settings';
+import type { ConfineMouseMode } from "@/settings/Settings";
 
 export interface PointerLockDemand {
     /** "High precision mouse" (lazer's relative mode with raw input). */
@@ -26,7 +26,7 @@ export interface PointerLockDemand {
  * stay unlocked and only gameplay locks.
  */
 export function pointerLockWanted(d: PointerLockDemand): boolean {
-    const everywhere = d.highPrecision || d.confine === 'always';
+    const everywhere = d.highPrecision || d.confine === "always";
     if (everywhere) return d.gameplay || !d.systemCursorInMenus;
-    return d.confine === 'duringGameplay' && d.aiming;
+    return d.confine === "duringGameplay" && d.aiming;
 }

@@ -1,28 +1,39 @@
-import type { Game } from '../../app/Game';
-import { browseProviders, downloadProviders, type ProviderId } from '../../online/providers';
-import { Colors } from '../../ui/theme';
-import { buttonRow, dropdownRow, textRow } from './rows';
-import type { SectionDef } from './types';
+import type { Game } from "@/app/Game";
+import { browseProviders, downloadProviders, type ProviderId } from "@/online/providers";
+import { buttonRow, dropdownRow, textRow } from "@/overlays/settings/rows";
+import type { SectionDef } from "@/overlays/settings/types";
+import { Colors } from "@/ui/theme";
 
 export function onlineSection(game: Game): SectionDef {
     const s = game.settings;
-    const items = (list: { id: ProviderId; name: string }[]) => list.map(p => ({ value: p.id, label: p.name }));
+    const items = (list: { id: ProviderId; name: string }[]) => list.map((p) => ({ value: p.id, label: p.name }));
     return {
-        id: 'online',
-        title: 'Online',
-        icon: 'globe',
+        id: "online",
+        title: "Online",
+        icon: "globe",
         subsections: [
             {
-                title: 'Beatmap mirrors',
+                title: "Beatmap mirrors",
                 rows: [
-                    dropdownRow('Browse beatmaps with', items(browseProviders()), s.browseProvider, { keywords: 'provider sayobot mino search listing' }),
-                    dropdownRow('Download beatmaps with', items(downloadProviders()), s.downloadProvider, { keywords: 'provider mino nerinyan mirror' }),
-                    textRow('Covers and audio previews always come from SayoBot.', { color: Colors.gray9, size: 12 }).row,
+                    dropdownRow("Browse beatmaps with", items(browseProviders()), s.browseProvider, {
+                        keywords: "provider sayobot mino search listing",
+                    }),
+                    dropdownRow("Download beatmaps with", items(downloadProviders()), s.downloadProvider, {
+                        keywords: "provider mino nerinyan mirror",
+                    }),
+                    textRow("Covers and audio previews always come from SayoBot.", { color: Colors.gray9, size: 12 })
+                        .row,
                 ],
             },
             {
-                title: 'Profile',
-                rows: [buttonRow('Edit profile', () => game.profileOverlay.show(), { icon: 'user', color: Colors.purple, keywords: 'player name username nickname avatar picture banner cover' })],
+                title: "Profile",
+                rows: [
+                    buttonRow("Edit profile", () => game.profileOverlay.show(), {
+                        icon: "user",
+                        color: Colors.purple,
+                        keywords: "player name username nickname avatar picture banner cover",
+                    }),
+                ],
             },
         ],
     };

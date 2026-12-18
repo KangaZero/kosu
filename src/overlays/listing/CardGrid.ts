@@ -1,9 +1,12 @@
-import { Container } from 'pixi.js';
-import type { OnlineSet } from '../../online/providers';
-import { BeatmapCard, CARD_H, type CardContext } from './BeatmapCard';
+import { Container } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
+import type { OnlineSet } from "@/online/providers";
+import { BeatmapCard, CARD_H, type CardContext } from "@/overlays/listing/BeatmapCard";
 
 const GAP = 10;
 const MIN_CARD_W = 380;
+/** On very narrow screens the grid may shrink to this fraction of the minimum card width rather than overflow. */
+const NARROW_GRID_FRACTION = 0.6;
 /** Rows built beyond each edge of the viewport (smooth scrolling, early loads). */
 const OVERSCAN_ROWS = 1;
 
@@ -25,7 +28,7 @@ export class CardGrid {
     private last = -1;
 
     constructor(private readonly ctx: CardContext) {
-        this.layer.eventMode = 'passive';
+        this.layer.eventMode = "passive";
     }
 
     get top(): number {
@@ -55,7 +58,7 @@ export class CardGrid {
 
     /** Fit columns to `width` (cards stretch to fill the row). */
     layout(width: number, pad: number): void {
-        const avail = Math.max(MIN_CARD_W * 0.6, width - pad * 2);
+        const avail = Math.max(MIN_CARD_W * NARROW_GRID_FRACTION, width - pad * 2);
         const cols = Math.max(1, Math.floor((avail + GAP) / (MIN_CARD_W + GAP)));
         const cardW = Math.floor((avail - GAP * (cols - 1)) / cols);
         const changed = cols !== this.cols || cardW !== this.cardW;
@@ -74,7 +77,8 @@ export class CardGrid {
     update(scrollY: number, viewH: number): void {
         const rowH = CARD_H + GAP;
         const rows = Math.ceil(this.items.length / this.cols);
-        const y0 = scrollY - this.top, y1 = y0 + viewH;
+        const y0 = scrollY - this.top,
+            y1 = y0 + viewH;
         const firstRow = Math.max(0, Math.floor(y0 / rowH) - OVERSCAN_ROWS);
         const lastRow = Math.min(rows - 1, Math.floor(y1 / rowH) + OVERSCAN_ROWS);
         const first = firstRow * this.cols;
@@ -90,10 +94,11 @@ export class CardGrid {
         }
         for (let i = first; i <= last; i++) {
             if (this.active.has(i)) continue;
-            const set = this.items[i];
+            const set = elementAt(this.items, i);
             const card = this.pool.pop() ?? this.create();
             card.resize(this.cardW, CARD_H);
-            const col = i % this.cols, row = Math.floor(i / this.cols);
+            const col = i % this.cols,
+                row = Math.floor(i / this.cols);
             card.position.set(this.left + col * (this.cardW + GAP), row * rowH);
             const fresh = !this.shown.has(set.sid);
             this.shown.add(set.sid);

@@ -7,13 +7,20 @@
  * every keystroke); archives are opened lazily and only the two most
  * recent stay cached, since a decoded .osz can be tens of megabytes.
  */
-import { Signal } from '../core/Signal';
-import { openAppDatabase, type AppDatabase } from '../storage/idb';
-import { migrateOnce, readLegacyData, type LegacySource } from '../storage/legacy';
-import { OszArchive } from './archive';
-import { parseOsu } from './parser';
-import { summarizeDifficulty } from './summary';
-import type { BeatmapData, DifficultySummary } from './types';
+
+import { OszArchive } from "@/beatmap/archive";
+import { parseOsu } from "@/beatmap/parser";
+import { isDifficultySummary, summarizeDifficulty } from "@/beatmap/summary";
+import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
+import { LruCache } from "@/core/LruCache";
+import { once } from "@/core/once";
+import { Signal } from "@/core/Signal";
+import { elementAt, isRecord } from "@/core/typeHelpers";
+import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
+
+/** The library key of a set imported for an osu! beatmap set id. */
+export const onlineSetKey = (onlineSetId: number): string => `osu-${onlineSetId}`;
 
 export interface LibrarySet {
     /** 'osu-<sid>' for sets with an online id, else 'local-<hash>'. */
@@ -42,6 +49,38 @@ export interface LibrarySet {
     hidden?: DifficultySummary[];
 }
 
+const SET_TEXT_FIELDS = [
+    "key",
+    "title",
+    "titleUnicode",
+    "artist",
+    "artistUnicode",
+    "creator",
+    "source",
+    "tags",
+    "audioFile",
+] as const;
+const SET_NUMBER_FIELDS = ["previewTime", "addedAt", "sizeBytes"] as const;
+const SET_NULLABLE_NUMBER_FIELDS = ["onlineSetId", "lastPlayedAt"] as const;
+
+function isDifficultyList(value: unknown): value is DifficultySummary[] {
+    return Array.isArray(value) && value.every(isDifficultySummary);
+}
+
+/** A stored set row with every field a LibrarySet promises (all but `hidden` have existed since the first version). */
+export function isLibrarySet(row: unknown): row is LibrarySet {
+    return (
+        isRecord(row) &&
+        SET_TEXT_FIELDS.every((field) => typeof row[field] === "string") &&
+        SET_NUMBER_FIELDS.every((field) => typeof row[field] === "number") &&
+        SET_NULLABLE_NUMBER_FIELDS.every((field) => row[field] === null || typeof row[field] === "number") &&
+        (row.backgroundFile === null || typeof row.backgroundFile === "string") &&
+        typeof row.hasVideo === "boolean" &&
+        isDifficultyList(row.difficulties) &&
+        (row.hidden === undefined || isDifficultyList(row.hidden))
+    );
+}
+
 export interface ImportOptions {
     onlineSetId?: number;
     filename?: string;
@@ -57,18 +96,23 @@ const THUMB_WIDTH = 320;
 const ARCHIVE_CACHE = 2;
 
 const IMAGE_MIME: Record<string, string> = {
-    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
-    bmp: 'image/bmp', webp: 'image/webp',
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    bmp: "image/bmp",
+    webp: "image/webp",
 };
 
 export function imageMime(name: string): string {
-    const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
-    return IMAGE_MIME[ext] ?? 'image/jpeg';
+    const ext = name.slice(name.lastIndexOf(".") + 1).toLowerCase();
+    return IMAGE_MIME[ext] ?? "image/jpeg";
 }
 
 /** Stable sort order for a set's difficulties. */
 export function compareDifficulties(a: DifficultySummary, b: DifficultySummary): number {
-    const sa = a.stars, sb = b.stars;
+    const sa = a.stars,
+        sb = b.stars;
     if (sa !== null && sb !== null && sa !== sb) return sa - sb;
     if (sa === null && sb !== null) return 1;
     if (sa !== null && sb === null) return -1;
@@ -76,38 +120,53 @@ export function compareDifficulties(a: DifficultySummary, b: DifficultySummary):
 }
 
 function compareSets(a: LibrarySet, b: LibrarySet): number {
-    return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
-        || a.artist.localeCompare(b.artist, undefined, { sensitivity: 'base' })
-        || a.key.localeCompare(b.key);
+    return (
+        a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) ||
+        a.artist.localeCompare(b.artist, undefined, { sensitivity: "base" }) ||
+        a.key.localeCompare(b.key)
+    );
 }
 
 /** Leading set id in conventional .osz names ("123456 Artist - Title.osz"). */
 export function setIdFromFilename(name: string | undefined): number | null {
     if (!name) return null;
-    const m = /^(\d{1,9})(?:\s|$|[._-])/.exec(name.split(/[\\/]/).pop() ?? '');
+    const m = /^(\d{1,9})(?:\s|$|[._-])/.exec(name.split(/[\\/]/).pop() ?? "");
     const n = m ? Number(m[1]) : NaN;
     return Number.isInteger(n) && n > 0 ? n : null;
 }
 
+/** fallbackHash's multipliers: the 32-bit FNV prime for the first half, a second odd constant for the other. */
+const FNV_PRIME = 0x01000193;
+const SECOND_HASH_MULTIPLIER = 0x5bd1e995;
+/** The fallback hash is written as hex text, this many digits per 32-bit half. */
+const HEX_RADIX = 16;
+const HASH_HALF_HEX_DIGITS = 8;
+/** Leading SHA-1 bytes kept as the content hash (64 bits, like the fallback). */
+const CONTENT_HASH_BYTES = 8;
+
 /** 64-bit FNV-1a-ish fallback when SubtleCrypto is unavailable (insecure origins). */
 function fallbackHash(bytes: Uint8Array): string {
-    let h1 = 0x811c9dc5, h2 = 0x01000193 ^ 0x5bd1e995;
-    for (let i = 0; i < bytes.length; i++) {
-        h1 = Math.imul(h1 ^ bytes[i], 0x01000193);
-        h2 = Math.imul(h2 ^ bytes[i], 0x5bd1e995);
+    let h1 = 0x811c9dc5,
+        h2 = FNV_PRIME ^ SECOND_HASH_MULTIPLIER;
+    for (const byte of bytes) {
+        h1 = Math.imul(h1 ^ byte, FNV_PRIME);
+        h2 = Math.imul(h2 ^ byte, SECOND_HASH_MULTIPLIER);
     }
-    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+    return (
+        (h1 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0") +
+        (h2 >>> 0).toString(HEX_RADIX).padStart(HASH_HALF_HEX_DIGITS, "0")
+    );
 }
 
 async function contentHash(texts: string[]): Promise<string> {
     // Hash the .osu contents rather than the zip bytes: a re-zipped copy of
     // the same map maps to the same local key.
-    const bytes = new TextEncoder().encode([...texts].sort().join('\u0000'));
+    const bytes = new TextEncoder().encode([...texts].sort().join("\u0000"));
     try {
         const subtle = (globalThis.crypto as Crypto | undefined)?.subtle;
         if (subtle) {
-            const digest = new Uint8Array(await subtle.digest('SHA-1', bytes as BufferSource));
-            return [...digest.slice(0, 8)].map(b => b.toString(16).padStart(2, '0')).join('');
+            const digest = new Uint8Array(await subtle.digest("SHA-1", bytes as BufferSource));
+            return [...digest.slice(0, CONTENT_HASH_BYTES)].map((b) => b.toString(HEX_RADIX).padStart(2, "0")).join("");
         }
     } catch {
         /* fall through */
@@ -117,7 +176,7 @@ async function contentHash(texts: string[]): Promise<string> {
 
 /** Downscale a background image to a small JPEG (best-effort). */
 export async function createThumbnail(image: Blob): Promise<Blob | null> {
-    if (typeof createImageBitmap !== 'function' || typeof OffscreenCanvas === 'undefined') return null;
+    if (typeof createImageBitmap !== "function" || typeof OffscreenCanvas === "undefined") return null;
     let bitmap: ImageBitmap | null = null;
     try {
         bitmap = await createImageBitmap(image);
@@ -125,11 +184,11 @@ export async function createThumbnail(image: Blob): Promise<Blob | null> {
         const w = Math.max(1, Math.round(bitmap.width * scale));
         const h = Math.max(1, Math.round(bitmap.height * scale));
         const canvas = new OffscreenCanvas(w, h);
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext("2d");
         if (!ctx) return null;
-        ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(bitmap, 0, 0, w, h);
-        return await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+        return await canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 });
     } catch {
         return null;
     } finally {
@@ -145,13 +204,16 @@ export class BeatmapLibrary {
 
     private list: LibrarySet[] = [];
     private readonly byKey = new Map<string, LibrarySet>();
-    private db: AppDatabase | null = null;
-    private ready: Promise<void> | null = null;
-    private readonly archives = new Map<string, Promise<OszArchive>>();
+    /** The database, once the stored sets are loaded from it (the first call loads them). */
+    private readonly database = once(() => this.load());
+    private readonly archives = new LruCache<string, Promise<OszArchive>>(ARCHIVE_CACHE);
     private readonly legacySource: LegacySource;
     private readonly makeThumbnail: (image: Blob) => Promise<Blob | null>;
 
-    constructor(private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(), options: LibraryOptions = {}) {
+    constructor(
+        private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(),
+        options: LibraryOptions = {}
+    ) {
         this.legacySource = options.legacy ?? readLegacyData;
         this.makeThumbnail = options.makeThumbnail ?? createThumbnail;
     }
@@ -160,50 +222,59 @@ export class BeatmapLibrary {
         return this.list;
     }
 
-    init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+    async init(): Promise<void> {
+        await this.database();
     }
 
-    private async load(): Promise<void> {
-        const db = await this.dbSource;
-        this.db = db;
+    private async load(): Promise<AppDatabase> {
+        const database = await this.dbSource;
         try {
-            const rows = (await db.sets.getAll()) as LibrarySet[];
-            for (const s of rows) {
-                if (!s || typeof s.key !== 'string' || !Array.isArray(s.difficulties)) continue;
-                this.byKey.set(s.key, s);
-            }
+            const rows = await database.store("sets").getAll();
+            const sets = rows.filter(isLibrarySet);
+            for (const set of sets) this.byKey.set(set.key, set);
+            const skipped = rows.length - sets.length;
+            if (skipped) console.warn(`[library] skipping ${skipped} saved sets with missing fields`);
             this.resort();
         } catch (e) {
-            console.warn('[library] load failed', e);
+            console.warn("[library] load failed", e);
         }
         // Old-site imports can be large: run in the background so the
         // library is usable immediately; sets appear through `changed`.
-        this.legacyMigration = migrateOnce(db.kv, 'library', async (data) => {
-            for (const name of data.beatmapFileNames) {
-                try {
-                    const blob = await data.readBeatmapFile(name);
-                    if (blob) await this.importOsz(blob, { filename: name });
-                } catch (e) {
-                    console.warn(`[library] legacy import of "${name}" failed`, e);
+        this.legacyMigration = migrateOnce(
+            database.store("kv"),
+            "library",
+            async (data) => {
+                for (const name of data.beatmapFileNames) {
+                    try {
+                        const blob = await data.readBeatmapFile(name);
+                        if (blob) await this.importOsz(blob, { filename: name });
+                    } catch (e) {
+                        console.warn(`[library] legacy import of "${name}" failed`, e);
+                    }
                 }
-            }
-        }, this.legacySource).then(() => undefined);
+            },
+            this.legacySource
+        ).then(() => undefined);
+        return database;
     }
 
     get(key: string): LibrarySet | undefined {
         return this.byKey.get(key);
     }
 
+    /** The set imported for an osu! beatmap set id. */
+    getOnline(onlineSetId: number): LibrarySet | undefined {
+        return this.byKey.get(onlineSetKey(onlineSetId));
+    }
+
     has(onlineSetId: number): boolean {
-        return this.byKey.has(`osu-${onlineSetId}`);
+        return this.byKey.has(onlineSetKey(onlineSetId));
     }
 
     findByBeatmapId(beatmapId: number): { set: LibrarySet; difficulty: DifficultySummary } | undefined {
         if (!(beatmapId > 0)) return undefined;
         for (const set of this.list) {
-            const difficulty = set.difficulties.find(d => d.beatmapId === beatmapId);
+            const difficulty = set.difficulties.find((d) => d.beatmapId === beatmapId);
             if (difficulty) return { set, difficulty };
         }
         return undefined;
@@ -213,17 +284,16 @@ export class BeatmapLibrary {
      * Import one .osz. Re-importing a set (same online id or same
      * content) replaces it while keeping its history fields.
      */
-    async importOsz(data: Blob, opts: ImportOptions = {}): Promise<LibrarySet> {
-        await this.init();
-        const db = this.db!;
+    async importOsz(data: Blob, opts: ImportOptions): Promise<LibrarySet> {
+        const database = await this.database();
         let archive: OszArchive;
         try {
             archive = await OszArchive.open(data);
         } catch {
-            throw new Error('Not a valid .osz archive');
+            throw new Error("Not a valid .osz archive");
         }
         const osuFiles = archive.osuFiles();
-        if (!osuFiles.length) throw new Error('No .osu files in archive');
+        if (!osuFiles.length) throw new Error("No .osu files in archive");
 
         const texts: string[] = [];
         const parsed: { file: string; data: BeatmapData }[] = [];
@@ -236,37 +306,40 @@ export class BeatmapLibrary {
                 console.warn(`[library] skipping unreadable "${file}"`, e);
             }
         }
-        const std = parsed.filter(p => p.data.general.mode === 0 && p.data.hitObjects.length > 0);
-        if (!std.length) throw new Error('No osu!standard difficulties');
+        const std = parsed.filter((p) => p.data.general.mode === 0 && p.data.hitObjects.length > 0);
+        if (!std.length) throw new Error("No osu!standard difficulties");
 
-        const first = std[0].data;
-        const metaSetId = std.map(p => p.data.metadata.beatmapSetId).find(id => id > 0);
+        const first = elementAt(std, 0).data;
+        const metaSetId = std.map((p) => p.data.metadata.beatmapSetId).find((id) => id > 0);
         const hinted = opts.onlineSetId !== undefined && opts.onlineSetId > 0 ? opts.onlineSetId : null;
         const onlineSetId: number | null = metaSetId ?? hinted ?? setIdFromFilename(opts.filename);
-        const key = onlineSetId ? `osu-${onlineSetId}` : `local-${await contentHash(texts)}`;
+        const key = onlineSetId ? onlineSetKey(onlineSetId) : `local-${await contentHash(texts)}`;
         const previous = this.byKey.get(key);
 
         const previousDiffs = previous ? [...previous.difficulties, ...(previous.hidden ?? [])] : [];
-        const allDifficulties = std.map(p => {
-            const summary = summarizeDifficulty(p.data, p.file);
-            // Keep official star ratings learned earlier (online lookup) on re-import.
-            const known = previousDiffs.find(d =>
-                (summary.beatmapId > 0 && d.beatmapId === summary.beatmapId) || d.file === summary.file);
-            if (known && known.stars !== null && (summary.stars === null || known.starSource === 'online')) {
-                summary.stars = known.stars;
-                summary.starSource = known.starSource;
-            }
-            return summary;
-        }).sort(compareDifficulties);
+        const allDifficulties = std
+            .map((p) => {
+                const summary = summarizeDifficulty(p.data, p.file);
+                // Keep official star ratings learned earlier (online lookup) on re-import.
+                const known = previousDiffs.find(
+                    (d) => (summary.beatmapId > 0 && d.beatmapId === summary.beatmapId) || d.file === summary.file
+                );
+                if (known && known.stars !== null && (summary.stars === null || known.starSource === "online")) {
+                    summary.stars = known.stars;
+                    summary.starSource = known.starSource;
+                }
+                return summary;
+            })
+            .sort(compareDifficulties);
         // Difficulties deleted from this set stay deleted on re-import
         // (unless that would leave nothing to play).
-        const hiddenFiles = new Set((previous?.hidden ?? []).map(d => d.file));
-        let hidden = allDifficulties.filter(d => hiddenFiles.has(d.file));
+        const hiddenFiles = new Set((previous?.hidden ?? []).map((d) => d.file));
+        let hidden = allDifficulties.filter((d) => hiddenFiles.has(d.file));
         if (hidden.length === allDifficulties.length) hidden = [];
-        const difficulties = hidden.length ? allDifficulties.filter(d => !hidden.includes(d)) : allDifficulties;
+        const difficulties = hidden.length ? allDifficulties.filter((d) => !hidden.includes(d)) : allDifficulties;
 
-        const backgroundFile = std.map(p => p.data.events.backgroundFile).find((f): f is string => !!f) ?? null;
-        const hasVideo = std.some(p => {
+        const backgroundFile = std.map((p) => p.data.events.backgroundFile).find((f): f is string => !!f) ?? null;
+        const hasVideo = std.some((p) => {
             const v = p.data.events.video;
             return !!v && archive.find(v.filename) !== null;
         });
@@ -274,9 +347,9 @@ export class BeatmapLibrary {
         const set: LibrarySet = {
             key,
             onlineSetId,
-            title: first.metadata.title || first.metadata.titleUnicode || 'Unknown title',
+            title: first.metadata.title || first.metadata.titleUnicode || "Unknown title",
             titleUnicode: first.metadata.titleUnicode || first.metadata.title,
-            artist: first.metadata.artist || first.metadata.artistUnicode || 'Unknown artist',
+            artist: first.metadata.artist || first.metadata.artistUnicode || "Unknown artist",
             artistUnicode: first.metadata.artistUnicode || first.metadata.artist,
             creator: first.metadata.creator,
             source: first.metadata.source,
@@ -298,15 +371,17 @@ export class BeatmapLibrary {
                 const name = archive.findImage(backgroundFile);
                 if (name) thumbnail = await this.makeThumbnail(await archive.readBlob(name, imageMime(name)));
             } catch (e) {
-                console.warn('[library] thumbnail failed', e);
+                console.warn("[library] thumbnail failed", e);
             }
         }
 
-        // Blob first: a set row without its files would be unplayable.
-        await db.blobs.put(data, key);
-        if (thumbnail) await db.thumbs.put(thumbnail, key);
-        else await db.thumbs.delete(key);
-        await db.sets.put(set, key);
+        // One transaction: a set row without its files would be unplayable.
+        await database.writeTogether(["blobs", "thumbs", "sets"], async (transaction) => {
+            await transaction.store("blobs").put(data, key);
+            if (thumbnail) await transaction.store("thumbs").put(thumbnail, key);
+            else await transaction.store("thumbs").delete(key);
+            await transaction.store("sets").put(set, key);
+        });
 
         this.archives.delete(key);
         this.byKey.set(key, set);
@@ -322,7 +397,7 @@ export class BeatmapLibrary {
         const failed: { name: string; error: string }[] = [];
         for (const file of files) {
             if (!/\.(osz|zip)$/i.test(file.name)) {
-                failed.push({ name: file.name, error: 'Not an .osz file' });
+                failed.push({ name: file.name, error: "Not an .osz file" });
                 continue;
             }
             try {
@@ -337,27 +412,19 @@ export class BeatmapLibrary {
     /** Open a set's archive (LRU-cached). */
     openArchive(key: string): Promise<OszArchive> {
         const hit = this.archives.get(key);
-        if (hit) {
-            // refresh recency
-            this.archives.delete(key);
-            this.archives.set(key, hit);
-            return hit;
-        }
+        if (hit) return hit;
         const p = (async () => {
-            await this.init();
-            const blob = await this.db!.blobs.get(key);
-            if (!blob) throw new Error('Beatmap files are missing; re-import or re-download this set');
+            const database = await this.database();
+            const blob = await database.store("blobs").get(key);
+            if (!(blob instanceof Blob))
+                throw new Error("Beatmap files are missing; re-import or re-download this set");
             return OszArchive.open(blob);
         })();
         // Failed opens must not stay cached.
         p.catch(() => {
-            if (this.archives.get(key) === p) this.archives.delete(key);
+            if (this.archives.peek(key) === p) this.archives.delete(key);
         });
         this.archives.set(key, p);
-        while (this.archives.size > ARCHIVE_CACHE) {
-            const oldest = this.archives.keys().next().value as string;
-            this.archives.delete(oldest);
-        }
         return p;
     }
 
@@ -368,9 +435,10 @@ export class BeatmapLibrary {
     }
 
     async getThumbnail(key: string): Promise<Blob | null> {
-        await this.init();
+        const database = await this.database();
         try {
-            return (await this.db!.thumbs.get(key)) ?? null;
+            const thumbnail = await database.store("thumbs").get(key);
+            return thumbnail instanceof Blob ? thumbnail : null;
         } catch {
             return null;
         }
@@ -391,20 +459,25 @@ export class BeatmapLibrary {
             const name = archive.findImage(bg);
             return name ? await archive.readBlob(name, imageMime(name)) : null;
         } catch (e) {
-            console.warn('[library] background load failed', e);
+            console.warn("[library] background load failed", e);
             return null;
         }
     }
 
     async delete(key: string): Promise<void> {
-        await this.init();
-        const db = this.db!;
+        const database = await this.database();
         this.archives.delete(key);
         if (this.byKey.delete(key)) {
             this.resort();
             this.changed.emit();
         }
-        await Promise.all([db.sets.delete(key), db.blobs.delete(key), db.thumbs.delete(key)]);
+        await database.writeTogether(["sets", "blobs", "thumbs"], (transaction) =>
+            Promise.all([
+                transaction.store("sets").delete(key),
+                transaction.store("blobs").delete(key),
+                transaction.store("thumbs").delete(key),
+            ])
+        );
     }
 
     /** lazer's CanHide: a set always keeps at least one playable difficulty. */
@@ -422,11 +495,11 @@ export class BeatmapLibrary {
         await this.init();
         const set = this.byKey.get(key);
         if (!set || !this.canDeleteDifficulty(key)) return false;
-        const diff = set.difficulties.find(d => d.file === file);
+        const diff = set.difficulties.find((d) => d.file === file);
         if (!diff) return false;
         const next: LibrarySet = {
             ...set,
-            difficulties: set.difficulties.filter(d => d !== diff),
+            difficulties: set.difficulties.filter((d) => d !== diff),
             hidden: [...(set.hidden ?? []), diff],
         };
         this.byKey.set(key, next);
@@ -466,9 +539,9 @@ export class BeatmapLibrary {
         let touched = false;
         for (const d of set.difficulties) {
             const s = stars.get(d.beatmapId);
-            if (s !== undefined && Number.isFinite(s) && (d.stars !== s || d.starSource !== 'online')) {
+            if (s !== undefined && Number.isFinite(s) && (d.stars !== s || d.starSource !== "online")) {
                 d.stars = s;
-                d.starSource = 'online';
+                d.starSource = "online";
                 touched = true;
             }
         }
@@ -480,10 +553,11 @@ export class BeatmapLibrary {
 
     private async save(set: LibrarySet): Promise<void> {
         try {
-            const db = this.db ?? (await this.dbSource);
-            await db.sets.put(set, set.key);
+            // The raw source, not database(): a save never waits on (or starts) the load.
+            const database = await this.dbSource;
+            await database.store("sets").put(set, set.key);
         } catch (e) {
-            console.warn('[library] save failed', e);
+            console.warn("[library] save failed", e);
         }
     }
 

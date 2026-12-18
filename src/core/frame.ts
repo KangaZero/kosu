@@ -1,10 +1,11 @@
-import type { Container } from 'pixi.js';
-import { Signal } from './Signal';
+import type { Container } from "pixi.js";
+import { Signal } from "@/core/Signal";
 
 /**
- * Global per-frame tick (dt in ms, clamped), emitted by the App before
- * rendering. Components subscribe through UIComponent.onFrame so the
- * subscription dies with the component.
+ * Global per-frame tick for components (dt in ms, clamped), emitted by the
+ * App after its root update (`App.frame`) and before rendering. Components
+ * subscribe through UIComponent.onFrame so the subscription dies with the
+ * component.
  */
 export const frame = new Signal<[dt: number]>();
 

@@ -1,4 +1,8 @@
-import { Texture } from 'pixi.js';
+import { Texture } from "pixi.js";
+import { LruCache } from "@/core/LruCache";
+
+/** The longest side (px) a TextureCache load decodes to by default, smaller than a one-off decode's. */
+const CACHED_TEXTURE_MAX_SIZE = 1024;
 
 /**
  * Decode an image Blob into a texture without touching the DOM. The
@@ -12,7 +16,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
             const scaled = await createImageBitmap(bitmap, {
                 resizeWidth: Math.round(bitmap.width * s),
                 resizeHeight: Math.round(bitmap.height * s),
-                resizeQuality: 'high',
+                resizeQuality: "high",
             });
             bitmap.close();
             bitmap = scaled;
@@ -21,7 +25,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
         tex.source.autoGenerateMipmaps = false;
         return tex;
     } catch (e) {
-        console.warn('image decode failed', e);
+        console.warn("image decode failed", e);
         return null;
     }
 }
@@ -33,7 +37,7 @@ export async function textureFromBlob(blob: Blob, maxSize = 2048): Promise<Textu
  */
 export async function textureFromUrl(url: string, signal?: AbortSignal, maxSize = 2048): Promise<Texture | null> {
     try {
-        const res = await fetch(url, { mode: 'cors', signal });
+        const res = await fetch(url, { mode: "cors", signal: signal ?? null });
         if (!res.ok) return null;
         const blob = await res.blob();
         if (signal?.aborted) return null;
@@ -48,41 +52,34 @@ export async function textureFromUrl(url: string, signal?: AbortSignal, maxSize 
  * so scrolling a listing back and forth doesn't refetch/re-upload.
  */
 export class TextureCache {
-    private readonly map = new Map<string, Promise<Texture | null>>();
     private readonly settled = new Map<string, Texture | null>();
+    /**
+     * Evicting only drops our reference: a sprite may still display the
+     * texture. Pixi's texture GC unloads GPU memory for textures that stop
+     * rendering, and JS GC reclaims the bitmap once nothing references it.
+     */
+    private readonly loads: LruCache<string, Promise<Texture | null>>;
 
-    constructor(private readonly capacity = 120) {}
+    constructor(capacity: number) {
+        this.loads = new LruCache(capacity, (url) => this.settled.delete(url));
+    }
 
-    get(url: string, load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, 1024)): Promise<Texture | null> {
-        const hit = this.map.get(url);
-        if (hit) {
-            // Refresh LRU position.
-            this.map.delete(url);
-            this.map.set(url, hit);
-            return hit;
-        }
-        const p = load().then(t => {
+    get(
+        url: string,
+        load: () => Promise<Texture | null> = () => textureFromUrl(url, undefined, CACHED_TEXTURE_MAX_SIZE)
+    ): Promise<Texture | null> {
+        const hit = this.loads.get(url);
+        if (hit) return hit;
+        const p = load().then((t) => {
             this.settled.set(url, t);
             return t;
         });
-        this.map.set(url, p);
-        this.evict();
+        this.loads.set(url, p);
         return p;
     }
 
     /** Synchronous peek for already-loaded textures. */
     peek(url: string): Texture | null | undefined {
         return this.settled.get(url);
-    }
-
-    private evict(): void {
-        while (this.map.size > this.capacity) {
-            const oldest = this.map.keys().next().value as string;
-            this.map.delete(oldest);
-            // Only drop our reference: a sprite may still display it. Pixi's
-            // texture GC unloads GPU memory for textures that stop rendering,
-            // and JS GC reclaims the bitmap once nothing references it.
-            this.settled.delete(oldest);
-        }
     }
 }

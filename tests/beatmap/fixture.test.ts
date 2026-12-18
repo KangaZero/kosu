@@ -1,48 +1,55 @@
 // Parse + process a real ranked map end to end.
-import { describe, expect, it } from 'vitest';
-import { parseOsu } from '../../src/beatmap/parser';
-import { buildPlayableBeatmap } from '../../src/beatmap/processing';
-import type { PlayableSlider } from '../../src/beatmap/types';
-import { sanitizeMods, NO_MODS } from '../../src/gameplay/mods';
-import { fixtureOsu } from './helpers';
+import { describe, expect, it } from "vitest";
+import { parseOsu } from "@/beatmap/parser";
+import { buildPlayableBeatmap } from "@/beatmap/processing";
+import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
+import { fixtureOsu } from "./helpers";
 
-describe('fixture map', () => {
+describe("fixture map", () => {
     const data = parseOsu(fixtureOsu());
 
-    it('decodes metadata and events', () => {
+    it("decodes metadata and events", () => {
         expect(data.formatVersion).toBe(14);
         expect(data.metadata.beatmapId).toBe(3097691);
         expect(data.metadata.beatmapSetId).toBe(1510388);
-        expect(data.metadata.titleUnicode).toBe('我武者羅 (TV Size)');
+        expect(data.metadata.titleUnicode).toBe("我武者羅 (TV Size)");
         expect(data.general.previewTime).toBe(56222);
         expect(data.general.sampleSet).toBe(2);
-        expect(data.events.backgroundFile).toBe('aw.jpg');
+        expect(data.events.backgroundFile).toBe("aw.jpg");
         expect(data.events.breaks).toEqual([{ startTime: 17376, endTime: 20999 }]);
         expect(data.hitObjects.length).toBeGreaterThan(100);
     });
 
-    for (const mods of [NO_MODS, sanitizeMods(['HR']), sanitizeMods(['EZ'])]) {
-        it(`processes cleanly with mods [${[...mods].join('')}]`, () => {
-            const pb = buildPlayableBeatmap(data, mods);
-            expect(pb.hitObjects).toHaveLength(data.hitObjects.length);
-            let prevTime = -Infinity;
-            for (const h of pb.hitObjects) {
-                for (const v of [h.x, h.y, h.time, h.endTime]) expect(Number.isFinite(v)).toBe(true);
-                expect(h.time).toBeGreaterThanOrEqual(prevTime);
-                expect(h.endTime).toBeGreaterThanOrEqual(h.time);
-                expect(h.comboNumber).toBeGreaterThanOrEqual(1);
-                prevTime = h.time;
-                if (h.kind === 'slider') {
-                    const s = h as PlayableSlider;
-                    expect(s.events[0].kind).toBe('head');
-                    expect(s.events[s.events.length - 1].kind).toBe('tail');
-                    for (let i = 1; i < s.events.length; i++) expect(s.events[i].time).toBeGreaterThanOrEqual(s.events[i - 1].time);
-                    for (const p of s.path.points) expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.t)).toBe(true);
-                    expect(s.path.length).toBeGreaterThan(0);
-                    expect(s.events.filter(e => e.kind === 'repeat')).toHaveLength(s.slides - 1);
+    for (const mods of [NO_MODS, sanitizeMods(["HR"]), sanitizeMods(["EZ"])]) {
+        it(`processes cleanly with mods [${[...mods].join("")}]`, () => {
+            const playable = buildPlayableBeatmap(data, mods);
+            expect(playable.hitObjects).toHaveLength(data.hitObjects.length);
+            let previousTime = Number.NEGATIVE_INFINITY;
+            for (const hitObject of playable.hitObjects) {
+                for (const value of [hitObject.x, hitObject.y, hitObject.time, hitObject.endTime]) {
+                    expect(Number.isFinite(value)).toBe(true);
                 }
+                expect(hitObject.time).toBeGreaterThanOrEqual(previousTime);
+                expect(hitObject.endTime).toBeGreaterThanOrEqual(hitObject.time);
+                expect(hitObject.comboNumber).toBeGreaterThanOrEqual(1);
+                previousTime = hitObject.time;
             }
-            expect(pb.endTime).toBeGreaterThan(pb.startTime);
+            expect(playable.endTime).toBeGreaterThan(playable.startTime);
+
+            const sliders = playable.hitObjects.filter((hitObject) => hitObject.kind === "slider");
+            expect(sliders.length).toBeGreaterThan(0);
+            for (const slider of sliders) {
+                const eventTimes = slider.events.map((event) => event.time);
+                const nonFinitePoints = slider.path.points.filter(
+                    (point) => !(Number.isFinite(point.x) && Number.isFinite(point.y) && Number.isFinite(point.t))
+                );
+                expect(slider.events.at(0)?.kind).toBe("head");
+                expect(slider.events.at(-1)?.kind).toBe("tail");
+                expect(eventTimes).toEqual(eventTimes.toSorted((first, second) => first - second));
+                expect(nonFinitePoints).toEqual([]);
+                expect(slider.path.length).toBeGreaterThan(0);
+                expect(slider.events.filter((event) => event.kind === "repeat")).toHaveLength(slider.slides - 1);
+            }
         });
     }
 });

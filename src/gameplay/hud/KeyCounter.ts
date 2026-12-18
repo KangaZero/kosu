@@ -1,17 +1,40 @@
-import { Container, Graphics, Sprite, type BitmapText } from 'pixi.js';
-import { Easing } from '../../core/easing';
-import { damp } from '../../core/math';
-import type { KeyOverlayStyle } from '../../settings/Settings';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { counterText } from '../../ui/text';
-import { fallbackBackgroundTexture, fallbackKeyTexture } from './keyOverlayFallback';
-import type { GameplayButton } from '../input/GameplayInput';
+import { type BitmapText, Container, Graphics, Sprite } from "pixi.js";
+import { Easing } from "@/core/easing";
+import { damp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
+import { fallbackBackgroundTexture, fallbackKeyTexture } from "@/gameplay/hud/keyOverlayFallback";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import type { KeyOverlayStyle } from "@/settings/Settings";
+import type { SkinTexture } from "@/skin/LegacySkin";
+import type { SkinChain } from "@/skin/SkinChain";
+import { counterText } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 
 const SIZE = 40;
 const GAP = 6;
 const KEY_COLOR = 0xffde59;
 const MOUSE_COLOR = 0xd287ff;
+/** Gap between the counter column and the screen's right edge, HUD units. */
+const RIGHT_MARGIN = 8;
+/** Half-life of a key's light fading after release, ms. */
+const LIGHT_FADE_HALF_LIFE = 40;
+/** Light changes (0–1) smaller than this skip the redraw. */
+const LIGHT_REDRAW_EPSILON = 0.005;
+/** Fraction of its size a fully lit key shrinks by. */
+const PRESSED_SHRINK = 0.08;
+/** Key box corner radius. */
+const KEY_CORNER_RADIUS = 6;
+/** Above this light level (0–1) the box fills with the key's colour instead of black. */
+const LIT_FILL_THRESHOLD = 0.01;
+/** Above this light level (0–1) the label turns black. */
+const LABEL_INVERT_THRESHOLD = 0.5;
+/** Box fill alpha (0–1) unlit, plus this much more when fully lit. */
+const FILL_ALPHA = 0.35;
+const FILL_ALPHA_LIT_GAIN = 0.5;
+/** Box outline alpha (0–1) unlit, plus this much more when fully lit. */
+const OUTLINE_ALPHA = 0.6;
+const OUTLINE_ALPHA_LIT_GAIN = 0.4;
 
 interface KeyDef {
     name: string;
@@ -23,16 +46,16 @@ interface KeyDef {
 /** Counter layouts: stable shows every physical button, lazer one per action. */
 const LAYOUTS: Record<KeyOverlayStyle, KeyDef[]> = {
     stable: [
-        { name: 'K1', buttons: ['K1'], color: KEY_COLOR },
-        { name: 'K2', buttons: ['K2'], color: KEY_COLOR },
-        { name: 'M1', buttons: ['M1'], color: MOUSE_COLOR },
-        { name: 'M2', buttons: ['M2'], color: MOUSE_COLOR },
+        { name: "K1", buttons: ["K1"], color: KEY_COLOR },
+        { name: "K2", buttons: ["K2"], color: KEY_COLOR },
+        { name: "M1", buttons: ["M1"], color: MOUSE_COLOR },
+        { name: "M2", buttons: ["M2"], color: MOUSE_COLOR },
     ],
     // lazer's RulesetInputManager attaches one counter per OsuAction, so Z
     // and left mouse both drive the first one, X and right mouse the second.
     lazer: [
-        { name: 'K1', buttons: ['K1', 'M1'], color: KEY_COLOR },
-        { name: 'K2', buttons: ['K2', 'M2'], color: KEY_COLOR },
+        { name: "K1", buttons: ["K1", "M1"], color: KEY_COLOR },
+        { name: "K2", buttons: ["K2", "M2"], color: KEY_COLOR },
     ],
 };
 
@@ -55,22 +78,26 @@ class KeyTracker {
         this.defs.forEach((k, i) => {
             if (!this.primed) {
                 // (Re)built mid-play: start from the totals so far.
-                this.counts[i] = k.buttons.length === 1 ? counts[k.buttons[0]] : Math.max(...k.buttons.map(b => counts[b]));
+                this.counts[i] =
+                    k.buttons.length === 1
+                        ? counts[elementAt(k.buttons, 0)]
+                        : Math.max(...k.buttons.map((button) => counts[button]));
                 return;
             }
-            const presses = Math.max(0, ...k.buttons.map(b => counts[b] - (this.lastCounts[b] ?? counts[b])));
-            const held = k.buttons.some(b => this.lastDown[b]);
-            if (presses > 0) this.counts[i] += held && k.buttons.length > 1 ? presses - 1 : presses;
+            const presses = Math.max(0, ...k.buttons.map((b) => counts[b] - (this.lastCounts[b] ?? counts[b])));
+            const held = k.buttons.some((b) => this.lastDown[b]);
+            if (presses > 0)
+                this.counts[i] = elementAt(this.counts, i) + (held && k.buttons.length > 1 ? presses - 1 : presses);
         });
         this.primed = true;
-        for (const b of ['K1', 'K2', 'M1', 'M2'] as const) {
+        for (const b of ["K1", "K2", "M1", "M2"] as const) {
             this.lastCounts[b] = counts[b];
             this.lastDown[b] = down[b];
         }
     }
 
     isDown(i: number, down: Record<GameplayButton, boolean>): boolean {
-        return this.defs[i].buttons.some(b => down[b]);
+        return elementAt(this.defs, i).buttons.some((button) => down[button]);
     }
 }
 
@@ -95,7 +122,7 @@ interface Key {
 }
 
 /**
- * wosu!'s key overlay (right edge). "stable" style: K1 K2 M1 M2 boxes;
+ * kosu's key overlay (right edge). "stable" style: K1 K2 M1 M2 boxes;
  * "lazer" style: two action counters where keyboard and mouse are
  * combined (a press counts once, like lazer's unique action bindings).
  */
@@ -104,9 +131,9 @@ export class KeyCounter extends Container implements KeyOverlay {
     private tracker!: KeyTracker;
     private style: KeyOverlayStyle | null = null;
 
-    constructor(style: KeyOverlayStyle = 'lazer') {
+    constructor(style: KeyOverlayStyle) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.setStyle(style);
     }
 
@@ -118,7 +145,7 @@ export class KeyCounter extends Container implements KeyOverlay {
         this.keys = LAYOUTS[style].map((def, i) => {
             const box = new Graphics();
             const label = counterText(def.name, { size: 14 });
-            label.anchor.set(0.5);
+            label.anchor.set(ANCHOR_CENTRE);
             const c = new Container();
             c.y = i * (SIZE + GAP);
             label.position.set(SIZE / 2, SIZE / 2);
@@ -139,16 +166,16 @@ export class KeyCounter extends Container implements KeyOverlay {
     place(w: number, h: number, unit: number): void {
         const s = Math.min(1, unit);
         this.scale.set(s);
-        this.position.set(w - SIZE * s - 8 * unit, h / 2 - (this.stackHeight * s) / 2);
+        this.position.set(w - SIZE * s - RIGHT_MARGIN * unit, h / 2 - (this.stackHeight * s) / 2);
     }
 
     update(dt: number, down: Record<GameplayButton, boolean>, counts: Record<GameplayButton, number>): void {
         this.tracker.update(down, counts);
         this.keys.forEach((k, i) => {
-            const count = this.tracker.counts[i];
+            const count = elementAt(this.tracker.counts, i);
             const target = this.tracker.isDown(i, down) ? 1 : 0;
-            const lit = target > k.lit ? target : damp(k.lit, target, 40, dt);
-            const changed = k.dirty || Math.abs(lit - k.lit) > 0.005 || k.shown !== count;
+            const lit = target > k.lit ? target : damp(k.lit, target, LIGHT_FADE_HALF_LIFE, dt);
+            const changed = k.dirty || Math.abs(lit - k.lit) > LIGHT_REDRAW_EPSILON || k.shown !== count;
             k.lit = lit;
             k.dirty = false;
             if (k.shown !== count) {
@@ -156,14 +183,18 @@ export class KeyCounter extends Container implements KeyOverlay {
                 k.label.text = count > 0 ? String(count) : k.name;
             }
             if (!changed) return;
-            const scale = 1 - 0.08 * lit;
+            const scale = 1 - PRESSED_SHRINK * lit;
             const inset = (SIZE * (1 - scale)) / 2;
-            k.box.clear()
-                .roundRect(inset, inset, SIZE * scale, SIZE * scale, 6)
-                .fill({ color: lit > 0.01 ? k.color : 0x000000, alpha: 0.35 + 0.5 * lit })
-                .roundRect(inset, inset, SIZE * scale, SIZE * scale, 6)
-                .stroke({ width: 2, color: 0xffffff, alpha: 0.6 + 0.4 * lit });
-            k.label.tint = lit > 0.5 ? 0x000000 : 0xffffff;
+            k.box
+                .clear()
+                .roundRect(inset, inset, SIZE * scale, SIZE * scale, KEY_CORNER_RADIUS)
+                .fill({
+                    color: lit > LIT_FILL_THRESHOLD ? k.color : Colors.black,
+                    alpha: FILL_ALPHA + FILL_ALPHA_LIT_GAIN * lit,
+                })
+                .roundRect(inset, inset, SIZE * scale, SIZE * scale, KEY_CORNER_RADIUS)
+                .stroke({ width: 2, color: Colors.white, alpha: OUTLINE_ALPHA + OUTLINE_ALPHA_LIT_GAIN * lit });
+            k.label.tint = lit > LABEL_INVERT_THRESHOLD ? Colors.black : Colors.white;
         });
     }
 }
@@ -175,6 +206,14 @@ const LEGACY_KEY_SIZE = 46;
 const LEGACY_SPACING = 1.2;
 const LEGACY_TOP = 7.35;
 const LEGACY_TRANSITION = 160;
+/** The background strip's stretch along the key column. */
+const LEGACY_BACKGROUND_STRETCH = 1.05;
+/** The display's top-right sits this far above the screen's middle right, lazer units. */
+const LEGACY_TOP_ABOVE_MIDDLE = 64;
+/** A pressed key's scale. */
+const LEGACY_PRESSED_SCALE = 0.8;
+/** Sprite tint that leaves the texture's colours as they are. */
+const NO_TINT = 0xffffff;
 
 interface LegacyKey {
     holder: Container;
@@ -200,7 +239,7 @@ interface LegacyKey {
  * yellow (keys) or pink (mouse buttons); the first press swaps the key's
  * name for its count. Text is the skin's InputOverlayText colour (black
  * by default). In the legacy HUD layout a skin without the images gets
- * wosu!-drawn ones (keyOverlayFallback), so it always has this overlay.
+ * kosu-drawn ones (keyOverlayFallback), so it always has this overlay.
  */
 export class LegacyKeyCounter extends Container implements KeyOverlay {
     private readonly bgSprite = new Sprite();
@@ -213,24 +252,29 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
 
     /**
      * The skin's key overlay. Outside the legacy layout, null when no skin
-     * in the chain has both images (use wosu!'s); in it, missing images
-     * are wosu!'s stand-ins.
+     * in the chain has both images (use kosu's); in it, missing images
+     * are kosu's stand-ins.
      */
-    static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout = false): LegacyKeyCounter | null {
-        let key = chain.texture('inputoverlay-key');
-        let bg = chain.texture('inputoverlay-background');
+    static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout: boolean): LegacyKeyCounter | null {
+        let key = chain.texture("inputoverlay-key");
+        let bg = chain.texture("inputoverlay-background");
         if (legacyLayout) {
             key ??= fallbackKeyTexture();
             bg ??= fallbackBackgroundTexture();
         }
-        return key && bg ? new LegacyKeyCounter(key, bg, style, chain.config('inputOverlayText')) : null;
+        return key && bg ? new LegacyKeyCounter(key, bg, style, chain.config("inputOverlayText")) : null;
     }
 
-    private constructor(private readonly keyTex: SkinTexture, bg: SkinTexture, style: KeyOverlayStyle, private readonly textColour: number) {
+    private constructor(
+        private readonly keyTex: SkinTexture,
+        bg: SkinTexture,
+        style: KeyOverlayStyle,
+        private readonly textColour: number
+    ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.bgSprite.texture = bg.texture;
-        this.bgSprite.scale.set(1.05 * bg.scale, bg.scale);
+        this.bgSprite.scale.set(LEGACY_BACKGROUND_STRETCH * bg.scale, bg.scale);
         this.bgSprite.rotation = Math.PI / 2;
         this.bgSprite.x = 1;
         this.flow.y = LEGACY_TOP;
@@ -249,18 +293,32 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
             const holder = new Container();
             holder.position.set(-LEGACY_KEY_SIZE / 2, i * (LEGACY_KEY_SIZE + LEGACY_SPACING) + LEGACY_KEY_SIZE / 2);
             const sprite = new Sprite(this.keyTex.texture);
-            sprite.anchor.set(0.5);
+            sprite.anchor.set(ANCHOR_CENTRE);
             sprite.scale.set(this.keyTex.scale);
             const name = counterText(def.name, { size: 15, color: this.textColour });
-            const count = counterText('0', { size: 15, color: this.textColour });
-            name.anchor.set(0.5);
-            count.anchor.set(0.5);
+            const count = counterText("0", { size: 15, color: this.textColour });
+            name.anchor.set(ANCHOR_CENTRE);
+            count.anchor.set(ANCHOR_CENTRE);
             count.alpha = 0;
             holder.addChild(sprite, name, count);
             this.flow.addChild(holder);
-            const active = def.buttons.every(b => b === 'M1' || b === 'M2') || (style === 'stable' && i >= 2)
-                ? LEGACY_ACTIVE_BOTTOM : LEGACY_ACTIVE_TOP;
-            return { holder, sprite, name, count, down: false, activatedOnce: false, from: 1, to: 1, at: -1e9, textAt: -1e9, active };
+            const active =
+                def.buttons.every((b) => b === "M1" || b === "M2") || (style === "stable" && i >= 2)
+                    ? LEGACY_ACTIVE_BOTTOM
+                    : LEGACY_ACTIVE_TOP;
+            return {
+                holder,
+                sprite,
+                name,
+                count,
+                down: false,
+                activatedOnce: false,
+                from: 1,
+                to: 1,
+                at: -1e9,
+                textAt: -1e9,
+                active,
+            };
         });
     }
 
@@ -274,20 +332,21 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
 
     place(w: number, h: number, _unit: number, lu: number): void {
         this.scale.set(lu);
-        this.position.set(w, h / 2 - 64 * lu);
+        this.position.set(w, h / 2 - LEGACY_TOP_ABOVE_MIDDLE * lu);
     }
 
     update(dt: number, down: Record<GameplayButton, boolean>, counts: Record<GameplayButton, number>): void {
-        const now = (this.clock += dt);
+        this.clock += dt;
+        const now = this.clock;
         this.tracker.update(down, counts);
         this.keys.forEach((k, i) => {
             const isDown = this.tracker.isDown(i, down);
             if (isDown !== k.down) {
                 k.down = isDown;
                 k.from = k.holder.scale.x;
-                k.to = isDown ? 0.8 : 1;
+                k.to = isDown ? LEGACY_PRESSED_SCALE : 1;
                 k.at = now;
-                k.sprite.tint = isDown ? k.active : 0xffffff;
+                k.sprite.tint = isDown ? k.active : NO_TINT;
                 if (isDown) {
                     k.count.text = String(this.tracker.counts[i]);
                     if (!k.activatedOnce) {

@@ -1,15 +1,16 @@
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent, type Text } from 'pixi.js';
-import { tween } from '../../core/Tweener';
-import { lerpColor, scaleColor } from '../../core/math';
-import { hasSettings, type ModInfo } from '../../gameplay/mods';
-import { menuModIcon, menuSkin } from '../../skin/MenuSkin';
-import { icon } from '../../ui/icons';
-import { drawSheared, SHEAR, shearedHitArea } from '../../ui/ShearedButton';
-import { label, fitText } from '../../ui/text';
-import { ColorProvider } from '../../ui/theme';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { uiSounds } from '../../ui/UIContext';
-import { modCategoryColor } from './ModIcon';
+import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, Texture } from "pixi.js";
+import { lerpColor, scaleColor } from "@/core/color";
+import { tween } from "@/core/Tweener";
+import { hasSettings, type ModInfo } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { modCategoryColor } from "@/overlays/mods/ModIcon";
+import { menuModIcon, menuSkin } from "@/skin/MenuSkin";
+import { icon } from "@/ui/icons";
+import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
+import { fitText, label } from "@/ui/text";
+import { ColorProvider, Colors, SHEAR } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { onTap, uiSounds } from "@/ui/UIContext";
 
 export const MOD_PANEL_HEIGHT = 44;
 const RADIUS = 7;
@@ -18,9 +19,47 @@ const SWITCH_EXPANDED = 66;
 /** Box a skin's selection-mod-* image is fitted into, on the switch strip. */
 const SKIN_ICON_W = 46;
 const SKIN_ICON_H = 36;
+/** Width (px) a panel starts at, before its column sizes it. */
+const INITIAL_WIDTH = 300;
+/** Size (px) of the gear (customise) icon. */
+const GEAR_ICON_SIZE = 14;
+/** Half the side (px) of the gear's square hit area, around its centre. */
+const GEAR_HIT_HALF_SIZE = 14;
+/** Width (px) kept free at the right of the description for the gear. */
+const GEAR_SPACE = 26;
+/** Distance (px) from the gear's centre to the panel's right edge, past half the lean. */
+const GEAR_RIGHT_INSET = 22;
+/** Gap (px) from the switch strip, at mid-lean, to the title and description. */
+const TEXT_INDENT = 12;
+/** Corner radius (px) of the acronym pill. */
+const PILL_CORNER_RADIUS = 5;
+/** Text layout (px): title top, gap from title to the extended value, extended value top, description top. */
+const TITLE_TOP = 5;
+const EXTENDED_GAP = 8;
+const EXTENDED_TOP = 7;
+const DESCRIPTION_TOP = 25;
+/** Opacity (0–1) of a panel incompatible with the current selection. */
+const INCOMPATIBLE_ALPHA = 0.55;
+/** Tint durations (ms) for a selection change and a hover change. */
+const STATE_TINT_DURATION = 200;
+const HOVER_TINT_DURATION = 150;
+/** How far (0–1) a hovered panel's fills mix toward white. */
+const HOVER_LIGHTEN = 0.08;
+/** Active colours, as brightness factors (0–1) of the mod-type accent: inner slab and acronym pill. */
+const ACTIVE_SLAB_BRIGHTNESS = 0.77;
+const ACTIVE_PILL_BRIGHTNESS = 0.3;
+/** Acronym colour: how far (0–1) it mixes toward white when active, and its brightness factor (0–1) when idle. */
+const ACTIVE_ACRONYM_LIGHTEN = 0.3;
+const IDLE_ACRONYM_BRIGHTNESS = 0.8;
+/** Tint of a skin's selection-mod-* image while the mod is off. */
+const IDLE_SKIN_ICON_TINT = 0x9a9a9a;
+/** Body scale while pressed, and the press and release durations (ms). */
+const PRESSED_SCALE = 0.98;
+const PRESS_DURATION = 300;
+const RELEASE_DURATION = 500;
 
 /** lazer's mod select uses the green overlay palette. */
-export const modColors = new ColorProvider('green');
+export const modColors = new ColorProvider("green");
 
 /**
  * lazer's ModPanel: a sheared row whose left "switch" strip lights up in
@@ -55,25 +94,38 @@ export class ModPanel extends UIComponent {
     constructor(readonly mod: ModInfo) {
         super();
         this.accent = modCategoryColor(mod.category);
-        this.acronym = label(mod.acronym, { size: 12, weight: '800', color: 0xffffff });
-        this.acronym.anchor.set(0.5);
-        this.title = label(mod.name, { size: 16, weight: '700', color: 0xffffff });
-        this.desc = label('', { size: 12, weight: '500', color: 0xffffff });
-        this.extended = label('', { size: 13, weight: '700', color: 0xffffff });
-        this.skinIcon.anchor.set(0.5);
-        this.body.addChild(this.switchBg, this.mainBg, this.pill, this.acronym, this.skinIcon, this.title, this.extended, this.desc);
+        this.acronym = label(mod.acronym, { size: 12, weight: "800", color: 0xffffff });
+        this.acronym.anchor.set(ANCHOR_CENTRE);
+        this.title = label(mod.name, { size: 16, weight: "700", color: 0xffffff });
+        this.desc = label("", { size: 12, weight: "500", color: 0xffffff });
+        this.extended = label("", { size: 13, weight: "700", color: 0xffffff });
+        this.skinIcon.anchor.set(ANCHOR_CENTRE);
+        this.body.addChild(
+            this.switchBg,
+            this.mainBg,
+            this.pill,
+            this.acronym,
+            this.skinIcon,
+            this.title,
+            this.extended,
+            this.desc
+        );
         if (hasSettings(mod.acronym)) {
-            const gear = (this.gear = icon('gear', 14, 0xffffff));
-            gear.anchor.set(0.5);
+            const gear = icon("gear", GEAR_ICON_SIZE, Colors.white);
+            this.gear = gear;
+            gear.anchor.set(ANCHOR_CENTRE);
             gear.alpha = 0;
             gear.visible = false;
-            gear.eventMode = 'static';
-            gear.cursor = 'pointer';
-            gear.hitArea = { contains: (x: number, y: number) => Math.abs(x) <= 14 && Math.abs(y) <= 14 };
+            gear.eventMode = "static";
+            gear.cursor = "pointer";
+            gear.hitArea = {
+                contains: (x: number, y: number) =>
+                    Math.abs(x) <= GEAR_HIT_HALF_SIZE && Math.abs(y) <= GEAR_HIT_HALF_SIZE,
+            };
             const stop = (e: FederatedPointerEvent) => e.stopPropagation();
-            gear.on('pointerdown', stop);
-            gear.on('pointertap', (e: FederatedPointerEvent) => {
-                e.stopPropagation();
+            gear.on("pointerdown", stop);
+            onTap(gear, (event) => {
+                event.stopPropagation();
                 if (this.active) this.onCustomise?.();
             });
             this.body.addChild(gear);
@@ -83,7 +135,7 @@ export class ModPanel extends UIComponent {
         // Sounds are the toggle sounds, played by the overlay.
         this.makeInteractive({ sounds: false });
         this.applyColors(0);
-        this.resize(300, MOD_PANEL_HEIGHT);
+        this.resize(INITIAL_WIDTH, MOD_PANEL_HEIGHT);
         this.disposer.add(menuSkin.bind(() => this.applySkinIcon(), true));
     }
 
@@ -106,9 +158,11 @@ export class ModPanel extends UIComponent {
     setState(active: boolean, incompatible: boolean, incompatibleWith: string): void {
         if (incompatible !== this.incompatible) {
             this.incompatible = incompatible;
-            tween(this, { alpha: incompatible ? 0.55 : 1 }, { duration: 200 });
+            tween(this, { alpha: incompatible ? INCOMPATIBLE_ALPHA : 1 }, { duration: 200 });
         }
-        this.tooltip = incompatible ? `${this.mod.description}\nIncompatible with ${incompatibleWith}` : this.mod.description;
+        this.tooltip = incompatible
+            ? `${this.mod.description}\nIncompatible with ${incompatibleWith}`
+            : this.mod.description;
         if (active === this.active) return;
         this.active = active;
         if (this.gear) {
@@ -118,7 +172,7 @@ export class ModPanel extends UIComponent {
                 if (!gear.destroyed && !this.active) gear.visible = false;
             });
         }
-        this.applyColors(200);
+        this.applyColors(STATE_TINT_DURATION);
         this.animateSwitch();
     }
 
@@ -129,65 +183,82 @@ export class ModPanel extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.body.pivot.set(w / 2, h / 2);
         this.body.position.set(w / 2, h / 2);
-        drawSheared(this.switchBg.clear(), 0, 0, w, h, RADIUS).fill(0xffffff);
+        drawSheared(this.switchBg.clear(), 0, 0, w, h, RADIUS).fill(Colors.white);
         // Truncate for the expanded strip so the text fits in both states.
-        fitText(this.desc, w - this.textX(SWITCH_EXPANDED) - h * SHEAR - 10 - (this.gear ? 26 : 0), this.mod.description);
+        fitText(
+            this.desc,
+            w - this.textX(SWITCH_EXPANDED) - h * SHEAR - 10 - (this.gear ? GEAR_SPACE : 0),
+            this.mod.description
+        );
         this.drawMain();
     }
 
     private textX(switchW: number): number {
-        return switchW + this._h * SHEAR * 0.5 + 12;
+        return switchW + (this._h * SHEAR) / 2 + TEXT_INDENT;
     }
 
     /** Inner slab, pill, acronym and text follow the (animated) switch width. */
     private drawMain(): void {
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         const shear = h * SHEAR;
-        drawSheared(this.mainBg.clear(), this.switchW, 0, w - this.switchW, h, RADIUS).fill(0xffffff);
+        drawSheared(this.mainBg.clear(), this.switchW, 0, w - this.switchW, h, RADIUS).fill(Colors.white);
         const cx = (this.switchW + shear) / 2;
-        const pw = 34, ph = 18;
-        drawSheared(this.pill.clear(), cx - pw / 2, h / 2 - ph / 2, pw, ph, 5, ph * SHEAR).fill(0xffffff);
+        const pw = 34,
+            ph = 18;
+        drawSheared(this.pill.clear(), cx - pw / 2, h / 2 - ph / 2, pw, ph, PILL_CORNER_RADIUS, ph * SHEAR).fill(
+            Colors.white
+        );
         this.acronym.position.set(cx, h / 2);
         this.skinIcon.position.set(cx, h / 2);
         // Text lines step left with the lean.
         const x = this.textX(this.switchW);
-        this.title.position.set(x + 2, 5);
-        this.extended.position.set(x + 2 + this.title.width + 8, 7);
-        this.desc.position.set(x - 2, 25);
-        this.gear?.position.set(w - shear / 2 - 22, h / 2);
+        this.title.position.set(x + 2, TITLE_TOP);
+        this.extended.position.set(x + 2 + this.title.width + EXTENDED_GAP, EXTENDED_TOP);
+        this.desc.position.set(x - 2, DESCRIPTION_TOP);
+        this.gear?.position.set(w - shear / 2 - GEAR_RIGHT_INSET, h / 2);
     }
 
     private animateSwitch(): void {
         const proxy = { w: this.switchW };
         const target = this.active || this.hovered ? SWITCH_EXPANDED : SWITCH_IDLE;
-        tween(proxy, { w: target }, {
-            owner: this,
-            duration: 300,
-            ease: 'OutQuint',
-            onUpdate: () => {
-                // The proxy outlives the panel; never redraw destroyed graphics.
-                if (this.destroyed) return;
-                this.switchW = proxy.w;
-                this.drawMain();
-            },
-        });
+        tween(
+            proxy,
+            { w: target },
+            {
+                owner: this,
+                duration: 300,
+                ease: "OutQuint",
+                onUpdate: () => {
+                    // The proxy outlives the panel; never redraw destroyed graphics.
+                    if (this.destroyed) return;
+                    this.switchW = proxy.w;
+                    this.drawMain();
+                },
+            }
+        );
     }
 
     private applyColors(duration: number): void {
         const c = modColors;
-        const hover = this.hovered ? 0.08 : 0;
+        const hover = this.hovered ? HOVER_LIGHTEN : 0;
         const strip = this.active ? this.accent : c.background3;
-        const main = this.active ? scaleColor(this.accent, 0.77) : c.background2;
-        const text = this.active ? c.background6 : 0xffffff;
+        const main = this.active ? scaleColor(this.accent, ACTIVE_SLAB_BRIGHTNESS) : c.background2;
+        const text = this.active ? c.background6 : Colors.white;
         const set = (target: Graphics | Text, color: number) => {
             if (duration > 0) tweenTint(target, color, duration);
             else target.tint = color;
         };
-        set(this.switchBg, lerpColor(strip, 0xffffff, hover));
-        set(this.mainBg, lerpColor(main, 0xffffff, hover));
-        set(this.pill, this.active ? scaleColor(this.accent, 0.3) : c.background6);
-        set(this.acronym, this.active ? lerpColor(this.accent, 0xffffff, 0.3) : scaleColor(this.accent, 0.8));
-        const iconTint = this.active ? 0xffffff : 0x9a9a9a;
+        set(this.switchBg, lerpColor(strip, Colors.white, hover));
+        set(this.mainBg, lerpColor(main, Colors.white, hover));
+        set(this.pill, this.active ? scaleColor(this.accent, ACTIVE_PILL_BRIGHTNESS) : c.background6);
+        set(
+            this.acronym,
+            this.active
+                ? lerpColor(this.accent, Colors.white, ACTIVE_ACRONYM_LIGHTEN)
+                : scaleColor(this.accent, IDLE_ACRONYM_BRIGHTNESS)
+        );
+        const iconTint = this.active ? Colors.white : IDLE_SKIN_ICON_TINT;
         if (duration > 0) tweenTint(this.skinIcon, iconTint, duration);
         else this.skinIcon.tint = iconTint;
         set(this.title, text);
@@ -197,12 +268,16 @@ export class ModPanel extends UIComponent {
     }
 
     protected override onHoverChange(): void {
-        this.applyColors(150);
+        this.applyColors(HOVER_TINT_DURATION);
         this.animateSwitch();
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.body, { scale: pressed ? 0.98 : 1 }, { duration: pressed ? 300 : 500, ease: pressed ? 'OutQuint' : 'OutElastic' });
+        tween(
+            this.body,
+            { scale: pressed ? PRESSED_SCALE : 1 },
+            { duration: pressed ? PRESS_DURATION : RELEASE_DURATION, ease: pressed ? "OutQuint" : "OutElastic" }
+        );
     }
 
     protected override onClick(): void {

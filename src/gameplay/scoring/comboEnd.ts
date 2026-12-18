@@ -1,5 +1,5 @@
-import type { PlayableHitObject } from '../../beatmap/types';
-import type { HitResult } from './ScoreProcessor';
+import type { PlayableHitObject } from "@/beatmap/types";
+import type { HitResult } from "@/gameplay/scoring/ScoreProcessor";
 
 /**
  * osu!stable's combo-end judgements (osu! wiki, Gameplay/Judgement/osu!,
@@ -9,27 +9,27 @@ import type { HitResult } from './ScoreProcessor';
  *    the combo was at least an OK (no MEH or miss).
  * Counted on the score as gekis / katus (the .osr's counts in osu!).
  */
-export type ComboEndVariant = 'geki' | 'katu';
+export type ComboEndVariant = "geki" | "katu";
 
 const RANK: Record<HitResult, number> = { great: 0, ok: 1, meh: 2, miss: 3 };
 
 /** The judgement images for the variants: hit300g, hit300k and hit100k. */
-export type ComboEndKind = 'geki' | 'katuGreat' | 'katuOk';
+export type ComboEndKind = "geki" | "katuGreat" | "katuOk";
 
 /**
  * The image a judgement shows: a combo's last object shows stable's geki
  * (hit300g) or katu (hit300k for a GREAT, hit100k for an OK) instead.
  */
 export function comboEndKind(result: HitResult, variant: ComboEndVariant | null): ComboEndKind | null {
-    if (variant === 'geki' && result === 'great') return 'geki';
-    if (variant === 'katu') return result === 'great' ? 'katuGreat' : result === 'ok' ? 'katuOk' : null;
+    if (variant === "geki" && result === "great") return "geki";
+    if (variant === "katu") return result === "great" ? "katuGreat" : result === "ok" ? "katuOk" : null;
     return null;
 }
 
 /** The variant for a combo's last judgement `last`, given the worst judgement of the whole combo (`last` included). */
 export function comboEndVariant(worst: HitResult, last: HitResult): ComboEndVariant | null {
-    if (worst === 'great') return 'geki';
-    if (worst === 'ok' && (last === 'great' || last === 'ok')) return 'katu';
+    if (worst === "great") return "geki";
+    if (worst === "ok" && (last === "great" || last === "ok")) return "katu";
     return null;
 }
 
@@ -42,7 +42,10 @@ export function comboEndVariant(worst: HitResult, last: HitResult): ComboEndVari
 export class ComboEndTracker {
     private readonly worst = new Map<number, HitResult>();
 
-    constructor(private readonly group: readonly number[], private readonly last: readonly boolean[]) {}
+    constructor(
+        private readonly group: readonly number[],
+        private readonly last: readonly boolean[]
+    ) {}
 
     static forObjects(objects: readonly PlayableHitObject[]): ComboEndTracker {
         const group: number[] = [];
@@ -51,7 +54,10 @@ export class ComboEndTracker {
             if (h.newCombo || g < 0) g++;
             group.push(g);
         }
-        return new ComboEndTracker(group, objects.map(h => h.lastInCombo));
+        return new ComboEndTracker(
+            group,
+            objects.map((h) => h.lastInCombo)
+        );
     }
 
     /** Record object `index`'s main judgement; the variant it shows (only for a combo's last object). */

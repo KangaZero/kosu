@@ -1,11 +1,11 @@
-import { Signal } from '../../core/Signal';
-import type { App } from '../../app/App';
-import type { GameSettings } from '../../settings/Settings';
+import type { App } from "@/app/App";
+import { Signal } from "@/core/Signal";
+import type { GameSettings } from "@/settings/Settings";
 
 /** The four osu! inputs: two keys, two mouse buttons (touches count as M1). */
-export type GameplayButton = 'K1' | 'K2' | 'M1' | 'M2';
+export type GameplayButton = (typeof GAMEPLAY_BUTTONS)[number];
 
-export const GAMEPLAY_BUTTONS: readonly GameplayButton[] = ['K1', 'K2', 'M1', 'M2'];
+export const GAMEPLAY_BUTTONS = ["K1", "K2", "M1", "M2"] as const;
 
 /** Longest event-queue delay credited back to a press (guards against bogus timestamps). */
 export const MAX_EVENT_LAG_MS = 100;
@@ -17,7 +17,13 @@ export const MAX_EVENT_LAG_MS = 100;
  * `floor` (the time judgement has already been stepped to), never later
  * than `now`, and `now` itself when the timestamp is missing or implausible.
  */
-export function eventSongTime(now: number, perfNow: number, timeStamp: number | undefined, rate: number, floor: number): number {
+export function eventSongTime(
+    now: number,
+    perfNow: number,
+    timeStamp: number | undefined,
+    rate: number,
+    floor: number
+): number {
     const lag = perfNow - (timeStamp ?? NaN);
     if (!(lag > 0) || !(rate > 0)) return now;
     const t = now - Math.min(lag, MAX_EVENT_LAG_MS) * rate;
@@ -72,17 +78,17 @@ export class GameplayInput {
         private readonly app: App,
         private readonly settings: GameSettings,
         private readonly now: () => number,
-        start: { x: number; y: number },
+        start: { x: number; y: number }
     ) {
         this.x = start.x;
         this.y = start.y;
-        this.listen('pointermove', e => this.onMove(e as PointerEvent));
+        this.listen("pointermove", (e) => this.onMove(e as PointerEvent));
         // Chrome: every sample as it arrives (frames above the refresh rate see fresh positions);
         // positions are absolute, so taking them from both events never double-counts.
-        this.listen('pointerrawupdate', e => this.track(e as PointerEvent));
-        this.listen('pointerdown', e => this.onDown(e as PointerEvent));
-        this.listen('pointerup', e => this.onUp(e as PointerEvent));
-        this.listen('pointercancel', e => this.onUp(e as PointerEvent));
+        this.listen("pointerrawupdate", (e) => this.track(e as PointerEvent));
+        this.listen("pointerdown", (e) => this.onDown(e as PointerEvent));
+        this.listen("pointerup", (e) => this.onUp(e as PointerEvent));
+        this.listen("pointercancel", (e) => this.onUp(e as PointerEvent));
     }
 
     get held(): boolean {
@@ -113,20 +119,20 @@ export class GameplayInput {
     }
 
     private keyButton(code: string): GameplayButton | null {
-        if (code === this.settings.keyLeft.value) return 'K1';
-        if (code === this.settings.keyRight.value) return 'K2';
+        if (code === this.settings.keyLeft.value) return "K1";
+        if (code === this.settings.keyRight.value) return "K2";
         return null;
     }
 
     private onMove(e: PointerEvent): void {
         if (!this.track(e)) return;
-        if (e.pointerType === 'mouse') this.chord(e);
+        if (e.pointerType === "mouse") this.chord(e);
     }
 
     /** Follow a pointer's position; false for one that doesn't steer. */
     private track(e: PointerEvent): boolean {
         // Only the primary pointer steers (a second finger shouldn't teleport mid-slider).
-        if (e.pointerType === 'touch' && this.touches.size > 0 && !this.touches.has(e.pointerId)) return false;
+        if (e.pointerType === "touch" && this.touches.size > 0 && !this.touches.has(e.pointerId)) return false;
         const p = this.position(e);
         this.x = p.x;
         this.y = p.y;
@@ -142,38 +148,39 @@ export class GameplayInput {
     private chord(e: PointerEvent): void {
         if (this.touches.size > 0) return;
         if (e.button === 0 || e.button === 2) {
-            const button: GameplayButton = e.button === 0 ? 'M1' : 'M2';
+            const button: GameplayButton = e.button === 0 ? "M1" : "M2";
             if (e.buttons & (e.button === 0 ? 1 : 2)) {
-                if (this.settings.mouseButtons.value && !this.down[button] && !this.ignorePointer?.(this.x, this.y)) this.press(button, e);
+                if (this.settings.mouseButtons.value && !this.down[button] && !this.ignorePointer?.(this.x, this.y))
+                    this.press(button, e);
                 return;
             }
             this.release(button);
         }
-        if (this.down.M1 && !(e.buttons & 1)) this.release('M1');
-        if (this.down.M2 && !(e.buttons & 2)) this.release('M2');
+        if (this.down.M1 && !(e.buttons & 1)) this.release("M1");
+        if (this.down.M2 && !(e.buttons & 2)) this.release("M2");
     }
 
     /** Logical position of a pointer event (the virtual cursor for a locked mouse). */
     private position(e: PointerEvent): { x: number; y: number } {
         const r = this.relative;
-        if (r?.virtual && e.pointerType === 'mouse') return { x: r.pointer.x, y: r.pointer.y };
+        if (r?.virtual && e.pointerType === "mouse") return { x: r.pointer.x, y: r.pointer.y };
         return this.app.toLogical(e.clientX, e.clientY);
     }
 
     private onDown(e: PointerEvent): void {
         const p = this.position(e);
         if (this.ignorePointer?.(p.x, p.y)) return;
-        if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+        if (e.pointerType === "touch" || e.pointerType === "pen") {
             this.x = p.x;
             this.y = p.y;
             // Alternate the two virtual buttons so streams register as presses.
-            const button: GameplayButton = this.down.M1 ? 'M2' : 'M1';
+            const button: GameplayButton = this.down.M1 ? "M2" : "M1";
             this.touches.set(e.pointerId, button);
             if (!this.down[button]) this.press(button, e);
             return;
         }
         if (!this.settings.mouseButtons.value) return;
-        const button: GameplayButton | null = e.button === 0 ? 'M1' : e.button === 2 ? 'M2' : null;
+        const button: GameplayButton | null = e.button === 0 ? "M1" : e.button === 2 ? "M2" : null;
         if (!button) return;
         this.x = p.x;
         this.y = p.y;
@@ -187,9 +194,9 @@ export class GameplayInput {
             if (![...this.touches.values()].includes(touch)) this.release(touch);
             return;
         }
-        if (e.pointerType === 'touch' || e.pointerType === 'pen') return;
-        if (e.button === 0) this.release('M1');
-        else if (e.button === 2) this.release('M2');
+        if (e.pointerType === "touch" || e.pointerType === "pen") return;
+        if (e.button === 0) this.release("M1");
+        else if (e.button === 2) this.release("M2");
     }
 
     private press(button: GameplayButton, e: Event): void {

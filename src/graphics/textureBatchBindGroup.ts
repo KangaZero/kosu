@@ -1,6 +1,6 @@
 /**
- * wosu!'s replacement for pixi.js's internal `getTextureBatchBindGroup`
- * (pixi.js 8.22, `lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs`),
+ * kosu's replacement for pixi.js's internal `getTextureBatchBindGroup`
+ * (pixi.js 8.23, `lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs`),
  * swapped in by tools/pixiBindGroupCache.ts (a resolveId hook in
  * vite.config.ts, used by the build and the dev dependency pre-bundle), so
  * no patch has to survive `npm ci`. In dev, edits here only apply after the
@@ -22,18 +22,23 @@
  * - groups unused for UNUSED_MS are swept out when new ones are created.
  * An evicted group stops listening to its textures, so nothing keeps it
  * alive but the batches still holding it. If such a batch uses it again it
- * re-subscribes and rebuilds its key first, so it behaves exactly like
- * pixi's own group (a destroyed slot is nulled, as pixi does).
+ * re-subscribes and re-keys from its current resources first (pixi 8.23 keys
+ * a group eagerly: a stale key would find the old GPU bind group in pixi's
+ * hash). A destroyed resource's slot gets Texture.EMPTY's source or style
+ * instead of pixi's null, so such a draw shows nothing rather than failing.
  *
  * When upgrading pixi.js, diff its getTextureBatchBindGroup.mjs against
  * this file (the hash and the resource layout must stay the same).
  */
-import { BindGroup, Texture, type BindResource, type TextureSource } from 'pixi.js';
+import { BindGroup, type BindResource, Texture, type TextureSource } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 
 /** A cached group nobody drew with for this long is dropped (ms). */
 export const UNUSED_MS = 10_000;
 /** Sweep for unused groups after this many new ones. */
 const SWEEP_EVERY = 64;
+/** Multiplier of the batch's texture-uid hash (the hash must stay pixi's, see above). */
+const UID_HASH_MULTIPLIER = 16777619;
 
 interface CachedGroup extends BindGroup {
     lastUsed: number;
@@ -62,7 +67,10 @@ export function evictTextureBatchBindGroups(unusedMs = UNUSED_MS, now = performa
 }
 
 // For the console and the perf harness.
-(globalThis as Record<symbol, unknown>)[Symbol.for('wosu.textureBatchBindGroups')] = { size: textureBatchBindGroupCount, evict: evictTextureBatchBindGroups };
+(globalThis as Record<symbol, unknown>)[Symbol.for("kosu.textureBatchBindGroups")] = {
+    size: textureBatchBindGroupCount,
+    evict: evictTextureBatchBindGroups,
+};
 
 type GroupCtor = new (resources: Record<number, BindResource>, key: number) => CachedGroup;
 let groupCtor: GroupCtor | null = null;
@@ -72,20 +80,18 @@ let groupCtor: GroupCtor | null = null;
  * graph, before `BindGroup` is initialised.
  */
 function cachedGroupClass(): GroupCtor {
-    return (groupCtor ??= class TextureBatchBindGroup extends BindGroup implements CachedGroup {
+    groupCtor ??= class TextureBatchBindGroup extends BindGroup implements CachedGroup {
         lastUsed = performance.now();
         private listening = true;
 
-        constructor(resources: Record<number, BindResource>, private readonly cacheKey: number) {
+        constructor(
+            resources: Record<number, BindResource>,
+            private readonly cacheKey: number
+        ) {
             super(resources);
         }
 
-        /** Read by pixi on every use of the group (WebGPU), before the GPU bind group lookup. */
-        override get _key(): string {
-            this.used();
-            return super._key;
-        }
-
+        /** Called by pixi on every use of the group (WebGPU). */
         override _touch(now: number): void {
             this.used();
             super._touch(now);
@@ -95,7 +101,7 @@ function cachedGroupClass(): GroupCtor {
             if (cache.get(this.cacheKey) === this) cache.delete(this.cacheKey);
             if (!this.listening || !this.resources) return;
             this.listening = false;
-            for (const k in this.resources) this.resources[k]?.off?.('change', this.onResourceChange, this);
+            for (const k in this.resources) this.resources[k]?.off?.("change", this.onResourceChange, this);
         }
 
         protected override onResourceChange(resource: BindResource): void {
@@ -105,43 +111,63 @@ function cachedGroupClass(): GroupCtor {
             }
             // Pixi's handling, minus its warning: the cache (not a live draw) held it.
             this.evict();
-            const resources = this.resources as Record<string, BindResource | null>;
-            for (const k in resources) if (resources[k] === resource) resources[k] = null;
-            this.markDirty();
+            this.replaceDestroyed();
         }
 
         private used(): void {
             this.lastUsed = performance.now();
-            if (this.listening || !this.resources) return;
-            // Evicted but drawn again: follow resource changes again and rebuild the key,
-            // which may be stale if a texture was resized or reuploaded meanwhile.
+            const resources = this.resources;
+            if (this.listening || !resources) return;
+            // Evicted but drawn again: follow resource changes again and re-key from the current
+            // resources, as a texture may have been resized, reuploaded or destroyed meanwhile.
             this.listening = true;
-            for (const k in this.resources) this.resources[k]?.on?.('change', this.onResourceChange, this);
-            this.markDirty();
+            this.replaceDestroyed();
+            for (const index in resources) {
+                const resource = resources[index];
+                if (!resource) continue;
+                resource.on?.("change", this.onResourceChange, this);
+                // Pixi re-keys the slot from the resource's current id and drops the stale GPU entry.
+                super.onResourceChange(resource);
+            }
         }
 
-        private markDirty(): void {
-            (this as unknown as { _dirty: boolean })._dirty = true;
+        /** Slots holding a destroyed resource get Texture.EMPTY's source or style; setResourceUnwatched re-keys them. */
+        private replaceDestroyed(): void {
+            const resources = this.resources;
+            if (!resources) return;
+            for (const index in resources) {
+                const resource = resources[index];
+                if (!resource?.destroyed) continue;
+                const empty =
+                    resource._resourceType === "textureSampler" ? Texture.EMPTY.source.style : Texture.EMPTY.source;
+                this.setResourceUnwatched(empty, Number(index));
+            }
         }
-    });
+    };
+    return groupCtor;
 }
 
 export function getTextureBatchBindGroup(textures: TextureSource[], size: number, maxTextures: number): BindGroup {
     let uid = 2166136261;
     for (let i = 0; i < size; i++) {
-        uid ^= textures[i].uid;
-        uid = Math.imul(uid, 16777619);
+        uid ^= elementAt(textures, i).uid;
+        uid = Math.imul(uid, UID_HASH_MULTIPLIER);
         uid >>>= 0;
     }
     return cache.get(uid) ?? generateTextureBatchBindGroup(textures, size, uid, maxTextures);
 }
 
-function generateTextureBatchBindGroup(textures: TextureSource[], size: number, key: number, maxTextures: number): BindGroup {
+function generateTextureBatchBindGroup(
+    textures: TextureSource[],
+    size: number,
+    key: number,
+    maxTextures: number
+): BindGroup {
     if (++created % SWEEP_EVERY === 0) evictTextureBatchBindGroups();
     const resources: Record<number, BindResource> = {};
     let bindIndex = 0;
     for (let i = 0; i < maxTextures; i++) {
-        const texture = i < size ? textures[i] : Texture.EMPTY.source;
+        const texture = i < size ? elementAt(textures, i) : Texture.EMPTY.source;
         resources[bindIndex++] = texture.source;
         resources[bindIndex++] = texture.style;
     }

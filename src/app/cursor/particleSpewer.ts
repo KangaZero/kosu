@@ -5,6 +5,8 @@
  * a ring buffer of falling particles spawned at a fixed rate while active.
  */
 
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+
 /** LegacyCursorParticleSpewer: particles live 300–1000 ms. */
 export const PARTICLE_DURATION_MIN = 300;
 export const PARTICLE_DURATION_MAX = 1000;
@@ -12,9 +14,17 @@ export const PARTICLE_DURATION_MAX = 1000;
 export const PARTICLE_GRAVITY = 240;
 /** Cursor velocity is measured over at least this long (max_velocity_frame_length). */
 const VELOCITY_FRAME = 15;
+/** Spew velocities (units per max duration): horizontal reach, and vertical spread when thrown left / right or every way. */
+const MAX_SPEW_SPEED_X = 460;
+const DIRECTIONAL_SPREAD_Y = 40;
+const OMNI_SPREAD_Y = 160;
+/** Each particle also carries this many times the cursor's velocity. */
+const CURSOR_VELOCITY_SCALE = 40;
+/** Start and end angles are random over a range this wide (radians), centred on 0. */
+const SPIN_ANGLE_RANGE = 4;
 
 /** Which way the break spewer throws particles: from the buttons held (left, right, both = omni). */
-export type SpewDirection = 'none' | 'left' | 'right' | 'omni';
+export type SpewDirection = "none" | "left" | "right" | "omni";
 
 export interface FallingParticle {
     startTime: number;
@@ -45,12 +55,17 @@ export interface ParticleFrame {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** FallingParticle's state `t` ms after it spawned (null once gone or before it exists). */
-export function particleAt(p: FallingParticle, t: number, maxDuration = PARTICLE_DURATION_MAX, gravity = PARTICLE_GRAVITY): ParticleFrame | null {
+export function particleAt(
+    p: FallingParticle,
+    t: number,
+    maxDuration = PARTICLE_DURATION_MAX,
+    gravity = PARTICLE_GRAVITY
+): ParticleFrame | null {
     if (t < 0 || p.duration <= 0) return null;
     const progress = Math.min(1, t / p.duration);
     const alpha = 1 - progress;
     if (alpha <= 0) return null;
-    const g = (gravity * p.duration / maxDuration) * progress;
+    const g = ((gravity * p.duration) / maxDuration) * progress;
     const k = (t / maxDuration) * p.unit;
     return {
         x: p.x + p.vx * k,
@@ -65,16 +80,20 @@ export function particleAt(p: FallingParticle, t: number, maxDuration = PARTICLE
 export function spewVelocity(direction: SpewDirection, random: () => number): { x: number; y: number } {
     const between = (a: number, b: number) => a + (b - a) * random();
     switch (direction) {
-        case 'left': return { x: between(-460, 0), y: between(-40, 40) };
-        case 'right': return { x: between(0, 460), y: between(-40, 40) };
-        case 'omni': return { x: between(-460, 460), y: between(-160, 160) };
-        default: return { x: 0, y: 0 };
+        case "left":
+            return { x: between(-MAX_SPEW_SPEED_X, 0), y: between(-DIRECTIONAL_SPREAD_Y, DIRECTIONAL_SPREAD_Y) };
+        case "right":
+            return { x: between(0, MAX_SPEW_SPEED_X), y: between(-DIRECTIONAL_SPREAD_Y, DIRECTIONAL_SPREAD_Y) };
+        case "omni":
+            return { x: between(-MAX_SPEW_SPEED_X, MAX_SPEW_SPEED_X), y: between(-OMNI_SPREAD_Y, OMNI_SPREAD_Y) };
+        default:
+            return { x: 0, y: 0 };
     }
 }
 
 /** The break spewer's direction from the gameplay buttons held (LegacyCursorParticles.handleInput). */
 export function spewDirection(left: boolean, right: boolean): SpewDirection {
-    return left && right ? 'omni' : left ? 'left' : right ? 'right' : 'none';
+    return left && right ? "omni" : left ? "left" : right ? "right" : "none";
 }
 
 /**
@@ -85,7 +104,7 @@ export function spewDirection(left: boolean, right: boolean): SpewDirection {
  */
 export class ParticleSpewer {
     readonly particles: (FallingParticle | null)[];
-    direction: SpewDirection = 'none';
+    direction: SpewDirection = "none";
     private active = false;
     private lastAdded: number | null = null;
     private index = 0;
@@ -96,9 +115,15 @@ export class ParticleSpewer {
     private frameLength = 0;
     private diff = { x: 0, y: 0 };
 
-    constructor(readonly perSecond: number, private readonly random: () => number = Math.random, readonly maxDuration = PARTICLE_DURATION_MAX) {
-        this.particles = new Array<FallingParticle | null>(perSecond * Math.ceil(maxDuration / 1000)).fill(null);
-        this.between = 1000 / perSecond;
+    constructor(
+        readonly perSecond: number,
+        private readonly random: () => number = Math.random,
+        readonly maxDuration = PARTICLE_DURATION_MAX
+    ) {
+        this.particles = new Array<FallingParticle | null>(
+            perSecond * Math.ceil(maxDuration / MILLISECONDS_PER_SECOND)
+        ).fill(null);
+        this.between = MILLISECONDS_PER_SECOND / perSecond;
     }
 
     get isActive(): boolean {
@@ -137,17 +162,18 @@ export class ParticleSpewer {
 
     /** Spawn what's due by `now` (ParticleSpewer.Update), `unit` pixels per particle unit. */
     update(now: number, unit: number): void {
-        if (!this.active || !this.cursor) return;
+        const cursor = this.cursor;
+        if (!this.active || !cursor) return;
         if (this.lastAdded === null || Math.abs(now - this.lastAdded) > this.maxDuration) {
             // Avoid spawning too many particles if a long amount of time has passed.
             this.lastAdded = now;
-            this.spawn(unit);
+            this.spawn(unit, cursor, now);
             return;
         }
         const elapsed = now - this.lastAdded;
         for (let i = 0; i < elapsed / this.between; i++) {
             this.lastAdded += this.between;
-            this.spawn(unit);
+            this.spawn(unit, cursor, this.lastAdded);
         }
     }
 
@@ -157,20 +183,20 @@ export class ParticleSpewer {
         this.lastAdded = null;
     }
 
-    private spawn(unit: number): void {
-        const c = this.cursor!;
+    /** A particle at `cursor`, born at `startTime` (the spawn slot it fills, not the frame time). */
+    private spawn(unit: number, cursor: Readonly<{ x: number; y: number }>, startTime: number): void {
         const r = this.random;
         const v = spewVelocity(this.direction, r);
         this.particles[this.index] = {
-            startTime: this.lastAdded!,
-            x: c.x,
-            y: c.y,
+            startTime,
+            x: cursor.x,
+            y: cursor.y,
             unit,
-            vx: v.x + this.velocity.x * 40,
-            vy: v.y + this.velocity.y * 40,
+            vx: v.x + this.velocity.x * CURSOR_VELOCITY_SCALE,
+            vy: v.y + this.velocity.y * CURSOR_VELOCITY_SCALE,
             duration: PARTICLE_DURATION_MIN + r() * (PARTICLE_DURATION_MAX - PARTICLE_DURATION_MIN),
-            startAngle: r() * 4 - 2,
-            endAngle: r() * 4 - 2,
+            startAngle: r() * SPIN_ANGLE_RANGE - SPIN_ANGLE_RANGE / 2,
+            endAngle: r() * SPIN_ANGLE_RANGE - SPIN_ANGLE_RANGE / 2,
             endScale: r() * 2,
         };
         this.index = (this.index + 1) % this.particles.length;

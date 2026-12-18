@@ -1,3 +1,5 @@
+import { formatMultiplier } from "@/core/format";
+import { elementAt, isOneOf } from "@/core/typeHelpers";
 /**
  * osu!standard mod catalogue, combination rules and per-mod settings.
  *
@@ -10,12 +12,9 @@
  * Like lazer, deselecting a mod resets its settings to their defaults.
  */
 export type ModAcronym =
-    | 'EZ' | 'NF' | 'HT' | 'DC'
-    | 'HR' | 'SD' | 'PF' | 'DT' | 'NC' | 'HD' | 'FL'
-    | 'DA'
-    | 'RX' | 'AP' | 'SO' | 'AT';
+    "EZ" | "NF" | "HT" | "DC" | "HR" | "SD" | "PF" | "DT" | "NC" | "HD" | "FL" | "DA" | "RX" | "AP" | "SO" | "AT";
 
-export type ModCategory = 'reduction' | 'increase' | 'conversion' | 'automation';
+export type ModCategory = "reduction" | "increase" | "conversion" | "automation";
 
 export interface ModInfo {
     acronym: ModAcronym;
@@ -33,30 +32,151 @@ export interface ModInfo {
     requiresConfiguration?: boolean;
 }
 
-const RATE = ['HT', 'DC', 'DT', 'NC'] as const;
-type RateMod = typeof RATE[number];
-const AUTO = ['RX', 'AP', 'AT'] as const;
+const RATE = ["HT", "DC", "DT", "NC"] as const;
+type RateMod = (typeof RATE)[number];
+const AUTO = ["RX", "AP", "AT"] as const;
 
 export const MODS: readonly ModInfo[] = [
-    { acronym: 'EZ', name: 'Easy', description: 'Larger circles, more forgiving HP drain, less accuracy required, and extra lives!', category: 'reduction', scoreMultiplier: 0.5, incompatible: ['HR', 'DA'] },
-    { acronym: 'NF', name: 'No Fail', description: "You can't fail, no matter what.", category: 'reduction', scoreMultiplier: 0.5, incompatible: ['SD', 'PF', 'RX', 'AP', 'AT'] },
-    { acronym: 'HT', name: 'Half Time', description: 'Less zoom...', category: 'reduction', scoreMultiplier: 0.3, incompatible: ['DC', 'DT', 'NC'], rate: 0.75 },
-    { acronym: 'DC', name: 'Daycore', description: 'Whoaaaaa...', category: 'reduction', scoreMultiplier: 0.3, incompatible: ['HT', 'DT', 'NC'], rate: 0.75 },
-    { acronym: 'HR', name: 'Hard Rock', description: 'Everything just got a bit harder...', category: 'increase', scoreMultiplier: 1.06, incompatible: ['EZ', 'DA'] },
-    { acronym: 'SD', name: 'Sudden Death', description: 'Miss and fail.', category: 'increase', scoreMultiplier: 1, incompatible: ['NF', 'PF', 'RX', 'AP', 'AT'] },
-    { acronym: 'PF', name: 'Perfect', description: 'SS or quit.', category: 'increase', scoreMultiplier: 1, incompatible: ['NF', 'SD', 'RX', 'AP', 'AT'] },
-    { acronym: 'DT', name: 'Double Time', description: 'Zoooooooooom...', category: 'increase', scoreMultiplier: 1.1, incompatible: ['HT', 'DC', 'NC'], rate: 1.5 },
-    { acronym: 'NC', name: 'Nightcore', description: 'Uguuuuuuuu...', category: 'increase', scoreMultiplier: 1.1, incompatible: ['HT', 'DC', 'DT'], rate: 1.5 },
-    { acronym: 'HD', name: 'Hidden', description: 'Play with no approach circles and fading circles/sliders.', category: 'increase', scoreMultiplier: 1.06, incompatible: [] },
-    { acronym: 'FL', name: 'Flashlight', description: 'Restricted view area.', category: 'increase', scoreMultiplier: 1.12, incompatible: [] },
-    { acronym: 'DA', name: 'Difficulty Adjust', description: "Override a beatmap's difficulty settings.", category: 'conversion', scoreMultiplier: 0.5, incompatible: ['EZ', 'HR'], unranked: true, requiresConfiguration: true },
-    { acronym: 'RX', name: 'Relax', description: "You don't need to click. Give your clicking/tapping fingers a break from the heat of things.", category: 'automation', scoreMultiplier: 0.1, incompatible: ['NF', 'SD', 'PF', 'AP', 'AT'], unranked: true },
-    { acronym: 'AP', name: 'Autopilot', description: 'Automatic cursor movement - just follow the rhythm.', category: 'automation', scoreMultiplier: 0.1, incompatible: ['NF', 'SD', 'PF', 'RX', 'AT', 'SO'], unranked: true },
-    { acronym: 'SO', name: 'Spun Out', description: 'Spinners will be automatically completed.', category: 'automation', scoreMultiplier: 0.9, incompatible: ['AP', 'AT'] },
-    { acronym: 'AT', name: 'Autoplay', description: 'Watch a perfect automated play through the song.', category: 'automation', scoreMultiplier: 1, incompatible: ['NF', 'SD', 'PF', 'RX', 'AP', 'SO'], unranked: true },
+    {
+        acronym: "EZ",
+        name: "Easy",
+        description: "Larger circles, more forgiving HP drain, less accuracy required, and extra lives!",
+        category: "reduction",
+        scoreMultiplier: 0.5,
+        incompatible: ["HR", "DA"],
+    },
+    {
+        acronym: "NF",
+        name: "No Fail",
+        description: "You can't fail, no matter what.",
+        category: "reduction",
+        scoreMultiplier: 0.5,
+        incompatible: ["SD", "PF", "RX", "AP", "AT"],
+    },
+    {
+        acronym: "HT",
+        name: "Half Time",
+        description: "Less zoom...",
+        category: "reduction",
+        scoreMultiplier: 0.3,
+        incompatible: ["DC", "DT", "NC"],
+        rate: 0.75,
+    },
+    {
+        acronym: "DC",
+        name: "Daycore",
+        description: "Whoaaaaa...",
+        category: "reduction",
+        scoreMultiplier: 0.3,
+        incompatible: ["HT", "DT", "NC"],
+        rate: 0.75,
+    },
+    {
+        acronym: "HR",
+        name: "Hard Rock",
+        description: "Everything just got a bit harder...",
+        category: "increase",
+        scoreMultiplier: 1.06,
+        incompatible: ["EZ", "DA"],
+    },
+    {
+        acronym: "SD",
+        name: "Sudden Death",
+        description: "Miss and fail.",
+        category: "increase",
+        scoreMultiplier: 1,
+        incompatible: ["NF", "PF", "RX", "AP", "AT"],
+    },
+    {
+        acronym: "PF",
+        name: "Perfect",
+        description: "SS or quit.",
+        category: "increase",
+        scoreMultiplier: 1,
+        incompatible: ["NF", "SD", "RX", "AP", "AT"],
+    },
+    {
+        acronym: "DT",
+        name: "Double Time",
+        description: "Zoooooooooom...",
+        category: "increase",
+        scoreMultiplier: 1.1,
+        incompatible: ["HT", "DC", "NC"],
+        rate: 1.5,
+    },
+    {
+        acronym: "NC",
+        name: "Nightcore",
+        description: "Uguuuuuuuu...",
+        category: "increase",
+        scoreMultiplier: 1.1,
+        incompatible: ["HT", "DC", "DT"],
+        rate: 1.5,
+    },
+    {
+        acronym: "HD",
+        name: "Hidden",
+        description: "Play with no approach circles and fading circles/sliders.",
+        category: "increase",
+        scoreMultiplier: 1.06,
+        incompatible: [],
+    },
+    {
+        acronym: "FL",
+        name: "Flashlight",
+        description: "Restricted view area.",
+        category: "increase",
+        scoreMultiplier: 1.12,
+        incompatible: [],
+    },
+    {
+        acronym: "DA",
+        name: "Difficulty Adjust",
+        description: "Override a beatmap's difficulty settings.",
+        category: "conversion",
+        scoreMultiplier: 0.5,
+        incompatible: ["EZ", "HR"],
+        unranked: true,
+        requiresConfiguration: true,
+    },
+    {
+        acronym: "RX",
+        name: "Relax",
+        description: "You don't need to click. Give your clicking/tapping fingers a break from the heat of things.",
+        category: "automation",
+        scoreMultiplier: 0.1,
+        incompatible: ["NF", "SD", "PF", "AP", "AT"],
+        unranked: true,
+    },
+    {
+        acronym: "AP",
+        name: "Autopilot",
+        description: "Automatic cursor movement - just follow the rhythm.",
+        category: "automation",
+        scoreMultiplier: 0.1,
+        incompatible: ["NF", "SD", "PF", "RX", "AT", "SO"],
+        unranked: true,
+    },
+    {
+        acronym: "SO",
+        name: "Spun Out",
+        description: "Spinners will be automatically completed.",
+        category: "automation",
+        scoreMultiplier: 0.9,
+        incompatible: ["AP", "AT"],
+    },
+    {
+        acronym: "AT",
+        name: "Autoplay",
+        description: "Watch a perfect automated play through the song.",
+        category: "automation",
+        scoreMultiplier: 1,
+        incompatible: ["NF", "SD", "PF", "RX", "AP", "SO"],
+        unranked: true,
+    },
 ];
 
-const BY_ACRONYM = new Map<ModAcronym, ModInfo>(MODS.map(m => [m.acronym, m]));
+const BY_ACRONYM = new Map<ModAcronym, ModInfo>(MODS.map((m) => [m.acronym, m]));
 
 export function modInfo(acronym: ModAcronym): ModInfo {
     const m = BY_ACRONYM.get(acronym);
@@ -65,7 +185,7 @@ export function modInfo(acronym: ModAcronym): ModInfo {
 }
 
 export function isModAcronym(s: unknown): s is ModAcronym {
-    return typeof s === 'string' && BY_ACRONYM.has(s as ModAcronym);
+    return typeof s === "string" && BY_ACRONYM.has(s as ModAcronym);
 }
 
 // ----------------------------------------------------------------------
@@ -75,7 +195,7 @@ export function isModAcronym(s: unknown): s is ModAcronym {
 export type ModSettingValue = number | boolean;
 
 /** A beatmap difficulty value a setting can override. */
-export type DifficultyStat = 'cs' | 'ar' | 'od' | 'hp';
+export type DifficultyStat = "cs" | "ar" | "od" | "hp";
 
 interface SettingBase {
     key: string;
@@ -84,17 +204,17 @@ interface SettingBase {
 }
 
 export interface NumberSettingDef extends SettingBase {
-    kind: 'number';
+    kind: "number";
     default: number;
     min: number;
     max: number;
     precision: number;
     /** How the value reads: "1.50x", "120 ms" or a plain number. */
-    unit: 'multiplier' | 'ms' | 'none';
+    unit: "multiplier" | "ms" | "none";
 }
 
 export interface ToggleSettingDef extends SettingBase {
-    kind: 'toggle';
+    kind: "toggle";
     default: boolean;
 }
 
@@ -104,7 +224,7 @@ export interface ToggleSettingDef extends SettingBase {
  * "Extended limits".
  */
 export interface DifficultySettingDef extends SettingBase {
-    kind: 'difficulty';
+    kind: "difficulty";
     default: null;
     /** The beatmap value it overrides. */
     stat: DifficultyStat;
@@ -123,25 +243,62 @@ export type ModSettingValues = Readonly<Record<string, ModSettingValue>>;
 export type ModSettingsMap = Readonly<Partial<Record<ModAcronym, ModSettingValues>>>;
 
 const speedIncrease: NumberSettingDef = {
-    kind: 'number', key: 'speedChange', label: 'Speed increase', description: 'The actual increase to apply',
-    default: 1.5, min: 1.01, max: 2, precision: 0.01, unit: 'multiplier',
+    kind: "number",
+    key: "speedChange",
+    label: "Speed increase",
+    description: "The actual increase to apply",
+    default: 1.5,
+    min: 1.01,
+    max: 2,
+    precision: 0.01,
+    unit: "multiplier",
 };
 const speedDecrease: NumberSettingDef = {
-    kind: 'number', key: 'speedChange', label: 'Speed decrease', description: 'The actual decrease to apply',
-    default: 0.75, min: 0.5, max: 0.99, precision: 0.01, unit: 'multiplier',
+    kind: "number",
+    key: "speedChange",
+    label: "Speed decrease",
+    description: "The actual decrease to apply",
+    default: 0.75,
+    min: 0.5,
+    max: 0.99,
+    precision: 0.01,
+    unit: "multiplier",
 };
 const adjustPitch: ToggleSettingDef = {
-    kind: 'toggle', key: 'adjustPitch', label: 'Adjust pitch', description: 'Should pitch be adjusted with speed', default: false,
+    kind: "toggle",
+    key: "adjustPitch",
+    label: "Adjust pitch",
+    description: "Should pitch be adjusted with speed",
+    default: false,
 };
 const restart = (def: boolean): ToggleSettingDef => ({
-    kind: 'toggle', key: 'restart', label: 'Restart on fail', description: 'Automatically restarts when failed.', default: def,
+    kind: "toggle",
+    key: "restart",
+    label: "Restart on fail",
+    description: "Automatically restarts when failed.",
+    default: def,
 });
-const difficulty = (stat: DifficultyStat, label: string, description: string, extendedMin = 0): DifficultySettingDef => ({
-    kind: 'difficulty', key: stat, label, description, default: null, stat, min: 0, max: 10, extendedMin, extendedMax: 11, precision: 0.1,
+const difficulty = (
+    stat: DifficultyStat,
+    label: string,
+    description: string,
+    extendedMin = 0
+): DifficultySettingDef => ({
+    kind: "difficulty",
+    key: stat,
+    label,
+    description,
+    default: null,
+    stat,
+    min: 0,
+    max: 10,
+    extendedMin,
+    extendedMax: 11,
+    precision: 0.1,
 });
 
 /**
- * lazer's settings for the mods wosu! has: ModDoubleTime / ModHalfTime
+ * lazer's settings for the mods kosu has: ModDoubleTime / ModHalfTime
  * (speed + adjust pitch), ModNightcore / ModDaycore (speed), ModFailCondition
  * (restart; ModPerfect defaults it on), OsuModFlashlight (size, combo-based
  * size, follow delay), ModEasyWithExtraLives (extra lives), OsuModHidden
@@ -149,25 +306,77 @@ const difficulty = (stat: DifficultyStat, label: string, description: string, ex
  * and AR overrides plus extended limits, in lazer's order).
  */
 const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
-    EZ: [{ kind: 'number', key: 'retries', label: 'Extra Lives', description: 'Number of extra lives', default: 2, min: 0, max: 10, precision: 1, unit: 'none' }],
+    EZ: [
+        {
+            kind: "number",
+            key: "retries",
+            label: "Extra Lives",
+            description: "Number of extra lives",
+            default: 2,
+            min: 0,
+            max: 10,
+            precision: 1,
+            unit: "none",
+        },
+    ],
     HT: [speedDecrease, adjustPitch],
     DC: [speedDecrease],
     SD: [restart(false)],
     PF: [restart(true)],
     DT: [speedIncrease, adjustPitch],
     NC: [speedIncrease],
-    HD: [{ kind: 'toggle', key: 'onlyFadeApproachCircles', label: 'Only fade approach circles', description: 'The main object body will not fade when enabled.', default: false }],
+    HD: [
+        {
+            kind: "toggle",
+            key: "onlyFadeApproachCircles",
+            label: "Only fade approach circles",
+            description: "The main object body will not fade when enabled.",
+            default: false,
+        },
+    ],
     DA: [
-        difficulty('cs', 'Circle Size', "Override a beatmap's set CS."),
-        difficulty('hp', 'HP Drain', "Override a beatmap's set HP."),
-        difficulty('od', 'Accuracy', "Override a beatmap's set OD."),
-        difficulty('ar', 'Approach Rate', "Override a beatmap's set AR.", -10),
-        { kind: 'toggle', key: 'extendedLimits', label: 'Extended Limits', description: 'Adjust difficulty beyond sane limits.', default: false },
+        difficulty("cs", "Circle Size", "Override a beatmap's set CS."),
+        difficulty("hp", "HP Drain", "Override a beatmap's set HP."),
+        difficulty("od", "Accuracy", "Override a beatmap's set OD."),
+        difficulty("ar", "Approach Rate", "Override a beatmap's set AR.", -10),
+        {
+            kind: "toggle",
+            key: "extendedLimits",
+            label: "Extended Limits",
+            description: "Adjust difficulty beyond sane limits.",
+            default: false,
+        },
     ],
     FL: [
-        { kind: 'number', key: 'sizeMultiplier', label: 'Flashlight size', description: 'Multiplier applied to the default flashlight size.', default: 1, min: 0.5, max: 2, precision: 0.1, unit: 'multiplier' },
-        { kind: 'toggle', key: 'comboBasedSize', label: 'Change size based on combo', description: 'Decrease the flashlight size as combo increases.', default: true },
-        { kind: 'number', key: 'followDelay', label: 'Follow delay', description: 'Milliseconds until the flashlight reaches the cursor', default: 120, min: 120, max: 1200, precision: 120, unit: 'ms' },
+        {
+            kind: "number",
+            key: "sizeMultiplier",
+            label: "Flashlight size",
+            description: "Multiplier applied to the default flashlight size.",
+            default: 1,
+            min: 0.5,
+            max: 2,
+            precision: 0.1,
+            unit: "multiplier",
+        },
+        {
+            kind: "toggle",
+            key: "comboBasedSize",
+            label: "Change size based on combo",
+            description: "Decrease the flashlight size as combo increases.",
+            default: true,
+        },
+        {
+            kind: "number",
+            key: "followDelay",
+            label: "Follow delay",
+            description: "Milliseconds until the flashlight reaches the cursor",
+            default: 120,
+            min: 120,
+            max: 1200,
+            precision: 120,
+            unit: "ms",
+        },
     ],
 };
 
@@ -180,22 +389,25 @@ export function hasSettings(acronym: ModAcronym): boolean {
 }
 
 function settingDef(acronym: ModAcronym, key: string): ModSettingDef | undefined {
-    return modSettingDefs(acronym).find(d => d.key === key);
+    return modSettingDefs(acronym).find((d) => d.key === key);
 }
 
 /**
  * The range a number setting allows: a difficulty override's widens with
  * the mod's "Extended limits" (`extended`).
  */
-export function settingRange(def: NumberSettingDef | DifficultySettingDef, extended = false): { min: number; max: number } {
-    if (def.kind === 'difficulty' && extended) return { min: def.extendedMin, max: def.extendedMax };
+export function settingRange(
+    def: NumberSettingDef | DifficultySettingDef,
+    extended: boolean
+): { min: number; max: number } {
+    if (def.kind === "difficulty" && extended) return { min: def.extendedMin, max: def.extendedMax };
     return { min: def.min, max: def.max };
 }
 
 /** Clamp and snap a number to a setting's range and precision (null when unusable). */
-function coerceSetting(def: ModSettingDef, v: unknown, extended = false): ModSettingValue | null {
-    if (def.kind === 'toggle') return typeof v === 'boolean' ? v : null;
-    const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+function coerceSetting(def: ModSettingDef, v: unknown, extended: boolean): ModSettingValue | null {
+    if (def.kind === "toggle") return typeof v === "boolean" ? v : null;
+    const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
     if (!Number.isFinite(n)) return null;
     const range = settingRange(def, extended);
     const clamped = Math.min(range.max, Math.max(range.min, n));
@@ -205,14 +417,20 @@ function coerceSetting(def: ModSettingDef, v: unknown, extended = false): ModSet
     return Math.min(range.max, Number(snapped.toFixed(decimals)));
 }
 
+/** Multiplier settings with a step finer than this show two decimals, others one. */
+const ONE_DECIMAL_PRECISION = 0.1;
+
 export function formatSetting(def: ModSettingDef, v: ModSettingValue): string {
-    if (def.kind === 'toggle') return v ? 'On' : 'Off';
+    if (def.kind === "toggle") return v ? "On" : "Off";
     const n = Number(v);
-    if (def.kind === 'difficulty') return n.toFixed(1);
+    if (def.kind === "difficulty") return n.toFixed(1);
     switch (def.unit) {
-        case 'multiplier': return `${n.toFixed(def.precision < 0.1 ? 2 : 1)}x`;
-        case 'ms': return `${Math.round(n)} ms`;
-        default: return String(n);
+        case "multiplier":
+            return formatMultiplier(n, def.precision < ONE_DECIMAL_PRECISION ? 2 : 1);
+        case "ms":
+            return `${Math.round(n)} ms`;
+        default:
+            return String(n);
     }
 }
 
@@ -234,24 +452,26 @@ export const NO_MODS: ModSet = new Set();
  */
 export function sanitizeModSettings(raw: unknown, mods: Iterable<ModAcronym>): ModSettingsMap {
     const out: Partial<Record<ModAcronym, Record<string, ModSettingValue>>> = {};
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
     const src = raw as Record<string, unknown>;
     for (const a of mods) {
         const values = src[a];
-        if (!values || typeof values !== 'object' || Array.isArray(values)) continue;
-        const extended = (values as Record<string, unknown>).extendedLimits === true && !!settingDef(a, 'extendedLimits');
+        if (!values || typeof values !== "object" || Array.isArray(values)) continue;
+        const extended =
+            (values as Record<string, unknown>).extendedLimits === true && !!settingDef(a, "extendedLimits");
         for (const [key, v] of Object.entries(values as Record<string, unknown>)) {
             const def = settingDef(a, key);
             if (!def) continue;
             const value = coerceSetting(def, v, extended);
             if (value === null || value === def.default) continue;
-            (out[a] ??= {})[key] = value;
+            out[a] ??= {};
+            out[a][key] = value;
         }
     }
     return out;
 }
 
-function makeSet(acronyms: Iterable<ModAcronym>, settings?: unknown): ModSet {
+function makeSet(acronyms: Iterable<ModAcronym>, settings: unknown): ModSet {
     const set = new Set(acronyms);
     const clean = settings === undefined ? {} : sanitizeModSettings(settings, set);
     if (Object.keys(clean).length) (set as Set<ModAcronym> & { settings?: ModSettingsMap }).settings = clean;
@@ -260,7 +480,7 @@ function makeSet(acronyms: Iterable<ModAcronym>, settings?: unknown): ModSet {
 
 /** Is `acronym`'s "Extended limits" on (lazer's ModDifficultyAdjust.ExtendedLimits)? */
 export function extendedLimitsOn(mods: ModSet, acronym: ModAcronym): boolean {
-    return !!settingDef(acronym, 'extendedLimits') && mods.settings?.[acronym]?.extendedLimits === true;
+    return !!settingDef(acronym, "extendedLimits") && mods.settings?.[acronym]?.extendedLimits === true;
 }
 
 /**
@@ -290,7 +510,7 @@ export function withModSetting(mods: ModSet, acronym: ModAcronym, key: string, v
     const def = settingDef(acronym, key);
     if (!def || !mods.has(acronym)) return mods;
     if (value === null) {
-        if (def.kind !== 'difficulty' || mods.settings?.[acronym]?.[key] === undefined) return mods;
+        if (def.kind !== "difficulty" || mods.settings?.[acronym]?.[key] === undefined) return mods;
         const values: Record<string, ModSettingValue> = { ...mods.settings[acronym] };
         delete values[key];
         return makeSet(mods, { ...mods.settings, [acronym]: values });
@@ -334,22 +554,23 @@ export function withSettings(mods: Iterable<ModAcronym>, settings: unknown): Mod
  * or Difficulty Adjust's one changed value ("AR11"; nothing when several
  * are changed, as OsuModDifficultyAdjust).
  */
-export function extendedModInfo(acronym: ModAcronym, settings?: ModSettingsMap): string {
-    if (acronym === 'DA') {
-        const changed = (['cs', 'ar', 'od', 'hp'] as const).filter(k => typeof settings?.DA?.[k] === 'number');
-        if (changed.length !== 1) return '';
-        const v = Number(settings?.DA?.[changed[0]]);
-        return `${changed[0].toUpperCase()}${Number(v.toFixed(1))}`;
+export function extendedModInfo(acronym: ModAcronym, settings: ModSettingsMap | undefined): string {
+    if (acronym === "DA") {
+        const changed = (["cs", "ar", "od", "hp"] as const).filter((k) => typeof settings?.DA?.[k] === "number");
+        if (changed.length !== 1) return "";
+        const changedKey = elementAt(changed, 0);
+        const v = Number(settings?.DA?.[changedKey]);
+        return `${changedKey.toUpperCase()}${Number(v.toFixed(1))}`;
     }
-    if (!(RATE as readonly string[]).includes(acronym)) return '';
+    if (!isOneOf(RATE, acronym)) return "";
     const v = settings?.[acronym]?.speedChange;
-    return typeof v === 'number' ? `${v.toFixed(2)}x` : '';
+    return typeof v === "number" ? formatMultiplier(v) : "";
 }
 
 /** Identity of a selection including its settings (cache keys). */
 export function modsKey(mods: ModSet): string {
     const s = modSettingsOf(mods);
-    return modsString(mods) + (Object.keys(s).length ? JSON.stringify(s) : '');
+    return modsString(mods) + (Object.keys(s).length ? JSON.stringify(s) : "");
 }
 
 // ----------------------------------------------------------------------
@@ -385,16 +606,23 @@ export function sanitizeMods(list: Iterable<unknown>, settings?: unknown): ModSe
 
 /** Canonical display order (osu! style: "HDHRDT"). */
 export function sortedMods(mods: ModSet): ModAcronym[] {
-    return MODS.filter(m => mods.has(m.acronym)).map(m => m.acronym);
+    return MODS.filter((m) => mods.has(m.acronym)).map((m) => m.acronym);
 }
 
-export function modsString(mods: ModSet, separator = ''): string {
+export function modsString(mods: ModSet, separator = ""): string {
     return sortedMods(mods).join(separator);
 }
 
 // ----------------------------------------------------------------------
 // Effects
 // ----------------------------------------------------------------------
+
+/** Nudges a speed onto its own 0.1 step before flooring (1.3 is stored as 1.2999…). */
+const RATE_STEP_EPSILON = 1e-9;
+/** Above 1× the multiplier rises by the speed change over this (+0.02 per 0.1). */
+const SPEED_UP_MULTIPLIER_DIVISOR = 5;
+/** Below 1× the multiplier is this plus the (negative) speed change (HT 0.75x = 0.30). */
+const SLOW_DOWN_MULTIPLIER_BASE = 0.6;
 
 /**
  * lazer's OsuScoreMultiplierCalculatorV1.rateAdjustMultiplier (formerly
@@ -404,8 +632,8 @@ export function modsString(mods: ModSet, separator = ''): string {
  */
 export function rateAdjustMultiplier(speedChange: number): number {
     // The epsilon keeps 1.3 (stored as 1.2999…) on its own 0.1 step.
-    const value = Math.trunc(speedChange * 10 + 1e-9) / 10 - 1;
-    return speedChange >= 1 ? 1 + value / 5 : 0.6 + value;
+    const value = Math.trunc(speedChange * 10 + RATE_STEP_EPSILON) / 10 - 1;
+    return speedChange >= 1 ? 1 + value / SPEED_UP_MULTIPLIER_DIVISOR : SLOW_DOWN_MULTIPLIER_BASE + value;
 }
 
 /**
@@ -416,8 +644,9 @@ export function rateAdjustMultiplier(speedChange: number): number {
 export function scoreMultiplier(mods: ModSet): number {
     let m = 1;
     for (const a of mods) {
-        if ((RATE as readonly string[]).includes(a)) m *= rateAdjustMultiplier(numberSetting(mods, a, 'speedChange'));
-        else if (a === 'FL' || a === 'HD' || a === 'HR') m *= usesDefaultConfiguration(mods, a) ? modInfo(a).scoreMultiplier : 1;
+        if (isOneOf(RATE, a)) m *= rateAdjustMultiplier(numberSetting(mods, a, "speedChange"));
+        else if (a === "FL" || a === "HD" || a === "HR")
+            m *= usesDefaultConfiguration(mods, a) ? modInfo(a).scoreMultiplier : 1;
         else m *= modInfo(a).scoreMultiplier;
     }
     return m;
@@ -431,7 +660,7 @@ function rateMod(mods: ModSet): RateMod | null {
 /** Overall speed of the song and gameplay (the rate mod's "Speed change"). */
 export function playbackRate(mods: ModSet): number {
     const a = rateMod(mods);
-    return a ? numberSetting(mods, a, 'speedChange') : 1;
+    return a ? numberSetting(mods, a, "speedChange") : 1;
 }
 
 /**
@@ -444,8 +673,8 @@ export function playbackRate(mods: ModSet): number {
 export function audioPitch(mods: ModSet): number {
     const a = rateMod(mods);
     if (!a) return 1;
-    if (a === 'NC' || a === 'DC') return modInfo(a).rate ?? 1;
-    return toggleSetting(mods, a, 'adjustPitch') ? numberSetting(mods, a, 'speedChange') : 1;
+    if (a === "NC" || a === "DC") return modInfo(a).rate ?? 1;
+    return toggleSetting(mods, a, "adjustPitch") ? numberSetting(mods, a, "speedChange") : 1;
 }
 
 /** True when the music keeps its pitch at the mod's rate. */
@@ -455,14 +684,14 @@ export function preservesPitch(mods: ModSet): boolean {
 
 /** lazer's IApplicableFailOverride.RestartOnFail (SD / PF "Restart on fail"). */
 export function restartOnFail(mods: ModSet): boolean {
-    if (mods.has('SD')) return toggleSetting(mods, 'SD', 'restart');
-    if (mods.has('PF')) return toggleSetting(mods, 'PF', 'restart');
+    if (mods.has("SD")) return toggleSetting(mods, "SD", "restart");
+    if (mods.has("PF")) return toggleSetting(mods, "PF", "restart");
     return false;
 }
 
 /** Easy's extra lives (ModEasyWithExtraLives.Retries); 0 without EZ. */
 export function extraLives(mods: ModSet): number {
-    return mods.has('EZ') ? numberSetting(mods, 'EZ', 'retries') : 0;
+    return mods.has("EZ") ? numberSetting(mods, "EZ", "retries") : 0;
 }
 
 export interface HiddenSettings {
@@ -471,7 +700,7 @@ export interface HiddenSettings {
 }
 
 export function hiddenSettings(mods: ModSet): HiddenSettings {
-    return { onlyFadeApproachCircles: toggleSetting(mods, 'HD', 'onlyFadeApproachCircles') };
+    return { onlyFadeApproachCircles: toggleSetting(mods, "HD", "onlyFadeApproachCircles") };
 }
 
 /**
@@ -480,10 +709,10 @@ export function hiddenSettings(mods: ModSet): HiddenSettings {
  */
 export function difficultyOverrides(mods: ModSet): Partial<Record<DifficultyStat, number>> {
     const out: Partial<Record<DifficultyStat, number>> = {};
-    if (!mods.has('DA')) return out;
-    for (const k of ['cs', 'ar', 'od', 'hp'] as const) {
-        const v = modSetting(mods, 'DA', k);
-        if (typeof v === 'number') out[k] = v;
+    if (!mods.has("DA")) return out;
+    for (const k of ["cs", "ar", "od", "hp"] as const) {
+        const v = modSetting(mods, "DA", k);
+        if (typeof v === "number") out[k] = v;
     }
     return out;
 }
@@ -496,24 +725,31 @@ export interface FlashlightSettings {
 
 export function flashlightSettings(mods: ModSet): FlashlightSettings {
     return {
-        sizeMultiplier: numberSetting(mods, 'FL', 'sizeMultiplier'),
-        comboBasedSize: toggleSetting(mods, 'FL', 'comboBasedSize'),
-        followDelay: numberSetting(mods, 'FL', 'followDelay'),
+        sizeMultiplier: numberSetting(mods, "FL", "sizeMultiplier"),
+        comboBasedSize: toggleSetting(mods, "FL", "comboBasedSize"),
+        followDelay: numberSetting(mods, "FL", "followDelay"),
     };
 }
 
-export type InputMode = 'normal' | 'relax' | 'autopilot' | 'autoplay';
+export type InputMode = "normal" | "relax" | "autopilot" | "autoplay";
 
 export function inputMode(mods: ModSet): InputMode {
-    if (mods.has('AT')) return 'autoplay';
-    if (mods.has('RX')) return 'relax';
-    if (mods.has('AP')) return 'autopilot';
-    return 'normal';
+    if (mods.has("AT")) return "autoplay";
+    if (mods.has("RX")) return "relax";
+    if (mods.has("AP")) return "autopilot";
+    return "normal";
 }
 
 export function isAutomated(mods: ModSet): boolean {
-    return AUTO.some(a => mods.has(a));
+    return AUTO.some((a) => mods.has(a));
 }
+
+/** Hard Rock's stat multipliers (CS, and AR / OD / HP) and the cap it never pushes a stat past. */
+const HARD_ROCK_CS_MULTIPLIER = 1.3;
+const HARD_ROCK_MULTIPLIER = 1.4;
+const HARD_ROCK_STAT_MAX = 10;
+/** Easy's multiplier on every stat. */
+const EASY_MULTIPLIER = 0.5;
 
 /**
  * The beatmap difficulty the mods play: Difficulty Adjust's overrides
@@ -522,25 +758,25 @@ export function isAutomated(mods: ModSet): boolean {
  */
 export function adjustDifficulty(
     d: { cs: number; ar: number; od: number; hp: number },
-    mods: ModSet,
+    mods: ModSet
 ): { cs: number; ar: number; od: number; hp: number } {
     let { cs, ar, od, hp } = d;
-    if (mods.has('DA')) {
+    if (mods.has("DA")) {
         const o = difficultyOverrides(mods);
         cs = o.cs ?? cs;
         ar = o.ar ?? ar;
         od = o.od ?? od;
         hp = o.hp ?? hp;
-    } else if (mods.has('HR')) {
-        cs = Math.min(cs * 1.3, 10);
-        ar = Math.min(ar * 1.4, 10);
-        od = Math.min(od * 1.4, 10);
-        hp = Math.min(hp * 1.4, 10);
-    } else if (mods.has('EZ')) {
-        cs *= 0.5;
-        ar *= 0.5;
-        od *= 0.5;
-        hp *= 0.5;
+    } else if (mods.has("HR")) {
+        cs = Math.min(cs * HARD_ROCK_CS_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        ar = Math.min(ar * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        od = Math.min(od * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        hp = Math.min(hp * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
+    } else if (mods.has("EZ")) {
+        cs *= EASY_MULTIPLIER;
+        ar *= EASY_MULTIPLIER;
+        od *= EASY_MULTIPLIER;
+        hp *= EASY_MULTIPLIER;
     }
     return { cs, ar, od, hp };
 }

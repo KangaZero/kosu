@@ -1,21 +1,85 @@
-import { Container, Graphics, type Text, type Texture } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import type { LibrarySet } from '../../beatmap/Library';
-import type { DifficultySummary } from '../../beatmap/types';
-import { tween } from '../../core/Tweener';
-import { adjustDifficulty, modsKey, playbackRate, type ModSet } from '../../gameplay/mods';
-import { icon, type IconName } from '../../ui/icons';
-import { label, fitText } from '../../ui/text';
-import { Colors, starColor, starTextColor } from '../../ui/theme';
-import { SHEAR } from '../../ui/ShearedButton';
-import { UIComponent } from '../../ui/UIComponent';
-import { effectiveAr, effectiveOd } from './filter';
-import { modAdjustedStars, ratingMods } from './modStars';
-import { coverFill, EDGE_HIDE, formatBpm, formatLength, formatStars, setBackground, shadeGradient, WEDGE_RADIUS, wedgeShade } from './visuals';
+import { Container, Graphics, type Text, type Texture } from "pixi.js";
+import { cachedBeatmapArt } from "@/app/beatmapArt";
+import type { Game } from "@/app/Game";
+import type { LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { formatStars } from "@/core/format";
+import { LatestRequest } from "@/core/LatestRequest";
+import { clamp01 } from "@/core/math";
+import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
+import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { effectiveAr, effectiveOd } from "@/screens/select/filter";
+import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
+import {
+    coverFill,
+    EDGE_HIDE,
+    formatBpm,
+    formatLength,
+    shadeGradient,
+    WEDGE_RADIUS,
+    wedgeShade,
+} from "@/screens/select/visuals";
+import { type IconName, icon } from "@/ui/icons";
+import { fitText, label } from "@/ui/text";
+import { Colors, SHEAR, starColor, starTextColor } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export const WEDGE_HEIGHT = 210;
 const HARDER = 0xff6666;
 const EASIER = 0x66ccff;
+/** Width until song select's first layout gives the real one (px). */
+const INITIAL_WIDTH = 640;
+/** Wedge fill until the beatmap art loads (or when there is none). */
+const PLACEHOLDER_COLOR = 0x2c2c38;
+/** Bottom opacity (0–1) of the top-to-bottom darkening over the art. */
+const BOTTOM_SHADE_ALPHA = 0.3;
+/** On a set change the content fades in sliding left from this far right (px). */
+const CONTENT_SLIDE_DISTANCE = 16;
+/** Fraction of the wedge's width left of the attribute bars, which the title block shares. */
+const TEXT_COLUMN_FRACTION = 0.6;
+/** Title block width: at least the minimum, and this gap short of the bars (px). */
+const MIN_TEXT_WIDTH = 120;
+const TEXT_BARS_GAP = 40;
+/** Left edge of the version, mapper and stats lines, and of the larger, nudged-left title and artist lines (px). */
+const TEXT_LEFT = 28;
+const LARGE_TEXT_LEFT = 26;
+/** Tops of the version, title, artist and mapper lines (px). */
+const VERSION_TOP = 18;
+const TITLE_TOP = 42;
+const ARTIST_TOP = 78;
+const MAPPER_TOP = 108;
+/** Stats row (length, BPM, circles, sliders): centre line up from the wedge bottom (px). */
+const STATS_BOTTOM_OFFSET = 30;
+/** Stats row: icon size, its centre past the item's left, the text's indent, and the gap before the next item (px). */
+const STAT_ICON_SIZE = 13;
+const STAT_ICON_CENTRE_X = 7;
+const STAT_TEXT_INDENT = 18;
+const STAT_GAP = 22;
+/** Star pill: padding around the text (both sides together), right margin, top and height (px); fully rounded. */
+const STAR_PILL_HORIZONTAL_PADDING = 18;
+const STAR_PILL_RIGHT_MARGIN = 18;
+const STAR_PILL_TOP = 16;
+const STAR_PILL_HEIGHT = 22;
+/** OD and AR bars run to 11, since rate mods push the effective values past 10. */
+const EFFECTIVE_RATING_MAX = 11;
+/** Row index of the star rating bar (after CS, HP, OD and AR). */
+const STAR_BAR_INDEX = 4;
+/** Bar block: widest it gets, room for the caption left of the bar, and room for the value right of it (px). */
+const BARS_MAX_WIDTH = 270;
+const BAR_CAPTION_WIDTH = 28;
+const BAR_VALUE_ROOM = 70;
+/** Narrowest a bar gets, and the value text's right edge past the bar's end (px). */
+const MIN_BAR_WIDTH = 40;
+const BAR_VALUE_OFFSET = 36;
+/** Bar thickness (px); bars are fully rounded, and a non-empty fill is never narrower than a round dot. */
+const BAR_THICKNESS = 6;
+const MIN_BAR_FILL_WIDTH = BAR_THICKNESS;
+/** Values within this of a whole number show without a decimal. */
+const WHOLE_VALUE_TOLERANCE = 0.05;
+/** Mods changing a value by less than this leave its bar unchanged. */
+const UNCHANGED_TOLERANCE = 0.01;
 
 interface Bar {
     caption: Text;
@@ -44,41 +108,41 @@ export class BeatmapInfoWedge extends UIComponent {
     private diff: DifficultySummary | null = null;
     private mods: ModSet = new Set();
     private texture: Texture | null = null;
-    private token = 0;
+    private readonly backgroundRequest = new LatestRequest();
     /** Mod-adjusted rating (null = show the difficulty's own). */
     private shownStars: number | null = null;
-    private starsKey = '';
+    private starsKey = "";
 
     constructor(private readonly game: Game) {
         super();
-        this.version = label('', { size: 16, weight: '700', italic: true, color: Colors.yellowLight, shadow: true });
-        this.title = label('', { size: 28, weight: '700', italic: true, shadow: true });
-        this.artist = label('', { size: 18, weight: '600', italic: true, shadow: true });
-        this.mapper = label('', { size: 13, weight: '500', color: Colors.grayD, shadow: true });
-        this.starText = label('', { size: 13, weight: '800', color: 0xffffff });
-        this.starText.anchor.set(0.5);
+        this.version = label("", { size: 16, weight: "700", italic: true, color: Colors.yellowLight, shadow: true });
+        this.title = label("", { size: 28, weight: "700", italic: true, shadow: true });
+        this.artist = label("", { size: 18, weight: "600", italic: true, shadow: true });
+        this.mapper = label("", { size: 13, weight: "500", color: Colors.grayD, shadow: true });
+        this.starText = label("", { size: 13, weight: "800", color: 0xffffff });
+        this.starText.anchor.set(ANCHOR_CENTRE);
         this.content.addChild(this.version, this.title, this.artist, this.mapper, this.starPill, this.starText);
-        const statIcons: IconName[] = ['clock', 'music', 'circle', 'sliders'];
+        const statIcons: IconName[] = ["clock", "music", "circle", "sliders"];
         for (const name of statIcons) {
-            const glyph = icon(name, 13, Colors.yellow);
-            const text = label('', { size: 14, weight: '600', shadow: true });
-            text.anchor.set(0, 0.5);
+            const glyph = icon(name, STAT_ICON_SIZE, Colors.yellow);
+            const text = label("", { size: 14, weight: "600", shadow: true });
+            text.anchor.set(0, ANCHOR_CENTRE);
             this.content.addChild(glyph, text);
             this.stats.push({ glyph, text });
         }
-        for (const cap of ['CS', 'HP', 'OD', 'AR', '★']) {
-            const caption = label(cap, { size: 12, weight: '700', color: Colors.grayD, shadow: true });
-            caption.anchor.set(0, 0.5);
-            const value = label('', { size: 12, weight: '700', shadow: true });
-            value.anchor.set(1, 0.5);
+        for (const cap of ["CS", "HP", "OD", "AR", "★"]) {
+            const caption = label(cap, { size: 12, weight: "700", color: Colors.grayD, shadow: true });
+            caption.anchor.set(0, ANCHOR_CENTRE);
+            const value = label("", { size: 12, weight: "700", shadow: true });
+            value.anchor.set(1, ANCHOR_CENTRE);
             const g = new Graphics();
             this.barsLayer.addChild(g, caption, value);
             this.bars.push({ caption, value, g });
         }
         this.content.addChild(this.barsLayer);
         this.addChild(this.shape, this.content);
-        this.eventMode = 'none';
-        this.resize(640, WEDGE_HEIGHT);
+        this.eventMode = "none";
+        this.resize(INITIAL_WIDTH, WEDGE_HEIGHT);
     }
 
     setBeatmap(set: LibrarySet | null, diff: DifficultySummary | null): void {
@@ -87,17 +151,17 @@ export class BeatmapInfoWedge extends UIComponent {
         this.diff = diff;
         if (setChanged) {
             this.texture = null;
-            const token = ++this.token;
+            const signal = this.backgroundRequest.start();
             if (set) {
-                setBackground(this.game, set).then(tex => {
-                    if (token !== this.token || this.destroyed) return;
+                cachedBeatmapArt(this.game, set, "panel").then((tex) => {
+                    if (signal.aborted || this.destroyed) return;
                     this.texture = tex;
                     this.drawShape();
                 });
             }
             this.content.alpha = 0;
-            this.content.x = 16;
-            tween(this.content, { alpha: 1, x: 0 }, { duration: 400, ease: 'OutQuint' });
+            this.content.x = CONTENT_SLIDE_DISTANCE;
+            tween(this.content, { alpha: 1, x: 0 }, { duration: 400, ease: "OutQuint" });
         }
         this.refresh();
     }
@@ -122,22 +186,26 @@ export class BeatmapInfoWedge extends UIComponent {
      * global SHEAR, parallel to the filter control's left edge.
      */
     private drawShape(): void {
-        const w = this._w, h = this._h, s = this.shear;
+        const w = this._w,
+            h = this._h,
+            s = this.shear;
         const g = this.shape;
-        const top = -EDGE_HIDE, left = -60;
+        const top = -EDGE_HIDE,
+            left = -60;
         const pts = [
             { x: left, y: top, radius: 0 },
             { x: w + s + EDGE_HIDE * SHEAR, y: top, radius: 0 },
             { x: w, y: h, radius: WEDGE_RADIUS },
             { x: left, y: h, radius: 0 },
         ];
-        const fullW = w + s + EDGE_HIDE * SHEAR - left, fullH = h - top;
+        const fullW = w + s + EDGE_HIDE * SHEAR - left,
+            fullH = h - top;
         g.clear();
         if (this.texture) g.roundShape(pts, 0).fill(coverFill(this.texture, left, top, fullW, fullH));
-        else g.roundShape(pts, 0).fill(0x2c2c38);
+        else g.roundShape(pts, 0).fill(PLACEHOLDER_COLOR);
         // Light shading: the art stays bright, text keeps its shadows.
         g.roundShape(pts, 0).fill(wedgeShade());
-        g.roundShape(pts, 0).fill(shadeGradient(0, 0.3, true));
+        g.roundShape(pts, 0).fill(shadeGradient(0, BOTTOM_SHADE_ALPHA, true));
         const accent = this.diff ? starColor(this.stars) : Colors.gray6;
         g.roundShape(pts, 0).stroke({ width: 3, color: accent, alpha: 0.9 });
     }
@@ -145,12 +213,12 @@ export class BeatmapInfoWedge extends UIComponent {
     /** Recompute the mod-adjusted rating when the beatmap or rating mods change. */
     private updateStars(set: LibrarySet, d: DifficultySummary): void {
         const relevant = ratingMods(this.mods);
-        const key = relevant ? `${set.key}|${d.file}|${d.stars}|${modsKey(relevant)}` : '';
+        const key = relevant ? `${set.key}|${d.file}|${d.stars}|${modsKey(relevant)}` : "";
         if (key === this.starsKey) return;
         this.starsKey = key;
         this.shownStars = null;
         if (!relevant) return;
-        void modAdjustedStars(this.game, set, d, this.mods).then(stars => {
+        void modAdjustedStars(this.game, set, d, this.mods).then((stars) => {
             if (this.starsKey !== key || this.destroyed) return;
             this.shownStars = stars;
             this.refresh();
@@ -162,82 +230,98 @@ export class BeatmapInfoWedge extends UIComponent {
     }
 
     private refresh(): void {
-        if (!this.version) return;
-        const set = this.set, d = this.diff;
+        const set = this.set,
+            d = this.diff;
         if (set && d) this.updateStars(set, d);
         this.drawShape();
         this.content.visible = !!(set && d);
         if (!set || !d) return;
-        const w = this._w, h = this._h;
-        const textW = Math.max(120, w * 0.6 - 40);
+        const w = this._w,
+            h = this._h;
+        const textW = Math.max(MIN_TEXT_WIDTH, w * TEXT_COLUMN_FRACTION - TEXT_BARS_GAP);
         fitText(this.version, textW, d.version);
         fitText(this.title, textW, set.title);
         fitText(this.artist, textW, set.artist);
         fitText(this.mapper, textW, `mapped by ${set.creator}`);
-        this.version.position.set(28, 18);
-        this.title.position.set(26, 42);
-        this.artist.position.set(26, 78);
-        this.mapper.position.set(28, 108);
+        this.version.position.set(TEXT_LEFT, VERSION_TOP);
+        this.title.position.set(LARGE_TEXT_LEFT, TITLE_TOP);
+        this.artist.position.set(LARGE_TEXT_LEFT, ARTIST_TOP);
+        this.mapper.position.set(TEXT_LEFT, MAPPER_TOP);
 
         const rate = playbackRate(this.mods);
-        const values = [formatLength(d.length / rate), formatBpm(d.bpmMin, d.bpmMax, d.bpm, rate), String(d.circles), String(d.sliders)];
-        let x = 28;
-        const y = h - 30;
+        const values = [
+            formatLength(d.length / rate),
+            formatBpm(d.bpmMin, d.bpmMax, d.bpm, rate),
+            String(d.circles),
+            String(d.sliders),
+        ];
+        let x = TEXT_LEFT;
+        const y = h - STATS_BOTTOM_OFFSET;
         this.stats.forEach((st, i) => {
-            st.glyph.position.set(x + 7, y);
-            st.text.text = values[i];
-            st.text.position.set(x + 18, y);
-            x += 18 + st.text.width + 22;
+            st.glyph.position.set(x + STAT_ICON_CENTRE_X, y);
+            st.text.text = elementAt(values, i);
+            st.text.position.set(x + STAT_TEXT_INDENT, y);
+            x += STAT_TEXT_INDENT + st.text.width + STAT_GAP;
         });
 
         // Star pill at the top-right (inside the shear).
         const stars = this.stars;
         this.starText.text = `★ ${formatStars(stars)}`;
         this.starText.tint = starTextColor(stars);
-        const pillW = this.starText.width + 18;
-        const px = w - pillW - 18;
-        this.starPill.clear().roundRect(px, 16, pillW, 22, 11).fill(starColor(stars));
-        this.starText.position.set(px + pillW / 2, 27);
-        this.drawBars(rate);
+        const pillW = this.starText.width + STAR_PILL_HORIZONTAL_PADDING;
+        const px = w - pillW - STAR_PILL_RIGHT_MARGIN;
+        this.starPill
+            .clear()
+            .roundRect(px, STAR_PILL_TOP, pillW, STAR_PILL_HEIGHT, STAR_PILL_HEIGHT / 2)
+            .fill(starColor(stars));
+        this.starText.position.set(px + pillW / 2, STAR_PILL_TOP + STAR_PILL_HEIGHT / 2);
+        this.drawBars(d, rate);
     }
 
-    private drawBars(rate: number): void {
-        const d = this.diff!;
+    private drawBars(d: DifficultySummary, rate: number): void {
         const w = this._w;
         const adj = adjustDifficulty({ cs: d.cs, ar: d.ar, od: d.od, hp: d.hp }, this.mods);
         const rows: [number, number, number][] = [
             [d.cs, adj.cs, 10],
             [d.hp, adj.hp, 10],
-            [d.od, effectiveOd(adj.od, rate), 11],
-            [d.ar, effectiveAr(adj.ar, rate), 11],
+            [d.od, effectiveOd(adj.od, rate), EFFECTIVE_RATING_MAX],
+            [d.ar, effectiveAr(adj.ar, rate), EFFECTIVE_RATING_MAX],
             [d.stars ?? 0, this.stars ?? 0, 10],
         ];
-        const left = Math.max(w * 0.6, w - 270);
-        const barX = left + 28;
-        const barW = Math.max(40, w - barX - 70);
+        const left = Math.max(w * TEXT_COLUMN_FRACTION, w - BARS_MAX_WIDTH);
+        const barX = left + BAR_CAPTION_WIDTH;
+        const barW = Math.max(MIN_BAR_WIDTH, w - barX - BAR_VALUE_ROOM);
         const top = 56;
         rows.forEach(([base, eff, max], i) => {
-            const bar = this.bars[i];
+            const bar = elementAt(this.bars, i);
             const y = top + i * 24;
             bar.caption.position.set(left, y);
-            const isStars = i === 4;
-            bar.value.text = isStars ? formatStars(this.stars) : eff.toFixed(Math.abs(eff - Math.round(eff)) < 0.05 ? 0 : 1);
-            bar.value.position.set(barX + barW + 36, y);
+            const isStars = i === STAR_BAR_INDEX;
+            bar.value.text = isStars
+                ? formatStars(this.stars)
+                : eff.toFixed(Math.abs(eff - Math.round(eff)) < WHOLE_VALUE_TOLERANCE ? 0 : 1);
+            bar.value.position.set(barX + barW + BAR_VALUE_OFFSET, y);
             const g = bar.g;
-            g.clear().roundRect(barX, y - 3, barW, 6, 3).fill({ color: 0x000000, alpha: 0.4 });
-            const baseT = Math.min(1, Math.max(0, base / max));
-            const effT = Math.min(1, Math.max(0, eff / max));
-            const color = isStars ? starColor(this.stars) : 0xffffff;
-            if (Math.abs(eff - base) < 0.01) {
-                if (baseT > 0) g.roundRect(barX, y - 3, Math.max(6, barW * baseT), 6, 3).fill(color);
-                bar.value.tint = 0xffffff;
+            /** A fully rounded bar shape `width` long, centred on this row. */
+            const barShape = (width: number): Graphics =>
+                g.roundRect(barX, y - BAR_THICKNESS / 2, width, BAR_THICKNESS, BAR_THICKNESS / 2);
+            /** Fill width for a 0–1 share of the bar, never narrower than a round dot. */
+            const fillWidth = (share: number): number => Math.max(MIN_BAR_FILL_WIDTH, barW * share);
+            g.clear();
+            barShape(barW).fill({ color: 0x000000, alpha: 0.4 });
+            const baseT = clamp01(base / max);
+            const effT = clamp01(eff / max);
+            const color = isStars ? starColor(this.stars) : Colors.white;
+            if (Math.abs(eff - base) < UNCHANGED_TOLERANCE) {
+                if (baseT > 0) barShape(fillWidth(baseT)).fill(color);
+                bar.value.tint = Colors.white;
             } else if (eff > base) {
-                g.roundRect(barX, y - 3, Math.max(6, barW * effT), 6, 3).fill(HARDER);
-                if (baseT > 0) g.roundRect(barX, y - 3, Math.max(6, barW * baseT), 6, 3).fill(0xffffff);
+                barShape(fillWidth(effT)).fill(HARDER);
+                if (baseT > 0) barShape(fillWidth(baseT)).fill(Colors.white);
                 bar.value.tint = HARDER;
             } else {
-                if (baseT > 0) g.roundRect(barX, y - 3, Math.max(6, barW * baseT), 6, 3).fill({ color: 0xffffff, alpha: 0.35 });
-                if (effT > 0) g.roundRect(barX, y - 3, Math.max(6, barW * effT), 6, 3).fill(EASIER);
+                if (baseT > 0) barShape(fillWidth(baseT)).fill({ color: Colors.white, alpha: 0.35 });
+                if (effT > 0) barShape(fillWidth(effT)).fill(EASIER);
                 bar.value.tint = EASIER;
             }
         });

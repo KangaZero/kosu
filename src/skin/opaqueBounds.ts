@@ -1,4 +1,4 @@
-import type { Texture } from 'pixi.js';
+import type { Texture } from "pixi.js";
 
 export interface PixelRect {
     x: number;
@@ -10,6 +10,11 @@ export interface PixelRect {
 const cache = new WeakMap<Texture, PixelRect>();
 /** Scan at most this many pixels across (bounds are for hit areas, not drawing). */
 const MAX_SCAN = 512;
+/** Scanned pixels are RGBA bytes; alpha is the fourth. */
+const RGBA_CHANNELS = 4;
+const ALPHA_OFFSET = 3;
+/** Pixels with alpha up to this (of 255) count as transparent. */
+const TRANSPARENT_ALPHA_MAX = 8;
 
 /**
  * The box around a texture's visible pixels (alpha above ~3%), in texture
@@ -24,21 +29,29 @@ export function opaqueBounds(tex: Texture): PixelRect {
     let out = full;
     try {
         const res = tex.source.resource as CanvasImageSource | undefined;
-        const sw = tex.source.pixelWidth, sh = tex.source.pixelHeight;
-        if (res && sw > 0 && sh > 0 && typeof document !== 'undefined') {
+        const sw = tex.source.pixelWidth,
+            sh = tex.source.pixelHeight;
+        if (res && sw > 0 && sh > 0 && typeof document !== "undefined") {
             const k = Math.min(1, MAX_SCAN / Math.max(sw, sh));
-            const w = Math.max(1, Math.round(sw * k)), h = Math.max(1, Math.round(sh * k));
-            const canvas = document.createElement('canvas');
+            const w = Math.max(1, Math.round(sw * k)),
+                h = Math.max(1, Math.round(sh * k));
+            const canvas = document.createElement("canvas");
             canvas.width = w;
             canvas.height = h;
-            const g = canvas.getContext('2d', { willReadFrequently: true });
+            const g = canvas.getContext("2d", { willReadFrequently: true });
             if (g) {
                 g.drawImage(res, 0, 0, w, h);
                 const data = g.getImageData(0, 0, w, h).data;
-                let x0 = w, y0 = h, x1 = -1, y1 = -1;
+                let x0 = w,
+                    y0 = h,
+                    x1 = -1,
+                    y1 = -1;
                 for (let y = 0; y < h; y++) {
                     for (let x = 0; x < w; x++) {
-                        if (data[(y * w + x) * 4 + 3] <= 8) continue;
+                        const alpha = data[(y * w + x) * RGBA_CHANNELS + ALPHA_OFFSET];
+                        // Checked inline, not with elementAt (a call per pixel): the scan is exactly w × h pixels.
+                        if (alpha === undefined) throw new RangeError(`Pixel (${x}, ${y}) is outside the scan.`);
+                        if (alpha <= TRANSPARENT_ALPHA_MAX) continue;
                         if (x < x0) x0 = x;
                         if (x > x1) x1 = x;
                         if (y < y0) y0 = y;
@@ -48,8 +61,14 @@ export function opaqueBounds(tex: Texture): PixelRect {
                 if (x1 >= 0) {
                     // Back to texture units (source pixels over the resolution), a scan pixel of slack.
                     const u = 1 / (k * tex.source.resolution);
-                    const x = Math.max(0, (x0 - 1) * u), y = Math.max(0, (y0 - 1) * u);
-                    out = { x, y, width: Math.min(tex.width, (x1 + 2) * u) - x, height: Math.min(tex.height, (y1 + 2) * u) - y };
+                    const x = Math.max(0, (x0 - 1) * u),
+                        y = Math.max(0, (y0 - 1) * u);
+                    out = {
+                        x,
+                        y,
+                        width: Math.min(tex.width, (x1 + 2) * u) - x,
+                        height: Math.min(tex.height, (y1 + 2) * u) - y,
+                    };
                 }
             }
         }

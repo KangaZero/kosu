@@ -1,6 +1,21 @@
-import { Container, Graphics, type Text } from 'pixi.js';
-import { label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
+import { Container, Graphics, type Text } from "pixi.js";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
+
+/** A press resumes within this multiple of the circle's radius. */
+const HIT_RADIUS_SCALE = 1.2;
+/** The idle circle pulses by this fraction of its radius... */
+const PULSE_AMPLITUDE = 0.08;
+/** ...advancing its sine one radian per this many milliseconds. */
+const PULSE_MILLISECONDS_PER_RADIAN = 150;
+/** The circle's radius multiple while the cursor is over it. */
+const HOVER_SCALE = 1.15;
+/** The circle's fill opacity (0–1) with the cursor over it, and otherwise. */
+const HOVER_FILL_ALPHA = 0.55;
+const IDLE_FILL_ALPHA = 0.35;
+/** The prompt's centre, as a fraction of the view height from the top. */
+const PROMPT_TOP_FRACTION = 0.25;
 
 /**
  * lazer's OsuResumeOverlay: after "continue", gameplay waits until the
@@ -20,9 +35,9 @@ export class ResumeOverlay extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
-        this.text = label('Click the orange cursor to resume', { size: 22, weight: '600', shadow: true });
-        this.text.anchor.set(0.5);
+        this.eventMode = "none";
+        this.text = label("Click the orange cursor to resume", { size: 22, weight: "600", shadow: true });
+        this.text.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.ring, this.text);
         this.visible = false;
     }
@@ -43,18 +58,21 @@ export class ResumeOverlay extends Container {
 
     /** True when a press at (x, y) should resume. */
     hits(x: number, y: number): boolean {
-        return this.active && Math.hypot(x - this.targetX, y - this.targetY) <= this.radius * 1.2;
+        return this.active && Math.hypot(x - this.targetX, y - this.targetY) <= this.radius * HIT_RADIUS_SCALE;
     }
 
     update(dt: number, viewW: number, viewH: number, cursorX: number, cursorY: number): void {
         if (!this.active) return;
         this.clock += dt;
         const over = this.hits(cursorX, cursorY);
-        const pulse = 1 + 0.08 * Math.sin(this.clock / 150);
-        const r = this.radius * (over ? 1.15 : pulse);
-        this.ring.clear()
-            .circle(this.targetX, this.targetY, r).fill({ color: Colors.orange, alpha: over ? 0.55 : 0.35 })
-            .circle(this.targetX, this.targetY, r).stroke({ width: 4, color: Colors.orange });
-        this.text.position.set(viewW / 2, viewH * 0.25);
+        const pulse = 1 + PULSE_AMPLITUDE * Math.sin(this.clock / PULSE_MILLISECONDS_PER_RADIAN);
+        const ringRadius = this.radius * (over ? HOVER_SCALE : pulse);
+        this.ring
+            .clear()
+            .circle(this.targetX, this.targetY, ringRadius)
+            .fill({ color: Colors.orange, alpha: over ? HOVER_FILL_ALPHA : IDLE_FILL_ALPHA })
+            .circle(this.targetX, this.targetY, ringRadius)
+            .stroke({ width: 4, color: Colors.orange });
+        this.text.position.set(viewW / 2, viewH * PROMPT_TOP_FRACTION);
     }
 }

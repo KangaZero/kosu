@@ -1,24 +1,49 @@
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from '../beatmap/types';
-import { Signal } from '../core/Signal';
-import type { ModSet } from './mods';
-import type { HealthProcessor } from './scoring/HealthProcessor';
-import { ComboEndTracker, type ComboEndVariant } from './scoring/comboEnd';
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_MINUTE } from "@/core/units";
+import type { ModSet } from "@/gameplay/mods";
+import { ComboEndTracker, type ComboEndVariant } from "@/gameplay/scoring/comboEnd";
+import type { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import {
-    DEFAULT_MECHANICS, MISS_WINDOW, TAIL_LENIENCY, BONUS_SPINS_GAP, MAX_SPIN_RAD_PER_MS,
-    lazerSpinnerSpins, spinnerClearRpm, stableHalfSpinAward, stableSpinnerHalfSpins, type GameplayMechanics,
-} from './scoring/mechanics';
+    BONUS_SPINS_GAP,
+    type GameplayMechanics,
+    lazerSpinnerSpins,
+    MAX_SPIN_RAD_PER_MS,
+    MISS_WINDOW,
+    spinnerClearRpm,
+    stableHalfSpinAward,
+    stableSpinnerHalfSpins,
+    TAIL_LENIENCY,
+} from "@/gameplay/scoring/mechanics";
 import {
-    resultForError, sliderResult, spinnerResult, type HitResult, type NestedKind, type ScoreProcessor,
-} from './scoring/ScoreProcessor';
+    type HitResult,
+    type NestedKind,
+    resultForError,
+    type ScoreProcessor,
+    sliderResult,
+    spinnerResult,
+} from "@/gameplay/scoring/ScoreProcessor";
 
+/** Spun Out's fixed spin speed in RPM (stable). */
+const SPUN_OUT_RPM = 287;
 /** Spun Out's fixed spin speed (stable: 287 RPM). */
-const SPUN_OUT_RAD_PER_MS = (287 / 60000) * Math.PI * 2;
+const SPUN_OUT_RAD_PER_MS = (SPUN_OUT_RPM / MILLISECONDS_PER_MINUTE) * Math.PI * 2;
+/** Spun Out spins at least this factor above a spinner's clear rate, so it still clears past OD 10. */
+const SPUN_OUT_CLEAR_MARGIN = 1.01;
+/** OsuModClassic: autopilot narrows the classic hittable range by this much, in ms. */
+const AUTOPILOT_HITTABLE_RANGE_REDUCTION = 200;
+/** stable's note lock: an unjudged earlier object blocks a click only if it ends more than this before, in ms. */
+const NOTE_LOCK_END_LENIENCY = 3;
+/** Time constant (ms) of the smoothing on the spinner's RPM counter. */
+const RPM_SMOOTHING_MS = 200;
 /** Follow area while tracking, in circle radii (lazer DrawableSliderBall.FOLLOW_AREA). */
 const FOLLOW_RADIUS_SCALE = 2.4;
 const TWO_PI = Math.PI * 2;
 
 export interface CircleState {
-    kind: 'circle';
+    kind: "circle";
     result: HitResult | null;
     judgedAt: number;
     /** Time of the last notelock/early-click shake (−∞ if none). */
@@ -26,7 +51,7 @@ export interface CircleState {
 }
 
 export interface SliderState {
-    kind: 'slider';
+    kind: "slider";
     /** Head judged? null = pending, true = hit, false = missed. */
     headHit: boolean | null;
     /** The head's timing judgement (lazer: the slider's accuracy judgement); null while pending. */
@@ -50,7 +75,7 @@ export interface SliderState {
 }
 
 export interface SpinnerState {
-    kind: 'spinner';
+    kind: "spinner";
     /** Accumulated rotation (radians, signed) for the visual. */
     rotation: number;
     /** Rotation counted toward clearing (radians). */
@@ -103,7 +128,7 @@ interface SpinCounter {
     halfSpins: number;
 }
 
-type ClickAction = 'hit' | 'shake' | 'ignore';
+type ClickAction = "hit" | "shake" | "ignore";
 
 /**
  * The osu!standard rules, separate from rendering so they can be tested
@@ -125,7 +150,7 @@ type ClickAction = 'hit' | 'shake' | 'ignore';
  *    stable judges the head as a tick and the whole slider at its end by
  *    the parts hit (OsuModClassic's "No slider head accuracy");
  *  - spinners: lazer's whole spins of net rotation or stable's half spins
- *    of absolute rotation, both at wosu!'s spinnerClearRpm and under the
+ *    of absolute rotation, both at kosu's spinnerClearRpm and under the
  *    477 RPM cap.
  * Early clicks inside the 400 ms miss window miss in both, as in the clients.
  */
@@ -138,9 +163,8 @@ export class GameplayRules {
     readonly spun = new Signal<[index: number, bonus: boolean]>();
     readonly hitErrors: number[] = [];
 
-    private readonly w300: number;
-    private readonly w100: number;
-    private readonly w50: number;
+    /** The map's hit windows (adjusted OD). */
+    readonly hitWindows: HitWindows;
     private readonly radius: number;
     private readonly preempt: number;
     /** stable: clicks must land within this of the object (LegacyHitPolicy hittableRange). */
@@ -162,29 +186,34 @@ export class GameplayRules {
         mods: ModSet,
         readonly score: ScoreProcessor,
         readonly health: HealthProcessor,
-        readonly mechanics: GameplayMechanics = DEFAULT_MECHANICS,
+        readonly mechanics: GameplayMechanics
     ) {
         const d = beatmap.difficulty;
-        this.w300 = d.window300;
-        this.w100 = d.window100;
-        this.w50 = d.window50;
+        this.hitWindows = d.hitWindows;
         this.radius = d.circleRadius;
         this.preempt = d.preempt;
         // OsuModClassic: autopilot narrows the classic hittable range by 200 ms.
-        this.hittableRange = MISS_WINDOW - (mods.has('AP') ? 200 : 0);
-        this.suddenDeath = mods.has('SD');
-        this.perfect = mods.has('PF');
-        this.relax = mods.has('RX');
-        this.autoSpin = mods.has('SO') || mods.has('AT');
+        this.hittableRange = MISS_WINDOW - (mods.has("AP") ? AUTOPILOT_HITTABLE_RANGE_REDUCTION : 0);
+        this.suddenDeath = mods.has("SD");
+        this.perfect = mods.has("PF");
+        this.relax = mods.has("RX");
+        this.autoSpin = mods.has("SO") || mods.has("AT");
         // Spun Out must still clear past OD 10 (Difficulty Adjust's extended limits ask more than 287 RPM).
-        const clearRate = (spinnerClearRpm(d.od) / 60000) * TWO_PI * 1.01;
-        this.autoSpinRate = mods.has('AT') ? MAX_SPIN_RAD_PER_MS : Math.max(SPUN_OUT_RAD_PER_MS, clearRate);
-        this.spinCounters = beatmap.hitObjects.map(h => (h.kind === 'spinner' ? this.spinCounter(h, d.od) : null));
+        const clearRate = (spinnerClearRpm(d.od) / MILLISECONDS_PER_MINUTE) * TWO_PI * SPUN_OUT_CLEAR_MARGIN;
+        this.autoSpinRate = mods.has("AT") ? MAX_SPIN_RAD_PER_MS : Math.max(SPUN_OUT_RAD_PER_MS, clearRate);
+        this.spinCounters = beatmap.hitObjects.map((h) => (h.kind === "spinner" ? this.spinCounter(h, d.od) : null));
         this.states = beatmap.hitObjects.map((h, i) => this.initialState(h, i));
         this.comboEnds = ComboEndTracker.forObjects(beatmap.hitObjects);
         score.comboBroken.add(() => {
             if (this.suddenDeath || this.perfect) health.fail();
         });
+    }
+
+    /** The spinner's counter; the constructor builds one for every spinner index. */
+    private spinCounterAt(objectIndex: number): SpinCounter {
+        const counter = elementAt(this.spinCounters, objectIndex);
+        if (!counter) throw new RangeError(`hit object ${objectIndex} is not a spinner`);
+        return counter;
     }
 
     private spinCounter(h: PlayableHitObject, od: number): SpinCounter {
@@ -198,29 +227,43 @@ export class GameplayRules {
             atLastCompletion: 0,
             currentSpinMax: 0,
             completed: 0,
-            halfSpinsRequired: stableSpinnerHalfSpins(od, duration, rpm),
+            halfSpinsRequired: stableSpinnerHalfSpins(duration, rpm),
             halfSpins: 0,
         };
     }
 
     private initialState(h: PlayableHitObject, i: number): ObjectState {
-        if (h.kind === 'circle') return { kind: 'circle', result: null, judgedAt: 0, shakeAt: -Infinity };
-        if (h.kind === 'slider') {
+        if (h.kind === "circle") return { kind: "circle", result: null, judgedAt: 0, shakeAt: -Infinity };
+        if (h.kind === "slider") {
             return {
-                kind: 'slider', headHit: null, headResult: null, headAt: 0, shakeAt: -Infinity, tracking: false, trackingChangedAt: -Infinity,
-                nextEvent: 1, eventHit: h.events.map(() => null), partsHit: 0, result: null, judgedAt: 0,
+                kind: "slider",
+                headHit: null,
+                headResult: null,
+                headAt: 0,
+                shakeAt: -Infinity,
+                tracking: false,
+                trackingChangedAt: -Infinity,
+                nextEvent: 1,
+                eventHit: h.events.map(() => null),
+                partsHit: 0,
+                result: null,
+                judgedAt: 0,
             };
         }
-        const c = this.spinCounters[i]!;
-        const required = this.mechanics === 'lazer' ? c.spinsRequired * TWO_PI : c.halfSpinsRequired * Math.PI;
+        const c = this.spinCounterAt(i);
+        const required = this.mechanics === "lazer" ? c.spinsRequired * TWO_PI : c.halfSpinsRequired * Math.PI;
         return {
-            kind: 'spinner', rotation: 0, progress: 0, required,
-            lastAngle: null, spinsAwarded: 0, bonusSpins: 0, rpm: 0, result: null, judgedAt: 0,
+            kind: "spinner",
+            rotation: 0,
+            progress: 0,
+            required,
+            lastAngle: null,
+            spinsAwarded: 0,
+            bonusSpins: 0,
+            rpm: 0,
+            result: null,
+            judgedAt: 0,
         };
-    }
-
-    get windows(): { w300: number; w100: number; w50: number } {
-        return { w300: this.w300, w100: this.w100, w50: this.w50 };
     }
 
     /** Everything judged? */
@@ -242,42 +285,43 @@ export class GameplayRules {
         this.settle(time);
         const objs = this.beatmap.hitObjects;
         for (let i = this.firstPending; i < objs.length; i++) {
-            const h = objs[i];
-            if (h.time - this.preempt > time) break;
-            if (h.kind === 'spinner') continue;
-            const s = this.states[i];
-            if (s.kind === 'slider' && s.headHit !== null) {
+            const hitObject = elementAt(objs, i);
+            if (hitObject.time - this.preempt > time) break;
+            if (hitObject.kind === "spinner") continue;
+            const state = elementAt(this.states, i);
+            if (state.kind === "slider" && state.headHit !== null) {
                 // OsuModClassic: a judged slider head keeps taking clicks over
                 // it until the slider is fully judged (stable behaviour).
-                if (this.mechanics === 'stable' && s.result === null && this.inside(h, x, y)) return;
+                if (this.mechanics === "stable" && state.result === null && this.inside(hitObject, x, y)) return;
                 continue;
             }
             if (!this.headPending(i)) continue;
             // Already past its window: a miss waiting to be swept.
-            if (time > h.time + this.w50) continue;
-            if (!this.inside(h, x, y)) continue;
+            if (time > hitObject.time + this.hitWindows.meh) continue;
+            if (!this.inside(hitObject, x, y)) continue;
             this.receivePress(i, time, x, y);
             return;
         }
     }
 
     private receivePress(i: number, time: number, x: number, y: number): void {
-        const h = this.beatmap.hitObjects[i];
-        const error = time - h.time;
+        const hitObject = elementAt(this.beatmap.hitObjects, i);
+        const error = time - hitObject.time;
         const result = this.resultFor(error);
-        const action = this.mechanics === 'lazer' ? this.lazerHittable(i, time, result) : this.stableHittable(i, time, result);
-        if (action === 'shake') this.shake(i, time);
-        if (result === null || action !== 'hit') return;
+        const action =
+            this.mechanics === "lazer" ? this.lazerHittable(i, time, result) : this.stableHittable(i, time, result);
+        if (action === "shake") this.shake(i, time);
+        if (result === null || action !== "hit") return;
         this.judgeHead(i, time, error, result, x, y);
         // StartTimeOrderedHitPolicy.HandleHit: every earlier circle/head still pending misses.
-        if (this.mechanics === 'lazer') this.missEarlierHeads(i, time);
+        if (this.mechanics === "lazer") this.missEarlierHeads(i, time);
     }
 
     /** Timing judgement for a click, with osu!'s 400 ms miss window for early clicks. */
     private resultFor(error: number): HitResult | null {
-        const r = resultForError(error, this.w300, this.w100, this.w50);
+        const r = resultForError(error, this.hitWindows);
         if (r !== null) return r;
-        return Math.abs(error) <= MISS_WINDOW ? 'miss' : null;
+        return Math.abs(error) <= MISS_WINDOW ? "miss" : null;
     }
 
     /**
@@ -286,14 +330,14 @@ export class GameplayRules {
      */
     private lazerHittable(i: number, time: number, result: HitResult | null): ClickAction {
         const objs = this.beatmap.hitObjects;
-        const h = objs[i];
+        const hitObject = elementAt(objs, i);
         for (let j = i - 1; j >= 0; j--) {
-            const b = objs[j];
-            if (b.kind === 'spinner' || b.time >= h.time) continue;
-            if (this.headPending(j) && time < b.time) return 'shake';
+            const earlier = elementAt(objs, j);
+            if (earlier.kind === "spinner" || earlier.time >= hitObject.time) continue;
+            if (this.headPending(j) && time < earlier.time) return "shake";
             break;
         }
-        return result === null ? 'shake' : 'hit';
+        return result === null ? "shake" : "hit";
     }
 
     /**
@@ -303,87 +347,90 @@ export class GameplayRules {
      */
     private stableHittable(i: number, time: number, result: HitResult | null): ClickAction {
         const objs = this.beatmap.hitObjects;
-        const h = objs[i];
-        if (i > 0 && objs[i - 1].stackHeight > 0 && this.states[i - 1].result === null) return 'ignore';
-        if (result === null) return 'shake';
+        const hitObject = elementAt(objs, i);
+        if (i > 0 && elementAt(objs, i - 1).stackHeight > 0 && elementAt(this.states, i - 1).result === null)
+            return "ignore";
+        if (result === null) return "shake";
         for (let j = this.firstPending; j < i; j++) {
-            if (this.states[j].result !== null) continue;
-            if (objs[j].endTime + 3 < h.time) return 'shake';
+            if (elementAt(this.states, j).result !== null) continue;
+            if (elementAt(objs, j).endTime + NOTE_LOCK_END_LENIENCY < hitObject.time) return "shake";
         }
-        return Math.abs(h.time - time) < this.hittableRange ? 'hit' : 'shake';
+        return Math.abs(hitObject.time - time) < this.hittableRange ? "hit" : "shake";
     }
 
     private missEarlierHeads(i: number, time: number): void {
         const objs = this.beatmap.hitObjects;
+        const hitObject = elementAt(objs, i);
         for (let j = this.firstPending; j < i; j++) {
-            const b = objs[j];
-            if (b.kind === 'spinner' || b.time >= objs[i].time || !this.headPending(j)) continue;
-            if (b.kind === 'circle') this.applyMain(j, 'miss', time, b.x, b.y, null, true);
+            const earlier = elementAt(objs, j);
+            if (earlier.kind === "spinner" || earlier.time >= hitObject.time || !this.headPending(j)) continue;
+            if (earlier.kind === "circle") this.applyMain(j, "miss", time, earlier.x, earlier.y, null, true);
             else this.missHead(j, time);
         }
     }
 
     private headPending(i: number): boolean {
-        const s = this.states[i];
-        if (s.kind === 'circle') return s.result === null;
-        if (s.kind === 'slider') return s.headHit === null;
+        const state = elementAt(this.states, i);
+        if (state.kind === "circle") return state.result === null;
+        if (state.kind === "slider") return state.headHit === null;
         return false;
     }
 
     private inside(h: PlayableHitObject, x: number, y: number): boolean {
-        const dx = x - h.x, dy = y - h.y;
+        const dx = x - h.x,
+            dy = y - h.y;
         return dx * dx + dy * dy <= this.radius * this.radius;
     }
 
     private shake(i: number, time: number): void {
-        const s = this.states[i];
-        if (s.kind !== 'spinner') s.shakeAt = time;
+        const state = elementAt(this.states, i);
+        if (state.kind !== "spinner") state.shakeAt = time;
         this.shaken.emit(i);
     }
 
     private judgeHead(i: number, time: number, error: number, result: HitResult, x: number, y: number): void {
-        const h = this.beatmap.hitObjects[i];
-        const s = this.states[i];
-        if (result === 'miss') {
+        const hitObject = elementAt(this.beatmap.hitObjects, i);
+        const state = elementAt(this.states, i);
+        if (result === "miss") {
             // An early click inside the miss window.
-            if (s.kind === 'circle') this.applyMain(i, 'miss', time, h.x, h.y, null, true);
+            if (state.kind === "circle") this.applyMain(i, "miss", time, hitObject.x, hitObject.y, null, true);
             else this.missHead(i, time);
             return;
         }
         this.hitErrors.push(error);
         this.headHit.emit(i, time, error);
-        if (s.kind === 'circle') {
-            this.applyMain(i, result, time, h.x, h.y, error, true);
-        } else if (s.kind === 'slider') {
-            const slider = h as PlayableSlider;
-            s.headHit = true;
-            s.headResult = result;
-            s.headAt = time;
-            s.eventHit[0] = true;
-            s.partsHit++;
-            if (this.mechanics === 'lazer') this.applyLazerHead(i, result, time, error);
+        if (state.kind === "circle") {
+            this.applyMain(i, result, time, hitObject.x, hitObject.y, error, true);
+        } else if (state.kind === "slider" && hitObject.kind === "slider") {
+            state.headHit = true;
+            state.headResult = result;
+            state.headAt = time;
+            state.eventHit[0] = true;
+            state.partsHit++;
+            if (this.mechanics === "lazer") this.applyLazerHead(i, result, time, error);
             else {
-                this.score.applyNested('head', true);
-                this.health.applyNested('head', true, result);
+                this.score.applyNested("head", true);
+                this.health.applyNested("head", true, result);
             }
-            this.nestedJudged.emit(i, slider.events[0], true);
-            if (this.mechanics === 'lazer') this.postProcessHead(i, slider, s, time, x, y);
+            this.nestedJudged.emit(i, elementAt(hitObject.events, 0), true);
+            if (this.mechanics === "lazer") this.postProcessHead(i, hitObject, state, time, x, y);
         }
     }
 
     private missHead(i: number, time: number): void {
-        const s = this.states[i];
-        if (s.kind !== 'slider' || s.headHit !== null) return;
-        s.headHit = false;
-        s.headResult = 'miss';
-        s.headAt = time;
-        s.eventHit[0] = false;
-        if (this.mechanics === 'lazer') this.applyLazerHead(i, 'miss', time, null);
+        const hitObject = elementAt(this.beatmap.hitObjects, i);
+        const state = elementAt(this.states, i);
+        if (state.kind !== "slider" || hitObject.kind !== "slider" || state.headHit !== null) return;
+        state.headHit = false;
+        state.headResult = "miss";
+        state.headAt = time;
+        state.eventHit[0] = false;
+        if (this.mechanics === "lazer") this.applyLazerHead(i, "miss", time, null);
         else {
-            this.score.applyNested('head', false);
-            this.health.applyNested('head', false);
+            this.score.applyNested("head", false);
+            this.health.applyNested("head", false);
         }
-        this.nestedJudged.emit(i, (this.beatmap.hitObjects[i] as PlayableSlider).events[0], false);
+        this.nestedJudged.emit(i, elementAt(hitObject.events, 0), false);
     }
 
     /**
@@ -393,12 +440,12 @@ export class GameplayRules {
      * and is shown at the head. The slider itself is OsuIgnoreJudgement.
      */
     private applyLazerHead(i: number, result: HitResult, time: number, error: number | null): void {
-        const h = this.beatmap.hitObjects[i];
+        const hitObject = elementAt(this.beatmap.hitObjects, i);
         const variant = this.comboEnds.apply(i, result);
         this.score.applyMain(result, true, variant);
-        this.health.applyNested('head', result !== 'miss', result);
-        if (this.perfect && result !== 'great') this.health.fail();
-        this.objectJudged.emit({ index: i, result, time, x: h.x, y: h.y, error, variant });
+        this.health.applyNested("head", result !== "miss", result);
+        if (this.perfect && result !== "great") this.health.fail();
+        this.objectJudged.emit({ index: i, result, time, x: hitObject.x, y: hitObject.y, error, variant });
     }
 
     /**
@@ -412,26 +459,35 @@ export class GameplayRules {
         if (dist2(ball.x - x, ball.y - y) > far * far) return;
         let allInRange = true;
         for (let k = s.nextEvent; k < h.events.length; k++) {
-            const ev = h.events[k];
-            if (ev.time > time) break;
-            const p = sliderBallPosition(h, ev.time);
-            if (dist2(p.x - x, p.y - y) > far * far) {
+            const event = elementAt(h.events, k);
+            if (event.time > time) break;
+            const eventBall = sliderBallPosition(h, event.time);
+            if (dist2(eventBall.x - x, eventBall.y - y) > far * far) {
                 allInRange = false;
                 break;
             }
         }
-        while (s.nextEvent < h.events.length && h.events[s.nextEvent].time <= time) this.judgeNextEvent(i, h, s, allInRange);
+        while (s.nextEvent < h.events.length && elementAt(h.events, s.nextEvent).time <= time)
+            this.judgeNextEvent(i, h, s, allInRange);
         this.setTracking(s, allInRange || dist2(ball.x - x, ball.y - y) <= this.radius * this.radius, time);
     }
 
-    private applyMain(i: number, result: HitResult, time: number, x: number, y: number, error: number | null, affectsCombo: boolean): void {
-        const s = this.states[i];
-        s.result = result;
-        s.judgedAt = time;
+    private applyMain(
+        i: number,
+        result: HitResult,
+        time: number,
+        x: number,
+        y: number,
+        error: number | null,
+        affectsCombo: boolean
+    ): void {
+        const state = elementAt(this.states, i);
+        state.result = result;
+        state.judgedAt = time;
         const variant = this.comboEnds.apply(i, result);
         this.score.applyMain(result, affectsCombo, variant);
         this.health.applyMain(result, i);
-        if (this.perfect && result !== 'great') this.health.fail();
+        if (this.perfect && result !== "great") this.health.fail();
         this.objectJudged.emit({ index: i, result, time, x, y, error, variant });
     }
 
@@ -446,34 +502,60 @@ export class GameplayRules {
         this.health.drain(time, dt);
         const objs = this.beatmap.hitObjects;
         for (let i = this.firstPending; i < objs.length; i++) {
-            const h = objs[i];
-            if (h.time > time) break;
-            const s = this.states[i];
-            if (s.result !== null) continue;
-            if (s.kind === 'circle') this.relaxCircle(i, h, time, cursor);
-            else if (s.kind === 'slider') this.inputSlider(i, h as PlayableSlider, s, time, cursor);
-            else this.inputSpinner(i, h, s, time, cursor, dt);
+            const hitObject = elementAt(objs, i);
+            if (hitObject.time > time) break;
+            const state = elementAt(this.states, i);
+            if (state.result !== null) continue;
+            if (state.kind === "circle") this.relaxCircle(i, hitObject, time, cursor);
+            else if (state.kind === "slider" && hitObject.kind === "slider")
+                this.inputSlider(i, hitObject, state, time, cursor);
+            else if (state.kind === "spinner") this.inputSpinner(i, hitObject, state, time, cursor, dt);
         }
         this.settle(time);
     }
 
     private relaxCircle(i: number, h: PlayableHitObject, time: number, cursor: CursorState): void {
-        if (this.relax && this.inside(h, cursor.x, cursor.y) && i === this.earliestPendingHead() && time <= h.time + this.w50) {
-            this.judgeHead(i, time, time - h.time, resultForError(time - h.time, this.w300, this.w100, this.w50) ?? 'meh', cursor.x, cursor.y);
+        if (
+            this.relax &&
+            this.inside(h, cursor.x, cursor.y) &&
+            i === this.earliestPendingHead() &&
+            time <= h.time + this.hitWindows.meh
+        ) {
+            this.judgeHead(
+                i,
+                time,
+                time - h.time,
+                resultForError(time - h.time, this.hitWindows) ?? "meh",
+                cursor.x,
+                cursor.y
+            );
         }
     }
 
     private earliestPendingHead(): number {
         for (let i = this.firstPending; i < this.states.length; i++) {
-            const s = this.states[i];
-            if (s.kind !== 'spinner' && this.headPending(i)) return i;
+            const state = elementAt(this.states, i);
+            if (state.kind !== "spinner" && this.headPending(i)) return i;
         }
         return -1;
     }
 
     private inputSlider(i: number, h: PlayableSlider, s: SliderState, time: number, cursor: CursorState): void {
-        if (s.headHit === null && this.relax && time <= h.time + this.w50 && this.inside(h, cursor.x, cursor.y) && i === this.earliestPendingHead()) {
-            this.judgeHead(i, time, time - h.time, resultForError(time - h.time, this.w300, this.w100, this.w50) ?? 'meh', cursor.x, cursor.y);
+        if (
+            s.headHit === null &&
+            this.relax &&
+            time <= h.time + this.hitWindows.meh &&
+            this.inside(h, cursor.x, cursor.y) &&
+            i === this.earliestPendingHead()
+        ) {
+            this.judgeHead(
+                i,
+                time,
+                time - h.time,
+                resultForError(time - h.time, this.hitWindows) ?? "meh",
+                cursor.x,
+                cursor.y
+            );
         }
         // Tracking during the slider's active time (the follow area grows
         // to 2.4 radii once tracking). Past the end the last state stays, so
@@ -492,9 +574,16 @@ export class GameplayRules {
         s.trackingChangedAt = time;
     }
 
-    private inputSpinner(i: number, h: PlayableHitObject, s: SpinnerState, time: number, cursor: CursorState, dt: number): void {
+    private inputSpinner(
+        i: number,
+        h: PlayableHitObject,
+        s: SpinnerState,
+        time: number,
+        cursor: CursorState,
+        dt: number
+    ): void {
         if (time >= h.endTime) return;
-        const stable = this.mechanics === 'stable';
+        const stable = this.mechanics === "stable";
         let delta = 0;
         if (this.autoSpin) {
             delta = this.autoSpinRate * dt;
@@ -515,10 +604,10 @@ export class GameplayRules {
         }
         s.rotation += delta;
         // Smoothed RPM for the counter.
-        const instRpm = dt > 0 ? (Math.abs(delta) / dt) * (60000 / TWO_PI) : 0;
-        s.rpm += (instRpm - s.rpm) * Math.min(1, dt / 200);
+        const instRpm = dt > 0 ? (Math.abs(delta) / dt) * (MILLISECONDS_PER_MINUTE / TWO_PI) : 0;
+        s.rpm += (instRpm - s.rpm) * Math.min(1, dt / RPM_SMOOTHING_MS);
         if (delta === 0) return;
-        const c = this.spinCounters[i]!;
+        const c = this.spinCounterAt(i);
         if (stable) this.spinStable(i, s, c, delta);
         else this.spinLazer(i, s, c, delta);
     }
@@ -531,7 +620,7 @@ export class GameplayRules {
             c.halfSpins++;
             const award = stableHalfSpinAward(c.halfSpins, c.halfSpinsRequired);
             if (award === null) continue;
-            const bonus = award === 'bonus';
+            const bonus = award === "bonus";
             if (bonus) s.bonusSpins++;
             this.score.applySpin(bonus);
             this.health.applySpin(bonus);
@@ -582,36 +671,46 @@ export class GameplayRules {
     private settle(time: number): void {
         const objs = this.beatmap.hitObjects;
         for (let i = this.firstPending; i < objs.length; i++) {
-            const h = objs[i];
-            if (h.time > time) break;
-            const s = this.states[i];
-            if (s.result !== null) continue;
-            if (s.kind === 'circle') {
-                if (time > h.time + this.w50) this.applyMain(i, 'miss', h.time + this.w50, h.x, h.y, null, true);
-            } else if (s.kind === 'slider') {
-                this.settleSlider(i, h as PlayableSlider, s, time);
-            } else if (time >= h.endTime) {
+            const hitObject = elementAt(objs, i);
+            if (hitObject.time > time) break;
+            const state = elementAt(this.states, i);
+            if (state.result !== null) continue;
+            if (state.kind === "circle") {
+                if (time > hitObject.time + this.hitWindows.meh)
+                    this.applyMain(
+                        i,
+                        "miss",
+                        hitObject.time + this.hitWindows.meh,
+                        hitObject.x,
+                        hitObject.y,
+                        null,
+                        true
+                    );
+            } else if (state.kind === "slider" && hitObject.kind === "slider") {
+                this.settleSlider(i, hitObject, state, time);
+            } else if (state.kind === "spinner" && time >= hitObject.endTime) {
                 // Spinners too short to need a spin are cleared outright.
-                const progress = s.required > 0 ? s.progress / s.required : 1;
-                this.applyMain(i, spinnerResult(progress), h.endTime, h.x, h.y, null, true);
+                const progress = state.required > 0 ? state.progress / state.required : 1;
+                this.applyMain(i, spinnerResult(progress), hitObject.endTime, hitObject.x, hitObject.y, null, true);
             }
         }
-        while (this.firstPending < objs.length && this.states[this.firstPending].result !== null) this.firstPending++;
+        while (this.firstPending < objs.length && elementAt(this.states, this.firstPending).result !== null)
+            this.firstPending++;
     }
 
     private settleSlider(i: number, h: PlayableSlider, s: SliderState, time: number): void {
-        if (s.headHit === null && time > h.time + this.w50) this.missHead(i, h.time + this.w50);
+        if (s.headHit === null && time > h.time + this.hitWindows.meh) this.missHead(i, h.time + this.hitWindows.meh);
         // lazer judges nothing nested before the head (SliderInputManager.TryJudgeNestedObject).
-        if (this.mechanics === 'stable' || s.headHit !== null) {
+        if (this.mechanics === "stable" || s.headHit !== null) {
             while (s.nextEvent < h.events.length) {
-                const ev = h.events[s.nextEvent];
-                if (this.mechanics === 'lazer' && ev.kind === 'tail') {
+                const event = elementAt(h.events, s.nextEvent);
+                if (this.mechanics === "lazer" && event.kind === "tail") {
                     // lazer's tail: hit while tracking from 36 ms before the end
                     // (DrawableSliderTail leniency), otherwise judged at the end.
-                    if (time >= ev.time - TAIL_LENIENCY && s.tracking) this.judgeNextEvent(i, h, s, true);
-                    else if (time >= ev.time) this.judgeNextEvent(i, h, s, s.tracking);
+                    if (time >= event.time - TAIL_LENIENCY && s.tracking) this.judgeNextEvent(i, h, s, true);
+                    else if (time >= event.time) this.judgeNextEvent(i, h, s, s.tracking);
                     else break;
-                } else if (time >= ev.time) {
+                } else if (time >= event.time) {
                     this.judgeNextEvent(i, h, s, s.tracking);
                 } else {
                     break;
@@ -621,7 +720,7 @@ export class GameplayRules {
         const allJudged = s.nextEvent >= h.events.length && s.headHit !== null;
         if (time > h.endTime && allJudged) this.setTracking(s, false, h.endTime);
         if (time >= h.endTime && allJudged) {
-            if (this.mechanics === 'lazer') this.endLazerSlider(i, s, h.endTime);
+            if (this.mechanics === "lazer") this.endLazerSlider(i, s, h.endTime);
             else this.applyMain(i, sliderResult(s.partsHit, h.events.length), h.endTime, h.endX, h.endY, null, false);
         }
     }
@@ -633,29 +732,29 @@ export class GameplayRules {
      * head's); health only takes the combo-end bonus from it.
      */
     private endLazerSlider(i: number, s: SliderState, time: number): void {
-        const result: HitResult = s.partsHit > 0 ? 'great' : 'miss';
+        const result: HitResult = s.partsHit > 0 ? "great" : "miss";
         s.result = result;
         s.judgedAt = time;
         this.health.applyMain(result, i);
     }
 
     private judgeNextEvent(i: number, h: PlayableSlider, s: SliderState, hit: boolean): void {
-        const ev = h.events[s.nextEvent];
+        const event = elementAt(h.events, s.nextEvent);
         s.eventHit[s.nextEvent] = hit;
         if (hit) s.partsHit++;
-        const kind = ev.kind as NestedKind;
+        const kind: NestedKind = event.kind;
         this.score.applyNested(kind, hit);
         this.health.applyNested(kind, hit);
         // lazer's Perfect fails on any accuracy-affecting miss (a missed tail
         // doesn't break combo); stable's shows up as a non-300 slider.
-        if (this.perfect && !hit && this.mechanics === 'lazer') this.health.fail();
-        this.nestedJudged.emit(i, ev, hit);
+        if (this.perfect && !hit && this.mechanics === "lazer") this.health.fail();
+        this.nestedJudged.emit(i, event, hit);
         s.nextEvent++;
     }
 
     /** Forget the last spinner angle (resume after pause shouldn't jump). */
     resetSpinnerTracking(): void {
-        for (const s of this.states) if (s.kind === 'spinner') s.lastAngle = null;
+        for (const s of this.states) if (s.kind === "spinner") s.lastAngle = null;
     }
 }
 

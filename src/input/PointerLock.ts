@@ -1,5 +1,5 @@
-import { Signal } from '../core/Signal';
-import { isMovementSpike, movementSteps, RelativePointer, type Delta } from './RelativePointer';
+import { Signal } from "@/core/Signal";
+import { type Delta, isMovementSpike, movementSteps, RelativePointer } from "@/input/RelativePointer";
 
 /** The element the pointer locks to (the game canvas). */
 export interface PointerLockTarget {
@@ -39,6 +39,8 @@ const MAX_RETRIES = 3;
 const MAX_ATTEMPTS = 8;
 /** A request the browser never answers (old event-only API) counts as failed after this. */
 const REQUEST_TIMEOUT_MS = 2000;
+/** A first movement after the lock engages larger than this (px, on either axis) is a stale-position jump. */
+const MAX_FIRST_MOVEMENT = 64;
 
 /**
  * Whether raw (`unadjustedMovement`) mouse counts land on device pixels.
@@ -52,9 +54,11 @@ export function rawCountsInDevicePixels(platform: string): boolean {
 }
 
 const RAW_IN_DEVICE_PIXELS = rawCountsInDevicePixels(
-    typeof navigator === 'undefined'
-        ? ''
-        : (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '',
+    typeof navigator === "undefined"
+        ? ""
+        : (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ||
+              navigator.platform ||
+              ""
 );
 
 /**
@@ -127,23 +131,26 @@ export class PointerLockController {
     /** This lock's movement arrives as pointerrawupdate (pointermove's is then the same motion again). */
     private rawUpdates = false;
 
-    constructor(private readonly target: PointerLockTarget, private readonly env: PointerLockEnv) {
+    constructor(
+        private readonly target: PointerLockTarget,
+        private readonly env: PointerLockEnv
+    ) {
         const capture = { capture: true, passive: true } as const;
         // Capture on window runs before every bubble listener, so the virtual
         // position is current by the time InputManager and gameplay read it.
-        env.win.addEventListener('pointermove', e => this.onMove(e as PointerEvent), capture);
-        env.win.addEventListener('pointerrawupdate', e => this.onRawUpdate(e as PointerEvent), capture);
-        env.win.addEventListener('pointerdown', e => this.onDown(e as PointerEvent), capture);
-        env.win.addEventListener('keydown', e => this.onKey(e as KeyboardEvent), capture);
-        env.doc.addEventListener('pointerlockchange', () => this.onLockChange());
+        env.win.addEventListener("pointermove", (e) => this.onMove(e as PointerEvent), capture);
+        env.win.addEventListener("pointerrawupdate", (e) => this.onRawUpdate(e as PointerEvent), capture);
+        env.win.addEventListener("pointerdown", (e) => this.onDown(e as PointerEvent), capture);
+        env.win.addEventListener("keydown", (e) => this.onKey(e as KeyboardEvent), capture);
+        env.doc.addEventListener("pointerlockchange", () => this.onLockChange());
         // Back from an OS dialog or another window: a lock we let go of returns without a click.
-        env.win.addEventListener('focus', () => this.tryAcquire());
+        env.win.addEventListener("focus", () => this.tryAcquire());
         // Failures are handled where the request is made; this only keeps them quiet.
-        env.doc.addEventListener('pointerlockerror', () => {});
+        env.doc.addEventListener("pointerlockerror", () => {});
     }
 
     static supported(target: unknown): boolean {
-        return typeof (target as Partial<PointerLockTarget> | null)?.requestPointerLock === 'function';
+        return typeof (target as Partial<PointerLockTarget> | null)?.requestPointerLock === "function";
     }
 
     get supported(): boolean {
@@ -300,28 +307,33 @@ export class PointerLockController {
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
-                doc.removeEventListener('pointerlockchange', onChange);
-                doc.removeEventListener('pointerlockerror', onError);
+                doc.removeEventListener("pointerlockchange", onChange);
+                doc.removeEventListener("pointerlockerror", onError);
                 if (error === undefined) resolve();
                 else reject(error);
             };
             const onChange = () => {
                 if (doc.pointerLockElement === this.target) finish();
             };
-            const onError = () => finish(new Error('pointer lock refused'));
-            const timer = setTimeout(() => finish(new Error('pointer lock timed out')), REQUEST_TIMEOUT_MS);
+            const onError = () => finish(new Error("pointer lock refused"));
+            const timer = setTimeout(() => finish(new Error("pointer lock timed out")), REQUEST_TIMEOUT_MS);
             let result: Promise<void> | void;
             try {
-                result = raw ? this.target.requestPointerLock({ unadjustedMovement: true }) : this.target.requestPointerLock();
+                result = raw
+                    ? this.target.requestPointerLock({ unadjustedMovement: true })
+                    : this.target.requestPointerLock();
             } catch (e) {
                 finish(e);
                 return;
             }
-            if (result && typeof result.then === 'function') {
-                result.then(() => finish(), e => finish(e ?? new Error('pointer lock refused')));
+            if (result && typeof result.then === "function") {
+                result.then(
+                    () => finish(),
+                    (e) => finish(e ?? new Error("pointer lock refused"))
+                );
             } else {
-                doc.addEventListener('pointerlockchange', onChange);
-                doc.addEventListener('pointerlockerror', onError);
+                doc.addEventListener("pointerlockchange", onChange);
+                doc.addEventListener("pointerlockerror", onError);
             }
         });
     }
@@ -383,7 +395,7 @@ export class PointerLockController {
     }
 
     private onMove(e: PointerEvent): void {
-        if (e.pointerType !== 'mouse') {
+        if (e.pointerType !== "mouse") {
             this.onAbsoluteDevice();
             return;
         }
@@ -402,7 +414,7 @@ export class PointerLockController {
      * while locked, movement comes from these alone.
      */
     private onRawUpdate(e: PointerEvent): void {
-        if (e.pointerType !== 'mouse' || !this._locked) return;
+        if (e.pointerType !== "mouse" || !this._locked) return;
         this.rawUpdates = true;
         this.applyMovement(e);
     }
@@ -411,12 +423,20 @@ export class PointerLockController {
         const v = this.env.view();
         this.pointer.setBounds(v.width, v.height);
         const scale = movementScale({
-            relative: this.relative, rawActive: this.rawActive, sensitivity: this.sensitivity,
-            uiScale: v.uiScale, dpr: v.dpr ?? 1, rawInDevicePixels: this.rawInDevicePixels,
+            relative: this.relative,
+            rawActive: this.rawActive,
+            sensitivity: this.sensitivity,
+            uiScale: v.uiScale,
+            dpr: v.dpr ?? 1,
+            rawInDevicePixels: this.rawInDevicePixels,
         });
-        const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
-        const steps = movementSteps({ x: e.movementX, y: e.movementY }, events.map(c => ({ x: c.movementX, y: c.movementY })));
-        const screenW = v.width * v.uiScale, screenH = v.height * v.uiScale;
+        const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+        const steps = movementSteps(
+            { x: e.movementX, y: e.movementY },
+            events.map((c) => ({ x: c.movementX, y: c.movementY }))
+        );
+        const screenW = v.width * v.uiScale,
+            screenH = v.height * v.uiScale;
         for (const d of steps) this.step(d, scale, screenW, screenH);
     }
 
@@ -437,7 +457,7 @@ export class PointerLockController {
     }
 
     private onDown(e: PointerEvent): void {
-        if (e.pointerType !== 'mouse') {
+        if (e.pointerType !== "mouse") {
             this.onAbsoluteDevice();
             return;
         }
@@ -448,7 +468,7 @@ export class PointerLockController {
 
     private onKey(e: KeyboardEvent): void {
         // Esc never counts as a user gesture (and means "let go" anyway); shortcuts (Ctrl+O…) aren't aiming.
-        if (!this.keyGestures || e.code === 'Escape' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (!this.keyGestures || e.code === "Escape" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
         this.tryAcquire();
     }
 
@@ -467,7 +487,7 @@ export class PointerLockController {
  * sample is a few px.
  */
 export function isLockJump(d: Delta): boolean {
-    return Math.abs(d.x) > 64 || Math.abs(d.y) > 64;
+    return Math.abs(d.x) > MAX_FIRST_MOVEMENT || Math.abs(d.y) > MAX_FIRST_MOVEMENT;
 }
 
 /**
@@ -478,7 +498,14 @@ export function isLockJump(d: Delta): boolean {
  * browser reports the OS cursor's own (accelerated) motion in CSS px.
  * Confine only: 1:1 with the OS cursor.
  */
-export function movementScale(o: { relative: boolean; rawActive: boolean; sensitivity: number; uiScale: number; dpr: number; rawInDevicePixels: boolean }): number {
+export function movementScale(o: {
+    relative: boolean;
+    rawActive: boolean;
+    sensitivity: number;
+    uiScale: number;
+    dpr: number;
+    rawInDevicePixels: boolean;
+}): number {
     const ui = o.uiScale > 0 ? o.uiScale : 1;
     if (!o.relative) return 1 / ui;
     const dpr = o.rawActive && o.rawInDevicePixels && o.dpr > 0 ? o.dpr : 1;
@@ -487,7 +514,7 @@ export function movementScale(o: { relative: boolean; rawActive: boolean; sensit
 
 function isUnsupported(e: unknown): boolean {
     const name = (e as { name?: unknown } | null)?.name;
-    return name === 'NotSupportedError' || name === 'TypeError' || e instanceof TypeError;
+    return name === "NotSupportedError" || name === "TypeError" || e instanceof TypeError;
 }
 
 let virtualSource: PointerLockController | null = null;
@@ -503,7 +530,7 @@ export function setVirtualPointerSource(lock: PointerLockController | null): voi
  * space). Null when the event's own client position is valid.
  */
 export function virtualCanvasPoint(e: { readonly pointerType?: string }): { x: number; y: number } | null {
-    if (!virtualSource || (e.pointerType !== undefined && e.pointerType !== 'mouse')) return null;
+    if (!virtualSource || (e.pointerType !== undefined && e.pointerType !== "mouse")) return null;
     return virtualSource.virtualClient();
 }
 
@@ -515,16 +542,16 @@ export function virtualCanvasPoint(e: { readonly pointerType?: string }): { x: n
 export function openFileDialog(el: HTMLInputElement): void {
     const resume = virtualSource?.suspend() ?? (() => {});
     const done = () => {
-        el.removeEventListener('change', done);
-        el.removeEventListener('cancel', done);
-        window.removeEventListener('focus', onFocus);
+        el.removeEventListener("change", done);
+        el.removeEventListener("cancel", done);
+        window.removeEventListener("focus", onFocus);
         resume();
     };
     // The window gets focus back when the dialog closes (before `change` in some browsers; older ones have no `cancel`).
     const onFocus = () => setTimeout(done, 0);
-    el.addEventListener('change', done);
-    el.addEventListener('cancel', done);
-    window.addEventListener('focus', onFocus);
+    el.addEventListener("change", done);
+    el.addEventListener("cancel", done);
+    window.addEventListener("focus", onFocus);
     try {
         el.click();
     } catch {

@@ -1,9 +1,13 @@
-import { Sprite, Texture, VideoSource } from 'pixi.js';
-import type { OszArchive } from '../beatmap/archive';
-import { mimeForFile } from '../beatmap/archive';
+import { Sprite, Texture, VideoSource } from "pixi.js";
+import type { OszArchive } from "@/beatmap/archive";
+import { mimeForFile } from "@/beatmap/archive";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 
 /** Re-seek when the video drifts further than this from the song. */
 const MAX_DRIFT_MS = 150;
+/** Give up on a video that hasn't loaded its first frame after this long, in ms. */
+const LOAD_TIMEOUT_MS = 15000;
 
 /**
  * A beatmap's background video as a Pixi texture (never a DOM overlay),
@@ -20,9 +24,9 @@ export class BackgroundVideo {
     private disposed = false;
 
     constructor(private readonly offset: number) {
-        this.sprite.anchor.set(0.5);
+        this.sprite.anchor.set(ANCHOR_CENTRE);
         this.sprite.visible = false;
-        this.sprite.eventMode = 'none';
+        this.sprite.eventMode = "none";
     }
 
     async load(archive: OszArchive, filename: string): Promise<boolean> {
@@ -32,16 +36,16 @@ export class BackgroundVideo {
             const blob = await archive.readBlob(name, mimeForFile(name));
             if (this.disposed) return false;
             this.url = URL.createObjectURL(blob);
-            const v = document.createElement('video');
+            const v = document.createElement("video");
             v.muted = true;
             v.playsInline = true;
-            v.preload = 'auto';
+            v.preload = "auto";
             v.src = this.url;
             this.video = v;
             await new Promise<void>((resolve, reject) => {
-                v.addEventListener('loadeddata', () => resolve(), { once: true });
-                v.addEventListener('error', () => reject(new Error('unsupported video')), { once: true });
-                setTimeout(() => reject(new Error('video load timeout')), 15000);
+                v.addEventListener("loadeddata", () => resolve(), { once: true });
+                v.addEventListener("error", () => reject(new Error("unsupported video")), { once: true });
+                setTimeout(() => reject(new Error("video load timeout")), LOAD_TIMEOUT_MS);
             });
             if (this.disposed) return false;
             const source = new VideoSource({ resource: v, autoPlay: false, autoLoad: true });
@@ -49,7 +53,7 @@ export class BackgroundVideo {
             this.ready = true;
             return true;
         } catch (e) {
-            console.warn('background video unavailable', e);
+            console.warn("background video unavailable", e);
             this.failed = true;
             return false;
         }
@@ -57,7 +61,7 @@ export class BackgroundVideo {
 
     cover(w: number, h: number): void {
         const v = this.video;
-        if (!v || !v.videoWidth) return;
+        if (!v?.videoWidth) return;
         const s = Math.max(w / v.videoWidth, h / v.videoHeight);
         this.sprite.scale.set(s);
         this.sprite.position.set(w / 2, h / 2);
@@ -67,7 +71,7 @@ export class BackgroundVideo {
     sync(time: number, playing: boolean, rate: number): void {
         const v = this.video;
         if (!v || !this.ready || this.failed) return;
-        const local = (time - this.offset) / 1000;
+        const local = (time - this.offset) / MILLISECONDS_PER_SECOND;
         const inRange = local >= 0 && (!Number.isFinite(v.duration) || local < v.duration);
         this.sprite.visible = local >= 0;
         if (!inRange || !playing) {
@@ -76,7 +80,7 @@ export class BackgroundVideo {
             return;
         }
         if (v.playbackRate !== rate) v.playbackRate = rate;
-        if (Math.abs(v.currentTime - local) * 1000 > MAX_DRIFT_MS) v.currentTime = local;
+        if (Math.abs(v.currentTime - local) * MILLISECONDS_PER_SECOND > MAX_DRIFT_MS) v.currentTime = local;
         if (v.paused) void v.play().catch(() => (this.failed = true));
     }
 
@@ -84,7 +88,7 @@ export class BackgroundVideo {
         this.disposed = true;
         if (this.video) {
             this.video.pause();
-            this.video.removeAttribute('src');
+            this.video.removeAttribute("src");
             this.video.load();
         }
         if (this.url) URL.revokeObjectURL(this.url);

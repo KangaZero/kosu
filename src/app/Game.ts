@@ -1,64 +1,86 @@
-import { Container, Graphics, Texture } from 'pixi.js';
-import { loadPack, packFetch } from '../core/assetPacks';
-import { Bindable } from '../core/Bindable';
-import { afterNextFrame, whenIdle } from '../core/idle';
-import { App } from './App';
-import { BackgroundManager } from './BackgroundManager';
-import { Cursor, setOsCursorVisible, type CursorTextures } from './Cursor';
-import { FpsCounter } from './FpsCounter';
-import type * as Deferred from './lazy';
-import { LazyOverlay } from './LazyOverlay';
-import { MusicController } from './MusicController';
-import { OverlayManager, type Overlay } from './Overlay';
-import { ScreenStack, type Screen } from './Screen';
-import { AudioEngine } from '../audio/AudioEngine';
-import { resolveAssetUrl } from '../audio/base';
-import { MusicTrack } from '../audio/MusicTrack';
-import { PreviewPlayer } from '../audio/PreviewPlayer';
-import { SampleBank } from '../audio/SampleBank';
-import { LATER_UI_SAMPLES, UISounds } from '../audio/UISounds';
-import { BeatmapLibrary, type LibrarySet } from '../beatmap/Library';
-import type { DifficultySummary } from '../beatmap/types';
-import { NO_MODS, modSettingsOf, sanitizeMods, sortedMods, type ModSet } from '../gameplay/mods';
-import { decodeReplay, type ReplayInfo } from '../gameplay/replay/Replay';
-import { DEFAULT_MECHANICS } from '../gameplay/scoring/mechanics';
-import { textureFromBlob, TextureCache, textureFromUrl } from '../graphics/textures';
-import { InputManager, KeyPriority } from '../input/InputManager';
-import { resolveBindings, type Action } from '../input/bindings';
-import { openFileDialog } from '../input/PointerLock';
-import { pointerLockWanted } from '../input/pointerLockPolicy';
-import { TextInputProxy } from '../input/TextInputProxy';
-import { BeatmapApi } from '../online/BeatmapApi';
-import { DownloadManager, type DownloadTask } from '../online/Downloader';
-import { coverUrl, resolveProviders, type OnlineSet } from '../online/providers';
-import { ALWAYS_BUNDLED, bundledSelection } from '../online/bundled';
-import type { BeatmapListingOverlay } from '../overlays/BeatmapListingOverlay';
-import { DialogOverlay } from '../overlays/DialogOverlay';
-import { NotificationManager, type Notification } from '../overlays/notifications/Notifications';
-import { NotificationOverlay } from '../overlays/notifications/NotificationOverlay';
-import { ToastTray } from '../overlays/notifications/ToastTray';
-import { NowPlayingOverlay } from '../overlays/NowPlayingOverlay';
-import type { SettingsOverlay } from '../overlays/settings/SettingsOverlay';
-import { Toolbar } from '../overlays/Toolbar';
-import { VolumeOverlay } from '../overlays/VolumeOverlay';
-import type { ProfileOverlay } from '../overlays/profile/ProfileOverlay';
-import { LocalProfile } from './Profile';
-import { GameSettings } from '../settings/Settings';
-import { Skin } from '../skin/Skin';
-import { menuSkin } from '../skin/MenuSkin';
-import { DEFAULT_SKIN_URL, SkinManager } from '../skin/SkinManager';
-import { Favourites } from '../storage/Favourites';
-import { KnownVideos } from '../storage/KnownVideos';
-import { ScoreStore, type ScoreRecord } from '../storage/ScoreStore';
-import { Dropdown } from '../ui/Dropdown';
-import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from '../ui/fonts';
-import { KeyBindButton } from '../ui/KeyBindButton';
-import { Slider } from '../ui/Slider';
-import { TooltipLayer } from '../ui/Tooltip';
-import { installUIContext } from '../ui/UIContext';
-import type { UIComponent } from '../ui/UIComponent';
-import { IntroScreen } from '../screens/IntroScreen';
-import { MainMenuScreen } from '../screens/MainMenuScreen';
+import { Container, Graphics, Texture } from "pixi.js";
+import { App } from "@/app/App";
+import { BackgroundManager } from "@/app/BackgroundManager";
+import { type ArtSource, artKey, loadBeatmapArt, onlineArt } from "@/app/beatmapArt";
+import { Cursor, type CursorTextures, setOsCursorVisible } from "@/app/Cursor";
+import { cursorVisibility } from "@/app/cursorPolicy";
+import { FpsCounter } from "@/app/FpsCounter";
+import { toggleDocumentFullscreen } from "@/app/fullscreen";
+import { type GlobalShortcut, runGlobalShortcut } from "@/app/globalShortcuts";
+import { LazyOverlay } from "@/app/LazyOverlay";
+import type * as Deferred from "@/app/lazy";
+import { MusicController } from "@/app/MusicController";
+import { type Overlay, OverlayManager } from "@/app/Overlay";
+import { LocalProfile } from "@/app/Profile";
+import { type Screen, ScreenStack } from "@/app/Screen";
+import { AudioEngine } from "@/audio/AudioEngine";
+import { resolveAssetUrl } from "@/audio/base";
+import { MusicTrack } from "@/audio/MusicTrack";
+import { PreviewPlayer } from "@/audio/PreviewPlayer";
+import { SampleBank } from "@/audio/SampleBank";
+import { LATER_UI_SAMPLES, UISounds } from "@/audio/UISounds";
+import { BeatmapLibrary, type LibrarySet } from "@/beatmap/Library";
+import type { DifficultySummary } from "@/beatmap/types";
+import { loadPack, packFetch } from "@/core/assetPacks";
+import { Bindable } from "@/core/Bindable";
+import { downloadBlob } from "@/core/download";
+import { frame } from "@/core/frame";
+import { afterNextFrame, whenIdle } from "@/core/idle";
+import { type ModSet, modSettingsOf, NO_MODS, sanitizeMods, sortedMods } from "@/gameplay/mods";
+import { decodeReplay, type ReplayInfo } from "@/gameplay/replay/Replay";
+import { DEFAULT_MECHANICS } from "@/gameplay/scoring/mechanics";
+import { TextureCache } from "@/graphics/textures";
+import { resolveBindings } from "@/input/bindings";
+import { InputManager, KeyPriority } from "@/input/InputManager";
+import { openFileDialog } from "@/input/PointerLock";
+import { pointerLockWanted } from "@/input/pointerLockPolicy";
+import { TextInputProxy } from "@/input/TextInputProxy";
+import { BeatmapApi } from "@/online/BeatmapApi";
+import { ALWAYS_BUNDLED, bundledSelection } from "@/online/bundled";
+import { DownloadManager, type DownloadTask } from "@/online/Downloader";
+import { type OnlineSet, resolveProviders } from "@/online/providers";
+import type { BeatmapListingOverlay } from "@/overlays/BeatmapListingOverlay";
+import { DialogOverlay } from "@/overlays/DialogOverlay";
+import { NowPlayingOverlay } from "@/overlays/NowPlayingOverlay";
+import { NotificationOverlay } from "@/overlays/notifications/NotificationOverlay";
+import { type Notification, NotificationManager } from "@/overlays/notifications/Notifications";
+import { ToastTray } from "@/overlays/notifications/ToastTray";
+import type { ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
+import type { SettingsOverlay } from "@/overlays/settings/SettingsOverlay";
+import { Toolbar } from "@/overlays/Toolbar";
+import { VolumeOverlay, wheelSteps } from "@/overlays/VolumeOverlay";
+import { IntroScreen } from "@/screens/IntroScreen";
+import { MainMenuScreen } from "@/screens/MainMenuScreen";
+import { GameSettings } from "@/settings/Settings";
+import { menuSkin } from "@/skin/MenuSkin";
+import { Skin } from "@/skin/Skin";
+import { DEFAULT_SKIN_URL, SkinManager } from "@/skin/SkinManager";
+import { Favourites } from "@/storage/Favourites";
+import { databaseClosed, openAppDatabase } from "@/storage/idb";
+import { KnownVideos } from "@/storage/KnownVideos";
+import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
+import { safeLocalStorage } from "@/storage/safeStorage";
+import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
+import { TapGuard } from "@/ui/TapGuard";
+import { TooltipLayer } from "@/ui/Tooltip";
+import { Colors } from "@/ui/theme";
+import type { UIComponent } from "@/ui/UIComponent";
+import { installUIContext } from "@/ui/UIContext";
+
+const BOOT_SPINNER_RADIUS = 18;
+const BOOT_SPINNER_STROKE = 4;
+/** The arc covers 1.3 half-turns, leaving a gap. */
+const BOOT_SPINNER_SWEEP_HALF_TURNS = 1.3;
+const BOOT_SPINNER_SWEEP = Math.PI * BOOT_SPINNER_SWEEP_HALF_TURNS;
+const BOOT_SPINNER_MS_PER_RADIAN = 300;
+/** Beatmap covers kept in the shared texture cache. */
+const COVER_CACHE_SIZE = 150;
+/** A deferred load still running after this long (ms) shows a "Loading the game…" notification. */
+const SLOW_LOAD_NOTICE_MS = 400;
+/** The FPS counter's distance (px) from the bottom-right corner. */
+const FPS_COUNTER_MARGIN = 8;
+/** osu!'s virtual screen height: a playfield unit is the screen height over this. */
+const VIRTUAL_SCREEN_HEIGHT = 480;
 
 export interface Selection {
     set: LibrarySet;
@@ -88,7 +110,7 @@ export class Game {
     readonly background: BackgroundManager;
     readonly screens: ScreenStack;
     readonly overlays = new OverlayManager();
-    readonly covers = new TextureCache(150);
+    readonly covers = new TextureCache(COVER_CACHE_SIZE);
     readonly cursor: Cursor;
     readonly tooltips: TooltipLayer;
     readonly fps: FpsCounter;
@@ -112,7 +134,7 @@ export class Game {
     readonly profile: LocalProfile;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
 
-    private readonly popupBlockers = new Map<object, { blocker: Graphics; keyOff: () => void }>();
+    private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
     readonly startedAt = Date.now();
 
     /**
@@ -126,7 +148,9 @@ export class Game {
         const settings = new GameSettings();
         settings.load();
         const assets = Promise.all([loadFonts(), Cursor.loadTextures()]);
-        assets.catch(() => { /* awaited below */ });
+        assets.catch(() => {
+            /* awaited below */
+        });
         const app = new App();
         await app.init({
             host,
@@ -156,28 +180,41 @@ export class Game {
         readonly settings: GameSettings,
         readonly skin: Skin,
         readonly skins: SkinManager,
-        cursorTextures: CursorTextures,
+        cursorTextures: CursorTextures
     ) {
         this.input = new InputManager(app, this.textInput);
-        settings.keyBindings.bind(v => (this.input.bindings = resolveBindings(v)), true);
+        settings.keyBindings.bind((v) => (this.input.bindings = resolveBindings(v)), true);
         // One pack download each instead of a request per sound (see tools/assetPacks.ts).
-        this.samples = new SampleBank(this.audio, { fetcher: packFetch('default-hitsounds', resolveAssetUrl(DEFAULT_SKIN_URL)) });
-        const uiBase = resolveAssetUrl('assets/samples/');
-        const [menuPack, laterPack] = [packFetch('ui-samples', uiBase), packFetch('result-samples', uiBase)];
-        this.uiSounds = new UISounds(this.audio, url => (LATER_UI_SAMPLES.test(url.slice(uiBase.length)) ? laterPack : menuPack)(url));
+        this.samples = new SampleBank(this.audio, {
+            fetcher: packFetch("default-hitsounds", resolveAssetUrl(DEFAULT_SKIN_URL)),
+        });
+        const uiBase = resolveAssetUrl("assets/samples/");
+        const [menuPack, laterPack] = [packFetch("ui-samples", uiBase), packFetch("result-samples", uiBase)];
+        this.uiSounds = new UISounds(this.audio, (url) =>
+            (LATER_UI_SAMPLES.test(url.slice(uiBase.length)) ? laterPack : menuPack)(url)
+        );
         this.preview = new PreviewPlayer(this.audio);
         const providers = () => resolveProviders(settings.browseProvider.value, settings.downloadProvider.value);
         this.api = new BeatmapApi(providers);
         this.downloads = new DownloadManager(providers);
         this.music = new MusicController(this.audio, this.preview, this.library);
-        // With skins in menus, a skin's menu-background stands in for wosu!'s own (like osu!stable).
-        this.background = new BackgroundManager(app.renderer, () => menuSkin.value?.texture('menu-background')?.texture ?? skin.defaultBackground);
-        // 'default:none' until wosu!'s background has loaded (it follows the intro), so it then fades in.
-        this.background.defaultKey = () => (menuSkin.value?.texture('menu-background')
-            ? `default:${skins.currentInfo.value?.id ?? 'skin'}`
-            : skin.defaultBackground === Texture.EMPTY ? 'default:none' : 'default');
+        // With skins in menus, a skin's menu-background stands in for kosu's own (like osu!stable).
+        this.background = new BackgroundManager(
+            app.renderer,
+            () => menuSkin.value?.texture("menu-background")?.texture ?? skin.defaultBackground
+        );
+        // 'default:none' until kosu's background has loaded (it follows the intro), so it then fades in.
+        this.background.defaultKey = () =>
+            menuSkin.value?.texture("menu-background")
+                ? `default:${skins.currentInfo.value?.id ?? "skin"}`
+                : skin.defaultBackground === Texture.EMPTY
+                  ? "default:none"
+                  : "default";
         this.screens = new ScreenStack(this);
-        this.tooltips = new TooltipLayer(() => this.input.pointer, () => ({ width: app.width, height: app.height }));
+        this.tooltips = new TooltipLayer(
+            () => this.input.pointer,
+            () => ({ width: app.width, height: app.height })
+        );
         // The gameplay cursor and trail come from the osu! skins (selected → default).
         this.cursor = new Cursor(cursorTextures, skins, (x, y) => app.toLogical(x, y));
         const lock = this.input.pointerLock;
@@ -185,20 +222,25 @@ export class Game {
         lock.moved.add((x, y) => this.cursor.addSample(x, y));
         this.fps = new FpsCounter(app.loop.stats);
 
+        const tapGuard = new TapGuard();
+        tapGuard.watch(window);
         installUIContext({
             popupLayer: app.popupLayer,
+            popups: {
+                open: (menu, close) => this.openPopup(menu, close),
+                close: (menu) => this.closePopup(menu),
+            },
+            keys: {
+                popup: (consumer) => this.input.pushKeyHandler((event) => consumer(event), KeyPriority.popup),
+                capture: (consumer) => this.input.pushKeyHandler((event) => consumer(event), KeyPriority.capture),
+            },
+            tapGuard,
             tooltips: this.tooltips,
             sounds: this.uiSounds,
             textInput: this.textInput,
             viewport: () => ({ width: app.width, height: app.height }),
             pointer: () => this.input.pointer,
         });
-        Dropdown.popupHook = {
-            open: (menu, close) => this.openPopup(menu, close),
-            close: menu => this.closePopup(menu),
-        };
-        Slider.keyHook = fn => this.input.pushKeyHandler(e => fn(e), KeyPriority.popup);
-        KeyBindButton.capture = fn => this.input.pushKeyHandler(e => fn(e), KeyPriority.capture);
 
         app.backgroundLayer.addChild(this.background.root);
         app.tooltipLayer.addChild(this.tooltips);
@@ -216,7 +258,14 @@ export class Game {
         this.profile = new LocalProfile(settings);
         this.profileOverlay = this.lazyOverlay(profileSlot, (m, g) => new m.ProfileOverlay(g));
         this.dialog = this.overlays.register(new DialogOverlay(this));
-        app.overlayLayer.addChild(listingSlot, settingsSlot, this.notificationOverlay, this.nowPlaying, profileSlot, this.dialog);
+        app.overlayLayer.addChild(
+            listingSlot,
+            settingsSlot,
+            this.notificationOverlay,
+            this.nowPlaying,
+            profileSlot,
+            this.dialog
+        );
         this.volume = new VolumeOverlay(this);
 
         // The toolbar mirrors overlay state, so it is built after them.
@@ -230,7 +279,7 @@ export class Game {
         this.bindSettings();
         this.bindGlobalInput();
         app.resized.add((w, h) => this.resize(w, h));
-        app.frame.add(dt => this.update(dt));
+        app.frame.add((dt) => this.update(dt));
         this.resize(app.width, app.height);
     }
 
@@ -239,28 +288,32 @@ export class Game {
     // ------------------------------------------------------------------
 
     private async start(): Promise<void> {
-        if (this.app.fellBackFrom === 'webgpu') {
-            this.notifications.warning('WebGPU is not available in this browser, so WebGL is being used instead.');
+        if (this.app.fellBackFrom === "webgpu") {
+            this.notifications.warning("WebGPU is not available in this browser, so WebGL is being used instead.");
         }
-        MusicTrack.diagnostics.add(msg => this.notifications.warning(msg));
-        this.downloads.added.add(task => this.trackDownload(task));
+        MusicTrack.diagnostics.add((msg) => this.notifications.warning(msg));
+        databaseClosed.once(() =>
+            this.notifications.warning("kosu was updated in another tab. Reload this page to keep saving.")
+        );
+        this.downloads.added.add((task) => this.trackDownload(task));
         // The intro's click plays a UI sound: that pack downloads first (decoded in startDeferred).
-        const uiSamples = loadPack('ui-samples');
+        const uiSamples = loadPack("ui-samples");
         await Promise.all([
-            this.library.init().catch(e => console.error('library init failed', e)),
-            this.scores.init().catch(e => console.error('score store init failed', e)),
-            this.favourites.init().catch(e => console.error('favourites init failed', e)),
-            this.knownVideos.init().catch(e => console.error('video registry init failed', e)),
-            this.profile.init().catch(e => console.error('profile init failed', e)),
+            this.library.init().catch((e) => console.error("library init failed", e)),
+            this.scores.init().catch((e) => console.error("score store init failed", e)),
+            this.favourites.init().catch((e) => console.error("favourites init failed", e)),
+            this.knownVideos.init().catch((e) => console.error("video registry init failed", e)),
+            this.profile.init().catch((e) => console.error("profile init failed", e)),
         ]);
+        this.warnWhenStorageIsTemporary((await openAppDatabase()).persistent);
         // Imported skins and the selected one load in the background (applies from the next play).
-        void this.skins.attach(this).catch(e => console.error('skin store init failed', e));
+        void this.skins.attach(this).catch((e) => console.error("skin store init failed", e));
         this.background.setDefault();
         this.screens.push(new IntroScreen());
         // Boot timing marks (the intro is interactive from here; see also afterMenu).
-        performance.mark('wosu:intro');
+        performance.mark("kosu:intro");
         this.handleLaunchParams();
-        this.library.imported.add(set => this.queueStarLookup(set));
+        this.library.imported.add((set) => this.queueStarLookup(set));
         for (const set of this.library.sets) this.queueStarLookup(set);
         // First-launch songs are big downloads: after the sounds the intro needs.
         void uiSamples.then(() => this.fetchBundledBeatmaps());
@@ -273,6 +326,19 @@ export class Game {
     }
 
     /**
+     * One warning when saves won't outlive the tab: the browser blocks site
+     * storage (localStorage or IndexedDB), or refuses a write later on.
+     */
+    private warnWhenStorageIsTemporary(appDatabasePersistent: boolean): void {
+        const warn = () =>
+            this.notifications.warning(
+                "This browser isn't letting kosu save, so changes last only until this tab closes."
+            );
+        if (!appDatabasePersistent || !safeLocalStorage.isPersistent()) warn();
+        else safeLocalStorage.degraded.once(warn);
+    }
+
+    /**
      * Once the intro is on screen: open the audio output (a long task,
      * kept off the first frame; the intro's click would open it anyway)
      * and decode the menus' UI sounds. Downloads go in order of need: those
@@ -281,7 +347,7 @@ export class Game {
      */
     private startDeferred(uiSamples: Promise<unknown>): void {
         this.audio.start();
-        void this.uiSounds.load(undefined, name => !LATER_UI_SAMPLES.test(name));
+        void this.uiSounds.load(undefined, (name) => !LATER_UI_SAMPLES.test(name));
         void loadMenuFonts();
         this.essentials = uiSamples
             .then(() => this.skin.loadBackground())
@@ -289,7 +355,7 @@ export class Game {
                 if (this.background.showingDefault) this.background.setDefault();
                 return this.skins.loadDefault();
             })
-            .catch(e => console.error('default skin failed to load', e));
+            .catch((e) => console.error("default skin failed to load", e));
     }
 
     /** startDeferred's downloads; gameplay's own wait for them (they share the bandwidth). */
@@ -301,7 +367,7 @@ export class Game {
      * instantly), then the hitsounds and the rest of gameplay's assets.
      */
     private afterMenu(): void {
-        performance.mark('wosu:menu');
+        performance.mark("kosu:menu");
         const warm = (): void => {
             if (!warmBitmapFonts()) whenIdle(warm);
         };
@@ -311,7 +377,7 @@ export class Game {
             () => this.listing.load(),
             () => this.settingsOverlay.load(),
             () => this.profileOverlay.load(),
-            () => void this.essentials.then(() => this.gameplayAssets()),
+            () => void this.essentials.then(() => this.gameplayAssets())
         );
     }
 
@@ -324,10 +390,13 @@ export class Game {
 
     /** The deferred chunk (overlays, song select, gameplay, skin editor); loads once. */
     deferredModules(): Promise<typeof Deferred> {
-        this.deferredLoad ??= import('./lazy').then(m => (this.deferred = m), (e: unknown) => {
-            this.deferredLoad = null;
-            throw e;
-        });
+        this.deferredLoad ??= import("@/app/lazy").then(
+            (m) => (this.deferred = m),
+            (e: unknown) => {
+                this.deferredLoad = null;
+                throw e;
+            }
+        );
         return this.deferredLoad;
     }
 
@@ -335,9 +404,11 @@ export class Game {
 
     /** What gameplay needs beyond the menus: default skin, Venera, hitsounds (not waited for). */
     private gameplayAssets(): Promise<unknown> {
-        void this.samples.load().catch(e => console.warn('hitsounds failed to load', e));
+        void this.samples.load().catch((e) => console.warn("hitsounds failed to load", e));
         void this.uiSounds.load();
-        return Promise.all([this.skins.loadDefault(), this.skin.loadDeferred()]).then(() => (this.gameplayReady = true));
+        return Promise.all([this.skins.loadDefault(), this.skin.loadDeferred()]).then(
+            () => (this.gameplayReady = true)
+        );
     }
 
     /**
@@ -354,29 +425,43 @@ export class Game {
         // Normally a moment; on a slow connection, say why nothing happened yet.
         let note: Notification | null = null;
         const slow = setTimeout(() => {
-            note = this.notifications.progress('Loading the game…');
+            note = this.notifications.progress("Loading the game…");
             note.progress.value = NaN;
-        }, 400);
-        Promise.all([this.deferredModules(), gameplay ? this.gameplayAssets() : null]).then(([m]) => {
-            if (this.screens.current === from) fn(m);
-        }, e => this.deferredFailed(e)).finally(() => {
-            clearTimeout(slow);
-            note?.dismiss();
-        });
+        }, SLOW_LOAD_NOTICE_MS);
+        Promise.all([this.deferredModules(), gameplay ? this.gameplayAssets() : null])
+            .then(
+                ([m]) => {
+                    if (this.screens.current === from) fn(m);
+                },
+                (e) => this.deferredFailed(e)
+            )
+            .finally(() => {
+                clearTimeout(slow);
+                note?.dismiss();
+            });
     }
 
     private deferredFailed(e: unknown): void {
-        console.error('deferred load failed', e);
-        this.notifications.error('Part of wosu! failed to load. Check your connection and try again.');
+        console.error("deferred load failed", e);
+        this.notifications.error("Part of kosu failed to load. Check your connection and try again.");
     }
 
-    private lazyOverlay<T extends Overlay>(slot: Container, make: (m: typeof Deferred, game: Game) => T): LazyOverlay<T> {
-        return this.overlays.track(new LazyOverlay<T>(async () => {
-            const overlay = make(await this.deferredModules(), this);
-            this.overlays.register(overlay);
-            slot.addChild(overlay);
-            return overlay;
-        }, overlay => overlay.resize(this.app.width, this.app.height), e => this.deferredFailed(e)));
+    private lazyOverlay<T extends Overlay>(
+        slot: Container,
+        make: (m: typeof Deferred, game: Game) => T
+    ): LazyOverlay<T> {
+        return this.overlays.track(
+            new LazyOverlay<T>(
+                async () => {
+                    const overlay = make(await this.deferredModules(), this);
+                    this.overlays.register(overlay);
+                    slot.addChild(overlay);
+                    return overlay;
+                },
+                (overlay) => overlay.resize(this.app.width, this.app.height),
+                (e) => this.deferredFailed(e)
+            )
+        );
     }
 
     /**
@@ -387,9 +472,10 @@ export class Game {
     private async fetchBundledBeatmaps(): Promise<void> {
         const s = this.settings;
         // Already fetched: still pick up always-included maps added since (once each).
-        const sets = s.bundledBeatmapsFetched.value && this.library.sets.length > 0
-            ? ALWAYS_BUNDLED.filter(b => !s.bundledSeen.value.includes(b.sid) && !this.library.get(`osu-${b.sid}`))
-            : bundledSelection();
+        const sets =
+            s.bundledBeatmapsFetched.value && this.library.sets.length > 0
+                ? ALWAYS_BUNDLED.filter((b) => !s.bundledSeen.value.includes(b.sid) && !this.library.getOnline(b.sid))
+                : bundledSelection();
         let any = false;
         for (const set of sets) {
             const lib = await this.downloadSet(set, { video: false });
@@ -402,7 +488,7 @@ export class Game {
         }
         if (any) s.bundledBeatmapsFetched.value = true;
         // Remember what was offered, so deleting a map doesn't make it come back.
-        s.bundledSeen.value = [...new Set([...s.bundledSeen.value, ...ALWAYS_BUNDLED.map(b => b.sid)])];
+        s.bundledSeen.value = [...new Set([...s.bundledSeen.value, ...ALWAYS_BUNDLED.map((b) => b.sid)])];
     }
 
     // ------------------------------------------------------------------
@@ -419,7 +505,7 @@ export class Game {
      * official ratings instead (one request at a time, in the background).
      */
     private queueStarLookup(set: LibrarySet): void {
-        if (!set.onlineSetId || set.difficulties.every(d => d.starSource === 'online')) return;
+        if (!set.onlineSetId || set.difficulties.every((d) => d.starSource === "online")) return;
         this.starQueue.add(set.key);
         this.starWorker ??= this.runStarLookups().finally(() => (this.starWorker = null));
     }
@@ -432,26 +518,27 @@ export class Game {
             if (!set?.onlineSetId) continue;
             try {
                 const diffs = await this.api.difficulties(set.onlineSetId);
-                if (diffs.length) await this.library.setStars(key, new Map(diffs.map(d => [d.bid, d.stars])));
+                if (diffs.length) await this.library.setStars(key, new Map(diffs.map((d) => [d.bid, d.stars])));
             } catch {
                 /* offline or unknown to the mirror: stars stay unknown */
             }
         }
     }
 
-    /** Old site links (search.html?q=…) arrive as query params. */
+    /** Old site links (search.html?q=…, ?sid=…) open the beatmap listing with that search. */
     private handleLaunchParams(): void {
-        try {
-            const url = new URL(window.location.href);
-            const q = url.searchParams.get('q') ?? url.searchParams.get('search');
-            const sid = url.searchParams.get('sid');
-            if (q || sid) this.pendingListingQuery = q ?? sid;
-        } catch {
-            /* ignore */
-        }
+        const params = new URLSearchParams(window.location.search);
+        this.launchSearch = params.get("q") || params.get("search") || params.get("sid") || null;
     }
 
-    pendingListingQuery: string | null = null;
+    private launchSearch: string | null = null;
+
+    /** The launch link's search, handed out once (to the first main menu). */
+    takeLaunchSearch(): string | null {
+        const search = this.launchSearch;
+        this.launchSearch = null;
+        return search;
+    }
 
     // ------------------------------------------------------------------
     // Settings → systems
@@ -459,44 +546,49 @@ export class Game {
 
     private bindSettings(): void {
         const s = this.settings;
-        const volumes = () => this.audio.setVolumes({
-            master: s.masterVolume.value,
-            music: s.musicVolume.value,
-            effects: s.effectsVolume.value,
-        });
+        const volumes = () =>
+            this.audio.setVolumes({
+                master: s.masterVolume.value,
+                music: s.musicVolume.value,
+                effects: s.effectsVolume.value,
+            });
         s.masterVolume.bind(volumes);
         s.musicVolume.bind(volumes);
         s.effectsVolume.bind(volumes, true);
-        s.uiSounds.bind(v => (this.uiSounds.enabled = v), true);
-        s.uiScale.bind(v => this.app.setUiScale(v), true);
-        s.resolutionScale.bind(v => this.app.setResolutionScale(v));
-        s.frameLimit.bind(v => this.app.setFrameLimit(v), true);
-        s.uncappedInMenus.bind(v => this.app.loop.setUncappedInMenus(v), true);
-        s.showFps.bind(v => (this.fps.visible = v), true);
-        s.parallax.bind(v => (this.background.parallaxEnabled = v), true);
-        s.menuCursorSize.bind(v => {
+        s.uiSounds.bind((v) => (this.uiSounds.enabled = v), true);
+        s.uiScale.bind((v) => this.app.setUiScale(v), true);
+        s.resolutionScale.bind((v) => this.app.setResolutionScale(v));
+        s.frameLimit.bind((v) => this.app.setFrameLimit(v), true);
+        s.uncappedInMenus.bind((v) => this.app.loop.setUncappedInMenus(v), true);
+        s.showFps.bind((v) => (this.fps.visible = v), true);
+        s.parallax.bind((v) => (this.background.parallaxEnabled = v), true);
+        s.menuCursorSize.bind((v) => {
             this.cursor.menu.setCursorSize(v);
             this.cursor.menuSkinned.userScale = v;
         }, true);
-        s.cursorSize.bind(v => (this.cursor.gameplay.userScale = v), true);
-        s.autoCursorSize.bind(v => (this.cursor.gameplay.autoSize = v), true);
-        s.cursorTrail.bind(v => this.cursor.gameplay.setTrailEnabled(v), true);
-        s.cursorRipples.bind(v => (this.cursor.gameplay.ripplesEnabled = v), true);
-        s.cursorExpand.bind(v => (this.cursor.gameplay.expandEnabled = this.cursor.menuSkinned.expandEnabled = v), true);
-        s.cursorRotation.bind(v => (this.cursor.menu.rotationEnabled = v), true);
+        s.cursorSize.bind((v) => (this.cursor.gameplay.userScale = v), true);
+        s.autoCursorSize.bind((v) => (this.cursor.gameplay.autoSize = v), true);
+        s.cursorTrail.bind((v) => this.cursor.gameplay.setTrailEnabled(v), true);
+        s.cursorRipples.bind((v) => (this.cursor.gameplay.ripplesEnabled = v), true);
+        s.cursorExpand.bind(
+            (v) => (this.cursor.gameplay.expandEnabled = this.cursor.menuSkinned.expandEnabled = v),
+            true
+        );
+        s.cursorRotation.bind((v) => (this.cursor.menu.rotationEnabled = v), true);
         s.hardwareCursor.bind(() => this.updateCursorVisibility(), true);
         s.gameplayCursorDuringTouch.bind(() => this.updateCursorVisibility());
-        s.menuMusic.bind(v => {
+        s.menuMusic.bind((v) => {
             this.music.enabled = v;
             // Turned on in the main menu with nothing playing: start now, not on the next visit.
-            if (v && !this.music.isPlaying && this.screens.current instanceof MainMenuScreen) void this.music.playRandom();
+            if (v && !this.music.isPlaying && this.screens.current instanceof MainMenuScreen)
+                void this.music.playRandom();
         }, true);
         // Renderer, antialiasing and low latency apply to a new renderer: say so only while they differ.
         for (const b of [s.renderer, s.antialias, s.lowLatency] as const) {
             b.bind(() => (this.settings.restartRequired.value = this.needsRestart()));
         }
         this.mods.value = sanitizeMods(s.selectedMods.value, s.modSettings.value);
-        this.mods.bind(m => {
+        this.mods.bind((m) => {
             s.selectedMods.value = sortedMods(m);
             s.modSettings.value = modSettingsOf(m);
         });
@@ -507,7 +599,7 @@ export class Game {
         const syncMenuSkin = () => (menuSkin.value = s.skinInMenus.value ? this.skins.current.value : null);
         s.skinInMenus.bind(syncMenuSkin);
         this.skins.current.bind(syncMenuSkin, true);
-        this.uiSounds.skinSamples = name => menuSkin.value?.sample(name);
+        this.uiSounds.skinSamples = (name) => menuSkin.value?.sample(name);
         menuSkin.bind(() => {
             if (this.background.showingDefault) this.background.setDefault();
         });
@@ -515,8 +607,13 @@ export class Game {
 
     /** Settings that only apply to a new renderer differ from what this one was created with. */
     private needsRestart(): boolean {
-        const s = this.settings, a = this.app;
-        return s.renderer.value !== a.bootPreference || s.lowLatency.value !== a.bootLowLatency || s.antialias.value !== a.bootAntialias;
+        const s = this.settings,
+            a = this.app;
+        return (
+            s.renderer.value !== a.bootPreference ||
+            s.lowLatency.value !== a.bootLowLatency ||
+            s.antialias.value !== a.bootAntialias
+        );
     }
 
     /**
@@ -526,27 +623,25 @@ export class Game {
      * leave a stale state behind.
      */
     updateCursorVisibility(): void {
-        const c = this.cursor;
-        const s = this.settings;
+        const cursor = this.cursor;
         const screen = this.screens.current;
-        const touch = this.input.lastPointerKind.value === 'touch';
-        // lazer hides cursors until a mouse source exists, and for touch.
-        const validInput = this.input.pointerSeen && !touch;
-        // Gameplay provides the cursor unless its pause/fail menu or an overlay (settings while paused) is up,
-        // or a replay (autoplay) drives it.
-        const overlayOver = c.external && this.overlays.anyOpen;
-        const menuProvided = c.external ? !c.gameplayActive || c.replayLoaded || overlayOver : (screen?.showMenuCursor ?? true);
-        // "Use system cursor in menus": the OS cursor stands in for the menu cursor, except while the
-        // pointer is locked (the browser hides it then, so the game keeps drawing its own).
-        const hardware = s.hardwareCursor.value && !this.input.pointerLock.virtual;
-        c.menuStateVisible = validInput && menuProvided && !hardware;
-        // Autoplay / a replay drive the gameplay cursor, but never over the pause or fail menu.
-        c.gameplayShown = c.gameplayActive && !overlayOver &&
-            (c.replayLoaded || (this.input.pointerSeen && (!touch || s.gameplayCursorDuringTouch.value)));
-        c.hideMenuOnNonMouseInput = screen?.hideMenuCursorOnNonMouseInput ?? false;
-        c.idleAllowed = !this.textInput.focused;
-        // The OS cursor only ever stands in for the menu cursor.
-        setOsCursorVisible(hardware && menuProvided && !touch);
+        const visibility = cursorVisibility({
+            pointerSeen: this.input.pointerSeen,
+            touch: this.input.lastPointerKind.value === "touch",
+            gameplayProvides: cursor.external,
+            gameplayActive: cursor.gameplayActive,
+            replayLoaded: cursor.replayLoaded,
+            overlayOpen: this.overlays.anyOpen,
+            screenShowsMenuCursor: screen?.showMenuCursor ?? true,
+            systemCursorInMenus: this.settings.hardwareCursor.value,
+            virtualPointer: this.input.pointerLock.virtual,
+            gameplayCursorDuringTouch: this.settings.gameplayCursorDuringTouch.value,
+        });
+        cursor.menuStateVisible = visibility.menuCursor;
+        cursor.gameplayShown = visibility.gameplayCursor;
+        cursor.hideMenuOnNonMouseInput = screen?.hideMenuCursorOnNonMouseInput ?? false;
+        cursor.idleAllowed = !this.textInput.focused;
+        setOsCursorVisible(visibility.osCursor);
     }
 
     /**
@@ -586,18 +681,31 @@ export class Game {
     // ------------------------------------------------------------------
 
     private bindGlobalInput(): void {
-        this.input.pushKeyHandler((e, action) => this.onGlobalKey(e, action), KeyPriority.global);
-        window.addEventListener('wheel', e => {
-            if (!e.altKey) return;
-            e.preventDefault();
-            this.volume.adjust(e.deltaY < 0 ? 0.05 : -0.05);
-        }, { passive: false });
+        const shortcuts = this.globalShortcuts();
+        this.input.pushKeyHandler(
+            (event) =>
+                runGlobalShortcut(
+                    shortcuts,
+                    (action) => this.input.matches(event, action),
+                    this.screens.current?.allowOverlays ?? true
+                ),
+            KeyPriority.global
+        );
+        window.addEventListener(
+            "wheel",
+            (e) => {
+                if (!e.altKey) return;
+                e.preventDefault();
+                this.volume.adjust(wheelSteps(e));
+            },
+            { passive: false }
+        );
         // Drag & drop .osz / .osk import, anywhere in the game.
-        window.addEventListener('dragover', e => {
+        window.addEventListener("dragover", (e) => {
             e.preventDefault();
-            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
         });
-        window.addEventListener('drop', e => {
+        window.addEventListener("drop", (e) => {
             e.preventDefault();
             const files = Array.from(e.dataTransfer?.files ?? []);
             if (files.length) void this.importFiles(files);
@@ -612,77 +720,44 @@ export class Game {
         });
     }
 
-    private onGlobalKey(e: KeyboardEvent, _action: Action | null): boolean {
-        const allowOverlays = this.screens.current?.allowOverlays ?? true;
-        // Every action checks its own bindings: a key may also be bound in another context (F3).
-        const is = (a: Action) => this.input.matches(e, a);
-        if (is('toggleSettings')) {
-            if (allowOverlays) this.settingsOverlay.toggle();
-            return true;
-        }
-        if (is('toggleNotifications')) {
-            if (allowOverlays) this.notificationOverlay.toggle();
-            return true;
-        }
-        if (is('toggleBeatmapListing')) {
-            if (allowOverlays) this.listing.toggle();
-            return true;
-        }
-        if (is('toggleSkinEditor')) {
+    /**
+     * Keys that work on every screen, checked in this order. Overlay keys
+     * still take the key where overlays aren't allowed, so gameplay never
+     * sees them; the music keys go through to the screen there instead.
+     */
+    private globalShortcuts(): readonly GlobalShortcut[] {
+        return [
+            { action: "toggleSettings", scope: "overlayScreens", run: () => this.settingsOverlay.toggle() },
+            { action: "toggleNotifications", scope: "overlayScreens", run: () => this.notificationOverlay.toggle() },
+            { action: "toggleBeatmapListing", scope: "overlayScreens", run: () => this.listing.toggle() },
             // The editor closes itself (it has the key first); gameplay doesn't open it.
-            if (allowOverlays) this.openSkinEditor();
-            return true;
-        }
-        if (is('toggleNowPlaying')) {
-            if (allowOverlays) this.nowPlaying.toggle();
-            return true;
-        }
-        if (is('volumeUp')) {
-            this.volume.adjust(0.05);
-            return true;
-        }
-        if (is('volumeDown')) {
-            this.volume.adjust(-0.05);
-            return true;
-        }
-        if (is('toggleMute')) {
-            this.volume.toggleMute();
-            return true;
-        }
-        if (is('musicPlay')) {
-            if (allowOverlays) this.music.togglePause();
-            return allowOverlays;
-        }
-        if (is('musicNext')) {
-            if (allowOverlays) void this.music.next();
-            return allowOverlays;
-        }
-        if (is('musicPrev')) {
-            if (allowOverlays) void this.music.prev();
-            return allowOverlays;
-        }
-        if (is('toggleFps')) {
-            this.settings.showFps.value = !this.settings.showFps.value;
-            return true;
-        }
-        if (is('screenshot')) {
-            void this.takeScreenshot();
-            return true;
-        }
-        if (is('fullscreen')) {
-            this.toggleFullscreen();
-            return true;
-        }
-        return false;
+            { action: "toggleSkinEditor", scope: "overlayScreens", run: () => this.openSkinEditor() },
+            { action: "toggleNowPlaying", scope: "overlayScreens", run: () => this.nowPlaying.toggle() },
+            { action: "volumeUp", scope: "everywhere", run: () => this.volume.adjust(1) },
+            { action: "volumeDown", scope: "everywhere", run: () => this.volume.adjust(-1) },
+            { action: "toggleMute", scope: "everywhere", run: () => this.volume.toggleMute() },
+            { action: "musicPlay", scope: "overlayScreensElsePassThrough", run: () => this.music.togglePause() },
+            { action: "musicNext", scope: "overlayScreensElsePassThrough", run: () => void this.music.next() },
+            { action: "musicPrev", scope: "overlayScreensElsePassThrough", run: () => void this.music.prev() },
+            {
+                action: "toggleFps",
+                scope: "everywhere",
+                run: () => (this.settings.showFps.value = !this.settings.showFps.value),
+            },
+            { action: "screenshot", scope: "everywhere", run: () => void this.takeScreenshot() },
+            { action: "fullscreen", scope: "everywhere", run: () => this.toggleFullscreen() },
+        ];
     }
 
     private openPopup(menu: UIComponent, close: () => void): void {
-        const blocker = new Graphics().rect(0, 0, this.app.width, this.app.height).fill({ color: 0x000000, alpha: 0.001 });
-        blocker.eventMode = 'static';
-        blocker.on('pointerdown', () => close());
+        const blocker = new Graphics()
+            .rect(0, 0, this.app.width, this.app.height)
+            .fill({ color: 0x000000, alpha: 0.001 });
+        blocker.eventMode = "static";
+        blocker.on("pointerdown", () => close());
         this.app.popupLayer.addChild(blocker, menu);
         const keyOff = this.input.pushKeyHandler((_e, a) => {
-            if (a === 'back') {
+            if (a === "back") {
                 close();
                 return true;
             }
@@ -710,9 +785,9 @@ export class Game {
         this.toolbar.resize(w, this.toolbar.h);
         this.toasts.layout(w);
         this.volume.resize(w, h);
-        this.fps.position.set(w - 8, h - 8);
+        this.fps.position.set(w - FPS_COUNTER_MARGIN, h - FPS_COUNTER_MARGIN);
         // The skinned menu cursor takes its gameplay size (a playfield unit is h / 480).
-        this.cursor.menuPlayfieldScale = h / 480;
+        this.cursor.menuPlayfieldScale = h / VIRTUAL_SCREEN_HEIGHT;
     }
 
     private update(dt: number): void {
@@ -746,29 +821,31 @@ export class Game {
         const { skins, beatmaps: osz } = await this.skins.partition(files);
         if (skins.length) void this.skins.importFiles(skins);
         if (!osz.length) {
-            if (!skins.length) this.notifications.error('Drop .osz beatmaps or .osk skins to import them.');
+            if (!skins.length) this.notifications.error("Drop .osz beatmaps or .osk skins to import them.");
             return [];
         }
-        const n = this.notifications.progress(`Importing ${osz.length} beatmap${osz.length > 1 ? 's' : ''}…`);
+        const n = this.notifications.progress(`Importing ${osz.length} beatmap${osz.length > 1 ? "s" : ""}…`);
         n.progress.value = NaN;
         const result = await this.library.importMany(osz);
-        if (result.ok.length) {
-            const first = result.ok[0];
+        const [first] = result.ok;
+        if (first) {
             n.complete(
-                result.ok.length === 1 ? `Imported ${first.artist} - ${first.title}` : `Imported ${result.ok.length} beatmaps`,
-                () => this.selectAndShow(first),
+                result.ok.length === 1
+                    ? `Imported ${first.artist} - ${first.title}`
+                    : `Imported ${result.ok.length} beatmaps`,
+                () => this.selectAndShow(first)
             );
         } else {
-            n.fail('Import failed.');
+            n.fail("Import failed.");
         }
         for (const f of result.failed) this.notifications.error(`${f.name}: ${f.error}`);
         return result.ok;
     }
 
     /** Pick a file with the browser's file dialog (programmatic, never shown in-page). */
-    pickFiles(accept = '.osz,.osk,.zip'): void {
-        const el = document.createElement('input');
-        el.type = 'file';
+    pickFiles(accept = ".osz,.osk,.zip"): void {
+        const el = document.createElement("input");
+        el.type = "file";
         el.accept = accept;
         el.multiple = true;
         el.onchange = () => {
@@ -782,16 +859,23 @@ export class Game {
      * Download an online set into the library (deduped). Resolves with the
      * imported set, or null on failure/cancel.
      */
-    async downloadSet(set: Pick<OnlineSet, 'sid' | 'title' | 'artist'>, opts: { video?: boolean } = {}): Promise<LibrarySet | null> {
-        const existing = this.library.get(`osu-${set.sid}`);
+    async downloadSet(
+        set: Pick<OnlineSet, "sid" | "title" | "artist">,
+        opts: { video?: boolean } = {}
+    ): Promise<LibrarySet | null> {
+        const existing = this.library.getOnline(set.sid);
         if (existing) return existing;
         const pending = this.imports.get(set.sid);
         if (pending) return pending;
-        const task = this.downloads.download(set.sid, { title: set.title, artist: set.artist }, { withVideo: opts.video ?? this.settings.backgroundVideo.value });
+        const task = this.downloads.download(
+            set.sid,
+            { title: set.title, artist: set.artist },
+            { withVideo: opts.video ?? this.settings.backgroundVideo.value }
+        );
         const p = task.result
-            .then(blob => this.library.importOsz(blob, { onlineSetId: set.sid }))
-            .catch(e => {
-                if (task.state !== 'cancelled') console.warn('download/import failed', e);
+            .then((blob) => this.library.importOsz(blob, { onlineSetId: set.sid }))
+            .catch((e) => {
+                if (task.state !== "cancelled") console.warn("download/import failed", e);
                 return null;
             })
             .finally(() => this.imports.delete(set.sid));
@@ -800,22 +884,25 @@ export class Game {
     }
 
     private trackDownload(task: DownloadTask): void {
-        const n = this.notifications.progress(`${task.artist} - ${task.title}`, 'Downloading');
+        const n = this.notifications.progress(`${task.artist} - ${task.title}`, "Downloading");
         n.onCancel = () => task.cancel();
         const sync = () => {
             n.progress.value = task.progress;
-            if (task.state === 'failed') n.fail(`Download failed: ${task.title}${task.error ? ` (${task.error})` : ''}`);
-            if (task.state === 'cancelled') n.fail(`Cancelled: ${task.title}`);
+            if (task.state === "failed")
+                n.fail(`Download failed: ${task.title}${task.error ? ` (${task.error})` : ""}`);
+            if (task.state === "cancelled") n.fail(`Cancelled: ${task.title}`);
         };
         task.changed.add(sync);
-        task.result.then(async () => {
-            n.text.value = `Importing ${task.title}…`;
-            n.progress.value = NaN;
-            // Import runs in downloadSet; however long a big set takes.
-            const set = (await this.imports.get(task.sid)) ?? this.library.get(`osu-${task.sid}`) ?? null;
-            if (set) n.complete(`Downloaded ${set.artist} - ${set.title}`, () => this.selectAndShow(set));
-            else n.fail(`Import failed: ${task.title}`);
-        }).catch(() => sync());
+        task.result
+            .then(async () => {
+                n.text.value = `Importing ${task.title}…`;
+                n.progress.value = NaN;
+                // Import runs in downloadSet; however long a big set takes.
+                const set = (await this.imports.get(task.sid)) ?? this.library.getOnline(task.sid) ?? null;
+                if (set) n.complete(`Downloaded ${set.artist} - ${set.title}`, () => this.selectAndShow(set));
+                else n.fail(`Import failed: ${task.title}`);
+            })
+            .catch(() => sync());
     }
 
     /** Select a set and go to song select (from notifications/listing). */
@@ -829,7 +916,7 @@ export class Game {
     /** Return to the main menu (toolbar home button). */
     goHome(): void {
         this.overlays.hideAll();
-        const menu = this.screens.screens.find(s => s instanceof MainMenuScreen);
+        const menu = this.screens.screens.find((s) => s instanceof MainMenuScreen);
         if (menu) this.screens.makeCurrent(menu);
     }
 
@@ -843,37 +930,37 @@ export class Game {
         const d = this.deferred;
         if (d && cur instanceof d.SkinEditorScreen) return true;
         if (!cur || cur instanceof IntroScreen || (d && cur instanceof d.PlayerLoaderScreen) || !cur.showMenuCursor) {
-            this.notifications.info('The skin editor opens from the menus and song select, not during gameplay.');
+            this.notifications.info("The skin editor opens from the menus and song select, not during gameplay.");
             return false;
         }
         this.overlays.hideAll();
-        this.withDeferred(m => this.screens.push(new m.SkinEditorScreen()), true);
+        this.withDeferred((m) => this.screens.push(new m.SkinEditorScreen()), true);
         return true;
     }
 
     openSongSelect(): void {
         const d = this.deferred;
-        const existing = d && this.screens.screens.find(s => s instanceof d.SongSelectScreen);
+        const existing = d && this.screens.screens.find((s) => s instanceof d.SongSelectScreen);
         if (existing) {
             this.screens.makeCurrent(existing);
             return;
         }
         // Return to the main menu first so the stack stays menu → select.
-        const menu = this.screens.screens.find(s => s instanceof MainMenuScreen);
+        const menu = this.screens.screens.find((s) => s instanceof MainMenuScreen);
         if (menu) this.screens.makeCurrent(menu);
-        this.withDeferred(m => this.screens.push(new m.SongSelectScreen()));
+        this.withDeferred((m) => this.screens.push(new m.SongSelectScreen()));
     }
 
     /** Start playing a difficulty (via the player loader). */
     play(selection: Selection): void {
         this.selection.value = selection;
-        this.withDeferred(m => this.screens.push(new m.PlayerLoaderScreen(selection)), true);
+        this.withDeferred((m) => this.screens.push(new m.PlayerLoaderScreen(selection)), true);
     }
 
     /** Watch a replay of a difficulty (lazer's ReplayPlayer, loaded with the score's mods). */
     watchReplay(selection: Selection, replay: ReplayInfo): void {
         this.selection.value = selection;
-        this.withDeferred(m => this.screens.push(new m.PlayerLoaderScreen(selection, replay)), true);
+        this.withDeferred((m) => this.screens.push(new m.PlayerLoaderScreen(selection, replay)), true);
     }
 
     /** Watch a saved score's replay; false when it has none or it can't be read. */
@@ -883,10 +970,10 @@ export class Game {
         try {
             events = data ? decodeReplay(data) : null;
         } catch (e) {
-            console.warn('[replay] decode failed', e);
+            console.warn("[replay] decode failed", e);
         }
         if (!events) {
-            this.notifications.error(data ? "This score's replay could not be read." : 'This score has no replay.');
+            this.notifications.error(data ? "This score's replay could not be read." : "This score has no replay.");
             return false;
         }
         this.watchReplay(selection, {
@@ -906,46 +993,39 @@ export class Game {
             this.background.setDefault();
             return;
         }
-        await this.background.setFrom(`set:${set.key}`, async () => {
-            const blob = await this.library.getBackground(set.key);
-            if (blob) return textureFromBlob(blob);
-            if (set.onlineSetId) return textureFromUrl(coverUrl(set.onlineSetId, 'jpg'));
-            return null;
-        });
+        await this.showBeatmapBackground(set);
     }
 
     async setBackgroundForOnline(sid: number): Promise<void> {
-        await this.background.setFrom(`online:${sid}`, () => textureFromUrl(coverUrl(sid, 'jpg')));
+        await this.showBeatmapBackground(onlineArt(sid));
+    }
+
+    private showBeatmapBackground(source: ArtSource): Promise<void> {
+        return this.background.setFrom(artKey(source), (signal) =>
+            loadBeatmapArt(this.library, source, "screen", signal)
+        );
     }
 
     toggleFullscreen(): void {
         // A locked pointer stays locked across the switch (Chrome; fullscreen also uses up the click's
         // activation, so a lock let go of here couldn't come back without another click).
-        try {
-            if (document.fullscreenElement) void document.exitFullscreen();
-            else void document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        } catch {
-            this.notifications.error('Fullscreen is not available.');
-        }
+        void toggleDocumentFullscreen().then((switched) => {
+            if (!switched) this.notifications.error("Fullscreen is not available.");
+        });
     }
 
     async takeScreenshot(): Promise<void> {
         try {
             const canvas = this.app.renderer.extract.canvas({ target: this.app.pixi.stage }) as HTMLCanvasElement;
-            this.uiSounds.playSkin(['shutter']);
-            const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, 'image/png'));
-            if (!blob) throw new Error('empty');
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-            a.href = url;
-            a.download = `wosu-${stamp}.png`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
-            this.notifications.success('Screenshot saved.');
+            this.uiSounds.playSkin(["shutter"]);
+            const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+            if (!blob) throw new Error("empty");
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+            downloadBlob(blob, `kosu-${stamp}.png`);
+            this.notifications.success("Screenshot saved.");
         } catch (e) {
-            console.warn('screenshot failed', e);
-            this.notifications.error('Screenshot failed.');
+            console.warn("screenshot failed", e);
+            this.notifications.error("Screenshot failed.");
         }
     }
 
@@ -956,25 +1036,16 @@ export class Game {
     }
 }
 
-/** A minimal spinner drawn before fonts/skin are ready. */
+/** A minimal spinner drawn before fonts/skin are ready: one arc, drawn once and turned each frame. */
 function showBootSpinner(app: App): Container {
-    const c = new Container();
-    const g = new Graphics();
-    c.addChild(g);
-    app.toastLayer.addChild(c);
-    let t = 0;
-    const tick = (dt: number) => {
-        t += dt;
-        g.clear();
-        const start = t / 300;
-        g.arc(0, 0, 18, start, start + Math.PI * 1.3).stroke({ width: 4, color: 0xff66aa, cap: 'round' });
-        c.position.set(app.width / 2, app.height / 2);
-    };
-    const off = app.frame.add(tick);
-    const destroy = c.destroy.bind(c);
-    c.destroy = (opts?: Parameters<Container['destroy']>[0]) => {
-        off();
-        destroy(opts);
-    };
-    return c;
+    const spinner = new Graphics()
+        .arc(0, 0, BOOT_SPINNER_RADIUS, 0, BOOT_SPINNER_SWEEP)
+        .stroke({ width: BOOT_SPINNER_STROKE, color: Colors.pink, cap: "round" });
+    app.toastLayer.addChild(spinner);
+    const off = frame.add((dt) => {
+        spinner.rotation += dt / BOOT_SPINNER_MS_PER_RADIAN;
+        spinner.position.set(app.width / 2, app.height / 2);
+    });
+    spinner.once("destroyed", off);
+    return spinner;
 }

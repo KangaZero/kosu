@@ -1,12 +1,24 @@
-import { Container, Sprite, Texture } from 'pixi.js';
-import { STABLE_MAGIC_SCALE, type CursorSkin } from './CursorSkin';
-import { CursorParticles } from './CursorParticles';
-import { CursorRipples } from './CursorRipples';
-import { CursorTrail } from './CursorTrail';
-import { Anim, Ease } from './transforms';
+import { Container, Sprite, Texture } from "pixi.js";
+import { CursorParticles } from "@/app/cursor/CursorParticles";
+import { CursorRipples } from "@/app/cursor/CursorRipples";
+import { type CursorSkin, STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
+import { CursorTrail } from "@/app/cursor/CursorTrail";
+import { Anim, Ease } from "@/app/cursor/transforms";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 
 /** LegacyCursor.REVOLUTION_DURATION: CursorRotate spins cursor.png once per 10 s, clockwise. */
 const REVOLUTION_DURATION = 10000;
+/** OsuCursor.CalculateCursorScale with auto size: 1 − shrink × (1 + CS − base CS) / base CS. */
+const AUTO_SIZE_SHRINK = 0.7;
+const AUTO_SIZE_BASE_CS = 5;
+/** The trail fades in or out over this long (ms) when it's turned on or off. */
+const TRAIL_FADE_DURATION = 200;
+/** PopIn: fade and scale durations (ms). PopOut: fades to the alpha and shrinks to the scale over the duration. */
+const POP_IN_FADE_DURATION = 300;
+const POP_IN_SCALE_DURATION = 400;
+const POP_OUT_DURATION = 450;
+const POP_OUT_ALPHA = 0.05;
+const POP_OUT_SCALE = 0.8;
 
 interface ExpandStyle {
     pressed: number;
@@ -18,11 +30,19 @@ interface ExpandStyle {
 
 /** SkinnableCursor (lazer's own cursor): 1 → 1.2 over 400ms OutElasticHalf, back over 400ms OutQuad. */
 const DEFAULT_EXPAND: ExpandStyle = {
-    pressed: 1.2, expandDuration: 400, expandEase: Ease.OutElasticHalf, contractDuration: 400, contractEase: Ease.OutQuad,
+    pressed: 1.2,
+    expandDuration: 400,
+    expandEase: Ease.OutElasticHalf,
+    contractDuration: 400,
+    contractEase: Ease.OutQuad,
 };
 /** LegacyCursor: 1 → 1.3 over 100ms Out, back over 100ms Out. */
 const LEGACY_EXPAND: ExpandStyle = {
-    pressed: 1.3, expandDuration: 100, expandEase: Ease.OutQuad, contractDuration: 100, contractEase: Ease.OutQuad,
+    pressed: 1.3,
+    expandDuration: 100,
+    expandEase: Ease.OutQuad,
+    contractDuration: 100,
+    contractEase: Ease.OutQuad,
 };
 
 /**
@@ -32,7 +52,7 @@ const LEGACY_EXPAND: ExpandStyle = {
  * Skinned like lazer's LegacyCursor / LegacyCursorTrail (see CursorSkin):
  * cursor.png (the expand target, spinning with CursorRotate) under
  * cursormiddle.png, both anchored by CursorCentre and displayed at their
- * legacy size (pixels × 0.5 for @2x, / 1.6). wosu!'s own skin keeps
+ * legacy size (pixels × 0.5 for @2x, / 1.6). kosu's own skin keeps
  * lazer's default cursor animation.
  *
  * - expand on each button press (when CursorExpand and the user setting
@@ -81,7 +101,7 @@ export class GameplayCursor extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.addChild(this.ripples, this.particles, this.sprite, this.middle);
     }
 
@@ -89,7 +109,7 @@ export class GameplayCursor extends Container {
     setSkin(skin: CursorSkin): void {
         this.skin = skin;
         this.style = skin.legacy ? LEGACY_EXPAND : DEFAULT_EXPAND;
-        const anchor = skin.centre ? 0.5 : 0;
+        const anchor = skin.centre ? ANCHOR_CENTRE : 0;
         this.sprite.texture = skin.cursor?.texture ?? Texture.EMPTY;
         this.sprite.visible = !!skin.cursor;
         this.sprite.anchor.set(anchor);
@@ -99,12 +119,18 @@ export class GameplayCursor extends Container {
         this.ripples.texture = skin.ripple;
         this.particles.setSkin(skin.particles);
         if (!skin.rotate) this.spin = 0;
-        if (this.expandAnim.end !== 1) this.expandAnim.set(this.downCount > 0 && this.canExpand ? this.style.pressed : 1);
+        if (this.expandAnim.end !== 1)
+            this.expandAnim.set(this.downCount > 0 && this.canExpand ? this.style.pressed : 1);
 
         const old = this.trail;
-        const same = old && skin.trail && old.skin.texture === skin.trail.texture &&
-            old.skin.legacy === skin.trail.legacy && old.skin.disjoint === skin.trail.disjoint &&
-            old.skin.centre === skin.trail.centre && old.skin.rotate === skin.trail.rotate;
+        const same =
+            old &&
+            skin.trail &&
+            old.skin.texture === skin.trail.texture &&
+            old.skin.legacy === skin.trail.legacy &&
+            old.skin.disjoint === skin.trail.disjoint &&
+            old.skin.centre === skin.trail.centre &&
+            old.skin.rotate === skin.trail.rotate;
         if (same) return;
         if (old) {
             old.destroy();
@@ -119,7 +145,8 @@ export class GameplayCursor extends Container {
     /** OsuCursor.CalculateCursorScale. */
     get cursorScale(): number {
         let scale = this.userScale;
-        if (this.autoSize) scale *= 1 - (0.7 * (1 + this.circleSize - 5)) / 5;
+        if (this.autoSize)
+            scale *= 1 - (AUTO_SIZE_SHRINK * (1 + this.circleSize - AUTO_SIZE_BASE_CS)) / AUTO_SIZE_BASE_CS;
         return scale;
     }
 
@@ -134,7 +161,7 @@ export class GameplayCursor extends Container {
     setTrailEnabled(on: boolean): void {
         if (on === this.trailOn) return;
         this.trailOn = on;
-        this.trailAnim.to(on ? 1 : 0, 200);
+        this.trailAnim.to(on ? 1 : 0, TRAIL_FADE_DURATION);
     }
 
     /** PopIn / PopOut of the cursor container. */
@@ -143,11 +170,11 @@ export class GameplayCursor extends Container {
         this.shown = shown;
         const d = instant ? 0 : 1;
         if (shown) {
-            this.fadeAnim.to(1, 300 * d, Ease.OutQuint);
-            this.popScaleAnim.to(1, 400 * d, Ease.OutQuint);
+            this.fadeAnim.to(1, POP_IN_FADE_DURATION * d, Ease.OutQuint);
+            this.popScaleAnim.to(1, POP_IN_SCALE_DURATION * d, Ease.OutQuint);
         } else {
-            this.fadeAnim.to(0.05, 450 * d, Ease.OutQuint);
-            this.popScaleAnim.to(0.8, 450 * d, Ease.OutQuint);
+            this.fadeAnim.to(POP_OUT_ALPHA, POP_OUT_DURATION * d, Ease.OutQuint);
+            this.popScaleAnim.to(POP_OUT_SCALE, POP_OUT_DURATION * d, Ease.OutQuint);
         }
     }
 
@@ -158,8 +185,7 @@ export class GameplayCursor extends Container {
         if (count > prev) {
             this.expand();
             this.ripple(count - prev);
-        }
-        else if (count === 0 && prev > 0) this.contract();
+        } else if (count === 0 && prev > 0) this.contract();
     }
 
     /** CursorRippleVisualiser.OnPressed: `count` presses ripple at the cursor (when enabled). */
@@ -211,7 +237,8 @@ export class GameplayCursor extends Container {
         const expand = this.expandAnim.update(dt);
         const pop = this.popScaleAnim.update(dt);
         if (this.skin?.rotate) this.spin = (this.spin + (dt / REVOLUTION_DURATION) * Math.PI * 2) % (Math.PI * 2);
-        for (; this.pendingRipples > 0; this.pendingRipples--) this.ripples.add(this.x0, this.y0, this.playfieldScale * this.cursorScale);
+        for (; this.pendingRipples > 0; this.pendingRipples--)
+            this.ripples.add(this.x0, this.y0, this.playfieldScale * this.cursorScale);
         this.ripples.tick(dt);
         this.particles.tick(dt, this.x0, this.y0, this.playfieldScale);
         const unit = (this.playfieldScale * this.cursorScale * pop) / STABLE_MAGIC_SCALE;

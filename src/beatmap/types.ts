@@ -10,15 +10,21 @@
  * Coordinates are osu! pixels (playfield 512x384), times are ms in the
  * song's own timeline (rate mods change the clock, never these values).
  */
-import type { Vec2 } from '../core/math';
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
+import type { Vec2 } from "@/core/math";
 
-export type SampleSet = 0 | 1 | 2 | 3; // 0 = inherit, 1 = normal, 2 = soft, 3 = drum
+/** A sample set index as .osu files write it (0 inherits the timing point's). */
+export const SampleSetIndex = { Inherit: 0, Normal: 1, Soft: 2, Drum: 3 } as const;
+export type SampleSet = (typeof SampleSetIndex)[keyof typeof SampleSetIndex];
+
+/** The bits of a hit object's hitSound mask. */
+export const HitSoundFlag = { Normal: 1, Whistle: 2, Finish: 4, Clap: 8 } as const;
 
 export interface HitSampleInfo {
     normalSet: SampleSet;
     additionSet: SampleSet;
     index: number;
-    volume: number;   // 0 = inherit from timing point
+    volume: number; // 0 = inherit from timing point
     filename: string; // custom sample filename (unsupported, kept for completeness)
 }
 
@@ -62,9 +68,9 @@ export interface ControlPoint {
     generateTicks?: boolean;
 }
 
-export type CurveType = 'B' | 'L' | 'P' | 'C';
+export type CurveType = "B" | "L" | "P" | "C";
 
-export type HitObjectKind = 'circle' | 'slider' | 'spinner';
+export type HitObjectKind = "circle" | "slider" | "spinner";
 
 /** Raw [HitObjects] row, decoded but not processed. */
 export interface HitObjectData {
@@ -74,7 +80,8 @@ export interface HitObjectData {
     time: number;
     newCombo: boolean;
     comboSkip: number;
-    hitSound: number; // bitmask: 1 normal, 2 whistle, 4 finish, 8 clap
+    /** HitSoundFlag bits. */
+    hitSound: number;
     hitSample: HitSampleInfo;
     // slider
     curveType?: CurveType;
@@ -161,13 +168,13 @@ export interface BeatmapData {
  * parameter (0 at head, 1 at tail), strictly non-decreasing.
  */
 export interface SliderPath {
-    readonly points: readonly PathPoint[];
+    readonly points: PathPoints;
     /** Arc length in osu! px (equals the slider's pixelLength). */
     readonly length: number;
-    /** Position at normalized progress t in [0, 1] (clamped). */
-    pointAt(t: number): Vec2;
-    /** Unit tangent direction at t (pointing toward the tail). */
-    directionAt(t: number): Vec2;
+    /** Position at normalized progress in [0, 1] (clamped). */
+    pointAt(progress: number): Vec2;
+    /** Unit tangent direction at progress (pointing toward the tail). */
+    directionAt(progress: number): Vec2;
 }
 
 export interface PathPoint {
@@ -176,7 +183,10 @@ export interface PathPoint {
     t: number;
 }
 
-export type SliderEventKind = 'head' | 'tick' | 'repeat' | 'tail';
+/** A slider path's polyline: its head, its tail, and any bends between. */
+export type PathPoints = readonly [PathPoint, PathPoint, ...PathPoint[]];
+
+export type SliderEventKind = "head" | "tick" | "repeat" | "tail";
 
 /** A judged point along a slider (lazer's nested hit objects). */
 export interface SliderEvent {
@@ -214,11 +224,11 @@ interface PlayableHitObjectBase {
 }
 
 export interface PlayableCircle extends PlayableHitObjectBase {
-    kind: 'circle';
+    kind: "circle";
 }
 
 export interface PlayableSlider extends PlayableHitObjectBase {
-    kind: 'slider';
+    kind: "slider";
     path: SliderPath;
     slides: number;
     /** Duration of one pass over the path. */
@@ -237,7 +247,7 @@ export interface PlayableSlider extends PlayableHitObjectBase {
 }
 
 export interface PlayableSpinner extends PlayableHitObjectBase {
-    kind: 'spinner';
+    kind: "spinner";
     duration: number;
 }
 
@@ -255,10 +265,8 @@ export interface DifficultyAttributes {
     preempt: number;
     /** Fade-in duration in ms. */
     fadeIn: number;
-    /** Hit windows (half-widths) in ms. */
-    window300: number;
-    window100: number;
-    window50: number;
+    /** Hit windows in ms, for the adjusted OD. */
+    hitWindows: HitWindows;
     /** Stack offset scale (stackHeight * this = px offset). */
     stackOffset: number;
 }
@@ -305,5 +313,5 @@ export interface DifficultySummary {
     /** Star rating if known (online lookup or estimate); null when unknown. */
     stars: number | null;
     /** Where `stars` came from: computed locally, or the mirror's official value. */
-    starSource?: 'local' | 'online';
+    starSource?: "local" | "online" | undefined;
 }

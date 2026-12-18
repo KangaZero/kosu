@@ -8,9 +8,21 @@
  * crossOrigin load fails; we then retry unrouted and drive element.volume
  * ourselves (no visualiser data for that clip).
  */
-import { Signal } from '../core/Signal';
-import type { AudioEngine } from './AudioEngine';
-import { rampParam } from './base';
+
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { rampParam } from "@/audio/base";
+import { LatestRequest } from "@/core/LatestRequest";
+import { clamp01 } from "@/core/math";
+import { Signal } from "@/core/Signal";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
+
+/** Preview fades (ms): the default fade in, and the outgoing clip's fade when another starts. */
+const DEFAULT_FADE_IN_MS = 200;
+const SWITCH_FADE_OUT_MS = 250;
+/** Step (ms) of the unrouted fallback's element-volume fade. */
+const FALLBACK_FADE_STEP_MS = 16;
+/** A fading-out clip is disposed this long after its fade should have ended (ms), whatever happened. */
+const DISPOSE_GRACE_MS = 30;
 
 interface Clip {
     el: HTMLAudioElement;
@@ -34,11 +46,12 @@ type AudioCtor = new () => HTMLAudioElement;
 export class PreviewPlayer {
     readonly ended = new Signal<[]>();
     /** Factory for media elements; overridable for tests. */
-    createElement: () => HTMLAudioElement = () => new ((globalThis as unknown as { Audio: AudioCtor }).Audio)();
+    createElement: () => HTMLAudioElement = () => new (globalThis as unknown as { Audio: AudioCtor }).Audio();
 
     private readonly engine: AudioEngine;
     private current: Clip | null = null;
-    private generation = 0;
+    /** The clip being started; a newer play, stop or dispose aborts it. */
+    private readonly playRequest = new LatestRequest();
 
     constructor(engine: AudioEngine) {
         this.engine = engine;
@@ -51,13 +64,13 @@ export class PreviewPlayer {
 
     /** Current clip time in ms (0 when idle). */
     get currentTime(): number {
-        return this.current ? (this.current.el.currentTime || 0) * 1000 : 0;
+        return this.current ? (this.current.el.currentTime || 0) * MILLISECONDS_PER_SECOND : 0;
     }
 
     /** Clip duration in ms; NaN until the metadata is known. */
     get duration(): number {
         const d = this.current?.el.duration;
-        return d !== undefined && Number.isFinite(d) ? d * 1000 : NaN;
+        return d !== undefined && Number.isFinite(d) ? d * MILLISECONDS_PER_SECOND : NaN;
     }
 
     get url(): string | null {
@@ -69,53 +82,53 @@ export class PreviewPlayer {
      * has started; rejects when the clip cannot play (network, autoplay
      * policy) or was superseded by a newer call.
      */
-    async play(url: string, opts: PreviewPlayOptions = {}): Promise<void> {
-        const gen = ++this.generation;
-        const fadeInMs = opts.fadeInMs ?? 200;
-        const volume = Math.max(0, Math.min(1, opts.volume ?? 1));
+    async play(url: string, opts: PreviewPlayOptions): Promise<void> {
+        const signal = this.playRequest.start();
+        const fadeInMs = opts.fadeInMs ?? DEFAULT_FADE_IN_MS;
+        const volume = clamp01(opts.volume ?? 1);
         if (this.current) {
             const old = this.current;
             this.current = null;
-            this.fadeOutAndDispose(old, 250);
+            this.fadeOutAndDispose(old, SWITCH_FADE_OUT_MS);
         }
         let clip: Clip;
         try {
-            clip = await this.startClip(url, true, gen);
+            clip = await this.startClip(url, true, signal);
         } catch (e) {
-            if (gen !== this.generation) throw new Error('preview superseded');
+            if (signal.aborted) throw new Error("preview superseded");
             // Likely a CORS failure on the routed attempt: retry unrouted.
-            clip = await this.startClip(url, false, gen).catch(err => {
+            clip = await this.startClip(url, false, signal).catch((err) => {
                 throw err instanceof Error ? err : new Error(String(e));
             });
         }
-        if (gen !== this.generation) {
+        if (signal.aborted) {
             this.disposeClip(clip);
-            throw new Error('preview superseded');
+            throw new Error("preview superseded");
         }
         this.current = clip;
         this.fadeClip(clip, volume, fadeInMs);
     }
 
-    stop(fadeOutMs = 300): void {
-        this.generation++;
+    stop(fadeOutMs: number): void {
+        this.playRequest.cancel();
         const c = this.current;
         this.current = null;
         if (c) this.fadeOutAndDispose(c, fadeOutMs);
     }
 
     dispose(): void {
-        this.generation++;
+        this.playRequest.cancel();
         if (this.current) this.disposeClip(this.current);
         this.current = null;
         this.ended.clear();
     }
 
-    private startClip(url: string, routed: boolean, gen: number): Promise<Clip> {
+    private startClip(url: string, routed: boolean, signal: AbortSignal): Promise<Clip> {
         const el = this.createElement();
         const clip: Clip = { el, url, source: null, gain: null, fadeTimer: null, level: 0, disposed: false };
-        el.preload = 'auto';
+        el.preload = "auto";
         if (routed) {
-            el.crossOrigin = 'anonymous';
+            el.crossOrigin = "anonymous";
             try {
                 const ctx = this.engine.context as AudioContext;
                 clip.source = ctx.createMediaElementSource(el);
@@ -129,7 +142,7 @@ export class PreviewPlayer {
             }
         }
         if (!clip.gain) el.volume = 0;
-        el.addEventListener('ended', () => {
+        el.addEventListener("ended", () => {
             if (this.current === clip) {
                 this.current = null;
                 this.disposeClip(clip);
@@ -143,8 +156,18 @@ export class PreviewPlayer {
                 this.disposeClip(clip);
                 reject(new Error(`preview failed to load: ${url}`));
             };
-            const cleanupListeners = (): void => el.removeEventListener('error', onError);
-            el.addEventListener('error', onError);
+            // Superseded while loading: stop the download now, not when it finishes.
+            const onAbort = (): void => {
+                cleanupListeners();
+                this.disposeClip(clip);
+                reject(new Error("preview superseded"));
+            };
+            const cleanupListeners = (): void => {
+                el.removeEventListener("error", onError);
+                signal.removeEventListener("abort", onAbort);
+            };
+            el.addEventListener("error", onError);
+            signal.addEventListener("abort", onAbort, { once: true });
             el.src = url;
             let p: Promise<void> | undefined;
             try {
@@ -152,22 +175,25 @@ export class PreviewPlayer {
             } catch (e) {
                 cleanupListeners();
                 this.disposeClip(clip);
-                reject(e instanceof Error ? e : new Error('preview play failed'));
+                reject(e instanceof Error ? e : new Error("preview play failed"));
                 return;
             }
-            Promise.resolve(p).then(() => {
-                cleanupListeners();
-                if (gen !== this.generation) {
+            Promise.resolve(p).then(
+                () => {
+                    cleanupListeners();
+                    if (signal.aborted) {
+                        this.disposeClip(clip);
+                        reject(new Error("preview superseded"));
+                        return;
+                    }
+                    resolve(clip);
+                },
+                (err) => {
+                    cleanupListeners();
                     this.disposeClip(clip);
-                    reject(new Error('preview superseded'));
-                    return;
+                    reject(err instanceof Error ? err : new Error("preview play failed"));
                 }
-                resolve(clip);
-            }, err => {
-                cleanupListeners();
-                this.disposeClip(clip);
-                reject(err instanceof Error ? err : new Error('preview play failed'));
-            });
+            );
         });
     }
 
@@ -180,7 +206,12 @@ export class PreviewPlayer {
     private fadeClip(clip: Clip, target: number, ms: number): void {
         if (clip.disposed) return;
         if (clip.gain) {
-            rampParam(clip.gain.gain, target, this.engine.context.currentTime, Math.max(0, ms) / 1000);
+            rampParam(
+                clip.gain.gain,
+                target,
+                this.engine.context.currentTime,
+                Math.max(0, ms) / MILLISECONDS_PER_SECOND
+            );
             clip.level = target;
             return;
         }
@@ -189,7 +220,11 @@ export class PreviewPlayer {
         const start = Date.now();
         const apply = (level: number): void => {
             clip.level = level;
-            try { clip.el.volume = Math.max(0, Math.min(1, level * this.busLevel())); } catch { /* ignore */ }
+            try {
+                clip.el.volume = clamp01(level * this.busLevel());
+            } catch {
+                /* ignore */
+            }
         };
         if (ms <= 0) {
             apply(target);
@@ -202,13 +237,13 @@ export class PreviewPlayer {
                 clearInterval(clip.fadeTimer);
                 clip.fadeTimer = null;
             }
-        }, 16);
+        }, FALLBACK_FADE_STEP_MS);
     }
 
     private fadeOutAndDispose(clip: Clip, ms: number): void {
         this.fadeClip(clip, 0, ms);
         // Hard deadline: never leave a preview playing.
-        setTimeout(() => this.disposeClip(clip), Math.max(0, ms) + 30);
+        setTimeout(() => this.disposeClip(clip), Math.max(0, ms) + DISPOSE_GRACE_MS);
     }
 
     private disposeClip(clip: Clip): void {
@@ -217,12 +252,26 @@ export class PreviewPlayer {
         if (clip.fadeTimer) clearInterval(clip.fadeTimer);
         clip.fadeTimer = null;
         const el = clip.el;
-        try { el.pause(); } catch { /* ignore */ }
         try {
-            el.removeAttribute('src');
+            el.pause();
+        } catch {
+            /* ignore */
+        }
+        try {
+            el.removeAttribute("src");
             el.load();
-        } catch { /* ignore */ }
-        try { clip.source?.disconnect(); } catch { /* ignore */ }
-        try { clip.gain?.disconnect(); } catch { /* ignore */ }
+        } catch {
+            /* ignore */
+        }
+        try {
+            clip.source?.disconnect();
+        } catch {
+            /* ignore */
+        }
+        try {
+            clip.gain?.disconnect();
+        } catch {
+            /* ignore */
+        }
     }
 }

@@ -1,4 +1,6 @@
-import type { TimingPoint } from '../beatmap/types';
+import type { TimingPoint } from "@/beatmap/types";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
 
 /**
  * The Nightcore mod's beat (lazer's ModNightcore.NightcoreBeatContainer,
@@ -15,7 +17,7 @@ import type { TimingPoint } from '../beatmap/types';
  * plays at the start of every 4-bar segment, except a line's very first
  * beat when it omits its first bar line. Other meters only get the finish.
  */
-export type NightcoreSample = 'nightcore-kick' | 'nightcore-clap' | 'nightcore-hat' | 'nightcore-finish';
+export type NightcoreSample = "nightcore-kick" | "nightcore-clap" | "nightcore-hat" | "nightcore-finish";
 
 /** BeatSyncedContainer.MinimumBeatLength. */
 const MIN_BEAT_LENGTH = 50;
@@ -23,6 +25,17 @@ const MIN_BEAT_LENGTH = 50;
 const BARS_PER_SEGMENT = 4;
 /** Half-beats (Divisor). */
 const DIVISOR = 2;
+/** The meters (beats per bar) with a kick / clap / hat pattern: 3/4 and 4/4. */
+const TRIPLE_METER = 3;
+const QUADRUPLE_METER = 4;
+/** Half-beats before the pattern repeats: a whole 3/4 bar, two beats of 4/4. */
+const TRIPLE_PATTERN_LENGTH = 6;
+const QUADRUPLE_PATTERN_LENGTH = 4;
+/** The clap's half-beat within the pattern: the second half of beat 2 in 3/4, beat 2 in 4/4. */
+const TRIPLE_CLAP_STEP = 3;
+const QUADRUPLE_CLAP_STEP = 2;
+/** How close a tick rate must be to a multiple of 2 to play hats. */
+const TICK_RATE_TOLERANCE = 1e-6;
 
 export interface NightcoreBeat {
     /** Index of the red line in effect (among the uninherited points). */
@@ -35,45 +48,51 @@ export interface NightcoreBeat {
 
 /** The red lines (uninherited, positive beat length) in time order. */
 export function redLines(points: readonly TimingPoint[]): TimingPoint[] {
-    return points.filter(p => p.uninherited && p.beatLength > 0).sort((a, b) => a.time - b.time);
+    return points.filter((p) => p.uninherited && p.beatLength > 0).sort((a, b) => a.time - b.time);
 }
 
 /** The half-beat at `time` (lazer's BeatSyncedContainer.Update), or null without red lines. */
 export function nightcoreBeatAt(lines: readonly TimingPoint[], time: number): NightcoreBeat | null {
     if (!lines.length) return null;
     // TimingPointAt: the last line at or before `time`, else the first.
-    let lo = 0, hi = lines.length - 1;
-    while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (lines[mid].time <= time) lo = mid; else hi = mid - 1;
-    }
-    const tp = lines[lo];
+    const lineIndex = Math.max(0, lastIndexAtOrBefore(lines, time));
+    const tp = elementAt(lines, lineIndex);
     let beatLength = tp.beatLength / DIVISOR;
     while (beatLength < MIN_BEAT_LENGTH) beatLength *= 2;
     let index = Math.trunc((time - tp.time) / beatLength) - (tp.omitFirstBarLine ? 1 : 0);
     if (time < tp.time) index--;
     let until = (tp.time - time) % beatLength;
     if (until <= 0) until += beatLength;
-    return { line: lo, index, since: beatLength - until };
+    return { line: lineIndex, index, since: beatLength - until };
 }
 
 /** The samples for half-beat `index` of a line (lazer's playBeatFor); none before the line's first beat. */
-export function nightcoreSamples(index: number, meter: number, omitFirstBarLine: boolean, playHats: boolean): NightcoreSample[] {
+export function nightcoreSamples(
+    index: number,
+    meter: number,
+    omitFirstBarLine: boolean,
+    playHats: boolean
+): NightcoreSample[] {
     if (index < 0) return [];
     const out: NightcoreSample[] = [];
     const segment = meter * DIVISOR * BARS_PER_SEGMENT;
     const inSegment = index % segment;
-    if (inSegment === 0 && (index > 0 || !omitFirstBarLine)) out.push('nightcore-finish');
-    const step = meter === 3 ? inSegment % 6 : meter === 4 ? inSegment % 4 : -1;
+    if (inSegment === 0 && (index > 0 || !omitFirstBarLine)) out.push("nightcore-finish");
+    const step =
+        meter === TRIPLE_METER
+            ? inSegment % TRIPLE_PATTERN_LENGTH
+            : meter === QUADRUPLE_METER
+              ? inSegment % QUADRUPLE_PATTERN_LENGTH
+              : -1;
     if (step < 0) return out;
-    if (step === 0) out.push('nightcore-kick');
-    else if (step === (meter === 3 ? 3 : 2)) out.push('nightcore-clap');
-    else if (playHats) out.push('nightcore-hat');
+    if (step === 0) out.push("nightcore-kick");
+    else if (step === (meter === TRIPLE_METER ? TRIPLE_CLAP_STEP : QUADRUPLE_CLAP_STEP)) out.push("nightcore-clap");
+    else if (playHats) out.push("nightcore-hat");
     return out;
 }
 
 /** stable / lazer: hats only for slider tick rates that are multiples of 2. */
-export const nightcorePlaysHats = (tickRate: number): boolean => Math.abs(tickRate % 2) < 1e-6;
+export const nightcorePlaysHats = (tickRate: number): boolean => Math.abs(tickRate % 2) < TICK_RATE_TOLERANCE;
 
 /**
  * lazer's BeatSyncedContainer.MISTIMED_ALLOWANCE (16 ms at lazer's
@@ -99,7 +118,7 @@ export class NightcoreBeats {
     constructor(
         points: readonly TimingPoint[],
         private readonly playHats: boolean,
-        private readonly play: (sample: NightcoreSample, time: number) => void,
+        private readonly play: (sample: NightcoreSample, time: number) => void
     ) {
         this.lines = redLines(points);
     }
@@ -113,8 +132,9 @@ export class NightcoreBeats {
         this.lastIndex = beat.index;
         const allowance = frame >= 0 && frame <= MAX_FRAME ? Math.max(LATE_ALLOWANCE, frame) : LATE_ALLOWANCE;
         if (beat.since > allowance) return;
-        const tp = this.lines[beat.line];
-        for (const s of nightcoreSamples(beat.index, tp.meter, tp.omitFirstBarLine, this.playHats)) this.play(s, time - beat.since);
+        const tp = elementAt(this.lines, beat.line);
+        for (const s of nightcoreSamples(beat.index, tp.meter, tp.omitFirstBarLine, this.playHats))
+            this.play(s, time - beat.since);
     }
 
     /** Forget the last beat (after a seek or pause). */

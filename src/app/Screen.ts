@@ -1,7 +1,14 @@
-import { Signal } from '../core/Signal';
-import { UIComponent } from '../ui/UIComponent';
-import type { Action } from '../input/bindings';
-import type { Game } from './Game';
+import type { Game } from "@/app/Game";
+import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
+import type { Action } from "@/input/bindings";
+import { KeyPriority } from "@/input/InputManager";
+import { UIComponent } from "@/ui/UIComponent";
+
+/** Screen transition fades (ms): entering or resuming, exiting, and being suspended by a pushed screen. */
+const ENTER_FADE_MS = 300;
+const EXIT_FADE_MS = 200;
+const SUSPEND_FADE_MS = 250;
 
 /**
  * A full-screen step of the game flow (menu, song select, gameplay...).
@@ -15,7 +22,8 @@ import type { Game } from './Game';
  */
 export abstract class Screen extends UIComponent {
     game!: Game;
-    stack!: ScreenStack;
+    /** The stack this screen is on; null until pushed (a prepared player waits off the stack). */
+    stack: ScreenStack | null = null;
 
     /** Hide the toolbar while this screen is current. */
     readonly hideToolbar: boolean = false;
@@ -39,27 +47,30 @@ export abstract class Screen extends UIComponent {
         return this.stack?.current === this;
     }
 
-    /** Called once before first entering, with the game wired up. */
+    /**
+     * Called once before first entering, with the game wired up. The stack runs it before the
+     * screen's first resize, update or transition, so fields set here may be declared with `!:`.
+     */
     load(): void {}
 
     onEntering(_previous: Screen | null): void {
         this.alpha = 0;
-        this.fadeIn(300);
+        this.fadeIn(ENTER_FADE_MS);
     }
 
     /** Return ms to wait before removal, or `false` to block the exit. */
     onExiting(_next: Screen | null): number | false {
-        this.fadeOut(200);
-        return 200;
+        this.fadeOut(EXIT_FADE_MS);
+        return EXIT_FADE_MS;
     }
 
     onSuspending(_next: Screen): void {
-        this.fadeOut(250);
+        this.fadeOut(SUSPEND_FADE_MS);
     }
 
     onResuming(_previous: Screen): void {
         this.visible = true;
-        this.fadeIn(300);
+        this.fadeIn(ENTER_FADE_MS);
     }
 
     update(_dt: number): void {}
@@ -72,11 +83,16 @@ export abstract class Screen extends UIComponent {
     onKeyUp(_e: KeyboardEvent): void {}
 
     push(screen: Screen): void {
-        this.stack.push(screen);
+        this.requireStack().push(screen);
     }
 
     exit(): void {
-        this.stack.exit(this);
+        this.requireStack().exit(this);
+    }
+
+    private requireStack(): ScreenStack {
+        if (!this.stack) throw new Error(`${this.constructor.name} is not on a screen stack`);
+        return this.stack;
     }
 
     /** @internal */
@@ -135,21 +151,21 @@ export class ScreenStack {
     makeCurrent(screen: Screen): void {
         const idx = this.screens.indexOf(screen);
         if (idx === -1 || idx === this.screens.length - 1) return;
-        this.exit(this.screens[idx + 1]);
+        this.exit(elementAt(this.screens, idx + 1));
     }
 
     private removeTop(silent: boolean): void {
-        const top = this.screens[this.screens.length - 1];
+        const top = elementAt(this.screens, this.screens.length - 1);
         const next = this.screens[this.screens.length - 2] ?? null;
         const wait = top.onExiting(next);
         if (wait === false && !silent) return;
         this.screens.pop();
         top.detachKeys();
-        const ms = typeof wait === 'number' ? wait : 0;
+        const ms = typeof wait === "number" ? wait : 0;
         setTimeout(() => {
             if (!top.destroyed) top.destroy({ children: true });
         }, ms);
-        top.eventMode = 'none';
+        top.eventMode = "none";
         if (next && !silent) {
             this.activate(next);
             next.onResuming(top);
@@ -158,12 +174,14 @@ export class ScreenStack {
     }
 
     private activate(screen: Screen): void {
-        screen.eventMode = screen.catchesClicks ? 'static' : 'passive';
-        screen.attachKeys(this.game.input.pushKeyHandler(
-            (e, action) => screen.onKey(e, action),
-            100,
-            e => screen.onKeyUp(e),
-        ));
+        screen.eventMode = screen.catchesClicks ? "static" : "passive";
+        screen.attachKeys(
+            this.game.input.pushKeyHandler(
+                (e, action) => screen.onKey(e, action),
+                KeyPriority.screen,
+                (e) => screen.onKeyUp(e)
+            )
+        );
     }
 
     resize(width: number, height: number): void {

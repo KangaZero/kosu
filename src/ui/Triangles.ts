@@ -1,19 +1,45 @@
-import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from 'pixi.js';
-import { lerpColor, mulberry32 } from '../core/math';
-import { UIComponent } from './UIComponent';
-import { drawRoundedRect } from './Box';
+import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
+import { lerpColor } from "@/core/color";
+import { clamp, mulberry32 } from "@/core/math";
+import { drawRoundedRect } from "@/ui/Box";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+
+/** Random seed when `seed` isn't given. */
+const DEFAULT_SEED = 1337;
+/** Area `density` is counted over: 100 × 100 px. */
+const DENSITY_AREA = 10000;
+/** Fraction of the nominal density actually spawned. */
+const DENSITY_FACTOR = 0.8;
+/** Fewest and most triangles one backdrop holds. */
+const MIN_TRIANGLES = 4;
+const MAX_TRIANGLES = 200;
+/**
+ * Triangle size, px: (SIZE_MIN_FRACTION + SIZE_FRACTION_RANGE × r^SIZE_SKEW_EXPONENT) × SIZE_FRACTION_PIXELS
+ * × scale + SIZE_BASE, with r uniform in 0–1; the exponent skews the sizes toward small.
+ */
+const SIZE_MIN_FRACTION = 0.1;
+const SIZE_FRACTION_RANGE = 0.9;
+const SIZE_SKEW_EXPONENT = 2.5;
+const SIZE_FRACTION_PIXELS = 60;
+const SIZE_BASE = 6;
+/** Upward speed at velocity 1, before the size factor, px/ms. */
+const BASE_SPEED = 0.012;
+/** Size factor on speed: MIN_SPEED_FACTOR for a size-0 triangle, plus 1 per SIZE_PER_SPEED_FACTOR px of size. */
+const MIN_SPEED_FACTOR = 0.5;
+const SIZE_PER_SPEED_FACTOR = 40;
 
 export interface TrianglesOptions {
     colorLight: number;
     colorDark: number;
     /** Triangles per 100x100 px. */
-    density?: number;
+    density: number;
     /** Upward speed multiplier. */
-    velocity?: number;
+    velocity: number;
     /** Size multiplier. */
     scale?: number;
     /** Mask to a rounded rect of this radius (null = no mask). */
-    maskRadius?: number | null;
+    maskRadius: number | null;
     seed?: number;
     alpha?: number;
 }
@@ -38,21 +64,24 @@ export class Triangles extends UIComponent {
     private readonly content = new Container();
     paused = false;
 
-    constructor(private readonly texture: Texture, private opts: TrianglesOptions) {
+    constructor(
+        private readonly texture: Texture,
+        private opts: TrianglesOptions
+    ) {
         super();
-        this.rand = mulberry32(opts.seed ?? 1337);
+        this.rand = mulberry32(opts.seed ?? DEFAULT_SEED);
         this.particles = new ParticleContainer({
             dynamicProperties: { position: true, vertex: false, rotation: false, uvs: false, color: false },
         });
         this.content.addChild(this.particles);
         this.addChild(this.content);
-        if (opts.maskRadius !== null && opts.maskRadius !== undefined) {
+        if (opts.maskRadius !== null) {
             this.maskG = new Graphics();
             this.addChild(this.maskG);
             this.content.mask = this.maskG;
         }
-        this.eventMode = 'none';
-        this.onFrame(dt => this.update(dt));
+        this.eventMode = "none";
+        this.onFrame((dt) => this.update(dt));
         this.alpha = opts.alpha ?? 1;
     }
 
@@ -66,22 +95,26 @@ export class Triangles extends UIComponent {
         this.particles.boundsArea = new Rectangle(0, 0, w, h);
         if (this.maskG) {
             this.maskG.clear();
-            drawRoundedRect(this.maskG, 0, 0, w, h, this.opts.maskRadius ?? 0).fill(0xffffff);
+            drawRoundedRect(this.maskG, 0, 0, w, h, this.opts.maskRadius ?? 0).fill(Colors.white);
         }
-        const density = this.opts.density ?? 1;
-        const target = Math.max(4, Math.min(200, Math.round((w * h) / 10000 * density * 0.8)));
+        const target = clamp(
+            Math.round(((w * h) / DENSITY_AREA) * this.opts.density * DENSITY_FACTOR),
+            MIN_TRIANGLES,
+            MAX_TRIANGLES
+        );
         while (this.tris.length < target) this.spawn(true);
-        while (this.tris.length > target) {
-            const t = this.tris.pop()!;
-            this.particles.removeParticle(t.p);
-        }
+        for (const surplus of this.tris.splice(target)) this.particles.removeParticle(surplus.p);
         for (const t of this.tris) t.p.x = t.x * w;
     }
 
     private spawn(randomY: boolean): void {
         const scale = this.opts.scale ?? 1;
         // Size distribution skewed toward small triangles, like lazer.
-        const size = (0.1 + 0.9 * Math.pow(this.rand(), 2.5)) * 60 * scale + 6;
+        const size =
+            (SIZE_MIN_FRACTION + SIZE_FRACTION_RANGE * this.rand() ** SIZE_SKEW_EXPONENT) *
+                SIZE_FRACTION_PIXELS *
+                scale +
+            SIZE_BASE;
         const p = new Particle({
             texture: this.texture,
             anchorX: 0.5,
@@ -101,11 +134,11 @@ export class Triangles extends UIComponent {
 
     update(dt: number): void {
         if (this.paused) return;
-        const v = (this.opts.velocity ?? 1) * dt * 0.012;
+        const v = this.opts.velocity * dt * BASE_SPEED;
         const h = this._h;
         for (const t of this.tris) {
             // Bigger triangles move faster (parallax-ish depth cue).
-            t.y -= v * (0.5 + t.size / 40);
+            t.y -= v * (MIN_SPEED_FACTOR + t.size / SIZE_PER_SPEED_FACTOR);
             if (t.y < -t.size) {
                 t.y = h + t.size;
                 t.x = this.rand();

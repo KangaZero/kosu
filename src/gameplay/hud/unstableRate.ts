@@ -1,16 +1,11 @@
+import { elementAt } from "@/core/typeHelpers";
+
 /**
  * lazer's HitEventExtensions.CalculateUnstableRate: 10 × the (population)
  * standard deviation of the hit errors, each divided by the playback
  * rate so DT/HT report real-time consistency. Null without any hits.
- */
-export function unstableRate(errors: readonly number[], rate = 1): number | null {
-    const t = new UnstableRateTracker();
-    return t.update(errors, rate);
-}
-
-/**
- * The same, kept up to date as hits are appended to a list (Welford's
- * online variance); a shorter list (a restart or a seek back) starts over.
+ * Kept up to date as hits are appended to a list (Welford's online
+ * variance); a shorter list (a restart or a seek back) starts over.
  */
 export class UnstableRateTracker {
     private count = 0;
@@ -26,11 +21,11 @@ export class UnstableRateTracker {
             this.rate = rate;
         }
         for (let i = this.count; i < errors.length; i++) {
-            const v = errors[i] / rate;
+            const error = elementAt(errors, i) / rate;
             this.count++;
-            const delta = v - this.mean;
+            const delta = error - this.mean;
             this.mean += delta / this.count;
-            this.m2 += delta * (v - this.mean);
+            this.m2 += delta * (error - this.mean);
         }
         return this.value;
     }

@@ -9,102 +9,104 @@
  * `matches(e, action)` for the actions they handle, so the context with
  * the highest priority decides.
  */
+
+import { isOneOf } from "@/core/typeHelpers";
 export type Action =
-    | 'back'
-    | 'select'
-    | 'up'
-    | 'down'
-    | 'left'
-    | 'right'
-    | 'pageUp'
-    | 'pageDown'
-    | 'home'
-    | 'end'
-    | 'toggleSettings'
-    | 'toggleNotifications'
-    | 'toggleBeatmapListing'
-    | 'toggleMods'
-    | 'toggleBeatmapOptions'
-    | 'deselectAllMods'
-    | 'toggleNowPlaying'
-    | 'toggleSkinEditor'
-    | 'random'
-    | 'randomRewind'
-    | 'volumeUp'
-    | 'volumeDown'
-    | 'toggleMute'
-    | 'musicPlay'
-    | 'musicNext'
-    | 'musicPrev'
-    | 'toggleFps'
-    | 'screenshot'
-    | 'fullscreen'
-    | 'skip'
-    | 'quickRetry'
-    | 'quickExit'
-    | 'pauseGameplay'
-    | 'toggleInGameInterface'
-    | 'toggleInGameLeaderboard'
-    | 'increaseOffset'
-    | 'decreaseOffset'
-    | 'togglePauseReplay'
-    | 'seekReplayBackward'
-    | 'seekReplayForward'
-    | 'toggleReplaySettings'
-    | 'deleteItem';
+    | "back"
+    | "select"
+    | "up"
+    | "down"
+    | "left"
+    | "right"
+    | "pageUp"
+    | "pageDown"
+    | "home"
+    | "end"
+    | "toggleSettings"
+    | "toggleNotifications"
+    | "toggleBeatmapListing"
+    | "toggleMods"
+    | "toggleBeatmapOptions"
+    | "deselectAllMods"
+    | "toggleNowPlaying"
+    | "toggleSkinEditor"
+    | "random"
+    | "randomRewind"
+    | "volumeUp"
+    | "volumeDown"
+    | "toggleMute"
+    | "musicPlay"
+    | "musicNext"
+    | "musicPrev"
+    | "toggleFps"
+    | "screenshot"
+    | "fullscreen"
+    | "skip"
+    | "quickRetry"
+    | "quickExit"
+    | "pauseGameplay"
+    | "toggleInGameInterface"
+    | "toggleInGameLeaderboard"
+    | "increaseOffset"
+    | "decreaseOffset"
+    | "togglePauseReplay"
+    | "seekReplayBackward"
+    | "seekReplayForward"
+    | "toggleReplaySettings"
+    | "deleteItem";
 
 export type Bindings = Record<Action, string[]>;
 
-/** lazer's defaults (GlobalActionContainer), where wosu! has the action. */
+/** lazer's defaults (GlobalActionContainer), where kosu has the action. */
 export const DEFAULT_BINDINGS: Bindings = {
-    back: ['Escape', 'MouseBack'],
-    select: ['Enter', 'NumpadEnter'],
-    up: ['ArrowUp'],
-    down: ['ArrowDown'],
-    left: ['ArrowLeft'],
-    right: ['ArrowRight'],
-    pageUp: ['PageUp'],
-    pageDown: ['PageDown'],
-    home: ['Home'],
-    end: ['End'],
-    toggleSettings: ['Ctrl+KeyO'],
-    toggleNotifications: ['Ctrl+KeyN'],
-    toggleBeatmapListing: ['Ctrl+KeyD'],
-    toggleMods: ['F1'],
-    toggleBeatmapOptions: ['F3'],
-    deselectAllMods: ['Backspace'],
-    toggleNowPlaying: ['F6'],
-    toggleSkinEditor: ['Ctrl+Shift+KeyS'],
-    random: ['F2'],
-    randomRewind: ['Shift+F2'],
-    volumeUp: ['Alt+ArrowUp'],
-    volumeDown: ['Alt+ArrowDown'],
-    toggleMute: ['Ctrl+F4'],
-    musicPlay: ['MediaPlayPause', 'F3'],
-    musicNext: ['MediaTrackNext'],
-    musicPrev: ['MediaTrackPrevious'],
-    toggleFps: ['Ctrl+Shift+KeyF'],
-    screenshot: ['F12', 'PrintScreen'],
-    fullscreen: ['F11', 'Alt+Enter'],
-    skip: ['Space', 'MouseForward'],
-    quickRetry: ['Backquote'],
-    quickExit: ['Ctrl+Backquote'],
-    pauseGameplay: ['MouseMiddle'],
-    toggleInGameInterface: ['Shift+Tab'],
-    toggleInGameLeaderboard: ['Tab'],
-    increaseOffset: ['Alt+Equal'],
-    decreaseOffset: ['Alt+Minus'],
-    togglePauseReplay: ['Space', 'MouseMiddle'],
-    seekReplayBackward: ['ArrowLeft'],
-    seekReplayForward: ['ArrowRight'],
-    toggleReplaySettings: ['Ctrl+KeyH'],
-    deleteItem: ['Shift+Delete'],
+    back: ["Escape", "MouseBack"],
+    select: ["Enter", "NumpadEnter"],
+    up: ["ArrowUp"],
+    down: ["ArrowDown"],
+    left: ["ArrowLeft"],
+    right: ["ArrowRight"],
+    pageUp: ["PageUp"],
+    pageDown: ["PageDown"],
+    home: ["Home"],
+    end: ["End"],
+    toggleSettings: ["Ctrl+KeyO"],
+    toggleNotifications: ["Ctrl+KeyN"],
+    toggleBeatmapListing: ["Ctrl+KeyD"],
+    toggleMods: ["F1"],
+    toggleBeatmapOptions: ["F3"],
+    deselectAllMods: ["Backspace"],
+    toggleNowPlaying: ["F6"],
+    toggleSkinEditor: ["Ctrl+Shift+KeyS"],
+    random: ["F2"],
+    randomRewind: ["Shift+F2"],
+    volumeUp: ["Alt+ArrowUp"],
+    volumeDown: ["Alt+ArrowDown"],
+    toggleMute: ["Ctrl+F4"],
+    musicPlay: ["MediaPlayPause", "F3"],
+    musicNext: ["MediaTrackNext"],
+    musicPrev: ["MediaTrackPrevious"],
+    toggleFps: ["Ctrl+Shift+KeyF"],
+    screenshot: ["F12", "PrintScreen"],
+    fullscreen: ["F11", "Alt+Enter"],
+    skip: ["Space", "MouseForward"],
+    quickRetry: ["Backquote"],
+    quickExit: ["Ctrl+Backquote"],
+    pauseGameplay: ["MouseMiddle"],
+    toggleInGameInterface: ["Shift+Tab"],
+    toggleInGameLeaderboard: ["Tab"],
+    increaseOffset: ["Alt+Equal"],
+    decreaseOffset: ["Alt+Minus"],
+    togglePauseReplay: ["Space", "MouseMiddle"],
+    seekReplayBackward: ["ArrowLeft"],
+    seekReplayForward: ["ArrowRight"],
+    toggleReplaySettings: ["Ctrl+KeyH"],
+    deleteItem: ["Shift+Delete"],
 };
 
 export const ACTIONS = Object.keys(DEFAULT_BINDINGS) as Action[];
 
 /** Where an action is live; bindings only conflict within one scope. */
-export type BindingScope = 'global' | 'audio' | 'songSelect' | 'inGame' | 'replay';
+export type BindingScope = "global" | "audio" | "songSelect" | "inGame" | "replay";
 
 export interface BindingSection {
     title: string;
@@ -115,91 +117,91 @@ export interface BindingSection {
 /** lazer's key binding sections (GlobalActionKeyBindingsSection). */
 export const BINDING_SECTIONS: readonly BindingSection[] = [
     {
-        title: 'Global',
-        scope: 'global',
+        title: "Global",
+        scope: "global",
         actions: [
-            { action: 'back', caption: 'Back', keywords: 'escape exit' },
-            { action: 'select', caption: 'Select', keywords: 'enter confirm' },
-            { action: 'up', caption: 'Select previous' },
-            { action: 'down', caption: 'Select next' },
-            { action: 'left', caption: 'Select previous group' },
-            { action: 'right', caption: 'Select next group' },
-            { action: 'pageUp', caption: 'Page up' },
-            { action: 'pageDown', caption: 'Page down' },
-            { action: 'home', caption: 'First item' },
-            { action: 'end', caption: 'Last item' },
-            { action: 'toggleSettings', caption: 'Toggle settings' },
-            { action: 'toggleNotifications', caption: 'Toggle notifications' },
-            { action: 'toggleBeatmapListing', caption: 'Toggle beatmap listing', keywords: 'osu!direct download' },
-            { action: 'toggleNowPlaying', caption: 'Toggle now playing overlay', keywords: 'music' },
-            { action: 'toggleSkinEditor', caption: 'Toggle skin editor', keywords: 'hud layout' },
-            { action: 'toggleFps', caption: 'Toggle FPS counter' },
-            { action: 'screenshot', caption: 'Take screenshot' },
-            { action: 'fullscreen', caption: 'Toggle fullscreen' },
-            { action: 'deleteItem', caption: 'Delete selected' },
+            { action: "back", caption: "Back", keywords: "escape exit" },
+            { action: "select", caption: "Select", keywords: "enter confirm" },
+            { action: "up", caption: "Select previous" },
+            { action: "down", caption: "Select next" },
+            { action: "left", caption: "Select previous group" },
+            { action: "right", caption: "Select next group" },
+            { action: "pageUp", caption: "Page up" },
+            { action: "pageDown", caption: "Page down" },
+            { action: "home", caption: "First item" },
+            { action: "end", caption: "Last item" },
+            { action: "toggleSettings", caption: "Toggle settings" },
+            { action: "toggleNotifications", caption: "Toggle notifications" },
+            { action: "toggleBeatmapListing", caption: "Toggle beatmap listing", keywords: "osu!direct download" },
+            { action: "toggleNowPlaying", caption: "Toggle now playing overlay", keywords: "music" },
+            { action: "toggleSkinEditor", caption: "Toggle skin editor", keywords: "hud layout" },
+            { action: "toggleFps", caption: "Toggle FPS counter" },
+            { action: "screenshot", caption: "Take screenshot" },
+            { action: "fullscreen", caption: "Toggle fullscreen" },
+            { action: "deleteItem", caption: "Delete selected" },
         ],
     },
     {
-        title: 'Audio',
-        scope: 'audio',
+        title: "Audio",
+        scope: "audio",
         actions: [
-            { action: 'volumeUp', caption: 'Increase volume' },
-            { action: 'volumeDown', caption: 'Decrease volume' },
-            { action: 'toggleMute', caption: 'Toggle mute' },
-            { action: 'musicPlay', caption: 'Play / pause', keywords: 'music' },
-            { action: 'musicNext', caption: 'Next track', keywords: 'music' },
-            { action: 'musicPrev', caption: 'Previous track', keywords: 'music' },
+            { action: "volumeUp", caption: "Increase volume" },
+            { action: "volumeDown", caption: "Decrease volume" },
+            { action: "toggleMute", caption: "Toggle mute" },
+            { action: "musicPlay", caption: "Play / pause", keywords: "music" },
+            { action: "musicNext", caption: "Next track", keywords: "music" },
+            { action: "musicPrev", caption: "Previous track", keywords: "music" },
         ],
     },
     {
-        title: 'Song Select',
-        scope: 'songSelect',
+        title: "Song Select",
+        scope: "songSelect",
         actions: [
-            { action: 'toggleMods', caption: 'Toggle mod select', keywords: 'mods' },
-            { action: 'random', caption: 'Next random', keywords: 'random' },
-            { action: 'randomRewind', caption: 'Previous random', keywords: 'random rewind' },
-            { action: 'toggleBeatmapOptions', caption: 'Toggle beatmap options' },
-            { action: 'deselectAllMods', caption: 'Deselect all mods', keywords: 'mods clear reset' },
+            { action: "toggleMods", caption: "Toggle mod select", keywords: "mods" },
+            { action: "random", caption: "Next random", keywords: "random" },
+            { action: "randomRewind", caption: "Previous random", keywords: "random rewind" },
+            { action: "toggleBeatmapOptions", caption: "Toggle beatmap options" },
+            { action: "deselectAllMods", caption: "Deselect all mods", keywords: "mods clear reset" },
         ],
     },
     {
-        title: 'In Game',
-        scope: 'inGame',
+        title: "In Game",
+        scope: "inGame",
         actions: [
-            { action: 'skip', caption: 'Skip cutscene', keywords: 'intro break' },
-            { action: 'quickRetry', caption: 'Quick retry (hold)', keywords: 'restart' },
-            { action: 'quickExit', caption: 'Quick exit (hold)', keywords: 'quit' },
-            { action: 'pauseGameplay', caption: 'Pause gameplay' },
-            { action: 'toggleInGameInterface', caption: 'Toggle in-game interface', keywords: 'hud' },
-            { action: 'toggleInGameLeaderboard', caption: 'Toggle in-game leaderboard', keywords: 'scoreboard' },
-            { action: 'increaseOffset', caption: 'Increase offset', keywords: 'beatmap offset timing' },
-            { action: 'decreaseOffset', caption: 'Decrease offset', keywords: 'beatmap offset timing' },
+            { action: "skip", caption: "Skip cutscene", keywords: "intro break" },
+            { action: "quickRetry", caption: "Quick retry (hold)", keywords: "restart" },
+            { action: "quickExit", caption: "Quick exit (hold)", keywords: "quit" },
+            { action: "pauseGameplay", caption: "Pause gameplay" },
+            { action: "toggleInGameInterface", caption: "Toggle in-game interface", keywords: "hud" },
+            { action: "toggleInGameLeaderboard", caption: "Toggle in-game leaderboard", keywords: "scoreboard" },
+            { action: "increaseOffset", caption: "Increase offset", keywords: "beatmap offset timing" },
+            { action: "decreaseOffset", caption: "Decrease offset", keywords: "beatmap offset timing" },
         ],
     },
     {
-        title: 'Replay',
-        scope: 'replay',
+        title: "Replay",
+        scope: "replay",
         actions: [
-            { action: 'togglePauseReplay', caption: 'Pause / resume replay' },
-            { action: 'seekReplayBackward', caption: 'Seek replay backward' },
-            { action: 'seekReplayForward', caption: 'Seek replay forward' },
-            { action: 'toggleReplaySettings', caption: 'Toggle replay settings', keywords: 'playback speed controls' },
+            { action: "togglePauseReplay", caption: "Pause / resume replay" },
+            { action: "seekReplayBackward", caption: "Seek replay backward" },
+            { action: "seekReplayForward", caption: "Seek replay forward" },
+            { action: "toggleReplaySettings", caption: "Toggle replay settings", keywords: "playback speed controls" },
         ],
     },
 ];
 
 export function scopeOf(action: Action): BindingScope {
-    for (const s of BINDING_SECTIONS) if (s.actions.some(a => a.action === action)) return s.scope;
-    return 'global';
+    for (const s of BINDING_SECTIONS) if (s.actions.some((a) => a.action === action)) return s.scope;
+    return "global";
 }
 
-const MODIFIERS = ['Ctrl', 'Alt', 'Shift'] as const;
+const MODIFIERS = ["Ctrl", "Alt", "Shift"] as const;
 const BINDING_RE = /^(?:(?:Ctrl|Alt|Shift)\+)*[A-Za-z][A-Za-z0-9]*$/;
 /** Bindings kept per action (lazer shows a handful of slots). */
 export const MAX_BINDINGS_PER_ACTION = 3;
 
 export function isValidBinding(b: unknown): b is string {
-    return typeof b === 'string' && BINDING_RE.test(b);
+    return typeof b === "string" && BINDING_RE.test(b);
 }
 
 /** Codes that are modifiers themselves (never the "key" of a binding on their own). */
@@ -207,13 +209,15 @@ export function isModifierCode(code: string): boolean {
     return /^(Control|Shift|Alt|Meta)(Left|Right)$/.test(code);
 }
 
-export function bindingFromEvent(e: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'code'>): string {
+export function bindingFromEvent(
+    e: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "code">
+): string {
     const parts: string[] = [];
-    if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
-    if (e.altKey) parts.push('Alt');
-    if (e.shiftKey) parts.push('Shift');
+    if (e.ctrlKey || e.metaKey) parts.push("Ctrl");
+    if (e.altKey) parts.push("Alt");
+    if (e.shiftKey) parts.push("Shift");
     parts.push(e.code);
-    return parts.join('+');
+    return parts.join("+");
 }
 
 /** Exact modifier match. */
@@ -222,15 +226,10 @@ export function matchesBinding(e: KeyboardEvent, binding: string): boolean {
 }
 
 /** The first action bound to the event (record order), or null. */
-export function actionFor(e: KeyboardEvent, bindings: Bindings = DEFAULT_BINDINGS): Action | null {
+export function actionFor(e: KeyboardEvent, bindings: Bindings): Action | null {
     const b = bindingFromEvent(e);
-    for (const action of ACTIONS) if (bindings[action]?.includes(b)) return action;
+    for (const action of ACTIONS) if (bindings[action].includes(b)) return action;
     return null;
-}
-
-/** Every action bound to `binding`. */
-export function actionsForBinding(binding: string, bindings: Bindings = DEFAULT_BINDINGS): Action[] {
-    return ACTIONS.filter(a => bindings[a]?.includes(binding));
 }
 
 /**
@@ -302,35 +301,92 @@ export function bindAction(bindings: Bindings, action: Action, slot: number, bin
 
 export function captionOf(action: Action): string {
     for (const s of BINDING_SECTIONS) {
-        const a = s.actions.find(x => x.action === action);
+        const a = s.actions.find((x) => x.action === action);
         if (a) return a.caption;
     }
     return action;
 }
 
+/** KeyboardEvent.code prefixes that codeLabel strips. */
+const LETTER_CODE_PREFIX = "Key";
+const DIGIT_CODE_PREFIX = "Digit";
+const NUMPAD_CODE_PREFIX = "Numpad";
+
 /** Human-readable label for a KeyboardEvent.code (keybinding buttons). */
 export function codeLabel(code: string): string {
-    if (code.startsWith('Key')) return code.slice(3);
-    if (code.startsWith('Digit')) return code.slice(5);
-    if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
+    if (code.startsWith(LETTER_CODE_PREFIX)) return code.slice(LETTER_CODE_PREFIX.length);
+    if (code.startsWith(DIGIT_CODE_PREFIX)) return code.slice(DIGIT_CODE_PREFIX.length);
+    if (code.startsWith(NUMPAD_CODE_PREFIX)) return `Num ${code.slice(NUMPAD_CODE_PREFIX.length)}`;
     const map: Record<string, string> = {
-        Space: 'Space', Escape: 'Esc', Enter: 'Enter', Backquote: '`', Minus: '-', Equal: '=',
-        BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
-        Comma: ',', Period: '.', Slash: '/', ShiftLeft: 'LShift', ShiftRight: 'RShift',
-        ControlLeft: 'LCtrl', ControlRight: 'RCtrl', AltLeft: 'LAlt', AltRight: 'RAlt',
-        ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', CapsLock: 'Caps',
-        MetaLeft: 'LMeta', MetaRight: 'RMeta', Backspace: 'Backspace', Delete: 'Del', PageUp: 'PgUp', PageDown: 'PgDn',
-        PrintScreen: 'PrtSc', MediaPlayPause: 'Play/Pause', MediaTrackNext: 'Next track', MediaTrackPrevious: 'Prev track',
-        MouseMiddle: 'Mouse 3', MouseBack: 'Mouse 4', MouseForward: 'Mouse 5',
+        Space: "Space",
+        Escape: "Esc",
+        Enter: "Enter",
+        Backquote: "`",
+        Minus: "-",
+        Equal: "=",
+        BracketLeft: "[",
+        BracketRight: "]",
+        Backslash: "\\",
+        Semicolon: ";",
+        Quote: "'",
+        Comma: ",",
+        Period: ".",
+        Slash: "/",
+        ShiftLeft: "LShift",
+        ShiftRight: "RShift",
+        ControlLeft: "LCtrl",
+        ControlRight: "RCtrl",
+        AltLeft: "LAlt",
+        AltRight: "RAlt",
+        ArrowUp: "↑",
+        ArrowDown: "↓",
+        ArrowLeft: "←",
+        ArrowRight: "→",
+        Tab: "Tab",
+        CapsLock: "Caps",
+        MetaLeft: "LMeta",
+        MetaRight: "RMeta",
+        Backspace: "Backspace",
+        Delete: "Del",
+        PageUp: "PgUp",
+        PageDown: "PgDn",
+        PrintScreen: "PrtSc",
+        MediaPlayPause: "Play/Pause",
+        MediaTrackNext: "Next track",
+        MediaTrackPrevious: "Prev track",
+        MouseMiddle: "Mouse 3",
+        MouseBack: "Mouse 4",
+        MouseForward: "Mouse 5",
     };
     return map[code] ?? code;
 }
 
 export function bindingLabel(binding: string): string {
-    return binding.split('+').map(p => ((MODIFIERS as readonly string[]).includes(p) ? p : codeLabel(p))).join('+');
+    return binding
+        .split("+")
+        .map((part) => (isOneOf(MODIFIERS, part) ? part : codeLabel(part)))
+        .join("+");
 }
 
 /** Labels for an action's bindings, e.g. "F1" or "Esc / Mouse 4" (for hints and tooltips). */
 export function actionLabel(bindings: Bindings, action: Action): string {
-    return bindings[action].map(bindingLabel).join(' / ') || 'unbound';
+    return bindings[action].map(bindingLabel).join(" / ") || "unbound";
+}
+
+/** Text that names actions' keys, given a function from an action to its key labels. */
+export type KeyedText = (keys: (action: Action) => string) => string;
+
+/** `text` with the key labels of `bindings`. */
+export function withKeys(text: KeyedText, bindings: Bindings): string {
+    return text((action) => actionLabel(bindings, action));
+}
+
+/** Whatever holds the current bindings (the InputManager). */
+export interface BindingsSource {
+    readonly bindings: Bindings;
+}
+
+/** Tooltip text "caption (keys)", built when it shows so it follows rebinds. */
+export function shortcutTooltip(source: BindingsSource, caption: string, action: Action): () => string {
+    return () => `${caption} (${actionLabel(source.bindings, action)})`;
 }

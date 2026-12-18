@@ -1,5 +1,7 @@
-import { FillGradient, Graphics } from 'pixi.js';
-import { UIComponent } from './UIComponent';
+import { FillGradient, Graphics } from "pixi.js";
+import { cssRgba } from "@/core/color";
+import { Colors } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 export interface BoxOptions {
     color?: number;
@@ -8,9 +10,9 @@ export interface BoxOptions {
     /** Vertical gradient: second colour at the bottom. */
     gradientTo?: number;
     gradientAlphaTo?: number;
-    border?: { width: number; color: number; alpha?: number };
+    border?: { width: number; color: number; alpha?: number } | undefined;
     /** Only round the left/right side (pill-shaped toolbars, wedge panels). */
-    corners?: 'all' | 'left' | 'right' | 'top' | 'bottom' | 'none';
+    corners?: "all" | "left" | "right" | "top" | "bottom" | "none";
 }
 
 /**
@@ -21,11 +23,11 @@ export class Box extends UIComponent {
     readonly g = new Graphics();
     private opts: BoxOptions;
 
-    constructor(opts: BoxOptions = {}, w = 0, h = 0) {
+    constructor(opts: BoxOptions, w = 0, h = 0) {
         super();
         this.opts = opts;
         this.addChild(this.g);
-        this.g.tint = opts.gradientTo === undefined ? (opts.color ?? 0xffffff) : 0xffffff;
+        this.g.tint = opts.gradientTo === undefined ? (opts.color ?? Colors.white) : Colors.white;
         this.g.alpha = opts.alpha ?? 1;
         this.resize(w, h);
     }
@@ -51,7 +53,7 @@ export class Box extends UIComponent {
         this.relayout();
     }
 
-    setBorder(border: BoxOptions['border']): void {
+    setBorder(border: BoxOptions["border"]): void {
         this.opts.border = border;
         this.relayout();
     }
@@ -62,45 +64,45 @@ export class Box extends UIComponent {
         g.clear();
         if (w <= 0 || h <= 0) return;
         const r = Math.min(o.radius ?? 0, w / 2, h / 2);
-        drawRoundedRect(g, 0, 0, w, h, r, o.corners ?? 'all');
+        drawRoundedRect(g, 0, 0, w, h, r, o.corners ?? "all");
         if (o.gradientTo !== undefined) {
             const grad = new FillGradient({
-                type: 'linear',
+                type: "linear",
                 start: { x: 0, y: 0 },
                 end: { x: 0, y: 1 },
                 colorStops: [
-                    { offset: 0, color: colorWithAlpha(o.color ?? 0xffffff, 1) },
-                    { offset: 1, color: colorWithAlpha(o.gradientTo, o.gradientAlphaTo ?? 1) },
+                    { offset: 0, color: cssRgba(o.color ?? Colors.white, 1) },
+                    { offset: 1, color: cssRgba(o.gradientTo, o.gradientAlphaTo ?? 1) },
                 ],
-                textureSpace: 'local',
+                textureSpace: "local",
             });
             g.fill(grad);
         } else {
-            g.fill(0xffffff);
+            g.fill(Colors.white);
         }
         if (o.border && o.border.width > 0) {
             const bw = o.border.width;
-            drawRoundedRect(g, bw / 2, bw / 2, w - bw, h - bw, Math.max(0, r - bw / 2), o.corners ?? 'all');
+            drawRoundedRect(g, bw / 2, bw / 2, w - bw, h - bw, Math.max(0, r - bw / 2), o.corners ?? "all");
             g.stroke({ width: bw, color: o.border.color, alpha: o.border.alpha ?? 1 });
         }
     }
 }
 
-function colorWithAlpha(c: number, a: number): string {
-    const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
-    return `rgba(${r},${g},${b},${a})`;
-}
-
 export function drawRoundedRect(
-    g: Graphics, x: number, y: number, w: number, h: number, r: number,
-    corners: NonNullable<BoxOptions['corners']> = 'all',
+    g: Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+    corners: NonNullable<BoxOptions["corners"]> = "all"
 ): Graphics {
-    if (r <= 0 || corners === 'none') return g.rect(x, y, w, h);
-    if (corners === 'all') return g.roundRect(x, y, w, h, r);
-    const tl = corners === 'left' || corners === 'top' ? r : 0;
-    const tr = corners === 'right' || corners === 'top' ? r : 0;
-    const br = corners === 'right' || corners === 'bottom' ? r : 0;
-    const bl = corners === 'left' || corners === 'bottom' ? r : 0;
+    if (r <= 0 || corners === "none") return g.rect(x, y, w, h);
+    if (corners === "all") return g.roundRect(x, y, w, h, r);
+    const tl = corners === "left" || corners === "top" ? r : 0;
+    const tr = corners === "right" || corners === "top" ? r : 0;
+    const br = corners === "right" || corners === "bottom" ? r : 0;
+    const bl = corners === "left" || corners === "bottom" ? r : 0;
     g.moveTo(x + tl, y);
     g.lineTo(x + w - tr, y);
     if (tr) g.arcTo(x + w, y, x + w, y + tr, tr);

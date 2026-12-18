@@ -1,18 +1,47 @@
-import { Container, Graphics, type Text } from 'pixi.js';
-import { tween } from '../core/Tweener';
-import { lerpColor } from '../core/math';
-import { icon, type IconName } from './icons';
-import { label, fitText } from './text';
-import { UIComponent, tweenTint } from './UIComponent';
+import { Container, Graphics, type Text } from "pixi.js";
+import { lerpColor } from "@/core/color";
+import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { type IconName, icon } from "@/ui/icons";
+import { fitText, label } from "@/ui/text";
+import { Colors, SHEAR } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
-/** lazer's global shear: the top edge leans right by 0.2 × height. */
-export const SHEAR = 0.2;
+/** Sheared button body colour when `color` isn't given. */
+const DEFAULT_COLOR = 0x2b3a2e;
+/** Caption size when `fontSize` isn't given, px. */
+const DEFAULT_FONT_SIZE = 16;
+/** Button size when `width` / `height` aren't given, px. */
+const DEFAULT_WIDTH = 200;
+const DEFAULT_HEIGHT = 50;
+/** Corner radius when `radius` isn't given, px. */
+const DEFAULT_CORNER_RADIUS = 7;
+/** Gap between the icon and the caption, px. */
+const ICON_GAP = 8;
+/** How far a hovered button's body colour mixes toward white, 0–1. */
+const HOVER_LIGHTEN_AMOUNT = 0.1;
+/** Duration of every tint change: hover, body colour and text colour, ms. */
+const TINT_DURATION = 200;
+/** Scale of a held button's body. */
+const PRESSED_SCALE = 0.95;
+/** Alpha of the white flash the moment the button is clicked. */
+const CLICK_FLASH_ALPHA = 0.25;
+/** Alpha of a disabled button. */
+const DISABLED_ALPHA = 0.5;
 
 /**
  * Parallelogram with rounded corners, `w` wide including the lean (the
  * top edge spans [shear, w], the bottom edge [0, w - shear]).
  */
-export function drawSheared(g: Graphics, x: number, y: number, w: number, h: number, radius: number, shear = h * SHEAR): Graphics {
+export function drawSheared(
+    g: Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+    shear = h * SHEAR
+): Graphics {
     const r = Math.max(0, Math.min(radius, h / 2, (w - shear) / 2));
     const pts = [
         { x: x + shear, y },
@@ -58,24 +87,27 @@ export class ShearedButton extends UIComponent {
     private baseColor: number;
     private fullText: string;
 
-    constructor(caption: string, private readonly opts: ShearedButtonOptions = {}) {
+    constructor(
+        caption: string,
+        private readonly opts: ShearedButtonOptions
+    ) {
         super();
         this.fullText = caption;
-        this.baseColor = opts.color ?? 0x2b3a2e;
+        this.baseColor = opts.color ?? DEFAULT_COLOR;
         this.bg.tint = this.baseColor;
         this.flash.alpha = 0;
-        this.text = label(caption, { size: opts.fontSize ?? 16, weight: '700', color: 0xffffff });
-        this.text.anchor.set(0.5);
-        this.text.tint = opts.textColor ?? 0xffffff;
+        this.text = label(caption, { size: opts.fontSize ?? DEFAULT_FONT_SIZE, weight: "700", color: Colors.white });
+        this.text.anchor.set(ANCHOR_CENTRE);
+        this.text.tint = opts.textColor ?? Colors.white;
         this.body.addChild(this.bg, this.flash, this.text);
         if (opts.icon) {
-            this.glyph = icon(opts.icon, (opts.fontSize ?? 16) - 1, 0xffffff);
-            this.glyph.tint = opts.textColor ?? 0xffffff;
+            this.glyph = icon(opts.icon, (opts.fontSize ?? DEFAULT_FONT_SIZE) - 1, Colors.white);
+            this.glyph.tint = opts.textColor ?? Colors.white;
             this.body.addChild(this.glyph);
         }
         this.addChild(this.body);
-        this.makeInteractive({ sounds: 'button' });
-        this.resize(opts.width ?? 200, opts.height ?? 50);
+        this.makeInteractive({ sounds: "button" });
+        this.resize(opts.width ?? DEFAULT_WIDTH, opts.height ?? DEFAULT_HEIGHT);
     }
 
     set caption(v: string) {
@@ -85,12 +117,12 @@ export class ShearedButton extends UIComponent {
 
     set color(c: number) {
         this.baseColor = c;
-        tweenTint(this.bg, this.hovered ? lerpColor(c, 0xffffff, 0.1) : c, 200);
+        tweenTint(this.bg, this.hovered ? lerpColor(c, Colors.white, HOVER_LIGHTEN_AMOUNT) : c, TINT_DURATION);
     }
 
     set textColor(c: number) {
-        tweenTint(this.text, c, 200);
-        if (this.glyph) tweenTint(this.glyph, c, 200);
+        tweenTint(this.text, c, TINT_DURATION);
+        if (this.glyph) tweenTint(this.glyph, c, TINT_DURATION);
     }
 
     protected override updateHitArea(): void {
@@ -100,11 +132,11 @@ export class ShearedButton extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.body.pivot.set(w / 2, h / 2);
         this.body.position.set(w / 2, h / 2);
-        const r = this.opts.radius ?? 7;
-        drawSheared(this.bg.clear(), 0, 0, w, h, r).fill(0xffffff);
-        drawSheared(this.flash.clear(), 0, 0, w, h, r).fill(0xffffff);
+        const radius = this.opts.radius ?? DEFAULT_CORNER_RADIUS;
+        drawSheared(this.bg.clear(), 0, 0, w, h, radius).fill(Colors.white);
+        drawSheared(this.flash.clear(), 0, 0, w, h, radius).fill(Colors.white);
         const shear = h * SHEAR;
-        const iconW = this.glyph ? this.glyph.width + 8 : 0;
+        const iconW = this.glyph ? this.glyph.width + ICON_GAP : 0;
         fitText(this.text, w - shear - 24 - iconW, this.fullText);
         const total = iconW + this.text.width;
         const cx = w / 2;
@@ -114,22 +146,28 @@ export class ShearedButton extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.bg, hovered ? lerpColor(this.baseColor, 0xffffff, 0.1) : this.baseColor, 200);
+        tweenTint(
+            this.bg,
+            hovered ? lerpColor(this.baseColor, Colors.white, HOVER_LIGHTEN_AMOUNT) : this.baseColor,
+            TINT_DURATION
+        );
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.body, { scale: pressed ? 0.95 : 1 }, pressed
-            ? { duration: 2000, ease: 'OutQuint' }
-            : { duration: 500, ease: 'OutElastic' });
+        tween(
+            this.body,
+            { scale: pressed ? PRESSED_SCALE : 1 },
+            pressed ? { duration: 2000, ease: "OutQuint" } : { duration: 500, ease: "OutElastic" }
+        );
     }
 
     protected override onClick(): void {
-        this.flash.alpha = 0.25;
-        tween(this.flash, { alpha: 0 }, { duration: 400, ease: 'OutQuint' });
+        this.flash.alpha = CLICK_FLASH_ALPHA;
+        tween(this.flash, { alpha: 0 }, { duration: 400, ease: "OutQuint" });
     }
 
     protected override onEnabledChange(enabled: boolean): void {
-        tween(this, { alpha: enabled ? 1 : 0.5 }, { duration: 200 });
-        this.eventMode = enabled ? 'static' : 'none';
+        tween(this, { alpha: enabled ? 1 : DISABLED_ALPHA }, { duration: 200 });
+        this.eventMode = enabled ? "static" : "none";
     }
 }

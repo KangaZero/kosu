@@ -1,23 +1,33 @@
-import { Container, type Texture } from 'pixi.js';
-import type { PlayableBeatmap } from '../../beatmap/types';
-import { tween } from '../../core/Tweener';
-import type { GameSettings, HudVisibility } from '../../settings/Settings';
-import type { SkinChain } from '../../skin/SkinChain';
-import type { Grade } from '../../storage/ScoreStore';
-import type { GameplayButton } from '../input/GameplayInput';
-import { NO_MODS, sortedMods, type ModSet } from '../mods';
-import { DEFAULT_MECHANICS, type GameplayMechanics } from '../scoring/mechanics';
-import { BreakOverlay } from './BreakOverlay';
-import { LEADERBOARD_HEIGHT } from './GameplayLeaderboard';
-import { createHudElement, LeaderboardElement, type HudElement, type HudEnv } from './HudElements';
-import type { BeatmapInfo } from './InfoCounters';
+import { Container, type Texture } from "pixi.js";
+import type { PlayableBeatmap } from "@/beatmap/types";
+import { clamp } from "@/core/math";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
+import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
+import { BreakOverlay } from "@/gameplay/hud/BreakOverlay";
+import { LEADERBOARD_HEIGHT } from "@/gameplay/hud/GameplayLeaderboard";
+import { createHudElement, type HudElement, type HudEnv, LeaderboardElement } from "@/gameplay/hud/HudElements";
+import type { BeatmapInfo } from "@/gameplay/hud/InfoCounters";
 import {
-    builtInComponents, captureElement, cloneLayout, layoutUnit, originPoint, resolvePlacement,
-    type Area, type HudLayout, type LayoutKind,
-} from './layout/HudLayout';
-import { hudLayouts } from './layout/HudLayoutStore';
-import type { LeaderboardSource } from './leaderboard';
-import { LivePerformance, type LiveScoreStats } from './livePerformance';
+    type Area,
+    builtInComponents,
+    captureElement,
+    cloneLayout,
+    type HudLayout,
+    type LayoutKind,
+    layoutUnit,
+    originPoint,
+    resolvePlacement,
+} from "@/gameplay/hud/layout/HudLayout";
+import { hudLayouts } from "@/gameplay/hud/layout/HudLayoutStore";
+import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import { LivePerformance, type LiveScoreStats } from "@/gameplay/hud/livePerformance";
+import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { type ModSet, NO_MODS, sortedMods } from "@/gameplay/mods";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import type { GameSettings, HudVisibility } from "@/settings/Settings";
+import type { SkinChain } from "@/skin/SkinChain";
+import type { Grade } from "@/storage/ScoreStore";
 
 export interface HUDState {
     time: number;
@@ -38,9 +48,9 @@ export interface HUDState {
      */
     playing: boolean;
     /** Judgements so far (judgement counter, live pp). */
-    stats?: LiveScoreStats;
+    stats: LiveScoreStats;
     /** Every hit's timing error so far, in song ms (unstable rate). */
-    hitErrors?: readonly number[];
+    hitErrors: readonly number[];
 }
 
 export interface HUDOptions {
@@ -50,14 +60,14 @@ export interface HUDOptions {
      * lazer's legacy HUD layout (an imported osu! skin is selected): the
      * progress pie by the accuracy instead of the progress bar, stable's
      * hit error bar at the bottom edge, the leaderboard above the combo.
-     * Off for wosu!'s default skin, which keeps wosu!'s own layout.
+     * Off for kosu's default skin, which keeps kosu's own layout.
      */
     legacyLayout?: boolean;
     /** Name on the player's leaderboard entry. */
     playerName?: string;
     /** The gameplay clock's start time (the progress pie's intro starts there). */
     introStart?: number;
-    /** The selected skin ('' = wosu!'s default): its saved layout is used, if it has one. */
+    /** The selected skin ('' = kosu's default): its saved layout is used, if it has one. */
     skinId?: string;
     /** Use this layout (null: the built-in one) instead of the skin's saved layout (the skin editor). */
     layout?: HudLayout | null;
@@ -66,7 +76,7 @@ export interface HUDOptions {
     /** Judgement rules played (live pp: stable means classic slider accuracy). */
     mechanics?: GameplayMechanics;
     /** What the beatmap info component shows (default: the beatmap's metadata); read when one is built. */
-    beatmapInfo?: BeatmapInfo | (() => BeatmapInfo);
+    beatmapInfo?: BeatmapInfo | (() => BeatmapInfo) | undefined;
     /** The skin editor's preview: always shown, with hidden components drawn faintly. */
     editor?: boolean;
 }
@@ -74,9 +84,36 @@ export interface HUDOptions {
 /** lazer's HUDOverlay.FADE_DURATION / FADE_EASING. */
 const FADE_DURATION = 300;
 /** lazer's ToggleInGameInterface (Shift+Tab) cycle. */
-const NEXT_MODE: Record<HudVisibility, HudVisibility> = { never: 'hideDuringGameplay', hideDuringGameplay: 'always', always: 'never' };
+const NEXT_MODE: Record<HudVisibility, HudVisibility> = {
+    never: "hideDuringGameplay",
+    hideDuringGameplay: "always",
+    always: "never",
+};
 /** How faintly the skin editor shows hidden components. */
 const EDITOR_HIDDEN_ALPHA = 0.3;
+/** The widest screen shape osu! skins are drawn for (16:9): the legacy HUD keeps to an area this shape. */
+export const LEGACY_ASPECT_WIDTH = 16;
+export const LEGACY_ASPECT_HEIGHT = 9;
+/** kosu's HUD unit is 1 at this screen height (px), kept between the min and max. */
+const HUD_REFERENCE_HEIGHT = 720;
+const MIN_HUD_UNIT = 0.6;
+const MAX_HUD_UNIT = 1.6;
+/** Legacy layout: the accuracy's inset from the right edge, and its gap below the score, lazer units. */
+const LEGACY_ACCURACY_RIGHT_INSET = 17;
+const LEGACY_ACCURACY_GAP = 9;
+/** Legacy layout: the combo counter's scale. */
+const LEGACY_COMBO_SCALE = 1.28;
+/** Legacy layout: gap between the progress pie's right edge and the accuracy, lazer units. */
+const LEGACY_PIE_GAP = 18;
+/** Default layout: the hit error meter's height above the bottom inset, HUD units. */
+const HIT_ERROR_METER_RAISE = 14;
+/** Legacy leaderboard: space kept above the combo counter (its height × this, plus the extra), lazer units at combo scale. */
+const LEGACY_COMBO_HEIGHT_FACTOR = 1.56;
+const LEGACY_COMBO_EXTRA_HEIGHT = 20;
+/** Legacy leaderboard: room left for lazer's spectator list, lazer units. */
+const SPECTATOR_LIST_HEIGHT = 185;
+/** Gap kept above the song progress block, HUD units. */
+const PROGRESS_BLOCK_GAP = 6;
 
 /**
  * Everything drawn over the playfield in screen space: score/accuracy
@@ -92,7 +129,7 @@ const EDITOR_HIDDEN_ALPHA = 0.3;
  * Score, accuracy, combo and health are lazer's legacy-skin components,
  * drawn from the skin chain in lazer's 1024×768 HUD units (so they size
  * like lazer with any osu! skin); the key overlay is stable's in the
- * legacy layout (wosu!-drawn keys when the skin has none) and otherwise
+ * legacy layout (kosu-drawn keys when the skin has none) and otherwise
  * the skin's when it has inputoverlay images. Visibility follows lazer's HUD visibility mode
  * (fading as a whole), each element has its own toggle, and every
  * setting applies live.
@@ -125,21 +162,36 @@ export class HUDOverlay extends Container {
 
     /** The pp calculator for this play (the live counter's; the results screen's final figure). */
     get performance(): LivePerformance {
-        return (this.perf ??= new LivePerformance(this.beatmap, this.opts.mods ?? NO_MODS, this.opts.mechanics ?? DEFAULT_MECHANICS));
+        this.perf ??= new LivePerformance(
+            this.beatmap,
+            this.opts.mods ?? NO_MODS,
+            this.opts.mechanics ?? DEFAULT_MECHANICS
+        );
+        return this.perf;
     }
 
-    constructor(chain: SkinChain, private readonly beatmap: PlayableBeatmap, private readonly settings: GameSettings, private readonly opts: HUDOptions = { canFail: true }) {
+    constructor(
+        chain: SkinChain,
+        private readonly beatmap: PlayableBeatmap,
+        private readonly settings: GameSettings,
+        private readonly opts: HUDOptions
+    ) {
         super();
-        this.eventMode = 'none';
-        this.content.eventMode = 'none';
-        const legacy = (this.legacy = !!opts.legacyLayout);
-        this.kind = legacy ? 'legacy' : 'default';
+        this.eventMode = "none";
+        this.content.eventMode = "none";
+        const legacy = !!opts.legacyLayout;
+        this.legacy = legacy;
+        this.kind = legacy ? "legacy" : "default";
         this.breakInfo = new BreakOverlay(beatmap.breaks);
         if (opts.editor) this.breakInfo.visible = false;
         this.addChild(this.breakInfo, this.content);
         const hud = this;
         this.env = {
-            chain, beatmap, settings, opts, legacy,
+            chain,
+            beatmap,
+            settings,
+            opts,
+            legacy,
             performance: () => this.performance,
             beatmapInfo: () => this.beatmapInfo(),
             get leaderboardScores() {
@@ -149,20 +201,40 @@ export class HUDOverlay extends Container {
         const s = settings;
         const apply = () => this.applySettings();
         for (const b of [
-            s.hudScore, s.hudAccuracy, s.hudCombo, s.hudHealthBar, s.hudHealthWhenCantFail, s.hudBreakOverlay,
-            s.hitErrorMeter, s.keyOverlay, s.keyOverlayStyle, s.progressBar, s.progressGraph, s.hudScale, s.gameplayLeaderboard,
-        ] as { bind(fn: () => void): () => void }[]) this.offs.push(b.bind(apply));
+            s.hudScore,
+            s.hudAccuracy,
+            s.hudCombo,
+            s.hudHealthBar,
+            s.hudHealthWhenCantFail,
+            s.hudBreakOverlay,
+            s.hitErrorMeter,
+            s.keyOverlay,
+            s.keyOverlayStyle,
+            s.progressBar,
+            s.progressGraph,
+            s.hudScale,
+            s.gameplayLeaderboard,
+        ] as { bind(fn: () => void): () => void }[])
+            this.offs.push(b.bind(apply));
         this.offs.push(s.hudVisibility.bind(() => this.updateVisibility()));
-        const saved = opts.layout !== undefined ? opts.layout : opts.skinId !== undefined ? hudLayouts().get(opts.skinId) : null;
+        const saved =
+            opts.layout !== undefined ? opts.layout : opts.skinId !== undefined ? hudLayouts().get(opts.skinId) : null;
         this.setLayout(saved);
         this.updateVisibility(true);
     }
 
     private beatmapInfo(): BeatmapInfo {
         const given = this.opts.beatmapInfo;
-        if (given) return typeof given === 'function' ? given() : given;
+        if (given) return typeof given === "function" ? given() : given;
         const m = this.beatmap.data.metadata;
-        return { artist: m.artist, title: m.title, version: m.version, creator: m.creator, stars: null, mods: sortedMods(this.opts.mods ?? NO_MODS) };
+        return {
+            artist: m.artist,
+            title: m.title,
+            version: m.version,
+            creator: m.creator,
+            stars: null,
+            mods: sortedMods(this.opts.mods ?? NO_MODS),
+        };
     }
 
     // ------------------------------------------------------------------
@@ -186,20 +258,31 @@ export class HUDOverlay extends Container {
     setLayout(layout: HudLayout | null): void {
         const wasCustom = !!this.custom;
         this.custom = layout ? cloneLayout(layout) : null;
-        const wanted = this.custom ? this.custom.elements : builtInComponents(this.kind).map(type => ({ id: type, type }));
+        const wanted = this.custom
+            ? this.custom.elements
+            : builtInComponents(this.kind).map((type) => ({ id: type, type }));
         // Same components in the same order (the editor moving one): just place them again.
-        if (wasCustom && this.custom && wanted.length === this.elements.length && wanted.every((w, i) => this.elements[i].id === w.id && this.elements[i].type === w.type)) {
+        if (
+            wasCustom &&
+            this.custom &&
+            wanted.length === this.elements.length &&
+            wanted.every((w, i) => {
+                const existingElement = elementAt(this.elements, i);
+                return existingElement.id === w.id && existingElement.type === w.type;
+            })
+        ) {
             this.applySettings();
             return;
         }
-        const old = new Map(this.elements.map(e => [e.id, e]));
+        const old = new Map(this.elements.map((e) => [e.id, e]));
         const next: HudElement[] = [];
         for (const w of wanted) {
             let e = old.get(w.id);
             if (e && e.type === w.type) old.delete(w.id);
             else {
                 e = createHudElement(w.id, w.type, this.env);
-                if (e instanceof LeaderboardElement && this.avatar) e.view.setAvatar(this.avatar.tex, this.avatar.onTracked);
+                if (e instanceof LeaderboardElement && this.avatar)
+                    e.view.setAvatar(this.avatar.tex, this.avatar.onTracked);
             }
             next.push(e);
         }
@@ -226,7 +309,12 @@ export class HUDOverlay extends Container {
 
     /** The layout area (HUD-local: left edge `x`, size `w`×`h`) and its layout unit. */
     get area(): { x: number; w: number; h: number; unit: number } {
-        return { x: this.content.x, w: this.areaW, h: this.h, unit: layoutUnit(this.areaW, this.h, this.settings.hudScale.value) };
+        return {
+            x: this.content.x,
+            w: this.areaW,
+            h: this.h,
+            unit: layoutUnit(this.areaW, this.h, this.settings.hudScale.value),
+        };
     }
 
     /**
@@ -240,7 +328,9 @@ export class HUDOverlay extends Container {
         return {
             version: 1,
             kind: this.kind,
-            elements: this.elements.map(e => captureElement(e.id, e.type, { x: e.view.x, y: e.view.y }, e.view.scale.x, e.box(), area, unit)),
+            elements: this.elements.map((e) =>
+                captureElement(e.id, e.type, { x: e.view.x, y: e.view.y }, e.view.scale.x, e.box(), area, unit)
+            ),
         };
     }
 
@@ -253,7 +343,7 @@ export class HUDOverlay extends Container {
         const editor = !!this.opts.editor;
         for (const e of this.elements) {
             e.applySettings();
-            const entry = this.custom?.elements.find(x => x.id === e.id);
+            const entry = this.custom?.elements.find((x) => x.id === e.id);
             const shown = e.allowed() && (entry ? entry.visible : true);
             e.slot.visible = shown || editor;
             e.slot.alpha = shown ? 1 : EDITOR_HIDDEN_ALPHA;
@@ -269,9 +359,14 @@ export class HUDOverlay extends Container {
         if (this.holding || this.opts.editor) show = true;
         else {
             switch (this.settings.hudVisibility.value) {
-                case 'never': show = false; break;
-                case 'hideDuringGameplay': show = !this.playing; break;
-                default: show = true;
+                case "never":
+                    show = false;
+                    break;
+                case "hideDuringGameplay":
+                    show = !this.playing;
+                    break;
+                default:
+                    show = true;
             }
         }
         if (show === this.shown) return;
@@ -283,7 +378,7 @@ export class HUDOverlay extends Container {
             c.visible = show;
             return;
         }
-        tween(c, { alpha: show ? 1 : 0 }, { duration: FADE_DURATION, ease: 'OutQuint' }).finished.then(() => {
+        tween(c, { alpha: show ? 1 : 0 }, { duration: FADE_DURATION, ease: "OutQuint" }).finished.then(() => {
             if (!this.shown && !this.destroyed) c.visible = false;
         });
     }
@@ -313,7 +408,7 @@ export class HUDOverlay extends Container {
     /** Every gameplay leaderboard in the layout (most have one). */
     readonly leaderboard = {
         /** The local player's picture on their scores (`onTracked`: also on the live entry). */
-        setAvatar: (tex: Texture | null, onTracked = true): void => {
+        setAvatar: (tex: Texture | null, onTracked: boolean): void => {
             this.avatar = { tex, onTracked };
             for (const lb of this.leaderboards) lb.view.setAvatar(tex, onTracked);
         },
@@ -357,11 +452,12 @@ export class HUDOverlay extends Container {
         // osu! skins are drawn for screens up to 16:9 (full-screen frames in
         // scorebar-bg, scores meant to sit inside them): on wider screens the
         // legacy HUD keeps to a centred 16:9 area, as on a 16:9 monitor.
-        const w = (this.areaW = this.legacy ? Math.min(fullWidth, h * 16 / 9) : fullWidth);
+        const w = this.legacy ? Math.min(fullWidth, (h * LEGACY_ASPECT_WIDTH) / LEGACY_ASPECT_HEIGHT) : fullWidth;
+        this.areaW = w;
         this.content.x = (fullWidth - w) / 2;
-        const base = Math.max(0.6, Math.min(1.6, h / 720));
+        const base = clamp(h / HUD_REFERENCE_HEIGHT, MIN_HUD_UNIT, MAX_HUD_UNIT);
         this.unit = base * this.settings.hudScale.value;
-        this.legacyUnit = Math.min(w / 1024, h / 768) * this.settings.hudScale.value;
+        this.legacyUnit = scaleToReferenceScreen(w, h) * this.settings.hudScale.value;
         if (this.custom) this.placeCustom();
         else this.placeBuiltIn();
     }
@@ -373,7 +469,7 @@ export class HUDOverlay extends Container {
         const area: Area = { w: this.areaW, h: this.h };
         const unit = layoutUnit(this.areaW, this.h, this.settings.hudScale.value);
         for (const entry of layout.elements) {
-            const e = this.elements.find(x => x.id === entry.id);
+            const e = this.elements.find((x) => x.id === entry.id);
             if (!e) continue;
             const pl = resolvePlacement(entry, area, unit);
             e.prepare(pl.scale, area);
@@ -386,16 +482,18 @@ export class HUDOverlay extends Container {
         }
     }
 
-    private find(type: HudElement['type']): HudElement | null {
-        return this.elements.find(e => e.type === type) ?? null;
+    private find(type: HudElement["type"]): HudElement | null {
+        return this.elements.find((e) => e.type === type) ?? null;
     }
 
-    /** The built-in layouts (wosu!'s default, lazer's legacy). */
+    /** The built-in layouts (kosu's default, lazer's legacy). */
     private placeBuiltIn(): void {
-        const w = this.areaW, h = this.h;
-        const unit = this.unit, lu = this.legacyUnit;
-        const score = this.find('score');
-        const accuracy = this.find('accuracy');
+        const w = this.areaW,
+            h = this.h;
+        const unit = this.unit,
+            lu = this.legacyUnit;
+        const score = this.find("score");
+        const accuracy = this.find("accuracy");
         // lazer's legacy layout: score 10 units in from the right edge; accuracy 17 in, 9 below it
         // (moved up into the score's place while the score is hidden).
         const scoreBelow = score && this.settings.hudScore.value ? score.box().h : 0;
@@ -405,46 +503,52 @@ export class HUDOverlay extends Container {
         }
         if (accuracy) {
             accuracy.view.scale.set(lu);
-            accuracy.view.position.set(w - 17 * lu, (scoreBelow + 9) * lu);
+            accuracy.view.position.set(w - LEGACY_ACCURACY_RIGHT_INSET * lu, (scoreBelow + LEGACY_ACCURACY_GAP) * lu);
         }
-        const health = this.find('health');
+        const health = this.find("health");
         if (health) {
             health.view.position.set(0, 0);
             health.view.scale.set(lu);
         }
         // lazer: bottom-left, 10 units margin, scale 1.28.
-        const combo = this.find('combo');
+        const combo = this.find("combo");
         if (combo) {
-            combo.view.scale.set(1.28 * lu);
+            combo.view.scale.set(LEGACY_COMBO_SCALE * lu);
             combo.view.position.set(10 * lu, h - this.comboInset());
         }
-        const progress = this.find('songProgress');
+        const progress = this.find("songProgress");
         if (progress) {
             progress.view.scale.set(unit);
             progress.view.position.set(0, h);
             progress.prepare(unit, { w, h });
         }
-        const pie = this.find('legacySongProgress');
+        const pie = this.find("legacySongProgress");
         if (pie && accuracy) {
             // lazer's legacy layout: right edge 18 units left of the accuracy, centred on it.
             const acc = accuracy.box();
-            const top = scoreBelow + 9;
+            const top = scoreBelow + LEGACY_ACCURACY_GAP;
             pie.view.scale.set(lu);
-            pie.view.position.set(w - (acc.w + 18) * lu, (top + acc.h / 2) * lu);
+            pie.view.position.set(w - (acc.w + LEGACY_PIE_GAP) * lu, (top + acc.h / 2) * lu);
         }
-        const legacyMeter = this.find('legacyHitErrorMeter');
+        const legacyMeter = this.find("legacyHitErrorMeter");
         if (legacyMeter) {
             // lazer's legacy layout: bottom centre.
             legacyMeter.view.scale.set(lu);
             legacyMeter.view.position.set(w / 2, h);
         }
-        const meter = this.find('hitErrorMeter');
+        const meter = this.find("hitErrorMeter");
         if (meter) {
             meter.view.scale.set(unit);
-            meter.view.position.set(w / 2, h - this.bottomInset() - 14 * unit);
+            meter.view.position.set(w / 2, h - this.bottomInset() - HIT_ERROR_METER_RAISE * unit);
         }
-        const keys = this.find('keyCounter');
-        if (keys) (keys.view as Container & { place(w: number, h: number, unit: number, lu: number): void }).place(w, h, unit, lu);
+        const keys = this.find("keyCounter");
+        if (keys)
+            (keys.view as Container & { place(w: number, h: number, unit: number, lu: number): void }).place(
+                w,
+                h,
+                unit,
+                lu
+            );
         this.placeLeaderboard();
         this.placeModDisplay();
     }
@@ -456,13 +560,13 @@ export class HUDOverlay extends Container {
      * the score.
      */
     private placeModDisplay(): void {
-        const mods = this.find('modDisplay');
+        const mods = this.find("modDisplay");
         if (!mods) return;
         const lu = this.legacyUnit;
         let bottom = 0;
         for (const e of this.elements) {
             if (e === mods || !e.allowed()) continue;
-            if (e.type !== 'score' && e.type !== 'accuracy' && e.type !== 'legacySongProgress') continue;
+            if (e.type !== "score" && e.type !== "accuracy" && e.type !== "legacySongProgress") continue;
             const b = e.box();
             bottom = Math.max(bottom, e.view.y + (b.y + b.h) * e.view.scale.y);
         }
@@ -474,32 +578,34 @@ export class HUDOverlay extends Container {
      * Legacy layout: lazer's OsuLegacySkinTransformer puts the leaderboard's
      * bottom-left 10 units in, above the combo counter (1.56 × its height
      * + 20, at the combo's 1.28 scale) and the spectator list's 185 units.
-     * Default layout: wosu!'s own spot, centred on the left edge.
+     * Default layout: kosu's own spot, centred on the left edge.
      */
     private placeLeaderboard(): void {
         const lu = this.legacyUnit;
-        const lb = this.find('leaderboard');
+        const lb = this.find("leaderboard");
         if (!lb) return;
         lb.view.scale.set(lu);
         lb.prepare(lu, { w: this.areaW, h: this.h });
         if (this.legacy) {
-            const combo = this.find('combo');
+            const combo = this.find("combo");
             const comboHeight = combo ? -combo.box().y : 0;
-            const above = (comboHeight * 1.56 + 20) * 1.28 + 185;
+            const above =
+                (comboHeight * LEGACY_COMBO_HEIGHT_FACTOR + LEGACY_COMBO_EXTRA_HEIGHT) * LEGACY_COMBO_SCALE +
+                SPECTATOR_LIST_HEIGHT;
             lb.view.position.set(10 * lu, this.h - (above + LEADERBOARD_HEIGHT) * lu);
         } else lb.view.position.set(10 * lu, this.h / 2 - (LEADERBOARD_HEIGHT / 2) * lu);
     }
 
     private get progressShown(): boolean {
-        const p = this.find('songProgress');
+        const p = this.find("songProgress");
         return !!p && p.allowed();
     }
 
     /** Space the bottom HUD keeps clear for the song progress block. */
     private bottomInset(): number {
-        const p = this.find('songProgress');
+        const p = this.find("songProgress");
         const block = p && this.progressShown ? p.box().h : 0;
-        return (this.progressShown ? block + 6 : 10) * this.unit;
+        return (this.progressShown ? block + PROGRESS_BLOCK_GAP : 10) * this.unit;
     }
 
     /** lazer's margin under the combo counter, raised above the song progress block while it shows. */
@@ -532,14 +638,14 @@ export class HUDOverlay extends Container {
         if (this.custom) {
             // Components sized to their text keep their origin's edge in place.
             for (const entry of this.custom.elements) {
-                const e = this.elements.find(x => x.id === entry.id);
+                const e = this.elements.find((x) => x.id === entry.id);
                 if (!e?.dynamicBox) continue;
                 const o = originPoint(e.box(), entry.origin);
                 e.view.position.set(-o.x, -o.y);
             }
         } else {
             // Combo sits above the progress graph when that is shown.
-            const combo = this.find('combo');
+            const combo = this.find("combo");
             if (combo) combo.view.y = this.h - this.comboInset();
         }
     }

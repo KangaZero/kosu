@@ -1,8 +1,11 @@
+import { formatOffsetMs } from "@/core/format";
+import { clamp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 /**
  * lazer's BeatmapOffsetControl maths: per-beatmap offsets and the
  * "Calibrate using last play" suggestion from a play's hit errors.
  *
- * wosu!'s offsets share the global audio offset's sign: positive values
+ * kosu's offsets share the global audio offset's sign: positive values
  * delay hit timing (hit objects appear later). Beatmap offsets are kept in
  * real milliseconds; hit errors are in song time (they scale with rate
  * mods), so they are divided by the play's rate.
@@ -14,6 +17,8 @@ export const BEATMAP_OFFSET_MAX = 50;
 export const BEATMAP_OFFSET_PRECISION = 0.1;
 /** lazer only offers calibration after at least this many timed hits. */
 export const MIN_CALIBRATION_HITS = 10;
+/** Averages under this (ms) would show as 0.0 at one decimal, so they read as on time. */
+const ON_TIME_THRESHOLD_MS = 0.05;
 
 /** What a finished (or abandoned) play leaves behind for calibration. */
 export interface PlayTiming {
@@ -35,7 +40,7 @@ export interface OffsetSuggestion {
 
 export function clampBeatmapOffset(v: number): number {
     if (!Number.isFinite(v)) return 0;
-    const c = Math.min(BEATMAP_OFFSET_MAX, Math.max(BEATMAP_OFFSET_MIN, v));
+    const c = clamp(v, BEATMAP_OFFSET_MIN, BEATMAP_OFFSET_MAX);
     return Number((Math.round(c / BEATMAP_OFFSET_PRECISION) * BEATMAP_OFFSET_PRECISION).toFixed(1));
 }
 
@@ -57,14 +62,13 @@ export function canCalibrate(current: number, suggestion: OffsetSuggestion | nul
 /** "12.3 ms late" / "4.0 ms early" / "on time". */
 export function describeAverage(average: number): string {
     const v = Math.abs(average);
-    if (v < 0.05) return 'right on time';
-    return `${v.toFixed(1)} ms ${average > 0 ? 'late' : 'early'}`;
+    if (v < ON_TIME_THRESHOLD_MS) return "right on time";
+    return `${v.toFixed(1)} ms ${average > 0 ? "late" : "early"}`;
 }
 
 /** "+3.5 ms" / "0 ms" / "-2.0 ms". */
-export function formatBeatmapOffset(v: number): string {
-    if (Math.abs(v) < 0.05) return '0 ms';
-    return `${v > 0 ? '+' : ''}${v.toFixed(1)} ms`;
+export function formatBeatmapOffset(offsetMs: number): string {
+    return formatOffsetMs(offsetMs, 1);
 }
 
 /**
@@ -89,8 +93,8 @@ export function errorHistogram(errors: readonly number[], range: number, bins: n
         if (!Number.isFinite(e)) continue;
         const t = (e + range) / (2 * range);
         const i = Math.min(bins - 1, Math.max(0, Math.floor(t * bins)));
-        out[i]++;
+        out[i] = elementAt(out, i) + 1;
     }
     const max = Math.max(...out);
-    return max > 0 ? out.map(v => v / max) : out;
+    return max > 0 ? out.map((v) => v / max) : out;
 }

@@ -1,0 +1,158 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+    "assist": {
+        "actions": {
+            "source": {
+                "organizeImports": "on",
+                "useSortedAttributes": "on",
+                "useSortedKeys": "off"
+            }
+        },
+        "enabled": true
+    },
+    "files": {
+        "ignoreUnknown": true,
+        "includes": [
+            "**",
+            "!!.direnv",
+            "!!dist",
+            "!!public/vendor",
+            "!!tests/fixtures",
+            "!pnpm-lock.yaml",
+            "!.playwright-mcp",
+            "!!**/LICENCE.md",
+            "!.pre-commit-config.yaml"
+        ]
+    },
+    "formatter": {
+        "enabled": true,
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineEnding": "lf",
+        "lineWidth": 120
+    },
+    "javascript": {
+        "formatter": {
+            "arrowParentheses": "always",
+            "jsxQuoteStyle": "double",
+            "quoteStyle": "double",
+            "semicolons": "always",
+            "trailingCommas": "es5"
+        }
+    },
+    "linter": {
+        "domains": {
+            "project": "all"
+        },
+        "enabled": true,
+        "rules": {
+            "complexity": {
+                "useMathMinMax": "off"
+            },
+            "correctness": {
+                "noUnresolvedImports": "off",
+                "useImportExtensions": "off"
+            },
+            "nursery": {
+                "preset": "recommended"
+            },
+            "preset": "recommended",
+            "style": {
+                "noMagicNumbers": "error",
+                "noNonNullAssertion": "error",
+                "noParameterAssign": "error",
+                "useConst": "error",
+                "useExportType": "error",
+                "useImportType": "error",
+                "useTemplate": "error"
+            },
+            "suspicious": {
+                "noDoubleEquals": "error",
+                "noExplicitAny": "error",
+                "noFocusedTests": "off"
+            }
+        }
+    },
+    "overrides": [
+        {
+            "assist": {
+                "actions": {
+                    "source": {
+                        "useSortedKeys": "on"
+                    }
+                }
+            },
+            "includes": ["**/*.json"]
+        },
+        {
+            "includes": ["src/**"],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": ["./**", "../**"],
+                                        "message": "Import from src/ through the @/ alias (tsconfig paths), not a relative path."
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "includes": [
+                "src/audio/mp3Info.ts",
+                "src/gameplay/performance.ts",
+                "src/skin/kosu/elements.ts",
+                "src/skin/kosu/font.ts"
+            ],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["tests/**"],
+            "linter": {
+                "domains": {
+                    "test": "all"
+                },
+                "rules": {
+                    "style": {
+                        "noMagicNumbers": "off",
+                        "noNonNullAssertion": "off",
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": ["**/src/**"],
+                                        "message": "Import from src/ through the @/ alias (tsconfig paths), not a relative path."
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "suspicious": {
+                        "noFocusedTests": "error"
+                    }
+                }
+            }
+        }
+    ],
+    "plugins": ["./biome-plugins/descriptive-names.grit", "./biome-plugins/no-object-type.grit"],
+    "vcs": {
+        "clientKind": "git",
+        "defaultBranch": "main",
+        "enabled": true,
+        "useIgnoreFile": true
+    }
+}

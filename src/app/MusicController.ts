@@ -1,16 +1,32 @@
-import { Bindable } from '../core/Bindable';
-import { Signal } from '../core/Signal';
-import type { AudioEngine } from '../audio/AudioEngine';
-import { MusicTrack } from '../audio/MusicTrack';
-import type { PreviewPlayer } from '../audio/PreviewPlayer';
-import type { BeatmapLibrary, LibrarySet } from '../beatmap/Library';
-import { buildControlPointTimeline } from '../beatmap/controlPoints';
-import type { ControlPointTimeline } from '../beatmap/types';
-import { coverUrl, previewUrl, type OnlineSet } from '../online/providers';
+import type { AudioEngine } from "@/audio/AudioEngine";
+import { MusicTrack } from "@/audio/MusicTrack";
+import type { PreviewPlayer } from "@/audio/PreviewPlayer";
+import { buildControlPointTimeline, DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
+import type { BeatmapLibrary, LibrarySet } from "@/beatmap/Library";
+import type { ControlPointTimeline } from "@/beatmap/types";
+import { Bindable } from "@/core/Bindable";
+import { LatestRequest } from "@/core/LatestRequest";
+import { Signal } from "@/core/Signal";
+import { lastIndexAtOrBefore } from "@/core/search";
+import { elementAt } from "@/core/typeHelpers";
+import { coverUrl, type OnlineSet, previewUrl } from "@/online/providers";
+
+/** Fades (ms): stopping a track or preview, pausing for gameplay, and a replaced track fading out. */
+const STOP_FADE_MS = 300;
+const PAUSE_FADE_MS = 200;
+const REPLACE_FADE_MS = 250;
+/** Playing from the preview point fades in over this long (ms). */
+const PREVIEW_FADE_IN_MS = 600;
+/** Without a preview time, the preview point is this far into the song (fraction of its length). */
+const FALLBACK_PREVIEW_POSITION = 0.4;
+/** Previous restarts the song instead once it has played this long (ms), like osu!. */
+const RESTART_THRESHOLD_MS = 4000;
+/** Sets remembered for previous / next. */
+const MAX_HISTORY = 100;
 
 export type NowPlaying =
-    | { kind: 'library'; set: LibrarySet; title: string; artist: string }
-    | { kind: 'online'; sid: number; title: string; artist: string; cover: string };
+    | { kind: "library"; set: LibrarySet; title: string; artist: string }
+    | { kind: "online"; sid: number; title: string; artist: string; cover: string };
 
 export interface BeatState {
     /** ms per beat, or 0 when unknown (previews). */
@@ -38,7 +54,8 @@ export class MusicController {
     private timeline: ControlPointTimeline | null = null;
     private history: string[] = [];
     private historyPos = -1;
-    private loadSeq = 0;
+    /** The song being loaded; a newer load, a pause or lending the track supersedes it. */
+    private readonly trackRequest = new LatestRequest();
     private lent = false;
     /** In song select the selected song loops from its preview point. */
     loopFromPreview = false;
@@ -52,10 +69,10 @@ export class MusicController {
     constructor(
         private readonly engine: AudioEngine,
         private readonly preview: PreviewPlayer,
-        private readonly library: BeatmapLibrary,
+        private readonly library: BeatmapLibrary
     ) {
         preview.ended.add(() => {
-            if (this.current.value?.kind !== 'online') return;
+            if (this.current.value?.kind !== "online") return;
             // A listing preview started while the music was paused leaves it paused.
             if (this.enabled && !this.loopFromPreview && this.resumeAfterPreview) void this.next();
             else this.playingState.value = false;
@@ -63,14 +80,14 @@ export class MusicController {
         library.changed.add(() => {
             // The playing song's set was deleted: move on, like lazer.
             const now = this.current.value;
-            if (now?.kind !== 'library' || this.lent || library.get(now.set.key)) return;
+            if (now?.kind !== "library" || this.lent || library.get(now.set.key)) return;
             // Song select moves its selection to a neighbour and plays that.
             if (this.loopFromPreview && library.sets.length > 0) return;
             if (this.enabled) {
                 void this.next();
             } else {
-                ++this.loadSeq;
-                this.stopTrack(300);
+                this.trackRequest.cancel();
+                this.stopTrack(STOP_FADE_MS);
                 this.timeline = null;
                 this.setNow(null);
                 this.playingState.value = false;
@@ -97,65 +114,77 @@ export class MusicController {
     }
 
     /** Play a library set. `fromPreview` starts at the map's preview point. */
-    async playSet(set: LibrarySet, opts: { fromPreview?: boolean; restart?: boolean; fadeInMs?: number } = {}): Promise<void> {
+    async playSet(
+        set: LibrarySet,
+        opts: { fromPreview?: boolean; restart?: boolean; fadeInMs?: number } = {}
+    ): Promise<void> {
         this.resumeAfterPreview = true;
         const now = this.current.value;
-        if (!opts.restart && now?.kind === 'library' && now.set.key === set.key && this.track && this.trackSetKey === set.key && !this.lent) {
+        if (
+            !opts.restart &&
+            now?.kind === "library" &&
+            now.set.key === set.key &&
+            this.track &&
+            this.trackSetKey === set.key &&
+            !this.lent
+        ) {
             if (!this.track.isPlaying) this.track.play();
             this.playingState.value = true;
             return;
         }
-        const seq = ++this.loadSeq;
-        this.preview.stop(300);
+        const signal = this.trackRequest.start();
+        this.preview.stop(STOP_FADE_MS);
         this.pushHistory(set.key);
-        this.setNow({ kind: 'library', set, title: set.title, artist: set.artist });
+        this.setNow({ kind: "library", set, title: set.title, artist: set.artist });
         try {
             const archive = await this.library.openArchive(set.key);
             const file = archive.findAudio(set.audioFile);
-            if (!file) throw new Error('no audio file');
+            if (!file) throw new Error("no audio file");
             const bytes = await archive.readBytes(file);
-            if (seq !== this.loadSeq) return;
+            if (signal.aborted) return;
             const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
             const track = await MusicTrack.decode(this.engine, buf, file);
-            if (seq !== this.loadSeq) {
+            if (signal.aborted) {
                 track.dispose();
                 return;
             }
             this.replaceTrack(track, set.key);
-            this.loadTimeline(set, seq);
-            const start = opts.fromPreview ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * 0.4) : 0;
-            track.playFrom(start, opts.fadeInMs ?? (opts.fromPreview ? 600 : 0));
+            this.loadTimeline(set, signal);
+            const start = opts.fromPreview
+                ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
+                : 0;
+            track.playFrom(start, opts.fadeInMs ?? (opts.fromPreview ? PREVIEW_FADE_IN_MS : 0));
             this.playingState.value = true;
         } catch (e) {
-            console.warn('music: failed to play set', set.key, e);
-            if (seq === this.loadSeq) this.playingState.value = false;
+            console.warn("music: failed to play set", set.key, e);
+            if (!signal.aborted) this.playingState.value = false;
         }
     }
 
     /** Play an online preview clip (beatmap listing, empty-library menu). */
-    async playOnline(set: Pick<OnlineSet, 'sid' | 'title' | 'artist'>): Promise<void> {
-        const seq = ++this.loadSeq;
-        this.stopTrack(300);
+    async playOnline(set: Pick<OnlineSet, "sid" | "title" | "artist">): Promise<void> {
+        const signal = this.trackRequest.start();
+        this.stopTrack(STOP_FADE_MS);
         this.timeline = null;
-        this.setNow({ kind: 'online', sid: set.sid, title: set.title, artist: set.artist, cover: coverUrl(set.sid) });
+        this.setNow({ kind: "online", sid: set.sid, title: set.title, artist: set.artist, cover: coverUrl(set.sid) });
         try {
             await this.preview.play(previewUrl(set.sid), { fadeInMs: 300 });
             this.playingState.value = true;
         } catch {
             // Superseded (a newer request owns the state) or blocked.
-            if (seq === this.loadSeq) this.playingState.value = false;
+            if (!signal.aborted) this.playingState.value = false;
         }
     }
 
     stopPreview(): void {
-        this.preview.stop(300);
-        if (this.current.value?.kind === 'online') this.playingState.value = false;
+        this.preview.stop(STOP_FADE_MS);
+        if (this.current.value?.kind === "online") this.playingState.value = false;
     }
 
     async next(): Promise<void> {
         if (this.historyPos < this.history.length - 1) {
             this.historyPos++;
-            const set = this.library.get(this.history[this.historyPos]);
+            const set = this.library.get(elementAt(this.history, this.historyPos));
             if (set) return this.playSet(set, { restart: true });
         }
         return this.playRandom();
@@ -163,13 +192,13 @@ export class MusicController {
 
     async prev(): Promise<void> {
         // Like osu!: restart if we're a few seconds in, else go back.
-        if (this.track && !this.lent && this.track.currentTime > 4000) {
+        if (this.track && !this.lent && this.track.currentTime > RESTART_THRESHOLD_MS) {
             this.track.playFrom(0);
             return;
         }
         if (this.historyPos > 0) {
             this.historyPos--;
-            const set = this.library.get(this.history[this.historyPos]);
+            const set = this.library.get(elementAt(this.history, this.historyPos));
             if (set) {
                 this.historyPos--; // playSet pushes it back
                 return this.playSet(set, { restart: true });
@@ -181,9 +210,10 @@ export class MusicController {
     async playRandom(): Promise<void> {
         const sets = this.library.sets;
         if (sets.length > 0) {
-            const currentKey = this.current.value?.kind === 'library' ? this.current.value.set.key : null;
-            let pick = sets[Math.floor(Math.random() * sets.length)];
-            if (sets.length > 1 && pick.key === currentKey) pick = sets[(sets.indexOf(pick) + 1) % sets.length];
+            const currentKey = this.current.value?.kind === "library" ? this.current.value.set.key : null;
+            let pick = elementAt(sets, Math.floor(Math.random() * sets.length));
+            if (sets.length > 1 && pick.key === currentKey)
+                pick = elementAt(sets, (sets.indexOf(pick) + 1) % sets.length);
             return this.playSet(pick, { restart: true });
         }
         // Empty library: stay silent (the first-launch download starts music).
@@ -197,7 +227,7 @@ export class MusicController {
             this.playingState.value = this.track.isPlaying;
             return;
         }
-        if (this.current.value?.kind === 'online') {
+        if (this.current.value?.kind === "online") {
             if (this.preview.playing) this.stopPreview();
             else void this.playOnline(this.current.value);
         }
@@ -209,9 +239,9 @@ export class MusicController {
 
     /** Pause, and drop any song still loading so it can't start later (gameplay is taking over). */
     pause(): void {
-        ++this.loadSeq;
+        this.trackRequest.cancel();
         if (this.track && !this.lent && this.track.isPlaying) this.track.pause();
-        this.preview.stop(200);
+        this.preview.stop(PAUSE_FADE_MS);
         this.playingState.value = false;
     }
 
@@ -221,7 +251,7 @@ export class MusicController {
      */
     lend(setKey: string): MusicTrack | null {
         // A song still loading (quick re-selection) must not start over gameplay.
-        ++this.loadSeq;
+        this.trackRequest.cancel();
         if (!this.track || this.trackSetKey !== setKey) return null;
         this.lent = true;
         this.track.ended.clear();
@@ -242,23 +272,27 @@ export class MusicController {
     /** Beat phase for visual sync (logo pulse, kiai flashes). */
     beat(): BeatState {
         const t = this.track;
-        if (!t || this.lent || !this.timeline || !t.isPlaying) return { beatLength: 0, phase: 0, beatIndex: 0, kiai: false };
+        if (!t || this.lent || !this.timeline || !t.isPlaying)
+            return { beatLength: 0, phase: 0, beatIndex: 0, kiai: false };
         const time = t.currentTime;
         const cp = this.timeline.at(time);
         const uninheritedStart = findTimingStart(this.timeline, time);
         const since = time - uninheritedStart;
-        const beatLength = cp.beatLength > 0 ? cp.beatLength : 500;
+        const beatLength = cp.beatLength > 0 ? cp.beatLength : DEFAULT_BEAT_LENGTH;
         const idx = Math.floor(since / beatLength);
         return { beatLength, phase: (since - idx * beatLength) / beatLength, beatIndex: idx, kiai: cp.kiai };
     }
 
-    private loadTimeline(set: LibrarySet, seq: number): void {
+    private loadTimeline(set: LibrarySet, signal: AbortSignal): void {
         const diff = set.difficulties[set.difficulties.length - 1];
         if (!diff) return;
-        this.library.loadBeatmap(set.key, diff.file).then(data => {
-            if (seq !== this.loadSeq) return;
-            this.timeline = buildControlPointTimeline(data.timingPoints, data.general.sampleSet);
-        }).catch(() => (this.timeline = null));
+        this.library
+            .loadBeatmap(set.key, diff.file)
+            .then((data) => {
+                if (signal.aborted) return;
+                this.timeline = buildControlPointTimeline(data.timingPoints, data.general.sampleSet);
+            })
+            .catch(() => (this.timeline = null));
     }
 
     private setNow(n: NowPlaying | null): void {
@@ -270,14 +304,14 @@ export class MusicController {
         if (this.history[this.historyPos] === key) return;
         this.history.splice(this.historyPos + 1);
         this.history.push(key);
-        if (this.history.length > 100) this.history.shift();
+        if (this.history.length > MAX_HISTORY) this.history.shift();
         this.historyPos = this.history.length - 1;
     }
 
     private replaceTrack(track: MusicTrack, key: string): void {
         if (this.track && this.track !== track && !this.lent) {
             const old = this.track;
-            old.fadeTo(0, 250).then(() => old.dispose());
+            old.fadeTo(0, REPLACE_FADE_MS).then(() => old.dispose());
         }
         this.track = track;
         this.trackSetKey = key;
@@ -289,9 +323,9 @@ export class MusicController {
         track.ended.clear();
         track.ended.add(() => {
             if (track !== this.track || this.lent) return;
-            if (this.loopFromPreview && this.current.value?.kind === 'library') {
+            if (this.loopFromPreview && this.current.value?.kind === "library") {
                 const set = this.current.value.set;
-                track.playFrom(Math.max(0, set.previewTime), 600);
+                track.playFrom(Math.max(0, set.previewTime), PREVIEW_FADE_IN_MS);
             } else if (this.enabled) {
                 void this.next();
             } else {
@@ -317,18 +351,9 @@ export class MusicController {
 function findTimingStart(timeline: ControlPointTimeline, time: number): number {
     // Start of the governing tempo section: walk back while beat length is
     // unchanged (inherited points keep the parent's beat length).
-    const pts = timeline.points;
-    let lo = 0, hi = pts.length - 1, idx = 0;
-    while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (pts[mid].time <= time) {
-            idx = mid;
-            lo = mid + 1;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    const bl = pts[idx]?.beatLength;
-    while (idx > 0 && pts[idx - 1].beatLength === bl) idx--;
-    return pts[idx]?.time ?? 0;
+    const points = timeline.points;
+    let index = Math.max(0, lastIndexAtOrBefore(points, time));
+    const beatLength = points[index]?.beatLength;
+    while (index > 0 && elementAt(points, index - 1).beatLength === beatLength) index--;
+    return points[index]?.time ?? 0;
 }

@@ -1,7 +1,7 @@
-import type { CursorState, GameplayRules } from './GameplayRules';
-import type { AutoPlayer } from './input/AutoPlayer';
-import type { InputMode } from './mods';
-import { PRESS_BITS, type ReplayEvent } from './replay/Replay';
+import type { CursorState, GameplayRules } from "@/gameplay/GameplayRules";
+import type { AutoPlayer } from "@/gameplay/input/AutoPlayer";
+import type { InputMode } from "@/gameplay/mods";
+import { PRESS_BITS, type ReplayEvent } from "@/gameplay/replay/Replay";
 
 /**
  * Judgement runs in steps of at most this many ms whatever the frame rate
@@ -27,7 +27,7 @@ export class RulesDriver {
         private readonly rules: GameplayRules,
         private readonly mode: InputMode,
         /** Autoplay / Autopilot's cursor path. */
-        private readonly auto: AutoPlayer | null = null,
+        private readonly auto: AutoPlayer | null
     ) {}
 
     /** Advance judgement to `time` with this frame's cursor. */
@@ -42,7 +42,7 @@ export class RulesDriver {
             if (k < steps) {
                 if (this.auto) {
                     const a = this.auto.cursorAt(t);
-                    c = { x: a.x, y: a.y, held: this.mode === 'autoplay' ? a.held : cursor.held };
+                    c = { x: a.x, y: a.y, held: this.mode === "autoplay" ? a.held : cursor.held };
                 } else {
                     const f = k / steps;
                     c = { x: prev.x + (cursor.x - prev.x) * f, y: prev.y + (cursor.y - prev.y) * f, held: cursor.held };
@@ -59,8 +59,8 @@ export class RulesDriver {
     press(time: number, x: number, y: number): void {
         // Autoplay and Relax hit for you; like lazer (AllowUserPresses = false), your own clicks
         // must not reach the rules (they'd early-click, shake and notelock the auto-hits).
-        if (this.mode === 'autoplay' || this.mode === 'relax') return;
-        if (this.mode === 'autopilot' && this.auto) {
+        if (this.mode === "autoplay" || this.mode === "relax") return;
+        if (this.mode === "autopilot" && this.auto) {
             // Autopilot moves the cursor; the player only taps.
             const c = this.auto.cursorAt(time);
             this.rules.press(time, c.x, c.y);
@@ -75,8 +75,8 @@ export class RulesDriver {
     }
 
     apply(e: ReplayEvent): void {
-        if (e.kind === 'frame') this.step(e.time, { x: e.x, y: e.y, held: (e.buttons & PRESS_BITS) !== 0 });
-        else if (e.kind === 'press') this.press(e.time, e.x, e.y);
+        if (e.kind === "frame") this.step(e.time, { x: e.x, y: e.y, held: (e.buttons & PRESS_BITS) !== 0 });
+        else if (e.kind === "press") this.press(e.time, e.x, e.y);
         else this.resume();
     }
 }

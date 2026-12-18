@@ -1,6 +1,6 @@
-import { Bindable } from '../core/Bindable';
-import { whenIdle } from '../core/idle';
-import type { Overlay } from './Overlay';
+import type { Overlay } from "@/app/Overlay";
+import { Bindable } from "@/core/Bindable";
+import { whenIdle } from "@/core/idle";
 
 /**
  * Stands in for an overlay that is built the first time it's needed (its
@@ -20,13 +20,16 @@ export class LazyOverlay<T extends Overlay> {
     constructor(
         private readonly create: () => Promise<T>,
         private readonly layout: (overlay: T) => void,
-        private readonly failed: (e: unknown) => void,
+        private readonly failed: (e: unknown) => void
     ) {
         // Runs before the state reaches the overlay (Bindable emits, then propagates).
-        this.state.bind(open => {
+        this.state.bind((open) => {
             if (!open) return;
             if (this.instance) this.ensureLayout(this.instance);
-            else this.load().catch(() => { /* reported by `failed` */ });
+            else
+                this.load().catch(() => {
+                    /* reported by `failed` */
+                });
         });
     }
 
@@ -43,26 +46,32 @@ export class LazyOverlay<T extends Overlay> {
 
     /** Build the overlay (once); a failed load can be retried. */
     load(): Promise<T> {
-        this.pending ??= this.create().then(o => {
-            this.instance = o;
-            if (this.state.value) this.ensureLayout(o);
-            else whenIdle(() => this.ensureLayout(o));
-            // Opened while loading: binding shows it now.
-            o.state.bindTo(this.state);
-            return o;
-        }, (e: unknown) => {
-            this.pending = null;
-            this.state.value = false;
-            this.failed(e);
-            throw e;
-        });
+        this.pending ??= this.create().then(
+            (o) => {
+                this.instance = o;
+                if (this.state.value) this.ensureLayout(o);
+                else whenIdle(() => this.ensureLayout(o));
+                // Opened while loading: binding shows it now.
+                o.state.bindTo(this.state);
+                return o;
+            },
+            (e: unknown) => {
+                this.pending = null;
+                this.state.value = false;
+                this.failed(e);
+                throw e;
+            }
+        );
         return this.pending;
     }
 
     /** Run `fn` with the overlay, building it first if needed. */
     use(fn: (overlay: T) => void): void {
         if (this.instance) fn(this.instance);
-        else this.load().then(fn, () => { /* reported by `failed` */ });
+        else
+            this.load().then(fn, () => {
+                /* reported by `failed` */
+            });
     }
 
     show(): void {

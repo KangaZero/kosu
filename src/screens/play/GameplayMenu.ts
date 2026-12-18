@@ -1,20 +1,23 @@
-import { Container, Graphics, Rectangle, Sprite, Texture, TextStyle, type Text } from 'pixi.js';
-import { tween } from '../../core/Tweener';
-import type { Action } from '../../input/bindings';
-import { label, textStyle } from '../../ui/text';
-import { Colors } from '../../ui/theme';
-import { Triangles } from '../../ui/Triangles';
-import { UIComponent } from '../../ui/UIComponent';
-import { uiSounds } from '../../ui/UIContext';
+import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
+import { formatAccuracy } from "@/core/format";
+import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { canvasTexture } from "@/graphics/canvasTexture";
+import type { Action } from "@/input/bindings";
+import { Triangles } from "@/ui/Triangles";
+import { label, textStyle } from "@/ui/text";
+import { Colors, SHEAR } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
+import { uiSounds } from "@/ui/UIContext";
 
 /** Which of stable's pause buttons an entry is (its skin image: pause-continue, -retry, -back). */
-export type MenuElement = 'continue' | 'retry' | 'back';
+export type MenuElement = "continue" | "retry" | "back";
 
 export interface MenuEntry {
     caption: string;
     color: number;
     action: () => void;
-    element?: MenuElement;
+    element: MenuElement;
 }
 
 export interface GameplayMenuContent {
@@ -23,7 +26,7 @@ export interface GameplayMenuContent {
     description: string;
     entries: MenuEntry[];
     /** Which button Back (Esc) presses: pause → Continue (first), fail → Quit (last). */
-    back: 'first' | 'last';
+    back: "first" | "last";
     retries: number;
     /** 0..100 through the playable part, or null when unknown. */
     progress: number | null;
@@ -33,10 +36,21 @@ export interface GameplayMenuContent {
 
 /** lazer's GameplayMenuOverlay constants. */
 const TRANSITION_DURATION = 200;
+/**
+ * Pixi label of both gameplay menus (this and LegacyGameplayMenu), so tools
+ * and the browser tests find them with `getChildByLabel`.
+ */
+export const GAMEPLAY_MENU_LABEL = "gameplay menu";
 const BUTTON_HEIGHT = 80;
 const BUTTON_SPACING = 2;
 const SIDE_PADDING = 50;
 const BACKGROUND_ALPHA = 0.75;
+/** Buttons are never taller than this fraction of the screen height. */
+const BUTTON_HEIGHT_FRACTION = 0.11;
+/** Buttons are never narrower than this (px). */
+const MIN_BUTTON_WIDTH = 200;
+/** Gap between the header's title and its description (px). */
+const HEADER_GAP = 8;
 
 /**
  * lazer's GameplayMenuOverlay (PauseOverlay / FailOverlay): the screen
@@ -55,20 +69,21 @@ export class GameplayMenu extends UIComponent {
     private buttons: DialogButton[] = [];
     private entries: MenuEntry[] = [];
     private selected = -1;
-    private back: 'first' | 'last' = 'last';
+    private back: "first" | "last" = "last";
     shown = false;
 
     constructor(private readonly triangles: Texture) {
         super();
-        this.title = label('', { size: 48, weight: '600', letterSpacing: 5, color: Colors.yellow });
-        this.description = label('', { size: 18, weight: '500', color: Colors.grayC });
-        this.title.anchor.set(0.5);
-        this.description.anchor.set(0.5, 0);
+        this.label = GAMEPLAY_MENU_LABEL;
+        this.title = label("", { size: 48, weight: "600", letterSpacing: 5, color: Colors.yellow });
+        this.description = label("", { size: 18, weight: "500", color: Colors.grayC });
+        this.title.anchor.set(ANCHOR_CENTRE);
+        this.description.anchor.set(ANCHOR_CENTRE, 0);
         this.dim.alpha = BACKGROUND_ALPHA;
         this.addChild(this.dim, this.title, this.description, this.buttonFlow, this.info);
         this.visible = false;
         this.alpha = 0;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         // Swallow clicks so nothing behind reacts while open.
         this.hitArea = new Rectangle(0, 0, 1, 1);
     }
@@ -82,7 +97,7 @@ export class GameplayMenu extends UIComponent {
         this.buttons = c.entries.map((e, i) => {
             const b = new DialogButton(e.caption, e.color, this.triangles);
             b.onActivate = () => this.choose(i);
-            b.onPointerSelect = sel => (sel ? this.select(i, false) : this.deselect(i));
+            b.onPointerSelect = (sel) => (sel ? this.select(i, false) : this.deselect(i));
             this.buttonFlow.addChild(b);
             return b;
         });
@@ -91,17 +106,17 @@ export class GameplayMenu extends UIComponent {
         this.selected = -1;
         this.shown = true;
         this.visible = true;
-        this.eventMode = 'static';
-        tween(this, { alpha: 1 }, { duration: TRANSITION_DURATION, ease: 'In' });
+        this.eventMode = "static";
+        tween(this, { alpha: 1 }, { duration: TRANSITION_DURATION, ease: "In" });
         this.relayout();
     }
 
     hide(): void {
         if (!this.shown) return;
         this.shown = false;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.selected = -1;
-        tween(this, { alpha: 0 }, { duration: TRANSITION_DURATION, ease: 'In' }).finished.then(() => {
+        tween(this, { alpha: 0 }, { duration: TRANSITION_DURATION, ease: "In" }).finished.then(() => {
             if (!this.shown && !this.destroyed) this.visible = false;
         });
     }
@@ -109,12 +124,12 @@ export class GameplayMenu extends UIComponent {
     /** "Retry count: N", "Song progress: N%", "Accuracy: N%" with bold values (lazer's play info text). */
     private buildInfo(c: GameplayMenuContent): void {
         for (const child of this.info.removeChildren()) child.destroy();
-        const lines: [string, string][] = [['Retry count: ', String(c.retries)]];
-        if (c.progress !== null) lines.push(['Song progress: ', `${Math.round(c.progress)}%`]);
-        if (c.accuracy !== null) lines.push(['Accuracy: ', `${(c.accuracy * 100).toFixed(2)}%`]);
+        const lines: [string, string][] = [["Retry count: ", String(c.retries)]];
+        if (c.progress !== null) lines.push(["Song progress: ", `${Math.round(c.progress)}%`]);
+        if (c.accuracy !== null) lines.push(["Accuracy: ", formatAccuracy(c.accuracy)]);
         lines.forEach(([caption, value], i) => {
-            const a = label(caption, { size: 18, weight: '400' });
-            const b = label(value, { size: 18, weight: '700' });
+            const a = label(caption, { size: 18, weight: "400" });
+            const b = label(value, { size: 18, weight: "700" });
             const line = new Container();
             b.x = a.width;
             line.addChild(a, b);
@@ -132,9 +147,9 @@ export class GameplayMenu extends UIComponent {
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
-        this.dim.clear().rect(0, 0, w, h).fill(0x000000);
-        const bh = Math.round(Math.min(BUTTON_HEIGHT, h * 0.11));
-        const bw = Math.max(200, w - SIDE_PADDING * 2);
+        this.dim.clear().rect(0, 0, w, h).fill(Colors.black);
+        const bh = Math.round(Math.min(BUTTON_HEIGHT, h * BUTTON_HEIGHT_FRACTION));
+        const bw = Math.max(MIN_BUTTON_WIDTH, w - SIDE_PADDING * 2);
         const total = this.buttons.length * bh + Math.max(0, this.buttons.length - 1) * BUTTON_SPACING;
         // lazer's grid: header centred in the space above the buttons, info centred below.
         const top = Math.round(h / 2 - total / 2);
@@ -144,10 +159,10 @@ export class GameplayMenu extends UIComponent {
             b.resize(bw, bh);
             b.position.set(0, i * (bh + BUTTON_SPACING));
         });
-        const headerH = this.title.height + (this.description.text ? 8 + this.description.height : 0);
+        const headerH = this.title.height + (this.description.text ? HEADER_GAP + this.description.height : 0);
         const headerTop = top / 2 - headerH / 2;
         this.title.position.set(w / 2, headerTop + this.title.height / 2);
-        this.description.position.set(w / 2, headerTop + this.title.height + 8);
+        this.description.position.set(w / 2, headerTop + this.title.height + HEADER_GAP);
         const infoH = this.info.children.length * 24;
         this.info.position.set(w / 2, bottom + (h - bottom) / 2 - infoH / 2);
     }
@@ -155,7 +170,9 @@ export class GameplayMenu extends UIComponent {
     private select(i: number, sound: boolean): void {
         if (i === this.selected) return;
         this.selected = i;
-        this.buttons.forEach((b, j) => b.setSelected(j === i));
+        this.buttons.forEach((b, j) => {
+            b.setSelected(j === i);
+        });
         if (sound) uiSounds()?.hover();
     }
 
@@ -169,18 +186,18 @@ export class GameplayMenu extends UIComponent {
         if (!this.shown) return false;
         const n = this.buttons.length;
         switch (action) {
-            case 'up':
+            case "up":
                 // SelectionCycleFillFlowContainer: from nothing, Previous picks the last.
                 this.select(this.selected < 0 ? n - 1 : (this.selected - 1 + n) % n, true);
                 return true;
-            case 'down':
+            case "down":
                 this.select(this.selected < 0 ? 0 : (this.selected + 1) % n, true);
                 return true;
-            case 'select':
-                if (this.selected >= 0) this.buttons[this.selected].activate();
+            case "select":
+                this.buttons[this.selected]?.activate();
                 return true;
-            case 'back':
-                this.buttons[this.back === 'first' ? 0 : n - 1]?.activate();
+            case "back":
+                this.buttons[this.back === "first" ? 0 : n - 1]?.activate();
                 return true;
             default:
                 return false;
@@ -193,23 +210,35 @@ const IDLE_WIDTH = 0.8;
 const HOVER_WIDTH = 0.9;
 const HOVER_DURATION = 400;
 const CLICK_DURATION = 200;
-/** OsuGame.SHEAR. */
-const SHEAR = 0.2;
+/** The glow behind the bar is this multiple of the bar's width. */
+const GLOW_WIDTH_SCALE = 1.08;
+/** Each soft end of the glow is this fraction of the glow's width. */
+const GLOW_EDGE_FRACTION = 0.125;
+/** The bar's corner radius (px). */
+const BAR_CORNER_RADIUS = 5;
+/** Width the button is built at, before the menu lays it out (px). */
+const DEFAULT_BUTTON_WIDTH = 600;
+/** The triangles' seed is a string hash of the caption: this start value, times this multiplier per character. */
+const CAPTION_HASH_START = 7;
+const CAPTION_HASH_MULTIPLIER = 31;
+/** Pressing shrinks the bar to this multiple of its selected width, over this many click durations. */
+const PRESSED_WIDTH_SCALE = 0.98;
+const PRESS_DURATION_MULTIPLIER = 4;
+/** A click flashes the bar to this additive opacity (0–1) and kicks it to this multiple of its width. */
+const CLICK_FLASH_ALPHA = 0.05;
+const CLICK_KICK_SCALE = 1.05;
 
+const GLOW_RAMP_WIDTH = 128;
 let glowRamp: Texture | null = null;
 /** Horizontal 0→1 alpha ramp, tinted per button for the glow's soft ends. */
 function rampTexture(): Texture {
-    if (glowRamp) return glowRamp;
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 1;
-    const g = c.getContext('2d')!;
-    const grad = g.createLinearGradient(0, 0, 128, 0);
-    grad.addColorStop(0, 'rgba(255,255,255,0)');
-    grad.addColorStop(1, 'rgba(255,255,255,1)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 128, 1);
-    glowRamp = Texture.from(c);
+    glowRamp ??= canvasTexture(GLOW_RAMP_WIDTH, 1, (context, width, height) => {
+        const gradient = context.createLinearGradient(0, 0, width, 0);
+        gradient.addColorStop(0, "rgba(255,255,255,0)");
+        gradient.addColorStop(1, "rgba(255,255,255,1)");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+    });
     return glowRamp;
 }
 
@@ -229,14 +258,27 @@ class DialogButton extends UIComponent {
     private readonly tris: Triangles;
     private readonly flash = new Graphics();
     private readonly caption: Text;
-    private readonly st = { bar: IDLE_WIDTH, glow: IDLE_WIDTH * 1.08, glowAlpha: 0, spacing: 0, textScale: 1, flash: 0 };
+    private readonly st = {
+        bar: IDLE_WIDTH,
+        glow: IDLE_WIDTH * GLOW_WIDTH_SCALE,
+        glowAlpha: 0,
+        spacing: 0,
+        textScale: 1,
+        flash: 0,
+    };
     private selected = false;
     private clickAnimating = false;
     /** The pointer moved onto (true) or left (false) this button. */
     onPointerSelect: ((selected: boolean) => void) | null = null;
 
-    constructor(text: string, private readonly color: number, triangles: Texture) {
+    constructor(
+        text: string,
+        private readonly color: number,
+        triangles: Texture
+    ) {
         super();
+        // Its caption: tools and the browser tests find a button by what it says.
+        this.label = text;
         const ramp = rampTexture();
         this.glowL = new Sprite(ramp);
         this.glowM = new Sprite(Texture.WHITE);
@@ -248,21 +290,33 @@ class DialogButton extends UIComponent {
         // Shear the glow like the bar; undo the height loss skew brings.
         this.glow.skew.x = -Math.asin(SHEAR);
         this.glow.scale.y = 1 / Math.cos(this.glow.skew.x);
-        this.tris = new Triangles(triangles, { colorLight: 0xffffff, colorDark: 0xffffff, velocity: 0.7, density: 1, maskRadius: null, alpha: 0.1, seed: [...text].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0 });
-        this.tris.blendMode = 'add';
+        this.tris = new Triangles(triangles, {
+            colorLight: 0xffffff,
+            colorDark: 0xffffff,
+            velocity: 0.7,
+            density: 1,
+            maskRadius: null,
+            alpha: 0.1,
+            seed:
+                [...text].reduce(
+                    (hash, character) => hash * CAPTION_HASH_MULTIPLIER + character.charCodeAt(0),
+                    CAPTION_HASH_START
+                ) >>> 0,
+        });
+        this.tris.blendMode = "add";
         this.tris.mask = this.triMask;
-        this.flash.blendMode = 'add';
+        this.flash.blendMode = "add";
         this.flash.alpha = 0;
-        const style: TextStyle = textStyle({ size: 28, weight: '700', shadow: true }).clone();
+        const style: TextStyle = textStyle({ size: 28, weight: "700", shadow: true }).clone();
         this.caption = label(text);
         this.caption.style = style;
-        this.caption.anchor.set(0.5);
+        this.caption.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.glow, this.bar, this.tris, this.triMask, this.flash, this.caption);
-        this.makeInteractive({ sounds: 'button' });
-        this.on('pointermove', () => {
+        this.makeInteractive({ sounds: "button" });
+        this.on("pointermove", () => {
             if (!this.selected) this.onPointerSelect?.(true);
         });
-        this.resize(600, BUTTON_HEIGHT);
+        this.resize(DEFAULT_BUTTON_WIDTH, BUTTON_HEIGHT);
     }
 
     setSelected(v: boolean): void {
@@ -276,10 +330,22 @@ class DialogButton extends UIComponent {
         if (this.clickAnimating) return;
         const o = { owner: this, onUpdate: () => this.redraw() };
         if (this.selected) {
-            tween(this.st, { spacing: 1.4, textScale: 1.02, bar: HOVER_WIDTH, glow: HOVER_WIDTH * 1.08, glowAlpha: 1 }, { ...o, duration: HOVER_DURATION, ease: 'OutQuint' });
+            tween(
+                this.st,
+                { spacing: 1.4, textScale: 1.02, bar: HOVER_WIDTH, glow: HOVER_WIDTH * GLOW_WIDTH_SCALE, glowAlpha: 1 },
+                { ...o, duration: HOVER_DURATION, ease: "OutQuint" }
+            );
         } else {
-            tween(this.st, { bar: IDLE_WIDTH, spacing: 0, textScale: 1, glowAlpha: 0 }, { ...o, duration: HOVER_DURATION / 2, ease: 'OutQuint' });
-            tween(this.st, { glow: IDLE_WIDTH * 1.08 }, { ...o, duration: HOVER_DURATION, ease: 'OutQuint' });
+            tween(
+                this.st,
+                { bar: IDLE_WIDTH, spacing: 0, textScale: 1, glowAlpha: 0 },
+                { ...o, duration: HOVER_DURATION / 2, ease: "OutQuint" }
+            );
+            tween(
+                this.st,
+                { glow: IDLE_WIDTH * GLOW_WIDTH_SCALE },
+                { ...o, duration: HOVER_DURATION, ease: "OutQuint" }
+            );
         }
     }
 
@@ -290,23 +356,32 @@ class DialogButton extends UIComponent {
     }
 
     private parallelogram(g: Graphics, frac: number): Graphics {
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         const bw = w * frac;
         const x0 = (w - bw) / 2;
         const s = (SHEAR * h) / 2;
-        return g.clear().roundShape([
-            { x: x0 + s, y: 0 }, { x: x0 + bw + s, y: 0 }, { x: x0 + bw - s, y: h }, { x: x0 - s, y: h },
-        ], 5);
+        return g.clear().roundShape(
+            [
+                { x: x0 + s, y: 0 },
+                { x: x0 + bw + s, y: 0 },
+                { x: x0 + bw - s, y: h },
+                { x: x0 - s, y: h },
+            ],
+            BAR_CORNER_RADIUS
+        );
     }
 
     private redraw(): void {
-        const w = this._w, h = this._h, st = this.st;
+        const w = this._w,
+            h = this._h,
+            st = this.st;
         this.parallelogram(this.bar, st.bar).fill(this.color);
-        this.parallelogram(this.triMask, st.bar).fill(0xffffff);
+        this.parallelogram(this.triMask, st.bar).fill(Colors.white);
         this.parallelogram(this.flash, st.bar).fill(this.color);
         this.flash.alpha = st.flash;
         const gw = w * st.glow;
-        const edge = gw * 0.125;
+        const edge = gw * GLOW_EDGE_FRACTION;
         this.glow.position.set(w / 2, h / 2);
         this.glowL.position.set(-gw / 2, -h / 2);
         this.glowL.setSize(edge, h);
@@ -329,16 +404,26 @@ class DialogButton extends UIComponent {
 
     protected override onPressChange(pressed: boolean): void {
         const o = { owner: this, onUpdate: () => this.redraw() };
-        if (pressed) tween(this.st, { bar: HOVER_WIDTH * 0.98 }, { ...o, duration: CLICK_DURATION * 4, ease: 'OutQuad' });
-        else if (this.selected && !this.clickAnimating) tween(this.st, { bar: HOVER_WIDTH }, { ...o, duration: CLICK_DURATION, ease: 'In' });
+        if (pressed)
+            tween(
+                this.st,
+                { bar: HOVER_WIDTH * PRESSED_WIDTH_SCALE },
+                { ...o, duration: CLICK_DURATION * PRESS_DURATION_MULTIPLIER, ease: "OutQuad" }
+            );
+        else if (this.selected && !this.clickAnimating)
+            tween(this.st, { bar: HOVER_WIDTH }, { ...o, duration: CLICK_DURATION, ease: "In" });
     }
 
     protected override onClick(): void {
         const o = { owner: this, onUpdate: () => this.redraw() };
-        this.st.flash = 0.05;
+        this.st.flash = CLICK_FLASH_ALPHA;
         tween(this.st, { flash: 0 }, { ...o, duration: 100 });
         this.clickAnimating = true;
-        tween(this.st, { bar: this.st.bar * 1.05 }, { ...o, duration: 100, ease: 'OutQuint' }).finished.then(() => {
+        tween(
+            this.st,
+            { bar: this.st.bar * CLICK_KICK_SCALE },
+            { ...o, duration: 100, ease: "OutQuint" }
+        ).finished.then(() => {
             this.clickAnimating = false;
             if (!this.destroyed) this.applyState();
         });
