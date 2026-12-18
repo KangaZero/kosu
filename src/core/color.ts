@@ -5,7 +5,8 @@
  */
 import { clamp } from "@/core/math";
 
-const CHANNEL_MAX = 255;
+/** The largest value of one 8-bit colour channel. */
+export const CHANNEL_MAX = 255;
 const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
 const DEGREES_PER_TURN = 360;
