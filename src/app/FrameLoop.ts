@@ -1,12 +1,12 @@
 import {
     DEFAULT_REFRESH_HZ,
     FRAME_LIMIT_VSYNC,
-    UNCAPPED_RAF_HZ,
+    type FramePlan,
     frameIntervalMs,
     isFrameLimit,
     planFrames,
     refreshFromIntervals,
-    type FramePlan,
+    UNCAPPED_RAF_HZ,
 } from "./frameLimit";
 
 export interface FrameHooks {

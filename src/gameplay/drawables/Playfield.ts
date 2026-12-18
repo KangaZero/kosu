@@ -4,15 +4,15 @@ import { SliderResources } from "../../graphics/slider/SliderRenderer";
 import type { SkinChain } from "../../skin/SkinChain";
 import type { GameplayRules } from "../GameplayRules";
 import {
-    OBJECT_SIZE,
     cappedFrames,
+    type DrawableContext,
     fromDefaultSkin,
     legacyScale,
     makeKiaiFlash,
     makeLegacyKiaiFlash,
-    type DrawableContext,
+    OBJECT_SIZE,
 } from "./context";
-import { DrawableHitCircle, type Drawable } from "./DrawableHitCircle";
+import { type Drawable, DrawableHitCircle } from "./DrawableHitCircle";
 import { DrawableSlider } from "./DrawableSlider";
 import { DrawableSpinner } from "./DrawableSpinner";
 import { FollowPoints } from "./FollowPoints";

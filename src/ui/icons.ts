@@ -1,6 +1,6 @@
 import { Text } from "pixi.js";
-import { Fonts } from "./theme";
 import { textStyle } from "./text";
+import { Fonts } from "./theme";
 
 /**
  * Font Awesome 6 Free (solid) code points. The build ships only the glyphs

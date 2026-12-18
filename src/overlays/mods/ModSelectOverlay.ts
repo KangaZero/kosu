@@ -5,13 +5,13 @@ import { tween, tweener } from "../../core/Tweener";
 import {
     extendedModInfo,
     MODS,
+    type ModCategory,
+    type ModSet,
     modInfo,
     NO_MODS,
     scoreMultiplier,
     toggleMod,
     withModSetting,
-    type ModCategory,
-    type ModSet,
 } from "../../gameplay/mods";
 import type { Action } from "../../input/bindings";
 import { BackButton } from "../../ui/Button";
@@ -19,10 +19,10 @@ import { drawSheared, SHEAR, ShearedButton } from "../../ui/ShearedButton";
 import { label } from "../../ui/text";
 import { Metrics } from "../../ui/theme";
 import { tweenTint } from "../../ui/UIComponent";
-import { ModColumn, MOD_COLUMN_SPAN } from "./ModColumn";
+import { MOD_COLUMN_SPAN, ModColumn } from "./ModColumn";
 import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "./ModCustomisationPanel";
 import { modCategoryColor } from "./ModIcon";
-import { modColors, ModPanel } from "./ModPanel";
+import { ModPanel, modColors } from "./ModPanel";
 
 const HEADER = 78;
 const FOOTER = Metrics.footerHeight;

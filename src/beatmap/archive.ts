@@ -9,7 +9,7 @@
  * song on a fast laptop, several frames on a slow one); small ones
  * synchronously.
  */
-import { inflate, inflateSync, unzip, unzipSync, type UnzipFileInfo } from "fflate";
+import { inflate, inflateSync, type UnzipFileInfo, unzip, unzipSync } from "fflate";
 
 /** Entries this large (uncompressed bytes) are inflated off the main thread. */
 export const WORKER_MIN_SIZE = 256 * 1024;

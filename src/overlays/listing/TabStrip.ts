@@ -2,7 +2,7 @@ import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import { Signal } from "../../core/Signal";
 import { tween } from "../../core/Tweener";
 import { label } from "../../ui/text";
-import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { tweenTint, UIComponent } from "../../ui/UIComponent";
 import { gesture, uiSounds } from "../../ui/UIContext";
 import type { Choice } from "./ListingPager";
 

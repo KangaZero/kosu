@@ -5,13 +5,13 @@ import {
     FRAME_LIMIT_8X,
     FRAME_LIMIT_UNLIMITED,
     FRAME_LIMIT_VSYNC,
+    type FrameEnvironment,
     frameIntervalMs,
     frameLimitOptions,
     isFrameLimit,
     limitHz,
     planFrames,
     refreshFromIntervals,
-    type FrameEnvironment,
 } from "../../src/app/frameLimit";
 
 const env = (o: Partial<FrameEnvironment> = {}): FrameEnvironment => ({

@@ -1,6 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
 import { tween } from "../../core/Tweener";
-import { icon, Icons } from "../../ui/icons";
+import { Icons, icon } from "../../ui/icons";
 import { Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 

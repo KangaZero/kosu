@@ -1,8 +1,8 @@
-import { Container, Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
-import { tween, type Tween } from "../../core/Tweener";
-import { clamp01, lerpColor } from "../../core/math";
+import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { menuButtonSounds, type StableMenuButton } from "../../audio/stableUISounds";
-import { icon, type IconName } from "../../ui/icons";
+import { clamp01, lerpColor } from "../../core/math";
+import { type Tween, tween } from "../../core/Tweener";
+import { type IconName, icon } from "../../ui/icons";
 import { label } from "../../ui/text";
 import { UIComponent } from "../../ui/UIComponent";
 

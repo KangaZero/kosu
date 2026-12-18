@@ -1,9 +1,9 @@
-import { Container, Graphics, Rectangle, Sprite, Texture, TextStyle, type Text } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
 import { tween } from "../../core/Tweener";
 import type { Action } from "../../input/bindings";
+import { Triangles } from "../../ui/Triangles";
 import { label, textStyle } from "../../ui/text";
 import { Colors } from "../../ui/theme";
-import { Triangles } from "../../ui/Triangles";
 import { UIComponent } from "../../ui/UIComponent";
 import { uiSounds } from "../../ui/UIContext";
 

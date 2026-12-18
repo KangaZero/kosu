@@ -7,12 +7,12 @@ import { Signal } from "../../core/Signal";
 import { isAbortError, type ListOptions, type ListResult } from "../../online/BeatmapApi";
 import {
     isStandardSet,
+    type ListKind,
     minoGenreIds,
     minoLangIds,
-    statusFilter,
-    type ListKind,
     type OnlineSet,
     type ProviderId,
+    statusFilter,
 } from "../../online/providers";
 
 export type ListingTab = "latest" | "popular" | "random" | "favourites" | "search";

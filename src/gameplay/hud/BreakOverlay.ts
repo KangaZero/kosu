@@ -1,9 +1,9 @@
 import { BitmapText, Container, Graphics, type Text } from "pixi.js";
 import type { BreakPeriod } from "../../beatmap/types";
 import { Easing } from "../../core/easing";
+import type { Grade } from "../../storage/ScoreStore";
 import { label } from "../../ui/text";
 import { Colors, Fonts, gradeColor, gradeLabel } from "../../ui/theme";
-import type { Grade } from "../../storage/ScoreStore";
 
 /** Breaks shorter than this show nothing (stable's 650 ms threshold). */
 const MIN_BREAK = 650;

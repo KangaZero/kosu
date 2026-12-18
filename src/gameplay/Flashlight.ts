@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { FLASHLIGHT_SMOOTHNESS, FlashlightState, type FlashlightFrame } from "./FlashlightState";
+import { FLASHLIGHT_SMOOTHNESS, type FlashlightFrame, FlashlightState } from "./FlashlightState";
 import type { FlashlightSettings } from "./mods";
 
 /** Texture radius (px) of the hole's outer edge, where the field becomes opaque. */

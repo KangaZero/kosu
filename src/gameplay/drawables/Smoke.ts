@@ -1,6 +1,6 @@
 import { Particle, ParticleContainer, Rectangle, Texture } from "pixi.js";
 import type { SkinChain } from "../../skin/SkinChain";
-import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, SmokeTrail, type SmokeQuad } from "../SmokeSegment";
+import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, type SmokeQuad, SmokeTrail } from "../SmokeSegment";
 import { PLAYFIELD_H, PLAYFIELD_W } from "./Playfield";
 
 /**

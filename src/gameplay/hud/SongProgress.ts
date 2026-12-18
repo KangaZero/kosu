@@ -1,4 +1,4 @@
-import { Container, Graphics, type BitmapText } from "pixi.js";
+import { type BitmapText, Container, Graphics } from "pixi.js";
 import type { PlayableBeatmap } from "../../beatmap/types";
 import { formatTime } from "../../core/math";
 import { counterText } from "../../ui/text";

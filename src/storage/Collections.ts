@@ -4,17 +4,18 @@
  * plus the song select collection filter (lazer's
  * SongSelectCollectionFilter setting) so it survives reloads.
  */
-import { Bindable } from "../core/Bindable";
-import { Signal } from "../core/Signal";
+
 import {
+    type BeatmapCollection,
     cleanCollectionName,
+    type MembershipState,
     membershipOf,
     sanitizeCollections,
     sortCollections,
-    type BeatmapCollection,
-    type MembershipState,
 } from "../beatmap/collections";
-import { openAppDatabase, type AppDatabase } from "./idb";
+import { Bindable } from "../core/Bindable";
+import { Signal } from "../core/Signal";
+import { type AppDatabase, openAppDatabase } from "./idb";
 
 const KEY = "collections";
 const FILTER_KEY = "collectionFilter";

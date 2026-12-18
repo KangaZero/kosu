@@ -1,5 +1,5 @@
 import { Signal } from "../core/Signal";
-import { isMovementSpike, movementSteps, RelativePointer, type Delta } from "./RelativePointer";
+import { type Delta, isMovementSpike, movementSteps, RelativePointer } from "./RelativePointer";
 
 /** The element the pointer locks to (the game canvas). */
 export interface PointerLockTarget {

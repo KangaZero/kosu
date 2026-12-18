@@ -7,7 +7,7 @@
  * retry once on transient (network / 5xx) failures.
  */
 import { Signal } from "../core/Signal";
-import { abortError, isAbortError, type FetchFn, type ProviderSource } from "./BeatmapApi";
+import { abortError, type FetchFn, isAbortError, type ProviderSource } from "./BeatmapApi";
 
 export type DownloadState = "queued" | "downloading" | "done" | "failed" | "cancelled";
 

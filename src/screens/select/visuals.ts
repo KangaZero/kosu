@@ -1,8 +1,8 @@
-import { FillGradient, Matrix, type Graphics, type Texture } from "pixi.js";
+import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
 import type { Game } from "../../app/Game";
 import type { LibrarySet } from "../../beatmap/Library";
-import { coverUrl } from "../../online/providers";
 import { textureFromBlob, textureFromUrl } from "../../graphics/textures";
+import { coverUrl } from "../../online/providers";
 
 /**
  * Small rendering helpers shared by song select panels: thumbnail lookup

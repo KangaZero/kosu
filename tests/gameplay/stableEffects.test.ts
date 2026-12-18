@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { PlayableHitObject, TimingPoint } from "../../src/beatmap/types";
-import { ComboBurstSchedule, burstFrame, isComboMilestone, milestoneOrdinal } from "../../src/gameplay/comboBurst";
+import { burstFrame, ComboBurstSchedule, isComboMilestone, milestoneOrdinal } from "../../src/gameplay/comboBurst";
 import {
     NightcoreBeats,
+    type NightcoreSample,
     nightcoreBeatAt,
     nightcorePlaysHats,
     nightcoreSamples,
     redLines,
-    type NightcoreSample,
 } from "../../src/gameplay/NightcoreBeats";
 import { ComboEndTracker, comboEndKind, comboEndVariant } from "../../src/gameplay/scoring/comboEnd";
-import { ScoreProcessor, type HitResult } from "../../src/gameplay/scoring/ScoreProcessor";
+import { type HitResult, ScoreProcessor } from "../../src/gameplay/scoring/ScoreProcessor";
 import { parseSkinIni } from "../../src/skin/SkinIni";
 
 /** Objects with only the combo flags ComboEndTracker reads. */

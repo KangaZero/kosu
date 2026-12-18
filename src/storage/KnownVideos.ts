@@ -6,8 +6,8 @@
  * shows from then on regardless of the browsing provider.
  */
 import { Signal } from "../core/Signal";
-import { openAppDatabase, type AppDatabase } from "./idb";
-import { migrateOnce, readLegacyData, toSetIds, type LegacySource } from "./legacy";
+import { type AppDatabase, openAppDatabase } from "./idb";
+import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "./legacy";
 
 const KEY = "knownVideos";
 

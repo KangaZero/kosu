@@ -1,19 +1,19 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOsu } from "../../src/beatmap/parser";
 import { buildPlayableBeatmap, playableOptions } from "../../src/beatmap/processing";
 import type { BeatmapData, PlayableSlider } from "../../src/beatmap/types";
 import { difficultyRange } from "../../src/core/math";
-import { GameplayRules, sliderBallPosition, type SpinnerState } from "../../src/gameplay/GameplayRules";
+import { GameplayRules, type SpinnerState, sliderBallPosition } from "../../src/gameplay/GameplayRules";
 import { AutoPlayer } from "../../src/gameplay/input/AutoPlayer";
-import { NO_MODS, sanitizeMods, scoreMultiplier, type ModSet } from "../../src/gameplay/mods";
+import { type ModSet, NO_MODS, sanitizeMods, scoreMultiplier } from "../../src/gameplay/mods";
 import { HealthProcessor } from "../../src/gameplay/scoring/HealthProcessor";
 import {
     GAMEPLAY_MECHANICS,
+    type GameplayMechanics,
     MAX_SPIN_RPM,
     spinnerClearRpm,
-    type GameplayMechanics,
 } from "../../src/gameplay/scoring/mechanics";
 import { ScoreProcessor } from "../../src/gameplay/scoring/ScoreProcessor";
 import { makeMap } from "../beatmap/helpers";

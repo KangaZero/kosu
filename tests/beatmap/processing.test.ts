@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { buildControlPointTimeline } from "../../src/beatmap/controlPoints";
 import { parseOsu } from "../../src/beatmap/parser";
 import {
-    playableOptions,
     buildPlayableBeatmap,
     computeCombos,
     DEFAULT_COMBO_COLORS,
     difficultyAttributes,
     generateSliderEvents,
+    playableOptions,
 } from "../../src/beatmap/processing";
 import type { PlayableSlider, TimingPoint } from "../../src/beatmap/types";
 import { NO_MODS, sanitizeMods } from "../../src/gameplay/mods";

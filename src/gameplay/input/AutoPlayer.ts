@@ -87,7 +87,7 @@ export class AutoPlayer {
         if (span <= 0) return { x: to.x, y: to.y, held: false };
         let t = Math.max(0, Math.min(1, (time - leaveAt) / span));
         // Ease like the original auto: quick start, gentle arrival.
-        t = 0.5 - Math.sin((Math.pow(1 - t, 1.5) - 0.5) * Math.PI) / 2;
+        t = 0.5 - Math.sin(((1 - t) ** 1.5 - 0.5) * Math.PI) / 2;
         return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, held: false };
     }
 }

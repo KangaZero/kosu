@@ -1,5 +1,5 @@
 import { Graphics, type Text } from "pixi.js";
-import { modInfo, type ModAcronym, type ModCategory } from "../../gameplay/mods";
+import { type ModAcronym, type ModCategory, modInfo } from "../../gameplay/mods";
 import { label } from "../../ui/text";
 import { UIComponent } from "../../ui/UIComponent";
 

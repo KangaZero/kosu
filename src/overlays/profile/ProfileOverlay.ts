@@ -10,10 +10,10 @@ import { Avatar } from "../../ui/Avatar";
 import { Box } from "../../ui/Box";
 import { Button, IconButton } from "../../ui/Button";
 import { fillCover } from "../../ui/coverFill";
-import { fitText, label } from "../../ui/text";
 import { TextBox } from "../../ui/TextBox";
-import { ColorProvider, Colors, Metrics } from "../../ui/theme";
 import { Triangles } from "../../ui/Triangles";
+import { fitText, label } from "../../ui/text";
+import { ColorProvider, Colors, Metrics } from "../../ui/theme";
 import { AvatarCropper } from "./AvatarCropper";
 
 const WIDTH = 560;

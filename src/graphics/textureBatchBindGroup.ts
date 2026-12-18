@@ -28,7 +28,7 @@
  * When upgrading pixi.js, diff its getTextureBatchBindGroup.mjs against
  * this file (the hash and the resource layout must stay the same).
  */
-import { BindGroup, Texture, type BindResource, type TextureSource } from "pixi.js";
+import { BindGroup, type BindResource, Texture, type TextureSource } from "pixi.js";
 
 /** A cached group nobody drew with for this long is dropped (ms). */
 export const UNUSED_MS = 10_000;

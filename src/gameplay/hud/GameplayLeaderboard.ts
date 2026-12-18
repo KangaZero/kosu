@@ -1,4 +1,4 @@
-import { BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, Texture, type Text } from "pixi.js";
+import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, Texture } from "pixi.js";
 import { Easing, type EasingFn } from "../../core/easing";
 import { damp, formatNumber } from "../../core/math";
 import { fillCover } from "../../ui/coverFill";

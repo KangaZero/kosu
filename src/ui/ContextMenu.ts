@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import { delay, tween, tweener, type Tween } from "../core/Tweener";
+import { delay, type Tween, tween, tweener } from "../core/Tweener";
 import { Dropdown } from "./Dropdown";
-import { icon, Icons } from "./icons";
+import { Icons, icon } from "./icons";
 import { ScrollContainer } from "./ScrollContainer";
 import { fitText, label } from "./text";
 import { UIComponent } from "./UIComponent";

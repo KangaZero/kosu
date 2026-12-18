@@ -1,17 +1,17 @@
-import { Container, Texture, type Sprite } from "pixi.js";
+import { Container, type Sprite, Texture } from "pixi.js";
 import type { PlayableSpinner } from "../../beatmap/types";
 import type { SpinnerState } from "../GameplayRules";
-import { clamp01, ease, fromDefaultSkin, legacyVersion, sprite, type DrawableContext } from "./context";
+import { clamp01, type DrawableContext, ease, fromDefaultSkin, legacyVersion, sprite } from "./context";
 import type { Drawable } from "./DrawableHitCircle";
 import {
     LegacyNewStyleSpinner,
     LegacyOldStyleSpinner,
     SPINNER_TOP_OFFSET,
     SPRITE_SCALE,
-    spinnerStyle,
-    WINDOW_TOP,
     type SpinnerBody,
     type SpinnerFrame,
+    spinnerStyle,
+    WINDOW_TOP,
 } from "./LegacySpinnerBody";
 import { LegacySpriteText } from "./LegacySpriteText";
 

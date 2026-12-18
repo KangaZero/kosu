@@ -134,7 +134,7 @@ export class LogoVisualiser extends Container {
                       : BYTE_MIN_DB + (this.fft[b] / 255) * (BYTE_MAX_DB - BYTE_MIN_DB);
                 if (v > db) db = v;
             }
-            this.targets[k] = db === -Infinity ? 0 : gain * Math.pow(10, db / 20);
+            this.targets[k] = db === -Infinity ? 0 : gain * 10 ** (db / 20);
         }
     }
 

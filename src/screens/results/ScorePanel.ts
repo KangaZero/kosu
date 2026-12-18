@@ -1,11 +1,12 @@
-import { BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
+import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game, Selection } from "../../app/Game";
 import { formatNumber } from "../../core/math";
+import { extendedModInfo, sanitizeMods, sortedMods } from "../../gameplay/mods";
 import type { ScoreResult } from "../../gameplay/ScoreResult";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { extendedModInfo, sortedMods, sanitizeMods } from "../../gameplay/mods";
 import { textureFromBlob, textureFromUrl } from "../../graphics/textures";
 import { coverUrl } from "../../online/providers";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { Avatar } from "../../ui/Avatar";
 import { icon } from "../../ui/icons";
 import { counterText, fitText, label } from "../../ui/text";
 import { Colors, starColor, starTextColor } from "../../ui/theme";
@@ -13,7 +14,6 @@ import { UIComponent } from "../../ui/UIComponent";
 import { uiSounds } from "../../ui/UIContext";
 import { AccuracyCircle } from "./AccuracyCircle";
 import { ModPill } from "./ModPill";
-import { Avatar } from "../../ui/Avatar";
 import { clamp01, easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "./resultsMath";
 
 export const PANEL_W = 360;

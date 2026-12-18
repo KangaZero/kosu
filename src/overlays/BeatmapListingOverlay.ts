@@ -3,22 +3,22 @@ import type { Game } from "../app/Game";
 import { Overlay } from "../app/Overlay";
 import { tween } from "../core/Tweener";
 import type { Action } from "../input/bindings";
-import { resolveProviders, type OnlineSet, type ProviderId } from "../online/providers";
+import { type OnlineSet, type ProviderId, resolveProviders } from "../online/providers";
 import { ScrollContainer } from "../ui/ScrollContainer";
 import { ColorProvider } from "../ui/theme";
 import { CardGrid } from "./listing/CardGrid";
 import { DetailsPanel } from "./listing/DetailsPanel";
 import { ListingController } from "./listing/ListingController";
-import { ListingFooter, type FooterState } from "./listing/ListingFooter";
+import { type FooterState, ListingFooter } from "./listing/ListingFooter";
 import { ListingHeader, type QueryPatch } from "./listing/ListingHeader";
 import {
     genreChoices,
-    languageChoices,
     ListingPager,
-    sameQuery,
     type ListingQuery,
     type ListingTab,
+    languageChoices,
     type PagerSource,
+    sameQuery,
 } from "./listing/ListingPager";
 
 /** Start loading the next page this close to the end of the content. */

@@ -1,4 +1,4 @@
-import { BlurFilter, Container, Graphics, Sprite, Texture, type Renderer } from "pixi.js";
+import { BlurFilter, Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
 import { damp } from "../core/math";
 import { tween } from "../core/Tweener";
 

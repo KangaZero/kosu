@@ -1,13 +1,13 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "../../app/Game";
 import { Overlay } from "../../app/Overlay";
-import { tween } from "../../core/Tweener";
 import { lerpColor } from "../../core/math";
+import { tween } from "../../core/Tweener";
 import type { Action } from "../../input/bindings";
+import { type IconName, icon } from "../../ui/icons";
 import { drawSheared, shearedHitArea } from "../../ui/ShearedButton";
-import { icon, type IconName } from "../../ui/icons";
 import { label } from "../../ui/text";
-import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { tweenTint, UIComponent } from "../../ui/UIComponent";
 import { FOOTER_HEIGHT } from "./Footer";
 import { shadeGradient } from "./visuals";
 

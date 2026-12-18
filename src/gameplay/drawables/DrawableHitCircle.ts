@@ -3,11 +3,11 @@ import type { PlayableCircle } from "../../beatmap/types";
 import type { CircleState } from "../GameplayRules";
 import {
     ApproachCircle,
-    CirclePiece,
     approachAlpha,
+    CirclePiece,
     comboColor,
-    hitAnimationShown,
     type DrawableContext,
+    hitAnimationShown,
 } from "./context";
 
 /** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */

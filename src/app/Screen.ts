@@ -1,6 +1,6 @@
 import { Signal } from "../core/Signal";
-import { UIComponent } from "../ui/UIComponent";
 import type { Action } from "../input/bindings";
+import { UIComponent } from "../ui/UIComponent";
 import type { Game } from "./Game";
 
 /**

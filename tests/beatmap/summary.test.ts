@@ -4,7 +4,7 @@ import { buildPlayableBeatmap } from "../../src/beatmap/processing";
 import { summarizeDifficulty } from "../../src/beatmap/summary";
 import type { PlayableSlider } from "../../src/beatmap/types";
 import { NO_MODS } from "../../src/gameplay/mods";
-import { MAP_BASIC, fixtureOsu, makeMap } from "./helpers";
+import { fixtureOsu, MAP_BASIC, makeMap } from "./helpers";
 
 describe("summarizeDifficulty", () => {
     it("counts objects, length and max combo", () => {

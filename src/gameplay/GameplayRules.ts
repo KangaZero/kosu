@@ -1,27 +1,27 @@
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "../beatmap/types";
 import { Signal } from "../core/Signal";
 import type { ModSet } from "./mods";
-import type { HealthProcessor } from "./scoring/HealthProcessor";
 import { ComboEndTracker, type ComboEndVariant } from "./scoring/comboEnd";
+import type { HealthProcessor } from "./scoring/HealthProcessor";
 import {
-    DEFAULT_MECHANICS,
-    MISS_WINDOW,
-    TAIL_LENIENCY,
     BONUS_SPINS_GAP,
-    MAX_SPIN_RAD_PER_MS,
+    DEFAULT_MECHANICS,
+    type GameplayMechanics,
     lazerSpinnerSpins,
+    MAX_SPIN_RAD_PER_MS,
+    MISS_WINDOW,
     spinnerClearRpm,
     stableHalfSpinAward,
     stableSpinnerHalfSpins,
-    type GameplayMechanics,
+    TAIL_LENIENCY,
 } from "./scoring/mechanics";
 import {
-    resultForError,
-    sliderResult,
-    spinnerResult,
     type HitResult,
     type NestedKind,
+    resultForError,
     type ScoreProcessor,
+    sliderResult,
+    spinnerResult,
 } from "./scoring/ScoreProcessor";
 
 /** Spun Out's fixed spin speed (stable: 287 RPM). */

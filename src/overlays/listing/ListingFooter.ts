@@ -1,9 +1,9 @@
 import { Container, type Text } from "pixi.js";
 import { Button } from "../../ui/Button";
-import { icon, Icons, type IconName } from "../../ui/icons";
+import { type IconName, Icons, icon } from "../../ui/icons";
 import { LoadingSpinner } from "../../ui/LoadingSpinner";
 import { label } from "../../ui/text";
-import { Colors, type ColorProvider } from "../../ui/theme";
+import { type ColorProvider, Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 
 export type FooterState =

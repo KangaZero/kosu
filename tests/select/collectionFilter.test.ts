@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { collectionItemKey } from "../../src/beatmap/collections";
 import type { LibrarySet } from "../../src/beatmap/Library";
 import type { DifficultySummary } from "../../src/beatmap/types";
+import { type CarouselMenuHost, diffMenu, onlineUrl, setMenu } from "../../src/screens/select/CarouselMenus";
 import { filterSets, parseQuery } from "../../src/screens/select/filter";
-import { diffMenu, onlineUrl, setMenu, type CarouselMenuHost } from "../../src/screens/select/CarouselMenus";
-import { MENU_SPACER, nextToggleState, type MenuAction, type MenuEntry } from "../../src/ui/ContextMenu";
+import { MENU_SPACER, type MenuAction, type MenuEntry, nextToggleState } from "../../src/ui/ContextMenu";
 
 function diff(over: Partial<DifficultySummary> = {}): DifficultySummary {
     return {

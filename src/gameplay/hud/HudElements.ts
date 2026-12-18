@@ -1,26 +1,26 @@
 import { Container } from "pixi.js";
 import type { PlayableBeatmap } from "../../beatmap/types";
-import { NO_MODS } from "../mods";
 import type { GameSettings } from "../../settings/Settings";
 import type { SkinChain } from "../../skin/SkinChain";
+import { NO_MODS } from "../mods";
 import { GameplayLeaderboard, LEADERBOARD_HEIGHT, LEADERBOARD_WIDTH } from "./GameplayLeaderboard";
 import { HealthBar } from "./HealthBar";
 import { HitErrorMeter } from "./HitErrorMeter";
 import type { HUDOptions, HUDState } from "./HUDOverlay";
 import {
+    type BeatmapInfo,
     BeatmapInfoDisplay,
     JudgementCounter,
     PerformancePointsCounter,
     UnstableRateCounter,
-    type BeatmapInfo,
 } from "./InfoCounters";
-import { KeyCounter, LegacyKeyCounter, type KeyOverlay } from "./KeyCounter";
-import type { Area, HudComponentType, Rect } from "./layout/HudLayout";
-import type { LeaderboardSource } from "./leaderboard";
+import { KeyCounter, type KeyOverlay, LegacyKeyCounter } from "./KeyCounter";
 import { LegacyBarHitErrorMeter } from "./LegacyBarHitErrorMeter";
 import { LegacySongProgress } from "./LegacySongProgress";
-import { ModDisplay } from "./ModDisplay";
+import type { Area, HudComponentType, Rect } from "./layout/HudLayout";
+import type { LeaderboardSource } from "./leaderboard";
 import type { LivePerformance } from "./livePerformance";
+import { ModDisplay } from "./ModDisplay";
 import { AccuracyCounter, ComboCounter, ScoreCounter } from "./ScoreDisplay";
 import { SongProgress } from "./SongProgress";
 import { UnstableRateTracker } from "./unstableRate";

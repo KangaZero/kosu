@@ -8,7 +8,7 @@ const BASE_SCALE = 0.15;
 /** OsuColour.Pink. */
 const PINK = 0xff66aa;
 
-const enum DragRotation {
+enum DragRotation {
     NotDragging,
     DragStarted,
     Rotating,

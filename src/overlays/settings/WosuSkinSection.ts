@@ -1,26 +1,26 @@
-import { zipSync, type Zippable } from "fflate";
+import { type Zippable, zipSync } from "fflate";
 import type { Game } from "../../app/Game";
 import { Bindable, BindableNumber } from "../../core/Bindable";
 import { wosuSkinFiles } from "../../skin/wosu/export";
 import {
-    CURSOR_COLOURS,
-    DEFAULT_WOSU_SKIN,
-    PRESETS,
-    RANGES,
-    matchPreset,
     type CircleStyle,
+    CURSOR_COLOURS,
     type CursorStyle,
+    DEFAULT_WOSU_SKIN,
     type FollowPointStyle,
     type JudgementStyle,
+    matchPreset,
     type PaletteId,
+    PRESETS,
     type PresetId,
+    RANGES,
     type SliderBodyStyle,
     type SliderBorderColour,
     type TrailLength,
     type WosuSkinOptions,
 } from "../../skin/wosu/options";
 import { Colors } from "../../ui/theme";
-import { SettingsRow, buttonRow, checkboxRow, dropdownRow, mult, sliderRow, textBoxRow } from "./rows";
+import { buttonRow, checkboxRow, dropdownRow, mult, SettingsRow, sliderRow, textBoxRow } from "./rows";
 import type { SubsectionDef } from "./types";
 import { WosuSkinPreview } from "./WosuSkinPreview";
 

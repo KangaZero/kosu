@@ -1,6 +1,6 @@
-import { Graphics, Matrix, Texture, type FederatedPointerEvent, type FederatedWheelEvent, type Text } from "pixi.js";
+import { type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Matrix, type Text, Texture } from "pixi.js";
 import { BindableNumber } from "../../core/Bindable";
-import { cropRect, CROP_ZOOM_MAX, CROP_ZOOM_MIN, panCrop, type CropRect } from "../../storage/profile";
+import { CROP_ZOOM_MAX, CROP_ZOOM_MIN, type CropRect, cropRect, panCrop } from "../../storage/profile";
 import { Slider } from "../../ui/Slider";
 import { label } from "../../ui/text";
 import { Colors } from "../../ui/theme";

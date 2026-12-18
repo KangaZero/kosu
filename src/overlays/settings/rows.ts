@@ -5,11 +5,11 @@ import { Box } from "../../ui/Box";
 import { Button } from "../../ui/Button";
 import { Checkbox } from "../../ui/Checkbox";
 import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
-import { icon, type IconName } from "../../ui/icons";
+import { type IconName, icon } from "../../ui/icons";
 import { KeyBindButton } from "../../ui/KeyBindButton";
 import { Slider } from "../../ui/Slider";
-import { label, textStyle } from "../../ui/text";
 import { TextBox } from "../../ui/TextBox";
+import { label, textStyle } from "../../ui/text";
 import { Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 

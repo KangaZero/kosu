@@ -1,13 +1,13 @@
 import { Graphics, type Text } from "pixi.js";
 import type { Game } from "../../app/Game";
 import { Bindable } from "../../core/Bindable";
-import { collections } from "../../storage/Collections";
 import { formatNumber } from "../../core/math";
 import type { SongSort } from "../../settings/Settings";
+import { collections } from "../../storage/Collections";
 import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
 import { SHEAR } from "../../ui/ShearedButton";
-import { label } from "../../ui/text";
 import { TextBox } from "../../ui/TextBox";
+import { label } from "../../ui/text";
 import { Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 import { EDGE_HIDE, WEDGE_RADIUS } from "./visuals";

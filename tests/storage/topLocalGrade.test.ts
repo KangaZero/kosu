@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { topLocalGrade, topLocalGrades, type Grade, type ScoreRecord } from "../../src/storage/ScoreStore";
+import { type Grade, type ScoreRecord, topLocalGrade, topLocalGrades } from "../../src/storage/ScoreStore";
 
 const rec = (beatmapKey: string, score: number, grade: Grade, passed = true, date = 0): ScoreRecord => ({
     beatmapKey,

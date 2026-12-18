@@ -1,5 +1,5 @@
 import type { SkinConfig } from "../SkinIni";
-import { generateWosuSkin, type GeneratedSkin, type SkinCache, type WosuSkinExtras } from "./elements";
+import { type GeneratedSkin, generateWosuSkin, type SkinCache, type WosuSkinExtras } from "./elements";
 import type { WosuSkinOptions } from "./options";
 
 /** One generated image, ready to upload: premultiplied RGBA bytes. */

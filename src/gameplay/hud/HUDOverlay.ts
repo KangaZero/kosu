@@ -5,22 +5,22 @@ import type { GameSettings, HudVisibility } from "../../settings/Settings";
 import type { SkinChain } from "../../skin/SkinChain";
 import type { Grade } from "../../storage/ScoreStore";
 import type { GameplayButton } from "../input/GameplayInput";
-import { NO_MODS, sortedMods, type ModSet } from "../mods";
+import { type ModSet, NO_MODS, sortedMods } from "../mods";
 import { DEFAULT_MECHANICS, type GameplayMechanics } from "../scoring/mechanics";
 import { BreakOverlay } from "./BreakOverlay";
 import { LEADERBOARD_HEIGHT } from "./GameplayLeaderboard";
-import { createHudElement, LeaderboardElement, type HudElement, type HudEnv } from "./HudElements";
+import { createHudElement, type HudElement, type HudEnv, LeaderboardElement } from "./HudElements";
 import type { BeatmapInfo } from "./InfoCounters";
 import {
+    type Area,
     builtInComponents,
     captureElement,
     cloneLayout,
+    type HudLayout,
+    type LayoutKind,
     layoutUnit,
     originPoint,
     resolvePlacement,
-    type Area,
-    type HudLayout,
-    type LayoutKind,
 } from "./layout/HudLayout";
 import { hudLayouts } from "./layout/HudLayoutStore";
 import type { LeaderboardSource } from "./leaderboard";

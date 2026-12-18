@@ -146,7 +146,7 @@ export class CursorTrail extends ParticleContainer {
         }
         const rotation = this.skin.rotate ? this.partRotation : 0;
         for (const p of this.parts) {
-            p.alpha = Math.pow(1 - (this.now - p.born) / this.fadeDuration, this.fadeExponent);
+            p.alpha = (1 - (this.now - p.born) / this.fadeDuration) ** this.fadeExponent;
             p.rotation = rotation;
         }
         this.renderable = this.parts.length > 0;

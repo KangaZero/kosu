@@ -1,9 +1,9 @@
-import { Bindable, BindableNumber } from "../core/Bindable";
 import type { RendererPreference } from "../app/App";
-import { isModAcronym, sanitizeMods, sortedMods, type ModAcronym } from "../gameplay/mods";
-import type { ProviderId } from "../online/providers";
+import { Bindable, BindableNumber } from "../core/Bindable";
+import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "../gameplay/mods";
 import { DEFAULT_MECHANICS, type GameplayMechanics } from "../gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "../input/RelativePointer";
+import type { ProviderId } from "../online/providers";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "../skin/wosu/options";
 
 export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";

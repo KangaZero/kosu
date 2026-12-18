@@ -1,6 +1,6 @@
-import { Container, Graphics, Rectangle, type FederatedPointerEvent, type FederatedWheelEvent } from "pixi.js";
-import { Signal } from "../core/Signal";
+import { Container, type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Rectangle } from "pixi.js";
 import { clamp, damp } from "../core/math";
+import { Signal } from "../core/Signal";
 import { tween } from "../core/Tweener";
 import { UIComponent } from "./UIComponent";
 import { gesture } from "./UIContext";

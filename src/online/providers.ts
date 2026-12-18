@@ -469,7 +469,7 @@ export interface ResolvedProviders {
 }
 
 function isProviderId(id: unknown): id is ProviderId {
-    return typeof id === "string" && Object.prototype.hasOwnProperty.call(PROVIDERS, id);
+    return typeof id === "string" && Object.hasOwn(PROVIDERS, id);
 }
 
 /**

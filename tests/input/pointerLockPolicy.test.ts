@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pointerLockWanted, type PointerLockDemand } from "../../src/input/pointerLockPolicy";
+import { type PointerLockDemand, pointerLockWanted } from "../../src/input/pointerLockPolicy";
 
 const base: PointerLockDemand = {
     highPrecision: false,

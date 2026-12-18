@@ -1,9 +1,9 @@
 import type { Game } from "../../app/Game";
 import { Bindable } from "../../core/Bindable";
+import type { MenuBackgroundSource } from "../../settings/Settings";
 import { Dropdown, type DropdownItem } from "../../ui/Dropdown";
 import { Colors } from "../../ui/theme";
-import { buttonRow, checkboxRow, dropdownRow, mult, sliderRow, textRow, type SettingsRow } from "./rows";
-import type { MenuBackgroundSource } from "../../settings/Settings";
+import { buttonRow, checkboxRow, dropdownRow, mult, type SettingsRow, sliderRow, textRow } from "./rows";
 import type { SectionDef } from "./types";
 import { wosuSkinSubsection } from "./WosuSkinSection";
 

@@ -1,4 +1,4 @@
-import { Container, type BitmapText, type Text } from "pixi.js";
+import { type BitmapText, Container, type Text } from "pixi.js";
 import { Easing } from "../../core/easing";
 import { counterText, fitText, label } from "../../ui/text";
 import { Colors, starColor } from "../../ui/theme";

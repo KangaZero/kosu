@@ -1,7 +1,7 @@
-import { Signal } from "../../core/Signal";
-import { difficultyRange } from "../../core/math";
 import type { BreakPeriod, PlayableHitObject } from "../../beatmap/types";
-import { BONUS_SPINS_GAP, DEFAULT_MECHANICS, lazerSpinnerSpins, type GameplayMechanics } from "./mechanics";
+import { difficultyRange } from "../../core/math";
+import { Signal } from "../../core/Signal";
+import { BONUS_SPINS_GAP, DEFAULT_MECHANICS, type GameplayMechanics, lazerSpinnerSpins } from "./mechanics";
 import type { HitResult, NestedKind } from "./ScoreProcessor";
 
 export interface HealthOptions {

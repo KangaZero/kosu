@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
     ACTIONS,
-    BINDING_SECTIONS,
-    DEFAULT_BINDINGS,
     actionFor,
     actionsForBinding,
+    BINDING_SECTIONS,
     bindAction,
     bindingFromEvent,
     bindingLabel,
+    DEFAULT_BINDINGS,
     isValidBinding,
     overridesFor,
     resolveBindings,

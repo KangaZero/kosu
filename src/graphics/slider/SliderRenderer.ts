@@ -7,11 +7,11 @@ import {
     GlProgram,
     GpuProgram,
     Mesh,
+    type Renderer,
     RenderTexture,
     Shader,
     Texture,
     UniformGroup,
-    type Renderer,
 } from "pixi.js";
 import type { PathPoint } from "../../beatmap/types";
 import {
@@ -23,13 +23,13 @@ import {
     PREPASS_WGSL,
 } from "./shaders";
 import {
+    type Bounds,
     boundsOf,
+    type CapsuleQuads,
     capsuleQuads,
     partialPoints,
-    sliderLutData,
-    type Bounds,
-    type CapsuleQuads,
     type SliderProfile,
+    sliderLutData,
 } from "./sliderGeometry";
 
 /** Coverage textures never exceed this size (huge sliders on 4K screens). */

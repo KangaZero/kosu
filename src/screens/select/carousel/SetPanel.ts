@@ -1,6 +1,6 @@
 import { Graphics, type Text, type Texture } from "pixi.js";
 import type { Game } from "../../../app/Game";
-import { label, fitText } from "../../../ui/text";
+import { fitText, label } from "../../../ui/text";
 import { Colors, starColor } from "../../../ui/theme";
 import { UIComponent } from "../../../ui/UIComponent";
 import type { FilterEntry } from "../filter";

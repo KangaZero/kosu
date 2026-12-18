@@ -5,8 +5,8 @@ import {
     cropRect,
     displayPlayerName,
     outputSize,
-    panCrop,
     PLAYER_NAME_MAX,
+    panCrop,
     validatePlayerName,
 } from "../../src/storage/profile";
 

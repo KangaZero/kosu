@@ -1,27 +1,27 @@
-import { Container, Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
+import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { Bindable, BindableNumber } from "../../core/Bindable";
 import { tween, tweener } from "../../core/Tweener";
 import {
-    MODS,
-    extendedLimitsOn,
-    formatSetting,
-    modInfo,
-    modSetting,
-    modSettingDefs,
-    settingRange,
     type DifficultySettingDef,
     type DifficultyStat,
+    extendedLimitsOn,
+    formatSetting,
+    MODS,
     type ModAcronym,
     type ModSet,
     type ModSettingDef,
     type ModSettingValue,
+    modInfo,
+    modSetting,
+    modSettingDefs,
+    settingRange,
 } from "../../gameplay/mods";
 import { Checkbox } from "../../ui/Checkbox";
 import { icon } from "../../ui/icons";
 import { ScrollContainer } from "../../ui/ScrollContainer";
 import { Slider } from "../../ui/Slider";
 import { label } from "../../ui/text";
-import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { tweenTint, UIComponent } from "../../ui/UIComponent";
 import { modCategoryColor } from "./ModIcon";
 import { modColors } from "./ModPanel";
 

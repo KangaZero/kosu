@@ -1,7 +1,7 @@
 import { Container, Sprite, Texture } from "pixi.js";
-import { STABLE_MAGIC_SCALE, type CursorSkin } from "./CursorSkin";
 import { CursorParticles } from "./CursorParticles";
 import { CursorRipples } from "./CursorRipples";
+import { type CursorSkin, STABLE_MAGIC_SCALE } from "./CursorSkin";
 import { CursorTrail } from "./CursorTrail";
 import { Anim, Ease } from "./transforms";
 

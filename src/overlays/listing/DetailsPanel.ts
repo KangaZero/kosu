@@ -1,9 +1,9 @@
 import {
     Container,
+    type FederatedPointerEvent,
     FillGradient,
     Graphics,
     Rectangle,
-    type FederatedPointerEvent,
     type Text,
     type Texture,
 } from "pixi.js";
@@ -17,9 +17,9 @@ import { fillCover } from "../../ui/coverFill";
 import { LoadingSpinner } from "../../ui/LoadingSpinner";
 import { ScrollContainer } from "../../ui/ScrollContainer";
 import { fitText, label } from "../../ui/text";
-import { Colors, type ColorProvider } from "../../ui/theme";
+import { type ColorProvider, Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
-import { formatCount, Statistic, StarPill, StatusPill } from "./drawing";
+import { formatCount, StarPill, Statistic, StatusPill } from "./drawing";
 import type { ListingController } from "./ListingController";
 import { PreviewButton } from "./PreviewButton";
 

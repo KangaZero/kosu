@@ -1,7 +1,7 @@
 /** Small shared visuals for listing cards and the details panel. */
 import { Container, Graphics, type Text } from "pixi.js";
 import type { OnlineDifficulty } from "../../online/providers";
-import { icon, Icons } from "../../ui/icons";
+import { Icons, icon } from "../../ui/icons";
 import { drawRulesetIcon } from "../../ui/RulesetIcon";
 import { label } from "../../ui/text";
 import { starColor, starTextColor, statusInfo } from "../../ui/theme";

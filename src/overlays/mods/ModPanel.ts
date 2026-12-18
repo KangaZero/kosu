@@ -1,13 +1,13 @@
-import { Container, Graphics, Sprite, Texture, type FederatedPointerEvent, type Text } from "pixi.js";
-import { tween } from "../../core/Tweener";
+import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, Texture } from "pixi.js";
 import { lerpColor, scaleColor } from "../../core/math";
+import { tween } from "../../core/Tweener";
 import { hasSettings, type ModInfo } from "../../gameplay/mods";
 import { menuModIcon, menuSkin } from "../../skin/MenuSkin";
 import { icon } from "../../ui/icons";
 import { drawSheared, SHEAR, shearedHitArea } from "../../ui/ShearedButton";
-import { label, fitText } from "../../ui/text";
+import { fitText, label } from "../../ui/text";
 import { ColorProvider } from "../../ui/theme";
-import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { tweenTint, UIComponent } from "../../ui/UIComponent";
 import { uiSounds } from "../../ui/UIContext";
 import { modCategoryColor } from "./ModIcon";
 

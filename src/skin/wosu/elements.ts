@@ -1,8 +1,8 @@
 import type { SliderProfile } from "../../graphics/slider/sliderGeometry";
 import type { SkinConfig } from "../SkinIni";
-import { drawText, glyphWidth, textWidth, type TextStyle } from "./font";
-import { comboColours, TRAIL_FADE, type SliderBodyStyle, type WosuSkinOptions } from "./options";
-import { Raster, around, circle, ellipse, len, mix, ring, roundRect, segmentDistance, strokes } from "./raster";
+import { drawText, glyphWidth, type TextStyle, textWidth } from "./font";
+import { comboColours, type SliderBodyStyle, TRAIL_FADE, type WosuSkinOptions } from "./options";
+import { around, circle, ellipse, len, mix, Raster, ring, roundRect, segmentDistance, strokes } from "./raster";
 
 /**
  * wosu!'s default skin, drawn from its options: every image an osu! skin
@@ -185,7 +185,7 @@ function hitCircles(o: WosuSkinOptions, put: Put): void {
             body.glow(circle(C, C + 3, RO - 4), BLACK, 0.45, 10);
             body.shape(circle(C, C, RO - 6), (x, y) => {
                 const t = len(x - C, y - C * 0.82) / RO;
-                return mix(WHITE, 0x8c8c8c, Math.pow(Math.min(1, t), 1.6));
+                return mix(WHITE, 0x8c8c8c, Math.min(1, t) ** 1.6);
             });
             const over = new Raster(S, S);
             over.shape(ring(C, C, RO - 9, 18), (_x, y) => mix(WHITE, 0xd6d6d6, (y - (C - RO)) / (2 * RO)));
@@ -648,9 +648,7 @@ function healthBar(accent: number, put: Put): void {
     marker.fill(
         (x, y) => {
             const t = len((x - 21) / 21, (y - 30) / 30);
-            return t < 1
-                ? Math.min(233, 22 + 211 * Math.pow(1 - t, 1.4)) / 255
-                : Math.max(0, 1 - (t - 1) * 4) * (22 / 255);
+            return t < 1 ? Math.min(233, 22 + 211 * (1 - t) ** 1.4) / 255 : Math.max(0, 1 - (t - 1) * 4) * (22 / 255);
         },
         0x30d1ff,
         1

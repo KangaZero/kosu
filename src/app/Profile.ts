@@ -3,19 +3,19 @@ import { Bindable } from "../core/Bindable";
 import { textureFromBlob } from "../graphics/textures";
 import { openFileDialog } from "../input/PointerLock";
 import type { GameSettings } from "../settings/Settings";
-import { openAppDatabase, type AppDatabase } from "../storage/idb";
+import { type AppDatabase, openAppDatabase } from "../storage/idb";
 import {
     AVATAR_SIZE,
     COVER_HEIGHT,
     COVER_WIDTH,
+    type CropRect,
     cropRect,
     DEFAULT_PLAYER_NAME,
     displayPlayerName,
     MAX_UPLOAD_BYTES,
+    type NameCheck,
     outputSize,
     validatePlayerName,
-    type CropRect,
-    type NameCheck,
 } from "../storage/profile";
 
 const AVATAR_KEY = "profile.avatar";

@@ -1,8 +1,8 @@
-import { Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
+import { type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import type { BindableNumber } from "../core/Bindable";
 import { clamp } from "../core/math";
 import { tween } from "../core/Tweener";
-import { label, fitText } from "./text";
+import { fitText, label } from "./text";
 import { Colors } from "./theme";
 import { UIComponent } from "./UIComponent";
 import { ui, uiSounds } from "./UIContext";

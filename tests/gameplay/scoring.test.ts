@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { parseOsu } from "../../src/beatmap/parser";
+import { buildPlayableBeatmap } from "../../src/beatmap/processing";
+import { difficultyRange } from "../../src/core/math";
+import { NO_MODS } from "../../src/gameplay/mods";
+import { HealthProcessor } from "../../src/gameplay/scoring/HealthProcessor";
+import type { GameplayMechanics } from "../../src/gameplay/scoring/mechanics";
 import {
     difficultyMultiplier,
     lazerGrade,
@@ -7,12 +13,6 @@ import {
     sliderResult,
     spinnerResult,
 } from "../../src/gameplay/scoring/ScoreProcessor";
-import type { GameplayMechanics } from "../../src/gameplay/scoring/mechanics";
-import { HealthProcessor } from "../../src/gameplay/scoring/HealthProcessor";
-import { parseOsu } from "../../src/beatmap/parser";
-import { buildPlayableBeatmap } from "../../src/beatmap/processing";
-import { difficultyRange } from "../../src/core/math";
-import { NO_MODS } from "../../src/gameplay/mods";
 import { makeMap } from "../beatmap/helpers";
 
 const make = (diff = 4, mods = 1, mechanics: GameplayMechanics = "stable") =>

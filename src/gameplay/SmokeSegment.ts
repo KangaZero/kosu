@@ -60,7 +60,7 @@ export interface SmokeQuad {
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const outQuint = (f: number) => 1 - Math.pow(1 - f, 5);
+const outQuint = (f: number) => 1 - (1 - f) ** 5;
 
 /** osu-framework's StatelessRNG.NextSingle: a uniform [0, 1) from (seed, index), without state. */
 export function statelessSingle(seed: number, index: number): number {
@@ -179,7 +179,7 @@ export class SmokeSegment {
             let alpha = 1;
             const finalFade = finalFadeOutTime - p.time / FINAL_FADE_OUT_SPEED;
             if (finalFade > 0 && p.time >= firstAfterEnd) {
-                const f = Math.pow(clamp01(finalFade / FINAL_FADE_OUT_DURATION), 5);
+                const f = clamp01(finalFade / FINAL_FADE_OUT_DURATION) ** 5;
                 alpha = (1 - f) * RE_FADE_IN_ALPHA;
             } else {
                 const initialFade = initialFadeOutTime - p.time;

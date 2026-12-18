@@ -1,7 +1,7 @@
 import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
 import { lerpColor, mulberry32 } from "../core/math";
-import { UIComponent } from "./UIComponent";
 import { drawRoundedRect } from "./Box";
+import { UIComponent } from "./UIComponent";
 
 export interface TrianglesOptions {
     colorLight: number;
@@ -84,7 +84,7 @@ export class Triangles extends UIComponent {
     private spawn(randomY: boolean): void {
         const scale = this.opts.scale ?? 1;
         // Size distribution skewed toward small triangles, like lazer.
-        const size = (0.1 + 0.9 * Math.pow(this.rand(), 2.5)) * 60 * scale + 6;
+        const size = (0.1 + 0.9 * this.rand() ** 2.5) * 60 * scale + 6;
         const p = new Particle({
             texture: this.texture,
             anchorX: 0.5,

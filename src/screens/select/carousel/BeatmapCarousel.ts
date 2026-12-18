@@ -1,8 +1,8 @@
 import { Container, type FederatedPointerEvent } from "pixi.js";
 import type { Game } from "../../../app/Game";
 import type { DifficultySummary } from "../../../beatmap/types";
-import { Signal } from "../../../core/Signal";
 import { damp } from "../../../core/math";
+import { Signal } from "../../../core/Signal";
 import { delay, type Tween } from "../../../core/Tweener";
 import { ScrollContainer } from "../../../ui/ScrollContainer";
 import { UIComponent } from "../../../ui/UIComponent";

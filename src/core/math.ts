@@ -9,7 +9,7 @@ export const invLerp = (a: number, b: number, v: number): number => (b === a ? 0
  */
 export function damp(current: number, target: number, halfLife: number, dt: number): number {
     if (halfLife <= 0) return target;
-    return target + (current - target) * Math.pow(0.5, dt / halfLife);
+    return target + (current - target) * 0.5 ** (dt / halfLife);
 }
 
 /** osu!-style difficulty interpolation (value at 0, 5 and 10). */

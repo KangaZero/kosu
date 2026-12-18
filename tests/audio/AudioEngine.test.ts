@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "../../src/audio/AudioEngine";
 import { PreviewPlayer } from "../../src/audio/PreviewPlayer";
-import { LATER_UI_SAMPLES, UISounds, UI_SAMPLES } from "../../src/audio/UISounds";
-import { makeContext, makeEngine, tick, type ContextStub } from "./stubs";
+import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "../../src/audio/UISounds";
+import { type ContextStub, makeContext, makeEngine, tick } from "./stubs";
 
 describe("AudioEngine", () => {
     it("routes music through the analyser (before its volume) and both buses into master", () => {

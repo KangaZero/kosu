@@ -1,9 +1,9 @@
-import { Container, Rectangle, type DestroyOptions, type FederatedPointerEvent } from "pixi.js";
-import { Disposer } from "../core/Signal";
-import { tweener, type TweenOptions, type Tween } from "../core/Tweener";
-import { lerpColor } from "../core/math";
-import { gesture, ui, uiSounds, type UISampleSet } from "./UIContext";
+import { Container, type DestroyOptions, type FederatedPointerEvent, Rectangle } from "pixi.js";
 import { frame, scene } from "../core/frame";
+import { lerpColor } from "../core/math";
+import { Disposer } from "../core/Signal";
+import { type Tween, type TweenOptions, tweener } from "../core/Tweener";
+import { gesture, type UISampleSet, ui, uiSounds } from "./UIContext";
 
 export interface InteractiveOptions {
     /** Play hover/click UI sounds (default true), or which lazer sample set to use. */

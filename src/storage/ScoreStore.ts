@@ -6,16 +6,16 @@
  */
 import { Signal } from "../core/Signal";
 import {
+    type ModAcronym,
+    type ModSettingsMap,
     modSettingsOf,
     parseLegacyModString,
     sortedMods,
     withSettings,
-    type ModAcronym,
-    type ModSettingsMap,
 } from "../gameplay/mods";
 import type { GameplayMechanics } from "../gameplay/scoring/mechanics";
-import { openAppDatabase, type AppDatabase } from "./idb";
-import { migrateOnce, readLegacyData, type LegacyHistoryEntry, type LegacySource } from "./legacy";
+import { type AppDatabase, openAppDatabase } from "./idb";
+import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "./legacy";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
 export type Grade = "XH" | "X" | "SH" | "S" | "A" | "B" | "C" | "D" | "F";

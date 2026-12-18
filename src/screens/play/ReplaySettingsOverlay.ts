@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, type BitmapText, type FederatedPointerEvent, type Text } from "pixi.js";
+import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Rectangle, type Text } from "pixi.js";
 import { Bindable, BindableNumber } from "../../core/Bindable";
 import { clamp, damp, formatTime } from "../../core/math";
 import {
@@ -12,8 +12,8 @@ import {
 } from "../../gameplay/replay/playbackSpeed";
 import type { GameSettings, HudVisibility } from "../../settings/Settings";
 import { IconButton } from "../../ui/Button";
-import { icon } from "../../ui/icons";
 import { Checkbox } from "../../ui/Checkbox";
+import { icon } from "../../ui/icons";
 import { Slider } from "../../ui/Slider";
 import { counterText, label } from "../../ui/text";
 import { ColorProvider, Colors } from "../../ui/theme";
