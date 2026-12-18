@@ -178,7 +178,6 @@ export class BeatmapInfoWedge extends UIComponent {
     }
 
     private refresh(): void {
-        if (!this.version) return;
         const set = this.set,
             d = this.diff;
         if (set && d) this.updateStars(set, d);

@@ -121,7 +121,6 @@ export class BeatmapOffsetControl extends UIComponent {
     }
 
     private layout(): void {
-        if (!this.calibrate) return;
         const w = this._w;
         this.slider.resize(w, SLIDER_H);
         let y = SLIDER_H + 10;

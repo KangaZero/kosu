@@ -172,7 +172,7 @@ export class PlayBackground {
         // itself, and shows black (not our default art) when the map has none.
         const backgroundFile = this.data.events.backgroundFile;
         this.backing.visible =
-            showStoryboard && !showVideo && (!backgroundFile || storyboard?.usesImage(backgroundFile) === true);
+            showStoryboard && !showVideo && (!backgroundFile || storyboard.usesImage(backgroundFile));
         // Prepared behind the loader: these appear once gameplay is shown.
         if (this.shown) this.host.background.setCustom(showVideo || showStoryboard ? this.layers : null);
     }

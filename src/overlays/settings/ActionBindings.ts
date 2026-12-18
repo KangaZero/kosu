@@ -126,7 +126,7 @@ export class ActionBindControl extends UIComponent {
     }
 
     private refresh(): void {
-        const list = this.game.input.bindings[this.action] ?? [];
+        const list = this.game.input.bindings[this.action];
         this.slots.forEach((s, i) => {
             s.setBinding(list[i] ?? null);
             // Bound slots, then one empty slot to add another.
@@ -188,7 +188,7 @@ export class ActionBindControl extends UIComponent {
     }
 
     private layout(): void {
-        if (!this.slots?.length) return;
+        if (!this.slots.length) return;
         const w = this._w,
             h = this._h;
         let x = w;

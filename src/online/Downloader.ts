@@ -202,7 +202,6 @@ export class DownloadManager {
                 for (;;) {
                     const { done, value } = await reader.read();
                     if (done) break;
-                    if (!value) continue;
                     chunks.push(value);
                     loaded += value.byteLength;
                     // Content-Length counts compressed bytes when the server

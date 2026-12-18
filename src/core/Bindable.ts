@@ -92,7 +92,7 @@ export class BindableNumber extends Bindable<number> {
     }
 
     protected override coerce(v: number): number {
-        if (!Number.isFinite(v)) return this.value ?? this.defaultValue;
+        if (!Number.isFinite(v)) return this.value;
         let n = Math.min(this.max, Math.max(this.min, v));
         if (this.precision > 0) n = Math.round(n / this.precision) * this.precision;
         // Remove float noise introduced by the rounding above.

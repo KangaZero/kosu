@@ -228,7 +228,7 @@ export function matchesBinding(e: KeyboardEvent, binding: string): boolean {
 /** The first action bound to the event (record order), or null. */
 export function actionFor(e: KeyboardEvent, bindings: Bindings): Action | null {
     const b = bindingFromEvent(e);
-    for (const action of ACTIONS) if (bindings[action]?.includes(b)) return action;
+    for (const action of ACTIONS) if (bindings[action].includes(b)) return action;
     return null;
 }
 

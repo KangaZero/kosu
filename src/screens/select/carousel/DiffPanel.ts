@@ -130,7 +130,7 @@ export class DiffPanel extends UIComponent {
     }
 
     protected override onResize(): void {
-        this.hoverWash?.clear().roundRect(0, 0, this._w, this._h, RADIUS).fill(0xffffff);
+        this.hoverWash.clear().roundRect(0, 0, this._w, this._h, RADIUS).fill(0xffffff);
         this.drawnSelect = -1;
         this.redraw();
     }

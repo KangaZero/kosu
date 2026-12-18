@@ -139,9 +139,9 @@ export class HealthBar extends Container {
 
     /** Its box in lazer units: scorebar-bg (or the fill without one); origin top-left. */
     get box(): { x: number; y: number; w: number; h: number } {
-        const t = this.bg.texture;
-        if (t && t !== Texture.EMPTY && t.width > 1)
-            return { x: 0, y: 0, w: t.width * this.bg.scale.x, h: t.height * this.bg.scale.y };
+        const texture = this.bg.texture;
+        if (texture !== Texture.EMPTY && texture.width > 1)
+            return { x: 0, y: 0, w: texture.width * this.bg.scale.x, h: texture.height * this.bg.scale.y };
         return {
             x: 0,
             y: 0,

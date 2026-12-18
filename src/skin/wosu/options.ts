@@ -173,6 +173,11 @@ export const RANGES = {
     sliderBorderWidth: { min: 0.04, max: 0.3, step: 0.01 },
 } as const;
 
+/** RANGES by option name, for keys read from storage (a plain object lookup would also find `toString`). */
+const RANGE_BY_KEY: ReadonlyMap<string, { readonly min: number; readonly max: number }> = new Map(
+    Object.entries(RANGES)
+);
+
 /** Options from stored settings: unknown keys dropped, bad values replaced by the default's. */
 export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
     const src: Record<string, unknown> = isRecord(raw) ? raw : {};
@@ -186,7 +191,7 @@ export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
         if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
         if (typeof v === "number") {
             if (!Number.isFinite(v)) continue;
-            const range = RANGES[key as keyof typeof RANGES];
+            const range = RANGE_BY_KEY.get(key);
             out[key] = range ? Math.min(range.max, Math.max(range.min, v)) : key === "cursorColour" ? v & 0xffffff : v;
         } else {
             out[key] = v;

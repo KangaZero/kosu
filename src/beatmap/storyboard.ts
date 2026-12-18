@@ -22,6 +22,8 @@ export interface Origin {
 
 /** Where a sprite is anchored when its origin is missing or unknown. */
 const CENTRE_ORIGIN: Origin = { x: 0.5, y: 0.5 };
+/** Parameter (`P`) commands: horizontal flip, vertical flip, additive blending, stored as their index. */
+const PARAMETER_KINDS = ["H", "V", "A"] as const;
 const ORIGINS: Record<string, Origin> = {
     TopLeft: { x: 0, y: 0 },
     Centre: CENTRE_ORIGIN,
@@ -276,8 +278,9 @@ function parseCommand(f: string[]): StoryboardCommand[] | null {
     const end = endRaw === undefined || endRaw === "" ? start : Number(endRaw);
     if (!Number.isFinite(end)) return null;
     if (type === "P") {
-        const code = { H: 0, V: 1, A: 2 }[(f[4] ?? "").trim() as "H" | "V" | "A"];
-        if (code === undefined) return null;
+        const parameter = (f[4] ?? "").trim();
+        if (!isOneOf(PARAMETER_KINDS, parameter)) return null;
+        const code = PARAMETER_KINDS.indexOf(parameter);
         return [{ type, easing: 0, start, end, from: [code], to: [code] }];
     }
     const values = f.slice(4).map(Number);

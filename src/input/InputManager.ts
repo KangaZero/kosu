@@ -160,12 +160,12 @@ export class InputManager {
 
     /** Whether the event is one of `action`'s bindings (handlers check their own actions with this). */
     matches(e: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "code">, action: Action): boolean {
-        return this.bindings[action]?.includes(bindingFromEvent(e)) ?? false;
+        return this.bindings[action].includes(bindingFromEvent(e));
     }
 
     /** Whether a key-up ends a hold of `action` (its key without modifiers: those may be released first). */
     releases(e: Pick<KeyboardEvent, "code">, action: Action): boolean {
-        return this.bindings[action]?.some((b) => b === e.code || b.endsWith(`+${e.code}`)) ?? false;
+        return this.bindings[action].some((binding) => binding === e.code || binding.endsWith(`+${e.code}`));
     }
 
     private readonly mouseDown = new Set<number>();
