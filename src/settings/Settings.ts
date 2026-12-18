@@ -1,5 +1,6 @@
 import type { RendererPreference } from "@/app/App";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { isRecord } from "@/core/typeHelpers";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
@@ -31,6 +32,13 @@ const ENUM_VALUES = {
     confineMouse: CONFINE_MOUSE_MODES,
     menuBackgroundSource: MENU_BACKGROUND_SOURCES,
 } as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
+
+/** Saved JSON that must be an object; anything else (null, a number, an array) is corrupt. */
+function parseRecord(raw: string): Record<string, unknown> {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) throw new TypeError("saved settings are not an object");
+    return parsed;
+}
 
 /** The allowed values when `key` is an enum setting. */
 function enumValues(key: string): readonly string[] | undefined {
@@ -197,7 +205,7 @@ export class GameSettings {
         const raw = storageGet(STORAGE_KEY);
         if (raw) {
             try {
-                this.apply(JSON.parse(raw) as Record<string, unknown>);
+                this.apply(parseRecord(raw));
                 return;
             } catch (e) {
                 console.warn("settings: corrupt saved settings, using defaults", e);
@@ -206,7 +214,7 @@ export class GameSettings {
         const legacy = storageGet(LEGACY_KEY);
         if (legacy) {
             try {
-                this.apply(migrateLegacySettings(JSON.parse(legacy) as Record<string, unknown>));
+                this.apply(migrateLegacySettings(parseRecord(legacy)));
                 this.saveNow();
             } catch (e) {
                 console.warn("settings: legacy migration failed", e);

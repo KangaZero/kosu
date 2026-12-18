@@ -15,17 +15,18 @@
  */
 import { type KeyValueStore, openExistingDatabase, readAllEntries } from "@/storage/idb";
 
+/** One old `playhistory1000` row. Unvalidated: the usual shapes are listed, but every reader coerces (ScoreStore.migrateHistoryEntry). */
 export interface LegacyHistoryEntry {
-    sid?: number | string;
-    bid?: number | string;
-    title?: string;
-    version?: string;
-    mods?: string;
-    grade?: string;
-    score?: string | number;
-    combo?: string | number;
-    acc?: string | number;
-    time?: number;
+    readonly sid?: number | string | unknown;
+    readonly bid?: number | string | unknown;
+    readonly title?: string | unknown;
+    readonly version?: string | unknown;
+    readonly mods?: string | unknown;
+    readonly grade?: string | unknown;
+    readonly score?: string | number | unknown;
+    readonly combo?: string | number | unknown;
+    readonly acc?: string | number | unknown;
+    readonly time?: number | unknown;
 }
 
 export interface LegacyData {
