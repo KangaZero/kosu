@@ -31,9 +31,10 @@ describe("OszArchive", () => {
 
     it("reads large entries off the main thread, deflated or stored, with folders in the directory", async () => {
         let seed = 7;
-        const noise = new Uint8Array(WORKER_MIN_SIZE + 12345).map(
-            () => (seed = (seed * 1103515245 + 12345) >>> 0) >>> 24
-        );
+        const noise = new Uint8Array(WORKER_MIN_SIZE + 12345).map(() => {
+            seed = (seed * 1103515245 + 12345) >>> 0;
+            return seed >>> 24;
+        });
         for (const level of [6, 0] as const) {
             const zip = zipSync(
                 { "songs/": new Uint8Array(0), "songs/audio.mp3": noise, "a.osu": strToU8("x") },

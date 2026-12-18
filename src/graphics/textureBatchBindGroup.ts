@@ -75,7 +75,7 @@ let groupCtor: GroupCtor | null = null;
  * graph, before `BindGroup` is initialised.
  */
 function cachedGroupClass(): GroupCtor {
-    return (groupCtor ??= class TextureBatchBindGroup extends BindGroup implements CachedGroup {
+    groupCtor ??= class TextureBatchBindGroup extends BindGroup implements CachedGroup {
         lastUsed = performance.now();
         private listening = true;
 
@@ -129,7 +129,8 @@ function cachedGroupClass(): GroupCtor {
         private markDirty(): void {
             (this as unknown as { _dirty: boolean })._dirty = true;
         }
-    });
+    };
+    return groupCtor;
 }
 
 export function getTextureBatchBindGroup(textures: TextureSource[], size: number, maxTextures: number): BindGroup {

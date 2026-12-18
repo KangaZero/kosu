@@ -178,7 +178,8 @@ export class SongSelectScreen extends Screen {
 
     private buildNoMatches(): void {
         const title = label("No matching beatmaps", { size: 22, weight: "700" });
-        const body = (this.noMatchesBody = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: Colors.grayA }));
+        const body = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: Colors.grayA });
+        this.noMatchesBody = body;
         title.anchor.set(0.5, 0);
         body.anchor.set(0.5, 0);
         body.y = 36;

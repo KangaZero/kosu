@@ -216,8 +216,8 @@ export class AccuracyCircle extends UIComponent {
     }
 
     /** Reveal of the coloured rank bands (0..1, sweeping clockwise). */
-    setBandsProgress(p: number): void {
-        p = Math.max(0, Math.min(1, p));
+    setBandsProgress(progress: number): void {
+        const p = Math.max(0, Math.min(1, progress));
         if (Math.abs(p - this.bandsProgress) < 1e-4) return;
         this.bandsProgress = p;
         const g = this.bandRing.clear();
@@ -242,8 +242,8 @@ export class AccuracyCircle extends UIComponent {
      * Gauge fill in accuracy units (0..1). Badges only light once the fill
      * has `started` (else the D badge, at 0%, would pop before the gauge).
      */
-    setProgress(p: number, started = p > 0): void {
-        p = Math.max(0, Math.min(1, p));
+    setProgress(progress: number, started = progress > 0): void {
+        const p = Math.max(0, Math.min(1, progress));
         if (started) this.lightBadges(p);
         if (Math.abs(p - this.progress) < 1e-5) return;
         this.progress = p;

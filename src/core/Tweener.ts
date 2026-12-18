@@ -192,7 +192,10 @@ export class Tweener {
         }
         this.tweens.push(tween);
         let list = this.byTarget.get(target);
-        if (!list) this.byTarget.set(target, (list = []));
+        if (!list) {
+            list = [];
+            this.byTarget.set(target, list);
+        }
         list.push(tween);
         return tween;
     }

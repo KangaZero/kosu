@@ -181,11 +181,11 @@ export class BeatmapCarousel extends UIComponent {
     // Selection
     // ------------------------------------------------------------------
 
-    select(index: number, diffIndex: number, opts: { instant?: boolean; silent?: boolean } = {}): void {
+    select(requestedIndex: number, requestedDiff: number, opts: { instant?: boolean; silent?: boolean } = {}): void {
         if (!this.entries.length) return;
-        index = Math.max(0, Math.min(this.entries.length - 1, index));
+        const index = Math.max(0, Math.min(this.entries.length - 1, requestedIndex));
         const entry = this.entries[index];
-        diffIndex = Math.max(0, Math.min(entry.diffs.length - 1, diffIndex));
+        const diffIndex = Math.max(0, Math.min(entry.diffs.length - 1, requestedDiff));
         const setChanged = index !== this.selIndex;
         const diffChanged = setChanged || diffIndex !== this.selDiff;
         if (setChanged) {

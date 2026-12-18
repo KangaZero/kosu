@@ -136,11 +136,12 @@ export class HUDOverlay extends Container {
 
     /** The pp calculator for this play (the live counter's; the results screen's final figure). */
     get performance(): LivePerformance {
-        return (this.perf ??= new LivePerformance(
+        this.perf ??= new LivePerformance(
             this.beatmap,
             this.opts.mods ?? NO_MODS,
             this.opts.mechanics ?? DEFAULT_MECHANICS
-        ));
+        );
+        return this.perf;
     }
 
     constructor(
@@ -152,7 +153,8 @@ export class HUDOverlay extends Container {
         super();
         this.eventMode = "none";
         this.content.eventMode = "none";
-        const legacy = (this.legacy = !!opts.legacyLayout);
+        const legacy = !!opts.legacyLayout;
+        this.legacy = legacy;
         this.kind = legacy ? "legacy" : "default";
         this.breakInfo = new BreakOverlay(beatmap.breaks);
         if (opts.editor) this.breakInfo.visible = false;
@@ -421,7 +423,8 @@ export class HUDOverlay extends Container {
         // osu! skins are drawn for screens up to 16:9 (full-screen frames in
         // scorebar-bg, scores meant to sit inside them): on wider screens the
         // legacy HUD keeps to a centred 16:9 area, as on a 16:9 monitor.
-        const w = (this.areaW = this.legacy ? Math.min(fullWidth, (h * 16) / 9) : fullWidth);
+        const w = this.legacy ? Math.min(fullWidth, (h * 16) / 9) : fullWidth;
+        this.areaW = w;
         this.content.x = (fullWidth - w) / 2;
         const base = Math.max(0.6, Math.min(1.6, h / 720));
         this.unit = base * this.settings.hudScale.value;

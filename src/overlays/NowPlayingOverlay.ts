@@ -64,9 +64,9 @@ class SeekBar extends UIComponent {
         this.resize(WIDTH, 14);
     }
 
-    set value(v: number) {
+    set value(next: number) {
         if (this.dragging) return;
-        v = clamp(Number.isFinite(v) ? v : 0, 0, 1);
+        const v = clamp(Number.isFinite(next) ? next : 0, 0, 1);
         if (Math.abs(v - this.progress) * this._w < 0.25) return;
         this.progress = v;
         this.draw();

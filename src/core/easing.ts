@@ -48,10 +48,11 @@ export const Easing = {
     OutBounce: (t: number) => {
         const n1 = 7.5625,
             d1 = 2.75;
+        const arc = (u: number, top: number): number => n1 * u * u + top;
         if (t < 1 / d1) return n1 * t * t;
-        if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
-        if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;
-        return n1 * (t -= 2.625 / d1) * t + 0.984375;
+        if (t < 2 / d1) return arc(t - 1.5 / d1, 0.75);
+        if (t < 2.5 / d1) return arc(t - 2.25 / d1, 0.9375);
+        return arc(t - 2.625 / d1, 0.984375);
     },
 } satisfies Record<string, EasingFn>;
 

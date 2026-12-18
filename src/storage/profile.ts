@@ -84,8 +84,8 @@ export function clampCropCentre(
     cx: number,
     cy: number
 ): { x: number; y: number } {
-    const clampAxis = (c: number, size: number, max: number) => {
-        if (!Number.isFinite(c)) c = max / 2;
+    const clampAxis = (raw: number, size: number, max: number) => {
+        const c = Number.isFinite(raw) ? raw : max / 2;
         if (size >= max) return max / 2;
         return Math.min(max - size / 2, Math.max(size / 2, c));
     };

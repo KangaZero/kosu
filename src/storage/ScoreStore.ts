@@ -144,12 +144,7 @@ export function topLocalGrade(
 
 /** topLocalGrade for every difficulty at once (beatmapKey → grade). */
 export function topLocalGrades(records: readonly ScoreRecord[]): Map<string, Grade> {
-    const byKey = new Map<string, ScoreRecord[]>();
-    for (const r of records) {
-        let list = byKey.get(r.beatmapKey);
-        if (!list) byKey.set(r.beatmapKey, (list = []));
-        list.push(r);
-    }
+    const byKey = Map.groupBy(records, (r) => r.beatmapKey);
     const out = new Map<string, Grade>();
     for (const [key, list] of byKey) {
         const g = topLocalGrade(list);

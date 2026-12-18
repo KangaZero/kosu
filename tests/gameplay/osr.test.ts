@@ -60,7 +60,10 @@ describe("md5", () => {
 describe("lzma", () => {
     it("round-trips through a standard range decoder", () => {
         let seed = 9;
-        const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+        const rand = () => {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            return seed / 2147483648;
+        };
         const samples = [
             new Uint8Array(0),
             new TextEncoder().encode("12|256.5|192|5,".repeat(2000)),

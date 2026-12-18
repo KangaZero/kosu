@@ -177,7 +177,10 @@ export function capped(t: SkinTexture | null, maxW: number, maxH = maxW): SkinTe
     if (tex.width * t.scale <= maxW && tex.height * t.scale <= maxH) return t;
     const key = `${maxW}x${maxH}`;
     let byKey = cropped.get(tex);
-    if (!byKey) cropped.set(tex, (byKey = new Map()));
+    if (!byKey) {
+        byKey = new Map();
+        cropped.set(tex, byKey);
+    }
     let out = byKey.get(key);
     if (!out) {
         const w = Math.min(tex.width, Math.floor(maxW / t.scale));

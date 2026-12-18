@@ -333,7 +333,8 @@ export class ProfileOverlay extends Overlay {
         this.closeCrop();
         if (!this.isOpen) this.show();
         this.cropImage = image;
-        const cropper = (this.cropper = new AvatarCropper(image, 240));
+        const cropper = new AvatarCropper(image, 240);
+        this.cropper = cropper;
         const left = (WIDTH - cropper.w) / 2;
         this.cropTitle.position.set(PAD, COVER_H + 64);
         cropper.position.set(left, COVER_H + 100);

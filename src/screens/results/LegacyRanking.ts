@@ -109,7 +109,8 @@ export class LegacyRanking extends UIComponent {
     ) {
         super();
         const r = result;
-        const L = (this.layout = legacyRankingLayout(opts.version));
+        const L = legacyRankingLayout(opts.version);
+        this.layout = L;
         const first = (name: string): SkinTexture | null => chain.frames(name)[0] ?? null;
 
         const panelTex = first("ranking-panel");
@@ -328,7 +329,8 @@ export class LegacyRanking extends UIComponent {
         const L = this.layout;
         const s = legacyRankingScale(w, h);
         this.content.scale.set(s);
-        const wide = (this.wide = w / s);
+        const wide = w / s;
+        this.wide = wide;
         // Narrower than 4:3: centre the 768-high space vertically.
         this.content.position.set(0, Math.max(0, (h - 768 * s) / 2));
         this.header.clear().rect(0, 0, wide, L.headerHeight).fill({ color: 0x000000, alpha: 0.8 });

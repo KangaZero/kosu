@@ -7,6 +7,8 @@
  * `$variables`. Trigger groups (hitsound/pass/fail triggers) are skipped.
  */
 
+import { Easing } from "@/core/easing";
+
 export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
 export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
 
@@ -342,12 +344,7 @@ function splitFields(s: string): string[] {
 
 /** osu!'s storyboard easings (index = the number in the command). */
 export const STORYBOARD_EASINGS: ((t: number) => number)[] = (() => {
-    const outBounce = (t: number): number => {
-        if (t < 1 / 2.75) return 7.5625 * t * t;
-        if (t < 2 / 2.75) return 7.5625 * (t -= 1.5 / 2.75) * t + 0.75;
-        if (t < 2.5 / 2.75) return 7.5625 * (t -= 2.25 / 2.75) * t + 0.9375;
-        return 7.5625 * (t -= 2.625 / 2.75) * t + 0.984375;
-    };
+    const outBounce = Easing.OutBounce;
     const inOut =
         (inF: (t: number) => number) =>
         (t: number): number =>

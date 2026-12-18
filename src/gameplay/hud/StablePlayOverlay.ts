@@ -129,7 +129,8 @@ export class StablePlayOverlay extends Container {
 
     layout(w: number, h: number): void {
         this.w = w;
-        const u = (this.unit = h / 768);
+        const u = h / 768;
+        this.unit = u;
         // Version 1 counts sit in the 4:3 area osu! was drawn for.
         const side = Math.max(0, (w - 1024 * u) / 2);
         for (const [e, p] of this.countdown) {

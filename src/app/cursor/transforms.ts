@@ -18,7 +18,10 @@ export const Ease = {
     In: (t: number) => t * t,
     /** Easing.OutQuad (and Easing.Out). */
     OutQuad: (t: number) => t * (2 - t),
-    OutQuint: (t: number) => --t * t * t * t * t + 1,
+    OutQuint: (t: number) => {
+        const u = t - 1;
+        return u * u * u * u * u + 1;
+    },
     OutElastic: (t: number) =>
         2 ** (-10 * t) * Math.sin((t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_FULL * t,
     OutElasticHalf: (t: number) =>

@@ -73,7 +73,8 @@ export function generateWosuSkin(o: WosuSkinOptions, cache: SkinCache = new Map(
         if (!hit) {
             const own = new Map<string, Raster>();
             const value = draw((n, r) => own.set(n, r)) ?? 0;
-            cache.set(key, (hit = { images: own, value }));
+            hit = { images: own, value };
+            cache.set(key, hit);
         }
         for (const [n, r] of hit.images) images.set(n, r);
         return hit.value;

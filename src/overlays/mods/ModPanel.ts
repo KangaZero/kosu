@@ -72,7 +72,8 @@ export class ModPanel extends UIComponent {
             this.desc
         );
         if (hasSettings(mod.acronym)) {
-            const gear = (this.gear = icon("gear", 14, 0xffffff));
+            const gear = icon("gear", 14, 0xffffff);
+            this.gear = gear;
             gear.anchor.set(0.5);
             gear.alpha = 0;
             gear.visible = false;
