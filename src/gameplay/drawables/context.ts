@@ -1,6 +1,7 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { PlayableBeatmap, PlayableHitObject } from "@/beatmap/types";
 import { Easing } from "@/core/easing";
+import { clamp01 } from "@/core/math";
 import type { GameplayRules } from "@/gameplay/GameplayRules";
 import type { SliderResources } from "@/graphics/slider/SliderRenderer";
 import type { SkinTexture } from "@/skin/LegacySkin";
@@ -246,8 +247,6 @@ export function frameAt<T>(frames: T[], elapsed: number, frameLength: number, lo
     const i = Math.floor(Math.max(0, elapsed) / frameLength);
     return frames[loop ? i % n : Math.min(n - 1, i)];
 }
-
-export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 export const ease = Easing;
 

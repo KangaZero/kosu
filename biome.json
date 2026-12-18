@@ -46,6 +46,9 @@
         },
         "enabled": true,
         "rules": {
+            "complexity": {
+                "useMathMinMax": "off"
+            },
             "correctness": {
                 "noUnresolvedImports": "off",
                 "useImportExtensions": "off"

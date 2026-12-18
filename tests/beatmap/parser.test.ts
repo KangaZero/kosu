@@ -54,7 +54,7 @@ describe("parseOsu", () => {
 
     it("tolerates BOM, CRLF, comments and unknown sections", () => {
         const text =
-            "﻿" +
+            "\uFEFF" +
             MAP_BASIC.replace(/\n/g, "\r\n").replace(
                 "[HitObjects]",
                 "[Mystery]\r\nfoo:bar\r\n// comment\r\n[HitObjects]"

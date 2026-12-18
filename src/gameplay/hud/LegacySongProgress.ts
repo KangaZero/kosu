@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import { clamp01 } from "@/core/math";
 
 export interface SongProgressState {
     /** 0..1 through the intro (`intro`) or through the hit objects. */
@@ -21,10 +22,6 @@ export function songProgressAt(time: number, introStart: number, firstHit: numbe
     }
     const length = lastHit - firstHit;
     return { progress: length > 0 ? clamp01((t - firstHit) / length) : 0, intro: false };
-}
-
-function clamp01(v: number): number {
-    return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
 /** The pie's size (lazer units): a 33-unit ring, the pie at 0.92 of it. */

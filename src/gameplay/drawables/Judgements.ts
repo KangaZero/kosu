@@ -1,6 +1,6 @@
 import { BitmapText, Container, type Sprite, Texture } from "pixi.js";
+import { clamp01 } from "@/core/math";
 import {
-    clamp01,
     ease,
     frameAt,
     fromDefaultSkin,

@@ -1,9 +1,8 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import type { Selection } from "@/app/Game";
-import { formatNumber, formatTime } from "@/core/math";
+import { clamp01, formatNumber, formatTime } from "@/core/math";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import {
-    clamp01,
     easeOutQuint,
     errorStats,
     formatSigned,

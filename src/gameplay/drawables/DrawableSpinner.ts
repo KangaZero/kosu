@@ -1,13 +1,7 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import type { PlayableSpinner } from "@/beatmap/types";
-import {
-    clamp01,
-    type DrawableContext,
-    ease,
-    fromDefaultSkin,
-    legacyVersion,
-    sprite,
-} from "@/gameplay/drawables/context";
+import { clamp01 } from "@/core/math";
+import { type DrawableContext, ease, fromDefaultSkin, legacyVersion, sprite } from "@/gameplay/drawables/context";
 import type { Drawable } from "@/gameplay/drawables/DrawableHitCircle";
 import {
     LegacyNewStyleSpinner,
