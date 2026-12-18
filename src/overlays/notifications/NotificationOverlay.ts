@@ -105,8 +105,8 @@ export class NotificationOverlay extends Overlay {
 
         const m = game.notifications;
         for (const n of m.list) this.add(n);
-        m.posted.add((n) => this.add(n));
-        m.removed.add((n) => this.remove(n));
+        this.disposer.add(m.posted.add((n) => this.add(n)));
+        this.disposer.add(m.removed.add((n) => this.remove(n)));
 
         this.state.bind((open) => {
             m.panelOpen.value = open;

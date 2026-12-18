@@ -264,10 +264,12 @@ export class Toolbar extends UIComponent {
         for (const b of this.leftButtons) this.left.addChild(b);
         for (const b of this.rightButtons) this.right.addChild(b);
 
-        game.toolbarVisible.bind((v) => {
-            tween(this, { y: v ? 0 : -Metrics.toolbarHeight - 10 }, { duration: 500, ease: "OutQuint" });
-            this.eventMode = v ? "passive" : "none";
-        }, true);
+        this.disposer.add(
+            game.toolbarVisible.bind((v) => {
+                tween(this, { y: v ? 0 : -Metrics.toolbarHeight - 10 }, { duration: 500, ease: "OutQuint" });
+                this.eventMode = v ? "passive" : "none";
+            }, true)
+        );
         this.resize(1, Metrics.toolbarHeight);
     }
 
