@@ -1,9 +1,9 @@
 import { Graphics, type Text } from "pixi.js";
 import type { Bindable } from "../core/Bindable";
 import { tween } from "../core/Tweener";
-import { label, fitText } from "./text";
+import { fitText, label } from "./text";
 import { Colors } from "./theme";
-import { UIComponent, tweenTint } from "./UIComponent";
+import { tweenTint, UIComponent } from "./UIComponent";
 import { uiSounds } from "./UIContext";
 
 /**

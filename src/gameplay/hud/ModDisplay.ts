@@ -1,9 +1,9 @@
 import { Container, Sprite } from "pixi.js";
 import { ModIcon } from "../../overlays/mods/ModIcon";
 import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
 import { modIconElement } from "../../skin/modIcons";
-import { extendedModInfo, modSettingsOf, sortedMods, type ModAcronym, type ModSet } from "../mods";
+import type { SkinChain } from "../../skin/SkinChain";
+import { extendedModInfo, type ModAcronym, type ModSet, modSettingsOf, sortedMods } from "../mods";
 import type { Rect } from "./layout/HudLayout";
 
 /** wosu!'s badges: pill height in HUD units (about lazer's ModIcon at ModDisplay.MOD_ICON_SCALE). */

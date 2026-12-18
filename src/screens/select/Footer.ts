@@ -1,6 +1,6 @@
 import { Graphics, Sprite, type Text, type Texture } from "pixi.js";
 import { tween } from "../../core/Tweener";
-import { scoreMultiplier, sortedMods, type ModSet } from "../../gameplay/mods";
+import { type ModSet, scoreMultiplier, sortedMods } from "../../gameplay/mods";
 import { ModIconRow, modCategoryColor } from "../../overlays/mods/ModIcon";
 import { menuSkin } from "../../skin/MenuSkin";
 import { BackButton } from "../../ui/Button";

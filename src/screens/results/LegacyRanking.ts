@@ -4,21 +4,21 @@ import { extendedModInfo, sanitizeMods, sortedMods } from "../../gameplay/mods";
 import type { ScoreResult } from "../../gameplay/ScoreResult";
 import { ModIcon } from "../../overlays/mods/ModIcon";
 import type { SkinTexture } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
 import { modIconElement } from "../../skin/modIcons";
 import { opaqueBounds } from "../../skin/opaqueBounds";
+import type { SkinChain } from "../../skin/SkinChain";
 import { fitText, label } from "../../ui/text";
 import { Colors, Fonts, gradeColor, gradeLabel } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 import {
-    HIT_COUNT_IMAGES,
     DEFAULT_DIGIT_WIDTH,
     formatLegacyAccuracy,
+    HIT_COUNT_IMAGES,
     healthGraphPoints,
+    type LegacyRankingLayout,
     legacyRankingLayout,
     legacyRankingScale,
     rankingGradeElements,
-    type LegacyRankingLayout,
 } from "./rankingLayout";
 import { clamp01, easeOutQuint, formatDate } from "./resultsMath";
 

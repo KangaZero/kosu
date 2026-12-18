@@ -9,8 +9,8 @@ import {
     describeAverage,
     errorHistogram,
     formatBeatmapOffset,
-    suggestOffset,
     type OffsetSuggestion,
+    suggestOffset,
 } from "../../gameplay/offsetCalibration";
 import { beatmapOffsets } from "../../storage/BeatmapOffsets";
 import { Button } from "../../ui/Button";

@@ -1,14 +1,20 @@
 import { Container, Graphics, Rectangle, type Text, type Texture } from "pixi.js";
-import { Screen } from "../../app/Screen";
 import type { Selection } from "../../app/Game";
+import { Screen } from "../../app/Screen";
 import { MusicTrack } from "../../audio/MusicTrack";
+import { migrateAudioOffsetSetting } from "../../audio/offsetMigration";
+import type { OszArchive } from "../../beatmap/archive";
+import { parseStoryboard, type Storyboard } from "../../beatmap/storyboard";
 import type { BeatmapData } from "../../beatmap/types";
 import { Bindable } from "../../core/Bindable";
 import { tween, tweener } from "../../core/Tweener";
-import { audioPitch, playbackRate, preservesPitch, sortedMods, withSettings, type ModSet } from "../../gameplay/mods";
+import { audioPitch, type ModSet, playbackRate, preservesPitch, sortedMods, withSettings } from "../../gameplay/mods";
+import { trackOffset } from "../../gameplay/offsetCalibration";
 import type { ReplayInfo } from "../../gameplay/replay/Replay";
 import type { Action } from "../../input/bindings";
 import { ModIconRow } from "../../overlays/mods/ModIcon";
+import { LegacySkin } from "../../skin/LegacySkin";
+import { beatmapOffsets, offsetKeyFor } from "../../storage/BeatmapOffsets";
 import { Checkbox } from "../../ui/Checkbox";
 import { LoadingSpinner } from "../../ui/LoadingSpinner";
 import { Slider } from "../../ui/Slider";
@@ -17,14 +23,8 @@ import { ColorProvider, Colors, starColor, starTextColor } from "../../ui/theme"
 import { UIComponent } from "../../ui/UIComponent";
 import { modAdjustedStars } from "../select/modStars";
 import { coverFill, formatStars, setBackground } from "../select/visuals";
-import { parseStoryboard, type Storyboard } from "../../beatmap/storyboard";
-import { LegacySkin } from "../../skin/LegacySkin";
-import type { OszArchive } from "../../beatmap/archive";
-import { PlayerScreen, type ReplayViewState } from "./PlayerScreen";
 import { BeatmapOffsetControl } from "./BeatmapOffsetControl";
-import { trackOffset } from "../../gameplay/offsetCalibration";
-import { migrateAudioOffsetSetting } from "../../audio/offsetMigration";
-import { beatmapOffsets, offsetKeyFor } from "../../storage/BeatmapOffsets";
+import { PlayerScreen, type ReplayViewState } from "./PlayerScreen";
 
 /** The loader shows at least this long so the metadata can be read (lazer: PlayerPushDelay). */
 const MIN_DISPLAY = 1800;

@@ -5,7 +5,7 @@ import {
     STABLE_UI_SAMPLE_NAMES,
     STABLE_UI_SOUNDS,
 } from "../../src/audio/stableUISounds";
-import { UI_SAMPLES, UISounds, type UISampleName } from "../../src/audio/UISounds";
+import { UI_SAMPLES, type UISampleName, UISounds } from "../../src/audio/UISounds";
 import { MODS } from "../../src/gameplay/mods";
 import { LegacySkin, type SkinFiles } from "../../src/skin/LegacySkin";
 import { menuModIcon } from "../../src/skin/MenuSkin";

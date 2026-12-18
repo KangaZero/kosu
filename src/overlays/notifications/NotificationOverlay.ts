@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Sprite, type BitmapText, type Text } from "pixi.js";
+import { type BitmapText, Container, Graphics, Rectangle, Sprite, type Text } from "pixi.js";
 import type { Game } from "../../app/Game";
 import { Overlay } from "../../app/Overlay";
 import { tween } from "../../core/Tweener";
@@ -7,7 +7,7 @@ import { onPointerDownOutside } from "../../ui/outsideClick";
 import { ScrollContainer } from "../../ui/ScrollContainer";
 import { counterText, label } from "../../ui/text";
 import { ColorProvider, Colors } from "../../ui/theme";
-import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { tweenTint, UIComponent } from "../../ui/UIComponent";
 import { NotificationItem } from "./NotificationItem";
 import type { Notification } from "./Notifications";
 

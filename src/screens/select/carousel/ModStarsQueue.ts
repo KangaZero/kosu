@@ -1,7 +1,7 @@
 import type { Game } from "../../../app/Game";
 import type { LibrarySet } from "../../../beatmap/Library";
 import type { DifficultySummary } from "../../../beatmap/types";
-import { modsKey, type ModSet } from "../../../gameplay/mods";
+import { type ModSet, modsKey } from "../../../gameplay/mods";
 import { modAdjustedStars, ratingMods } from "../modStars";
 
 /** Panel kinds, most important first: the expanded set's difficulty panels, then set panels' dots. */

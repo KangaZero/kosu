@@ -5,7 +5,7 @@
  * difficulty info is LRU-cached per provider (listing cards ask for the
  * same sets repeatedly as the user scrolls and switches tabs).
  */
-import { rankSearchResults } from "./searchRank";
+
 import {
     isStandardSet,
     type ListKind,
@@ -14,6 +14,7 @@ import {
     type OnlineSet,
     type Provider,
 } from "./providers";
+import { rankSearchResults } from "./searchRank";
 
 export type ProviderSource = () => { browse: Provider; download: Provider };
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;

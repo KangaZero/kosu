@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseOsu } from "../../src/beatmap/parser";
 import { buildPlayableBeatmap } from "../../src/beatmap/processing";
 import {
     adjustDifficulty,
@@ -31,7 +32,6 @@ import {
 } from "../../src/gameplay/mods";
 import { ratingMods } from "../../src/screens/select/modStars";
 import { makeMap } from "../beatmap/helpers";
-import { parseOsu } from "../../src/beatmap/parser";
 
 const dt = (speed?: number, adjustPitch?: boolean) => {
     let m = sanitizeMods(["DT"]);

@@ -1,12 +1,12 @@
 import { BitmapText, Container, FillGradient, Graphics, Sprite, type Texture } from "pixi.js";
 import { tween } from "../../core/Tweener";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { opaqueBounds } from "../../skin/opaqueBounds";
+import type { Grade } from "../../storage/ScoreStore";
 import { label } from "../../ui/text";
 import { Fonts, gradeColor, gradeLabel } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 import { uiSounds } from "../../ui/UIContext";
-import type { SkinTexture } from "../../skin/LegacySkin";
-import { opaqueBounds } from "../../skin/opaqueBounds";
-import type { Grade } from "../../storage/ScoreStore";
 import { isGradeLetterSized } from "./rankingLayout";
 import { GRADE_SPACING, RANK_CUTOFFS, VIRTUAL_SS } from "./resultsMath";
 

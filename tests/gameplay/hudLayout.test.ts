@@ -7,6 +7,8 @@ import {
     closestAnchor,
     elementBounds,
     elementCorners,
+    type HudElementLayout,
+    type HudLayout,
     layoutUnit,
     movedBy,
     newElement,
@@ -14,6 +16,7 @@ import {
     originPoint,
     parseLayout,
     quadContains,
+    type Rect,
     resolvePlacement,
     scaledAbout,
     serialiseLayout,
@@ -22,9 +25,6 @@ import {
     withAnchor,
     withClosestAnchor,
     withOrigin,
-    type HudElementLayout,
-    type HudLayout,
-    type Rect,
 } from "../../src/gameplay/hud/layout/HudLayout";
 import { HudLayoutStore } from "../../src/gameplay/hud/layout/HudLayoutStore";
 import { UnstableRateTracker, unstableRate } from "../../src/gameplay/hud/unstableRate";

@@ -3,9 +3,9 @@ import { lerpColor } from "../../core/math";
 import { tween } from "../../core/Tweener";
 import { Box } from "../../ui/Box";
 import { IconButton } from "../../ui/Button";
-import { icon, Icons, type IconName } from "../../ui/icons";
+import { type IconName, Icons, icon } from "../../ui/icons";
 import { label } from "../../ui/text";
-import { Colors, type ColorProvider } from "../../ui/theme";
+import { type ColorProvider, Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 import type { Notification, NotificationManager } from "./Notifications";
 

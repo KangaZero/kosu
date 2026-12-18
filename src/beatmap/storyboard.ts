@@ -361,10 +361,10 @@ export const STORYBOARD_EASINGS: ((t: number) => number)[] = (() => {
         quart = (t: number) => t ** 4,
         quint = (t: number) => t ** 5;
     const sine = (t: number) => 1 - Math.cos((t * Math.PI) / 2);
-    const expo = (t: number) => (t === 0 ? 0 : Math.pow(2, 10 * (t - 1)));
+    const expo = (t: number) => (t === 0 ? 0 : 2 ** (10 * (t - 1)));
     const circ = (t: number) => 1 - Math.sqrt(1 - t * t);
     const outElastic = (t: number, period: number) =>
-        Math.pow(2, -10 * t) * Math.sin(((t - period / 4) * (2 * Math.PI)) / period) + 1;
+        2 ** (-10 * t) * Math.sin(((t - period / 4) * (2 * Math.PI)) / period) + 1;
     const inElastic = (t: number) => 1 - outElastic(1 - t, 0.3);
     const back = (t: number) => t * t * ((1.70158 + 1) * t - 1.70158);
     const backInOut = (t: number) => {

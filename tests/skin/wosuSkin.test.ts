@@ -6,25 +6,25 @@ import { LEGACY_SLIDER_PROFILE, sliderLutData } from "../../src/graphics/slider/
 import { NotificationManager } from "../../src/overlays/notifications/Notifications";
 import { LegacySkin } from "../../src/skin/LegacySkin";
 import { SkinChain } from "../../src/skin/SkinChain";
+import { parseSkinIni } from "../../src/skin/SkinIni";
 import { SkinManager } from "../../src/skin/SkinManager";
-import { MemoryDatabase } from "../../src/storage/idb";
-import { SKIN_STORES, SkinStore } from "../../src/storage/SkinStore";
 import { generateWosuSkin, type SkinCache } from "../../src/skin/wosu/elements";
 import { skinIniText, wosuSkinFiles } from "../../src/skin/wosu/export";
 import { textWidth } from "../../src/skin/wosu/font";
 import {
-    DEFAULT_WOSU_SKIN,
-    PRESETS,
     comboColours,
+    DEFAULT_WOSU_SKIN,
     matchPreset,
+    PRESETS,
+    type PresetId,
     parseColours,
     sanitizeWosuSkin,
-    type PresetId,
     type WosuSkinOptions,
 } from "../../src/skin/wosu/options";
 import { encodePng } from "../../src/skin/wosu/png";
-import { Raster, circle } from "../../src/skin/wosu/raster";
-import { parseSkinIni } from "../../src/skin/SkinIni";
+import { circle, Raster } from "../../src/skin/wosu/raster";
+import { MemoryDatabase } from "../../src/storage/idb";
+import { SKIN_STORES, SkinStore } from "../../src/storage/SkinStore";
 
 const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
 

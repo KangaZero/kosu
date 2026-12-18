@@ -1,4 +1,4 @@
-import { Container, Graphics, type BitmapText } from "pixi.js";
+import { type BitmapText, Container, Graphics } from "pixi.js";
 import { counterText } from "../ui/text";
 import { Colors } from "../ui/theme";
 import type { FrameStats } from "./FrameLoop";

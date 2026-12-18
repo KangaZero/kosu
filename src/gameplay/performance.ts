@@ -46,12 +46,12 @@ export interface PerformanceResult {
 
 /** lazer's OsuStrainSkill.DifficultyToPerformance. */
 export function difficultyToPerformance(difficulty: number): number {
-    return Math.pow(5 * Math.max(1, difficulty / 0.0675) - 4, 3) / 100000;
+    return (5 * Math.max(1, difficulty / 0.0675) - 4) ** 3 / 100000;
 }
 
 /** lazer's Flashlight.DifficultyToPerformance. */
 export function flashlightToPerformance(difficulty: number): number {
-    return 25 * Math.pow(difficulty, 2);
+    return 25 * difficulty ** 2;
 }
 
 /** The error function (W. J. Cody's rational approximations, ~1e-15 relative). */
@@ -221,11 +221,11 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
 
     let multiplier = PERFORMANCE_BASE_MULTIPLIER;
     if (mods.has("NF")) multiplier *= Math.max(0.9, 1 - 0.02 * effectiveMissCount);
-    if (mods.has("SO") && totalHits > 0) multiplier *= 1 - Math.pow(attr.spinnerCount / totalHits, 0.85);
+    if (mods.has("SO") && totalHits > 0) multiplier *= 1 - (attr.spinnerCount / totalHits) ** 0.85;
     if (mods.has("RX")) {
         // OD 13.33 is where the great window closes.
         const okMultiplier = 0.75 * Math.max(0, od > 0 ? 1 - od / 13.33 : 1);
-        const mehMultiplier = Math.max(0, od > 0 ? 1 - Math.pow(od / 13.33, 5) : 1);
+        const mehMultiplier = Math.max(0, od > 0 ? 1 - (od / 13.33) ** 5 : 1);
         effectiveMissCount = Math.min(
             effectiveMissCount + countOk * okMultiplier + countMeh * mehMultiplier,
             totalHits
@@ -250,7 +250,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
             (n * p + (z * z) / 2) / (n + z * z) - (z / (n + z * z)) * Math.sqrt(n * p * (1 - p) + (z * z) / 4);
         let deviation = great / (Math.SQRT2 * erfInv(pLower));
         const randomValue =
-            (Math.sqrt(2 / Math.PI) * ok * Math.exp(-0.5 * Math.pow(ok / deviation, 2))) /
+            (Math.sqrt(2 / Math.PI) * ok * Math.exp(-0.5 * (ok / deviation) ** 2)) /
             (deviation * erf(ok / (Math.SQRT2 * deviation)));
         deviation *= Math.sqrt(1 - randomValue);
         const limitValue = ok / Math.sqrt(3);
@@ -273,8 +273,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
 
     const lengthBonus =
         0.95 + 0.4 * Math.min(1, totalHits / 2000) + (totalHits > 2000 ? Math.log10(totalHits / 2000) * 0.5 : 0);
-    const missPenalty = (strainCount: number) =>
-        0.96 / (effectiveMissCount / (4 * Math.pow(Math.log(strainCount), 0.94)) + 1);
+    const missPenalty = (strainCount: number) => 0.96 / (effectiveMissCount / (4 * Math.log(strainCount) ** 0.94) + 1);
 
     // Aim.
     let aim = 0;
@@ -291,7 +290,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
                   )
                 : Math.max(0, Math.min(sliderEndsDropped + tickMisses, attr.aimDifficultSliderCount));
             const sliderNerf =
-                (1 - attr.sliderFactor) * Math.pow(1 - improperlyFollowed / attr.aimDifficultSliderCount, 3) +
+                (1 - attr.sliderFactor) * (1 - improperlyFollowed / attr.aimDifficultSliderCount) ** 3 +
                 attr.sliderFactor;
             aimDifficulty *= sliderNerf;
         }
@@ -304,7 +303,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
         aim *= 1 + arFactor * lengthBonus;
         if (mods.has("HD")) aim *= 1 + 0.04 * (12 - ar);
         aim *= accuracy;
-        aim *= 0.98 + Math.pow(Math.max(0, od), 2) / 2500;
+        aim *= 0.98 + Math.max(0, od) ** 2 / 2500;
     }
 
     // Speed.
@@ -318,7 +317,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
         if (mods.has("HD")) speed *= 1 + 0.04 * (12 - ar);
         // Speed above what the deviation says was tapped properly scales logarithmically.
         const raw = difficultyToPerformance(attr.speedDifficulty);
-        const cutoff = 100 + 220 * Math.pow(22 / speedDeviation, 6.5);
+        const cutoff = 100 + 220 * (22 / speedDeviation) ** 6.5;
         if (raw > cutoff) {
             const scale = 50;
             let adjusted = scale * (Math.log((raw - cutoff) / scale + 1) + cutoff / scale);
@@ -332,8 +331,7 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
         const relMeh = Math.max(0, countMeh - Math.max(0, relevantTotalDiff - countGreat - countOk));
         const relevantAccuracy =
             attr.speedNoteCount === 0 ? 0 : (relGreat * 6 + relOk * 2 + relMeh) / (attr.speedNoteCount * 6);
-        speed *=
-            (0.95 + Math.pow(Math.max(0, od), 2) / 750) * Math.pow((accuracy + relevantAccuracy) / 2, (14.5 - od) / 2);
+        speed *= (0.95 + Math.max(0, od) ** 2 / 750) * ((accuracy + relevantAccuracy) / 2) ** ((14.5 - od) / 2);
     }
 
     // Accuracy (timing on circles; and slider heads unless sliders are classic).
@@ -347,8 +345,8 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
                   (objectsWithAccuracy * 6)
                 : 0;
         if (better < 0) better = 0;
-        accuracyValue = Math.pow(1.52163, od) * Math.pow(better, 24) * 2.83;
-        accuracyValue *= Math.min(1.15, Math.pow(objectsWithAccuracy / 1000, 0.3));
+        accuracyValue = 1.52163 ** od * better ** 24 * 2.83;
+        accuracyValue *= Math.min(1.15, (objectsWithAccuracy / 1000) ** 0.3);
         if (mods.has("HD")) accuracyValue *= 1.08;
         if (mods.has("FL")) accuracyValue *= 1.02;
     }
@@ -358,24 +356,18 @@ export function calculatePerformance(attr: OsuDifficultyAttributes, score: Perfo
     if (mods.has("FL")) {
         flashlight = flashlightToPerformance(attr.flashlightDifficulty);
         if (effectiveMissCount > 0) {
-            flashlight *=
-                0.97 *
-                Math.pow(1 - Math.pow(effectiveMissCount / totalHits, 0.775), Math.pow(effectiveMissCount, 0.875));
+            flashlight *= 0.97 * (1 - (effectiveMissCount / totalHits) ** 0.775) ** (effectiveMissCount ** 0.875);
         }
-        flashlight *= attr.maxCombo <= 0 ? 1 : Math.min(Math.pow(scoreMaxCombo, 0.8) / Math.pow(attr.maxCombo, 0.8), 1);
+        flashlight *= attr.maxCombo <= 0 ? 1 : Math.min(scoreMaxCombo ** 0.8 / attr.maxCombo ** 0.8, 1);
         flashlight *=
             0.7 +
             0.1 * Math.min(1, totalHits / 200) +
             (totalHits > 200 ? 0.2 * Math.min(1, (totalHits - 200) / 200) : 0);
         flashlight *= 0.5 + accuracy / 2;
-        flashlight *= 0.98 + Math.pow(Math.max(0, od), 2) / 2500;
+        flashlight *= 0.98 + Math.max(0, od) ** 2 / 2500;
     }
 
-    const total =
-        Math.pow(
-            Math.pow(aim, 1.1) + Math.pow(speed, 1.1) + Math.pow(accuracyValue, 1.1) + Math.pow(flashlight, 1.1),
-            1 / 1.1
-        ) * multiplier;
+    const total = (aim ** 1.1 + speed ** 1.1 + accuracyValue ** 1.1 + flashlight ** 1.1) ** (1 / 1.1) * multiplier;
     return {
         total: Number.isFinite(total) ? total : 0,
         aim,

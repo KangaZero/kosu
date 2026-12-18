@@ -1,8 +1,8 @@
-import { delay } from "../../core/Tweener";
 import { Container, Rectangle } from "pixi.js";
+import type { Selection } from "../../app/Game";
 import { Screen } from "../../app/Screen";
 import { LEAVE_FADE_MS, type SoundHandle } from "../../audio/SoundHandle";
-import type { Selection } from "../../app/Game";
+import { delay } from "../../core/Tweener";
 import type { ReplayInfo } from "../../gameplay/replay/Replay";
 import type { ScoreResult } from "../../gameplay/ScoreResult";
 import type { Action } from "../../input/bindings";
@@ -13,9 +13,9 @@ import { BackButton, Button } from "../../ui/Button";
 import { Colors } from "../../ui/theme";
 import { LEGACY_T_END, LEGACY_T_GRADE, LegacyRanking } from "./LegacyRanking";
 import { importedSkinElement, legacyRankingSource, rankingGradeElements } from "./rankingLayout";
-import { ScorePanel, PANEL_H, PANEL_W, T_END, T_RANK } from "./ScorePanel";
-import { StatisticsPanel, STATS_W } from "./StatisticsPanel";
 import { clamp01, easeOutQuint } from "./resultsMath";
+import { PANEL_H, PANEL_W, ScorePanel, T_END, T_RANK } from "./ScorePanel";
+import { STATS_W, StatisticsPanel } from "./StatisticsPanel";
 
 const GAP = 24;
 const MAX_SCALE = 1.3;

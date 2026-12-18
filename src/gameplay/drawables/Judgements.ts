@@ -1,11 +1,10 @@
-import { BitmapText, Container, Texture, type Sprite } from "pixi.js";
+import { BitmapText, Container, type Sprite, Texture } from "pixi.js";
 import type { SkinTexture } from "../../skin/LegacySkin";
 import type { SkinChain } from "../../skin/SkinChain";
 import { Colors, Fonts } from "../../ui/theme";
-import { comboEndKind, type ComboEndKind, type ComboEndVariant } from "../scoring/comboEnd";
+import { type ComboEndKind, type ComboEndVariant, comboEndKind } from "../scoring/comboEnd";
 import type { HitResult } from "../scoring/ScoreProcessor";
 import {
-    SIXTY_FRAME_TIME,
     clamp01,
     ease,
     frameAt,
@@ -13,6 +12,7 @@ import {
     layerVersion,
     legacyScale,
     legacyVersion,
+    SIXTY_FRAME_TIME,
     sprite,
 } from "./context";
 

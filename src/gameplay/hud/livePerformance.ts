@@ -1,6 +1,6 @@
 import { calculateTimedAttributes, type OsuDifficultyAttributes } from "../../beatmap/difficulty";
 import type { PlayableBeatmap } from "../../beatmap/types";
-import { playbackRate, type ModSet } from "../mods";
+import { type ModSet, playbackRate } from "../mods";
 import { calculatePerformance } from "../performance";
 import type { GameplayMechanics } from "../scoring/mechanics";
 

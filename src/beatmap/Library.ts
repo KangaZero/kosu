@@ -8,8 +8,8 @@
  * recent stay cached, since a decoded .osz can be tens of megabytes.
  */
 import { Signal } from "../core/Signal";
-import { openAppDatabase, type AppDatabase } from "../storage/idb";
-import { migrateOnce, readLegacyData, type LegacySource } from "../storage/legacy";
+import { type AppDatabase, openAppDatabase } from "../storage/idb";
+import { type LegacySource, migrateOnce, readLegacyData } from "../storage/legacy";
 import { OszArchive } from "./archive";
 import { parseOsu } from "./parser";
 import { summarizeDifficulty } from "./summary";

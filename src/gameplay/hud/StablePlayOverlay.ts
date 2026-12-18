@@ -1,19 +1,19 @@
 import { Container, Sprite, type Text } from "pixi.js";
 import type { BreakPeriod } from "../../beatmap/types";
-import type { SkinChain } from "../../skin/SkinChain";
 import type { SkinTexture } from "../../skin/LegacySkin";
-import { legacyVersion } from "../drawables/context";
+import type { SkinChain } from "../../skin/SkinChain";
 import { label } from "../../ui/text";
 import { Colors } from "../../ui/theme";
+import { legacyVersion } from "../drawables/context";
 import {
+    type CountdownElement,
+    type CountdownSchedule,
     countdownFrame,
     crossed,
     sectionAlpha,
     sectionPassed,
     sectionTime,
     warningArrowsShown,
-    type CountdownElement,
-    type CountdownSchedule,
 } from "../legacyPlayEvents";
 
 /** wosu!'s own countdown, for skins without the images (the default skin). */

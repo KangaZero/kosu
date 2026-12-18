@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GameplayLeaderboardModel, SORT_INTERVAL, type LeaderboardSource } from "../../src/gameplay/hud/leaderboard";
 import { songProgressAt } from "../../src/gameplay/hud/LegacySongProgress";
+import { GameplayLeaderboardModel, type LeaderboardSource, SORT_INTERVAL } from "../../src/gameplay/hud/leaderboard";
 
 function src(player: string, score: number, date = score): LeaderboardSource {
     return { player, score, accuracy: 0.95, maxCombo: 100, date };

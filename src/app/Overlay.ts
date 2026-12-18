@@ -1,10 +1,10 @@
 import { Graphics } from "pixi.js";
 import { Bindable } from "../core/Bindable";
 import { tween } from "../core/Tweener";
-import { UIComponent } from "../ui/UIComponent";
-import { uiSounds } from "../ui/UIContext";
 import type { Action } from "../input/bindings";
 import { KeyPriority } from "../input/InputManager";
+import { UIComponent } from "../ui/UIComponent";
+import { uiSounds } from "../ui/UIContext";
 import type { Game } from "./Game";
 
 /**

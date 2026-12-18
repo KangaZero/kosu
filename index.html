@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <title>wosu!</title>
-  <meta name="description"
-    content="Play wosu! – A browser-based rhythm game inspired by osu!std. Experience fast-paced gameplay with an extensive beatmap library. No downloads, play free online now!">
-  <link rel="canonical" href="https://wosu.dino.icu/" />
-  <meta name="google-site-verification" content="mGToKluN68_vEmxRv8x5lsHWLLZKJ3yQIGTGjFnmv7g" />
-  <link rel="icon" href="favicon.png" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#000000">
+  <meta 
+    content="Play wosu! – A browser-based rhythm game inspired by osu!std. Experience fast-paced gameplay with an extensive beatmap library. No downloads, play free online now!" name="description">
+  <link href="https://wosu.dino.icu/" rel="canonical" />
+  <meta content="mGToKluN68_vEmxRv8x5lsHWLLZKJ3yQIGTGjFnmv7g" name="google-site-verification" />
+  <link href="favicon.png" rel="icon" />
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" name="viewport" >
+  <meta content="#000000" name="theme-color" >
   <!-- The intro's UI font downloads alongside the scripts (src/ui/fonts.ts loads it; the
        icon font subset is preloaded the same way by tools/iconFont.ts). -->
-  <link rel="preload" href="assets/fonts/Exo2.woff2" as="font" type="font/woff2" crossorigin>
+  <link as="font" crossorigin href="assets/fonts/Exo2.woff2" rel="preload" type="font/woff2" >
   <!-- The whole game, including every menu, renders into one PixiJS canvas.
        This sheet only makes the host element fill the viewport. -->
   <style>
@@ -24,6 +24,6 @@
 </head>
 <body>
   <div id="app"></div>
-  <script type="module" src="/src/main.ts"></script>
+  <script src="/src/main.ts" type="module" ></script>
 </body>
 </html>

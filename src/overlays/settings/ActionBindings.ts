@@ -3,17 +3,17 @@ import type { Game } from "../../app/Game";
 import { Bindable } from "../../core/Bindable";
 import { tween } from "../../core/Tweener";
 import {
+    type Action,
     BINDING_SECTIONS,
-    DEFAULT_BINDINGS,
-    MAX_BINDINGS_PER_ACTION,
     bindAction,
     bindingFromEvent,
     bindingLabel,
     captionOf,
+    DEFAULT_BINDINGS,
     isModifierCode,
+    MAX_BINDINGS_PER_ACTION,
     overridesFor,
     resolveBindings,
-    type Action,
 } from "../../input/bindings";
 import { Box } from "../../ui/Box";
 import { KeyBindButton } from "../../ui/KeyBindButton";

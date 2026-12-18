@@ -4,19 +4,19 @@ import { tween } from "../../core/Tweener";
 import type { ProviderId } from "../../online/providers";
 import { fillCover } from "../../ui/coverFill";
 import { icon } from "../../ui/icons";
-import { label } from "../../ui/text";
 import { TextBox } from "../../ui/TextBox";
-import { Colors, type ColorProvider } from "../../ui/theme";
+import { label } from "../../ui/text";
+import { type ColorProvider, Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
 import {
     genreChoices,
-    languageChoices,
-    STATUSES,
-    supportsGenreFilter,
-    TABS,
     type ListingQuery,
     type ListingTab,
+    languageChoices,
+    STATUSES,
     type StatusChoice,
+    supportsGenreFilter,
+    TABS,
 } from "./ListingPager";
 import { TabStrip, type TabStripStyle } from "./TabStrip";
 

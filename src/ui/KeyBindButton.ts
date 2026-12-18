@@ -3,7 +3,7 @@ import type { Bindable } from "../core/Bindable";
 import { tween } from "../core/Tweener";
 import { codeLabel } from "../input/bindings";
 import { Box } from "./Box";
-import { label, fitText } from "./text";
+import { fitText, label } from "./text";
 import { Colors } from "./theme";
 import { UIComponent } from "./UIComponent";
 

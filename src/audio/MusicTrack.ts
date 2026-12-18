@@ -497,7 +497,7 @@ export class MusicTrack {
             const curve = new Float32Array(64);
             for (let i = 0; i < curve.length; i++) {
                 const t = i / (curve.length - 1);
-                const k = 1 - Math.pow(1 - t, 3); // OutCubic
+                const k = 1 - (1 - t) ** 3; // OutCubic
                 curve[i] = from + (300 - from) * k;
             }
             lp.frequency.setValueAtTime(from, now);
@@ -580,7 +580,7 @@ export class MusicTrack {
         if (Math.abs(error) > SMOOTH_SNAP_MS) {
             next = raw;
         } else {
-            const k = 1 - Math.pow(0.5, dt / SMOOTH_HALF_LIFE_MS);
+            const k = 1 - 0.5 ** (dt / SMOOTH_HALF_LIFE_MS);
             next = Math.max(this.smoothMs, predicted + error * k);
         }
         this.smoothMs = next;

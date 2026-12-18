@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import type { AudioEngine } from "../audio/AudioEngine";
 import type { OszArchive } from "../beatmap/archive";
 import {
     animationFramePaths,
@@ -10,7 +11,6 @@ import {
     type StoryboardLayer,
     type StoryboardSprite,
 } from "../beatmap/storyboard";
-import type { AudioEngine } from "../audio/AudioEngine";
 import type { CancellableSound, TimedSounds } from "./TimedSounds";
 
 /** osu!'s storyboard space. */

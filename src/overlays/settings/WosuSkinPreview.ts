@@ -1,9 +1,9 @@
 import { Container, Graphics, Sprite } from "pixi.js";
+import { STABLE_MAGIC_SCALE } from "../../app/cursor/CursorSkin";
 import { comboNumber } from "../../gameplay/drawables/context";
 import type { SkinTexture } from "../../skin/LegacySkin";
 import { SkinChain } from "../../skin/SkinChain";
 import type { SkinManager } from "../../skin/SkinManager";
-import { STABLE_MAGIC_SCALE } from "../../app/cursor/CursorSkin";
 import { Box } from "../../ui/Box";
 import { UIComponent } from "../../ui/UIComponent";
 
@@ -124,7 +124,7 @@ export class WosuSkinPreview extends UIComponent {
             for (let i = 1; i <= 14; i++) {
                 const t = sprite(trail, cx - i * 5, ccy + i * 0.8, cursorScale);
                 if (t) {
-                    t.alpha = Math.pow(1 - i / 15, 1.7);
+                    t.alpha = (1 - i / 15) ** 1.7;
                     t.blendMode = "add";
                 }
             }

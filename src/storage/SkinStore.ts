@@ -8,7 +8,7 @@
  * version) stays untouched.
  */
 import { Signal } from "../core/Signal";
-import { openDatabase, type Database, type KeyValueStore, type StoreSchema } from "./idb";
+import { type Database, type KeyValueStore, openDatabase, type StoreSchema } from "./idb";
 
 export interface StoredSkin {
     /** Derived from name + author (see skinId): re-importing replaces. */

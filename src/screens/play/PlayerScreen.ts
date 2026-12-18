@@ -1,72 +1,72 @@
 import { Container, Graphics, type Text } from "pixi.js";
-import { Screen } from "../../app/Screen";
-import { CursorTrail } from "../../app/cursor/CursorTrail";
 import { resolveCursorSkin } from "../../app/cursor/CursorSkin";
+import { CursorTrail } from "../../app/cursor/CursorTrail";
 import type { Game, Selection } from "../../app/Game";
+import { Screen } from "../../app/Screen";
 import type { MusicTrack } from "../../audio/MusicTrack";
+import type { LoopHandle } from "../../audio/SampleBank";
+import { LEAVE_FADE_MS, type SoundHandle } from "../../audio/SoundHandle";
 import { calculateDifficulty } from "../../beatmap/difficulty";
 import { buildPlayableBeatmap, playableOptions } from "../../beatmap/processing";
 import type { Storyboard } from "../../beatmap/storyboard";
-import type { LegacySkin } from "../../skin/LegacySkin";
-import type { SkinChain } from "../../skin/SkinChain";
 import type { BeatmapData, PlayableBeatmap, PlayableSlider } from "../../beatmap/types";
 import { clamp01 } from "../../core/math";
 import { tween, tweener } from "../../core/Tweener";
+import { BackgroundVideo } from "../../gameplay/BackgroundVideo";
 import { comboColor } from "../../gameplay/drawables/context";
 import { PLAYFIELD_H, PLAYFIELD_W, Playfield } from "../../gameplay/drawables/Playfield";
 import { SmokeLayer } from "../../gameplay/drawables/Smoke";
-import { BackgroundVideo } from "../../gameplay/BackgroundVideo";
-import { StoryboardView } from "../../gameplay/StoryboardView";
+import { Flashlight } from "../../gameplay/Flashlight";
 import { GameplayClock } from "../../gameplay/GameplayClock";
-import { GameplayRules, type CursorState, type SliderState, type SpinnerState } from "../../gameplay/GameplayRules";
-import { RulesDriver } from "../../gameplay/RulesDriver";
-import { buttonMask, encodeReplay, SMOKE_BIT, type ReplayInfo } from "../../gameplay/replay/Replay";
-import { ReplayPlayback } from "../../gameplay/replay/ReplayPlayback";
-import { ReplayRecorder } from "../../gameplay/replay/ReplayRecorder";
-import { clampReplaySpeed, replayTrackRate } from "../../gameplay/replay/playbackSpeed";
+import { type CursorState, GameplayRules, type SliderState, type SpinnerState } from "../../gameplay/GameplayRules";
 import { HitsoundPlayer, nestedSoundTime } from "../../gameplay/HitsoundPlayer";
-import { lookaheadMs, TimedSounds } from "../../gameplay/TimedSounds";
-import { HUDOverlay } from "../../gameplay/hud/HUDOverlay";
-import { StablePlayOverlay } from "../../gameplay/hud/StablePlayOverlay";
-import { countdownSchedule } from "../../gameplay/legacyPlayEvents";
-import type { LoopHandle } from "../../audio/SampleBank";
-import { LEAVE_FADE_MS, type SoundHandle } from "../../audio/SoundHandle";
 import { ComboBursts, comboBurstSounds } from "../../gameplay/hud/ComboBursts";
-import { NightcoreBeats, nightcorePlaysHats } from "../../gameplay/NightcoreBeats";
+import { HUDOverlay } from "../../gameplay/hud/HUDOverlay";
+import type { LiveScoreStats } from "../../gameplay/hud/livePerformance";
+import { StablePlayOverlay } from "../../gameplay/hud/StablePlayOverlay";
 import { AutoPlayer } from "../../gameplay/input/AutoPlayer";
-import { GameplayInput, type GameplayButton } from "../../gameplay/input/GameplayInput";
+import { type GameplayButton, GameplayInput } from "../../gameplay/input/GameplayInput";
+import { countdownSchedule } from "../../gameplay/legacyPlayEvents";
 import {
-    NO_MODS,
     audioPitch,
     extraLives,
     flashlightSettings,
     hiddenSettings,
+    type InputMode,
     inputMode,
+    type ModSet,
     modSettingsOf,
+    NO_MODS,
     playbackRate,
     preservesPitch,
     restartOnFail,
     scoreMultiplier,
     sortedMods,
-    type InputMode,
-    type ModSet,
 } from "../../gameplay/mods";
-import { Flashlight } from "../../gameplay/Flashlight";
+import { NightcoreBeats, nightcorePlaysHats } from "../../gameplay/NightcoreBeats";
+import { formatBeatmapOffset, type PlayTiming } from "../../gameplay/offsetCalibration";
+import { RulesDriver } from "../../gameplay/RulesDriver";
+import { clampReplaySpeed, replayTrackRate } from "../../gameplay/replay/playbackSpeed";
+import { buttonMask, encodeReplay, type ReplayInfo, SMOKE_BIT } from "../../gameplay/replay/Replay";
+import { ReplayPlayback } from "../../gameplay/replay/ReplayPlayback";
+import { ReplayRecorder } from "../../gameplay/replay/ReplayRecorder";
 import type { ScoreResult } from "../../gameplay/ScoreResult";
+import { StoryboardView } from "../../gameplay/StoryboardView";
 import { HealthProcessor } from "../../gameplay/scoring/HealthProcessor";
 import { difficultyMultiplier, ScoreProcessor } from "../../gameplay/scoring/ScoreProcessor";
-import { actionLabel, type Action } from "../../input/bindings";
-import { formatBeatmapOffset, type PlayTiming } from "../../gameplay/offsetCalibration";
+import { lookaheadMs, TimedSounds } from "../../gameplay/TimedSounds";
+import { type Action, actionLabel } from "../../input/bindings";
+import type { LegacySkin } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
 import { beatmapOffsets, offsetKeyFor } from "../../storage/BeatmapOffsets";
-import { label } from "../../ui/text";
 import { beatmapKeyOf } from "../../storage/ScoreStore";
+import { label } from "../../ui/text";
 import { Colors } from "../../ui/theme";
 import { ResultsScreen, skinApplause } from "../results/ResultsScreen";
-import type { LiveScoreStats } from "../../gameplay/hud/livePerformance";
 import { ratingMods } from "../select/modStars";
 import { GameplayMenu } from "./GameplayMenu";
-import { LegacyGameplayMenu } from "./LegacyGameplayMenu";
 import { HoldForMenuButton } from "./HoldForMenuButton";
+import { LegacyGameplayMenu } from "./LegacyGameplayMenu";
 import { ReplayIndicator } from "./ReplayIndicator";
 import { ReplaySettingsOverlay } from "./ReplaySettingsOverlay";
 import { ResumeOverlay } from "./ResumeOverlay";

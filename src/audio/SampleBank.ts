@@ -7,7 +7,7 @@
  */
 import type { AudioEngine } from "./AudioEngine";
 import { rampParam, resolveAssetUrl, setParam } from "./base";
-import { SILENT_SOUND, playOneShot, type SoundHandle } from "./SoundHandle";
+import { playOneShot, SILENT_SOUND, type SoundHandle } from "./SoundHandle";
 
 export type SampleSetName = "normal" | "soft" | "drum";
 export type HitsoundName =

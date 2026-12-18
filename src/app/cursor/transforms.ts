@@ -8,9 +8,9 @@ export type Ease = (t: number) => number;
 
 const ELASTIC_CONST = (2 * Math.PI) / 0.3;
 const ELASTIC_CONST2 = 0.3 / 4;
-const ELASTIC_OFFSET_FULL = Math.pow(2, -11);
-const ELASTIC_OFFSET_HALF = Math.pow(2, -10) * Math.sin((0.5 - ELASTIC_CONST2) * ELASTIC_CONST);
-const ELASTIC_OFFSET_QUARTER = Math.pow(2, -10) * Math.sin((0.25 - ELASTIC_CONST2) * ELASTIC_CONST);
+const ELASTIC_OFFSET_FULL = 2 ** -11;
+const ELASTIC_OFFSET_HALF = 2 ** -10 * Math.sin((0.5 - ELASTIC_CONST2) * ELASTIC_CONST);
+const ELASTIC_OFFSET_QUARTER = 2 ** -10 * Math.sin((0.25 - ELASTIC_CONST2) * ELASTIC_CONST);
 
 export const Ease = {
     None: (t: number) => t,
@@ -20,11 +20,11 @@ export const Ease = {
     OutQuad: (t: number) => t * (2 - t),
     OutQuint: (t: number) => --t * t * t * t * t + 1,
     OutElastic: (t: number) =>
-        Math.pow(2, -10 * t) * Math.sin((t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_FULL * t,
+        2 ** (-10 * t) * Math.sin((t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_FULL * t,
     OutElasticHalf: (t: number) =>
-        Math.pow(2, -10 * t) * Math.sin((0.5 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_HALF * t,
+        2 ** (-10 * t) * Math.sin((0.5 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_HALF * t,
     OutElasticQuarter: (t: number) =>
-        Math.pow(2, -10 * t) * Math.sin((0.25 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_QUARTER * t,
+        2 ** (-10 * t) * Math.sin((0.25 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_QUARTER * t,
 } satisfies Record<string, Ease>;
 
 /**

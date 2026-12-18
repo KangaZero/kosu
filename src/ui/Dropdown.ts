@@ -3,12 +3,12 @@ import type { Bindable } from "../core/Bindable";
 import { tween } from "../core/Tweener";
 import { Box } from "./Box";
 import { icon } from "./icons";
-import { label, fitText } from "./text";
+import { ScrollContainer } from "./ScrollContainer";
+import { drawSheared, shearedHitArea } from "./ShearedButton";
+import { fitText, label } from "./text";
 import { Colors } from "./theme";
 import { UIComponent } from "./UIComponent";
 import { ui, uiSounds } from "./UIContext";
-import { ScrollContainer } from "./ScrollContainer";
-import { drawSheared, shearedHitArea } from "./ShearedButton";
 
 export interface DropdownItem<T> {
     value: T;

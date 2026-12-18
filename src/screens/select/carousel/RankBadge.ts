@@ -2,10 +2,10 @@ import { Container, Graphics, Sprite, type Text } from "pixi.js";
 import { lerpColor, scaleColor } from "../../../core/math";
 import type { LegacySkin, SkinTexture } from "../../../skin/LegacySkin";
 import type { Grade } from "../../../storage/ScoreStore";
-import { rankingGradeElements } from "../../results/rankingLayout";
 import { SHEAR } from "../../../ui/ShearedButton";
 import { label } from "../../../ui/text";
 import { gradeColor, gradeLabel } from "../../../ui/theme";
+import { rankingGradeElements } from "../../results/rankingLayout";
 
 export const RANK_BADGE_W = 38;
 export const RANK_BADGE_H = 17;

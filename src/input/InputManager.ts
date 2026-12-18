@@ -1,8 +1,8 @@
+import type { App } from "../app/App";
 import { Bindable } from "../core/Bindable";
 import { Signal } from "../core/Signal";
-import type { App } from "../app/App";
-import { actionFor, bindingFromEvent, DEFAULT_BINDINGS, type Action, type Bindings } from "./bindings";
-import { PointerLockController, setVirtualPointerSource, type PointerLockTarget } from "./PointerLock";
+import { type Action, actionFor, type Bindings, bindingFromEvent, DEFAULT_BINDINGS } from "./bindings";
+import { PointerLockController, type PointerLockTarget, setVirtualPointerSource } from "./PointerLock";
 import type { TextInputProxy } from "./TextInputProxy";
 
 export type KeyHandler = (e: KeyboardEvent, action: Action | null) => boolean;

@@ -118,7 +118,7 @@ describe("osu!standard performance points", () => {
 
     it("maps difficulty to performance like lazer", () => {
         expect(difficultyToPerformance(0)).toBeCloseTo(0.00001, 10);
-        expect(difficultyToPerformance(2.8)).toBeCloseTo(Math.pow(5 * (2.8 / 0.0675) - 4, 3) / 100000, 10);
+        expect(difficultyToPerformance(2.8)).toBeCloseTo((5 * (2.8 / 0.0675) - 4) ** 3 / 100000, 10);
     });
 
     // Reference values from an independent transcription of lazer's OsuPerformanceCalculator.

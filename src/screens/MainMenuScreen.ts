@@ -1,13 +1,13 @@
-import { Container, Graphics, Sprite, Texture, type Text } from "pixi.js";
-import { Screen } from "../app/Screen";
+import { Container, Graphics, Sprite, type Text, Texture } from "pixi.js";
 import type { NowPlaying } from "../app/MusicController";
-import { tween, delay } from "../core/Tweener";
+import { Screen } from "../app/Screen";
+import { delay, tween } from "../core/Tweener";
 import type { Action } from "../input/bindings";
 import { menuSkin } from "../skin/MenuSkin";
-import { label, fitText } from "../ui/text";
-import { uiSounds } from "../ui/UIContext";
+import { fitText, label } from "../ui/text";
 import { Colors } from "../ui/theme";
-import { MenuButton, MENU_BUTTON_HEIGHT, MENU_WEDGE, type MenuButtonState } from "./menu/MenuButton";
+import { uiSounds } from "../ui/UIContext";
+import { MENU_BUTTON_HEIGHT, MENU_WEDGE, MenuButton, type MenuButtonState } from "./menu/MenuButton";
 import { OsuLogo } from "./menu/OsuLogo";
 
 type MenuState = "initial" | "top" | "play" | "exit";

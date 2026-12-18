@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMemoryAppDatabase } from "../../src/storage/idb";
 import type { LegacyData, LegacyHistoryEntry } from "../../src/storage/legacy";
-import { beatmapKeyOf, migrateHistoryEntry, ScoreStore, type ScoreRecord } from "../../src/storage/ScoreStore";
+import { beatmapKeyOf, migrateHistoryEntry, type ScoreRecord, ScoreStore } from "../../src/storage/ScoreStore";
 
 function legacyWith(history: LegacyHistoryEntry[]): () => Promise<LegacyData> {
     return async () => ({

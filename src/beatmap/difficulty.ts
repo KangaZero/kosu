@@ -117,7 +117,7 @@ function buildObjects(beatmap: PlayableBeatmap, rate: number): DiffObject[] {
     return out;
 }
 
-const diminish = (v: number): number => Math.pow(v, 0.99);
+const diminish = (v: number): number => v ** 0.99;
 
 function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true): number {
     if (cur.spinner) return 0;
@@ -128,7 +128,7 @@ function aimStrain(cur: DiffObject, prev: DiffObject | null, withSliders = true)
         const scale = 90;
         const angleBonus = Math.sqrt(
             Math.max(prev.jumpDistance - scale, 0) *
-                Math.pow(Math.sin(cur.angle - ANGLE_BONUS_BEGIN), 2) *
+                Math.sin(cur.angle - ANGLE_BONUS_BEGIN) ** 2 *
                 Math.max(cur.jumpDistance - scale, 0)
         );
         result = (1.5 * diminish(Math.max(0, angleBonus))) / Math.max(TIMING_THRESHOLD, prev.strainTime);
@@ -149,10 +149,10 @@ function speedStrain(cur: DiffObject): number {
     const distance = Math.min(SINGLE_SPACING, cur.travelDistance + cur.jumpDistance);
     const deltaTime = Math.max(MAX_SPEED_BONUS, cur.deltaTime);
     let speedBonus = 1;
-    if (deltaTime < MIN_SPEED_BONUS) speedBonus = 1 + Math.pow((MIN_SPEED_BONUS - deltaTime) / BALANCING, 2);
+    if (deltaTime < MIN_SPEED_BONUS) speedBonus = 1 + ((MIN_SPEED_BONUS - deltaTime) / BALANCING) ** 2;
     let angleBonus = 1;
     if (cur.angle !== null && cur.angle < ANGLE_BONUS_BEGIN) {
-        angleBonus = 1 + Math.pow(Math.sin(1.5 * (ANGLE_BONUS_BEGIN - cur.angle)), 2) / 3.57;
+        angleBonus = 1 + Math.sin(1.5 * (ANGLE_BONUS_BEGIN - cur.angle)) ** 2 / 3.57;
         if (cur.angle < Math.PI / 2) {
             angleBonus = 1.28;
             if (distance < 90 && cur.angle < Math.PI / 4)
@@ -165,7 +165,7 @@ function speedStrain(cur: DiffObject): number {
         }
     }
     return (
-        ((1 + (speedBonus - 1) * 0.75) * angleBonus * (0.95 + speedBonus * Math.pow(distance / SINGLE_SPACING, 3.5))) /
+        ((1 + (speedBonus - 1) * 0.75) * angleBonus * (0.95 + speedBonus * (distance / SINGLE_SPACING) ** 3.5)) /
         cur.strainTime
     );
 }
@@ -178,7 +178,7 @@ function skillValue(
     strainOf: (cur: DiffObject, prev: DiffObject | null) => number
 ): number {
     if (!objects.length) return 0;
-    const decay = (ms: number) => Math.pow(decayBase, ms / 1000);
+    const decay = (ms: number) => decayBase ** (ms / 1000);
     const peaks: number[] = [];
     let strain = 0;
     let peak = 0;
@@ -319,13 +319,13 @@ function flashlightStrain(
         }
         last = prev;
     }
-    result = Math.pow(smallDistNerf * result, 2);
+    result = (smallDistNerf * result) ** 2;
     if (hidden) result *= 1 + FL_HIDDEN_BONUS;
     result *= FL_MIN_ANGLE_MULTIPLIER + (1 - FL_MIN_ANGLE_MULTIPLIER) / (angleRepeat + 1);
     let sliderBonus = 0;
     if (cur.base.kind === "slider") {
         const travel = cur.selfTravel;
-        sliderBonus = Math.pow(Math.max(0, travel / cur.travelTime - FL_MIN_VELOCITY), 0.5) * travel;
+        sliderBonus = Math.max(0, travel / cur.travelTime - FL_MIN_VELOCITY) ** 0.5 * travel;
         if (cur.base.slides > 1) sliderBonus /= cur.base.slides;
     }
     return result + sliderBonus * FL_SLIDER_MULTIPLIER;
@@ -365,7 +365,7 @@ class IncrementalSkill {
     ) {}
 
     private decay(ms: number): number {
-        return Math.pow(this.decayBase, ms / 1000);
+        return this.decayBase ** (ms / 1000);
     }
 
     process(cur: DiffObject, value: number): number {

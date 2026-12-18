@@ -5,7 +5,7 @@
  * localStorage (small, and read synchronously when a play starts).
  */
 import { Signal } from "../../../core/Signal";
-import { parseLayout, serialiseLayout, type HudLayout } from "./HudLayout";
+import { type HudLayout, parseLayout, serialiseLayout } from "./HudLayout";
 
 const STORAGE_KEY = "wosu.hudLayouts.v1";
 

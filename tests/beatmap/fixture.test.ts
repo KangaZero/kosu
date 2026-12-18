@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseOsu } from "../../src/beatmap/parser";
 import { buildPlayableBeatmap } from "../../src/beatmap/processing";
 import type { PlayableSlider } from "../../src/beatmap/types";
-import { sanitizeMods, NO_MODS } from "../../src/gameplay/mods";
+import { NO_MODS, sanitizeMods } from "../../src/gameplay/mods";
 import { fixtureOsu } from "./helpers";
 
 describe("fixture map", () => {

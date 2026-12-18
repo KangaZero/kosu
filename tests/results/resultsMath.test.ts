@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GRADE_SPACING, VIRTUAL_SS, gaugeTarget, gradeBand } from "../../src/screens/results/resultsMath";
+import { GRADE_SPACING, gaugeTarget, gradeBand, VIRTUAL_SS } from "../../src/screens/results/resultsMath";
 
 describe("gaugeTarget", () => {
     it("fills the whole ring for an SS", () => {

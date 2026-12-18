@@ -1,13 +1,13 @@
-import { CanvasTextMetrics, Container, Graphics, type FederatedPointerEvent, type Text } from "pixi.js";
-import { Signal } from "../core/Signal";
+import { CanvasTextMetrics, Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { clamp } from "../core/math";
+import { Signal } from "../core/Signal";
 import { tween } from "../core/Tweener";
 import { Box } from "./Box";
-import { icon, type IconName } from "./icons";
+import { type IconName, icon } from "./icons";
 import { label, textStyle } from "./text";
 import { Colors } from "./theme";
 import { UIComponent } from "./UIComponent";
-import { ui, uiSounds, type TextSink } from "./UIContext";
+import { type TextSink, ui, uiSounds } from "./UIContext";
 
 export interface TextBoxOptions {
     placeholder?: string;

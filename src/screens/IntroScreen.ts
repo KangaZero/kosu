@@ -1,6 +1,6 @@
-import { Rectangle, Texture, type Text } from "pixi.js";
+import { Rectangle, type Text, Texture } from "pixi.js";
 import { Screen } from "../app/Screen";
-import { tween, delay } from "../core/Tweener";
+import { delay, tween } from "../core/Tweener";
 import type { Action } from "../input/bindings";
 import { loadMenuFonts } from "../ui/fonts";
 import { label } from "../ui/text";

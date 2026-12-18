@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     movementScale,
     PointerLockController,
+    type PointerLockDocument,
+    type PointerLockTarget,
     rawCountsInDevicePixels,
     setVirtualPointerSource,
     virtualCanvasPoint,
-    type PointerLockDocument,
-    type PointerLockTarget,
 } from "../../src/input/PointerLock";
 import {
     isMovementSpike,

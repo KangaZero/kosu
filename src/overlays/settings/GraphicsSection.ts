@@ -1,6 +1,6 @@
 import type { RendererPreference } from "../../app/App";
-import type { Game } from "../../app/Game";
 import { frameLimitOptions } from "../../app/frameLimit";
+import type { Game } from "../../app/Game";
 import { Colors } from "../../ui/theme";
 import { checkboxRow, dropdownRow, mult, noticeRow, pct, sliderRow, textRow } from "./rows";
 import type { SectionDef } from "./types";

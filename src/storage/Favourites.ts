@@ -4,8 +4,8 @@
  * the old Set-based storage once silently wiped everyone's favourites).
  */
 import { Signal } from "../core/Signal";
-import { openAppDatabase, type AppDatabase } from "./idb";
-import { migrateOnce, readLegacyData, toSetIds, type LegacySource } from "./legacy";
+import { type AppDatabase, openAppDatabase } from "./idb";
+import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "./legacy";
 
 const KEY = "favourites";
 

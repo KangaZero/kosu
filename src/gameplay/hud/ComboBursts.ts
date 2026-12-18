@@ -1,7 +1,7 @@
 import { Container, Texture } from "pixi.js";
 import type { LegacySkin, SkinTexture } from "../../skin/LegacySkin";
 import type { SkinChain } from "../../skin/SkinChain";
-import { ComboBurstSchedule, burstFrame, type BurstSide } from "../comboBurst";
+import { type BurstSide, burstFrame, ComboBurstSchedule } from "../comboBurst";
 import { sprite } from "../drawables/context";
 
 /**

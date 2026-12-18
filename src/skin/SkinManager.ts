@@ -5,8 +5,8 @@ import type { NotificationManager } from "../overlays/notifications/Notification
 import { SkinStore, type StoredSkin } from "../storage/SkinStore";
 import { LegacySkin } from "./LegacySkin";
 import { SkinChain, type SkinLayer } from "./SkinChain";
-import type { SkinConfig } from "./SkinIni";
 import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "./SkinImport";
+import type { SkinConfig } from "./SkinIni";
 import { WosuSkinGenerator } from "./wosu/generate";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "./wosu/options";
 

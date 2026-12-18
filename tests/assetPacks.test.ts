@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { packEntries } from "../src/core/assetPacks";
-import { PACK_ALIASES, PACKS, buildPack } from "../tools/assetPacks";
+import { buildPack, PACK_ALIASES, PACKS } from "../tools/assetPacks";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 

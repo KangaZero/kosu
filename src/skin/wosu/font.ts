@@ -1,4 +1,4 @@
-import { strokes, type Arc, type Raster, type StrokePath } from "./raster";
+import { type Arc, type Raster, type StrokePath, strokes } from "./raster";
 
 /**
  * wosu!'s skin font: a rounded geometric stroke font (digits, the HUD's

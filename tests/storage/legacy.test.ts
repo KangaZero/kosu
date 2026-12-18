@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryAppDatabase } from "../../src/storage/idb";
-import { migrateOnce, normalizeLikedList, normalizeSidList, toSetIds, type LegacyData } from "../../src/storage/legacy";
+import { type LegacyData, migrateOnce, normalizeLikedList, normalizeSidList, toSetIds } from "../../src/storage/legacy";
 
 function legacy(over: Partial<LegacyData> = {}): LegacyData {
     return {

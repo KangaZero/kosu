@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+    type FallingParticle,
     ParticleSpewer,
     particleAt,
     spewDirection,
     spewVelocity,
-    type FallingParticle,
 } from "../../src/app/cursor/particleSpewer";
 import type { PlayableBeatmap } from "../../src/beatmap/types";
 import {

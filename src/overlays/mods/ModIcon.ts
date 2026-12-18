@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { extendedModInfo, modInfo, type ModAcronym, type ModCategory, type ModSettingsMap } from "../../gameplay/mods";
+import { extendedModInfo, type ModAcronym, type ModCategory, type ModSettingsMap, modInfo } from "../../gameplay/mods";
 import { menuModIcon } from "../../skin/MenuSkin";
 import { label } from "../../ui/text";
 

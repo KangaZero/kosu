@@ -5,16 +5,16 @@ import type { ScoreResult } from "../../gameplay/ScoreResult";
 import { fitText, label } from "../../ui/text";
 import { Colors } from "../../ui/theme";
 import { UIComponent } from "../../ui/UIComponent";
-import { PANEL_H } from "./ScorePanel";
 import {
     clamp01,
     easeOutQuint,
     errorStats,
     formatSigned,
+    type HitWindows,
     hitWindowsFor,
     timingHistogram,
-    type HitWindows,
 } from "./resultsMath";
+import { PANEL_H } from "./ScorePanel";
 
 export const STATS_W = 480;
 const PAD = 24;

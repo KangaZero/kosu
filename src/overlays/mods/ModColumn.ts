@@ -4,7 +4,7 @@ import { drawSheared, SHEAR } from "../../ui/ShearedButton";
 import { label } from "../../ui/text";
 import { UIComponent } from "../../ui/UIComponent";
 import { modCategoryColor } from "./ModIcon";
-import { modColors, MOD_PANEL_HEIGHT, ModPanel } from "./ModPanel";
+import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "./ModPanel";
 
 /** Horizontal span of a column's interior (its box also includes the lean). */
 export const MOD_COLUMN_SPAN = 300;

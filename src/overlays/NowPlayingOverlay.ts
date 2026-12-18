@@ -1,10 +1,10 @@
 import {
+    type BitmapText,
     Container,
+    type FederatedPointerEvent,
     FillGradient,
     Graphics,
     Rectangle,
-    type BitmapText,
-    type FederatedPointerEvent,
     type Text,
     type Texture,
 } from "pixi.js";

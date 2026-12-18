@@ -13,7 +13,7 @@ import {
     skinMetadata,
     UNKNOWN_AUTHOR,
 } from "../../src/skin/SkinImport";
-import { SkinManager, type SkinHost } from "../../src/skin/SkinManager";
+import { type SkinHost, SkinManager } from "../../src/skin/SkinManager";
 import { MemoryDatabase } from "../../src/storage/idb";
 import { SKIN_STORES, SkinStore } from "../../src/storage/SkinStore";
 

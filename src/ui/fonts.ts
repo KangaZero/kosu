@@ -1,4 +1,4 @@
-import { BitmapFontManager, CanvasTextMetrics, TextStyle, type BitmapFont } from "pixi.js";
+import { type BitmapFont, BitmapFontManager, CanvasTextMetrics, TextStyle } from "pixi.js";
 import { Fonts } from "./theme";
 
 /**

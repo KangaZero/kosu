@@ -1,12 +1,12 @@
-import { Container, Graphics, Sprite, type BitmapText, type Text } from "pixi.js";
+import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
+import type { Game } from "../app/Game";
 import { Bindable } from "../core/Bindable";
 import { formatTime } from "../core/math";
 import { tween } from "../core/Tweener";
-import type { Game } from "../app/Game";
-import { icon, type IconName } from "../ui/icons";
 import { Avatar } from "../ui/Avatar";
+import { type IconName, icon } from "../ui/icons";
 import { drawRulesetIcon } from "../ui/RulesetIcon";
-import { counterText, label, fitText } from "../ui/text";
+import { counterText, fitText, label } from "../ui/text";
 import { Colors, Metrics } from "../ui/theme";
 import { UIComponent } from "../ui/UIComponent";
 
