@@ -3,10 +3,13 @@
  * [General], [Colours] and [Fonts]. Values a skin leaves out stay
  * undefined so a skin chain can fall through to the next layer.
  */
+/** What skin.ini's `Version: latest` means. */
+export const LATEST_SKIN_VERSION = 2.7;
+
 export interface SkinConfig {
     name?: string;
     author?: string;
-    /** skin.ini Version ("latest" = 2.7); below 2.0 means old-style spinners and health bar. */
+    /** skin.ini Version ("latest" = LATEST_SKIN_VERSION); below 2.0 means old-style spinners and health bar. */
     version?: number;
     /** Combo1..Combo8, in order. */
     comboColours?: number[];
@@ -104,8 +107,8 @@ export function parseSkinIni(text: string): SkinConfig {
                     out.author = value;
                     break;
                 case "version": {
-                    const v = value.toLowerCase() === "latest" ? 2.7 : Number(value);
-                    if (Number.isFinite(v)) out.version = v;
+                    const version = value.toLowerCase() === "latest" ? LATEST_SKIN_VERSION : Number(value);
+                    if (Number.isFinite(version)) out.version = version;
                     break;
                 }
                 case "animationframerate":

@@ -1,5 +1,5 @@
 import type { SliderProfile } from "@/graphics/slider/sliderGeometry";
-import type { SkinConfig } from "@/skin/SkinIni";
+import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
 import { drawText, glyphWidth, type TextStyle, textWidth } from "@/skin/wosu/font";
 import { comboColours, type SliderBodyStyle, TRAIL_FADE, type WosuSkinOptions } from "@/skin/wosu/options";
 import {
@@ -101,7 +101,7 @@ export function generateWosuSkin(o: WosuSkinOptions, cache: SkinCache = new Map(
     const config: SkinConfig = {
         name: "wosu!",
         author: "wosu! contributors",
-        version: 2.7,
+        version: LATEST_SKIN_VERSION,
         comboColours: colours,
         sliderBorder: o.sliderBorder === "accent" ? accent : WHITE,
         sliderTrackOverride: o.sliderBody === "dark" ? 0x14141c : undefined,

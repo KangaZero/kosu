@@ -5,6 +5,7 @@ import { Screen } from "@/app/Screen";
 import type { MusicTrack } from "@/audio/MusicTrack";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { formatAccuracy } from "@/core/format";
 import { clamp } from "@/core/math";
 import { md5Hex } from "@/core/md5";
 import { delay, type Tween, tween, tweener } from "@/core/Tweener";
@@ -333,11 +334,11 @@ export class SongSelectScreen extends Screen {
         const lib = this.game.library;
         const resolve = (key: string, file: string | null, refStars?: number | null): Selection | null => {
             const set = lib.get(key);
-            if (!set?.difficulties.length) return null;
+            if (!set) return null;
             const diff =
                 (file ? set.difficulties.find((x) => x.file === file) : undefined) ??
                 closestDifficulty(set, refStars ?? null);
-            return { set, diff };
+            return diff ? { set, diff } : null;
         };
         const sel = this.game.selection.value;
         const picked = sel ? resolve(sel.set.key, sel.diff.file) : null;
@@ -351,8 +352,8 @@ export class SongSelectScreen extends Screen {
         }
         if (ref) return ref;
         const sets = lib.sets.filter((s) => s.difficulties.length);
-        if (!sets.length) return null;
-        return resolve(sets[Math.floor(Math.random() * sets.length)].key, null);
+        const randomSet = sets[Math.floor(Math.random() * sets.length)];
+        return randomSet ? resolve(randomSet.key, null) : null;
     }
 
     private onSelected(set: LibrarySet, diff: DifficultySummary): void {
@@ -514,7 +515,7 @@ export class SongSelectScreen extends Screen {
         if (r.id === undefined) return;
         const ok = await this.game.dialog.confirm({
             title: "Delete this score?",
-            text: `${r.player || "Guest"}'s ${(r.accuracy * 100).toFixed(2)}% play on ${r.title} [${r.version}] will be deleted, along with its replay.`,
+            text: `${r.player || "Guest"}'s ${formatAccuracy(r.accuracy)} play on ${r.title} [${r.version}] will be deleted, along with its replay.`,
             confirmText: "Yes, delete it",
             cancelText: "No, keep it",
             danger: true,
@@ -914,18 +915,15 @@ export class SongSelectScreen extends Screen {
     }
 }
 
-/** Difficulty nearest a reference star rating (else the middle one). */
-function closestDifficulty(set: LibrarySet, refStars: number | null): DifficultySummary {
-    const diffs = set.difficulties;
-    if (refStars === null) return diffs[Math.floor((diffs.length - 1) / 2)];
-    let best = diffs[0],
-        bestD = Infinity;
-    for (const d of diffs) {
-        const dist = Math.abs((d.stars ?? d.od) - refStars);
-        if (dist < bestD) {
-            bestD = dist;
-            best = d;
-        }
+/** Difficulty nearest a reference star rating (else the middle one); undefined for a set without any. */
+function closestDifficulty(set: LibrarySet, refStars: number | null): DifficultySummary | undefined {
+    const difficulties = set.difficulties;
+    if (refStars === null) return difficulties[Math.floor((difficulties.length - 1) / 2)];
+    const distance = (difficulty: DifficultySummary): number =>
+        Math.abs((difficulty.stars ?? difficulty.od) - refStars);
+    let closest: DifficultySummary | undefined;
+    for (const difficulty of difficulties) {
+        if (!closest || distance(difficulty) < distance(closest)) closest = difficulty;
     }
-    return best;
+    return closest;
 }

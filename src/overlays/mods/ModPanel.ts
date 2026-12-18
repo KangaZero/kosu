@@ -9,7 +9,7 @@ import { drawSheared, SHEAR, shearedHitArea } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
 import { ColorProvider } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
-import { uiSounds } from "@/ui/UIContext";
+import { onTap, uiSounds } from "@/ui/UIContext";
 
 export const MOD_PANEL_HEIGHT = 44;
 const RADIUS = 7;
@@ -82,8 +82,8 @@ export class ModPanel extends UIComponent {
             gear.hitArea = { contains: (x: number, y: number) => Math.abs(x) <= 14 && Math.abs(y) <= 14 };
             const stop = (e: FederatedPointerEvent) => e.stopPropagation();
             gear.on("pointerdown", stop);
-            gear.on("pointertap", (e: FederatedPointerEvent) => {
-                e.stopPropagation();
+            onTap(gear, (event) => {
+                event.stopPropagation();
                 if (this.active) this.onCustomise?.();
             });
             this.body.addChild(gear);

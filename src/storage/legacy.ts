@@ -15,6 +15,10 @@
  */
 import { isRecord } from "@/core/typeHelpers";
 import { type KeyValueStore, openExistingDatabase, readAllEntries } from "@/storage/idb";
+import { safeLocalStorage } from "@/storage/safeStorage";
+
+/** The old site's plain localStorage settings object. */
+const LEGACY_SETTINGS_KEY = "osugamesettings";
 
 /** One old `playhistory1000` row. Unvalidated: the usual shapes are listed, but every reader coerces (ScoreStore.migrateHistoryEntry). */
 export interface LegacyHistoryEntry {
@@ -160,14 +164,6 @@ function decodeLocalStorageValue(raw: string): unknown {
     }
 }
 
-function getLocalStorage(): Storage | null {
-    try {
-        return (globalThis as { localStorage?: Storage }).localStorage ?? null;
-    } catch {
-        return null;
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Reading
 // ---------------------------------------------------------------------------
@@ -205,20 +201,12 @@ async function readLegacyUncached(): Promise<LegacyData> {
     }
 
     // 2) localforage's localStorage driver fallback.
-    const ls = getLocalStorage();
-    if (ls) {
-        try {
-            for (let i = 0; i < ls.length; i++) {
-                const key = ls.key(i);
-                if (!key?.startsWith(LF_PREFIX)) continue;
-                const name = key.slice(LF_PREFIX.length);
-                if (values.has(name)) continue;
-                const raw = ls.getItem(key);
-                if (raw !== null) values.set(name, decodeLocalStorageValue(raw));
-            }
-        } catch (e) {
-            console.warn("[legacy] reading old localStorage failed", e);
-        }
+    for (const key of safeLocalStorage.keys()) {
+        if (!key.startsWith(LF_PREFIX)) continue;
+        const name = key.slice(LF_PREFIX.length);
+        if (values.has(name)) continue;
+        const raw = safeLocalStorage.getItem(key);
+        if (raw !== null) values.set(name, decodeLocalStorageValue(raw));
     }
 
     if (!values.size) return { ...EMPTY, ok };
@@ -257,18 +245,7 @@ export function readLegacyData(): Promise<LegacyData> {
 
 /** Old settings object from localStorage, or null (mapped by the settings module). */
 export function readLegacySettings(): Record<string, unknown> | null {
-    const ls = getLocalStorage();
-    if (!ls) return null;
-    try {
-        const raw = ls.getItem("osugamesettings");
-        if (!raw) return null;
-        const parsed: unknown = JSON.parse(raw);
-        return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-            ? (parsed as Record<string, unknown>)
-            : null;
-    } catch {
-        return null;
-    }
+    return safeLocalStorage.getJson(LEGACY_SETTINGS_KEY, null, (raw) => (isRecord(raw) ? raw : null));
 }
 
 export type LegacySource = () => Promise<LegacyData>;

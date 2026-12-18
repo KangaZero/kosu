@@ -3,6 +3,7 @@ import { App } from "@/app/App";
 import { BackgroundManager } from "@/app/BackgroundManager";
 import { Cursor, type CursorTextures, setOsCursorVisible } from "@/app/Cursor";
 import { FpsCounter } from "@/app/FpsCounter";
+import { toggleDocumentFullscreen } from "@/app/fullscreen";
 import { LazyOverlay } from "@/app/LazyOverlay";
 import type * as Deferred from "@/app/lazy";
 import { MusicController } from "@/app/MusicController";
@@ -50,8 +51,10 @@ import { menuSkin } from "@/skin/MenuSkin";
 import { Skin } from "@/skin/Skin";
 import { DEFAULT_SKIN_URL, SkinManager } from "@/skin/SkinManager";
 import { Favourites } from "@/storage/Favourites";
+import { databaseClosed, openAppDatabase } from "@/storage/idb";
 import { KnownVideos } from "@/storage/KnownVideos";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
+import { safeLocalStorage } from "@/storage/safeStorage";
 import { Dropdown } from "@/ui/Dropdown";
 import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
 import { KeyBindButton } from "@/ui/KeyBindButton";
@@ -265,6 +268,9 @@ export class Game {
             this.notifications.warning("WebGPU is not available in this browser, so WebGL is being used instead.");
         }
         MusicTrack.diagnostics.add((msg) => this.notifications.warning(msg));
+        databaseClosed.once(() =>
+            this.notifications.warning("wosu! was updated in another tab. Reload this page to keep saving.")
+        );
         this.downloads.added.add((task) => this.trackDownload(task));
         // The intro's click plays a UI sound: that pack downloads first (decoded in startDeferred).
         const uiSamples = loadPack("ui-samples");
@@ -275,6 +281,7 @@ export class Game {
             this.knownVideos.init().catch((e) => console.error("video registry init failed", e)),
             this.profile.init().catch((e) => console.error("profile init failed", e)),
         ]);
+        this.warnWhenStorageIsTemporary((await openAppDatabase()).persistent);
         // Imported skins and the selected one load in the background (applies from the next play).
         void this.skins.attach(this).catch((e) => console.error("skin store init failed", e));
         this.background.setDefault();
@@ -292,6 +299,19 @@ export class Game {
             off();
             this.afterMenu();
         });
+    }
+
+    /**
+     * One warning when saves won't outlive the tab: the browser blocks site
+     * storage (localStorage or IndexedDB), or refuses a write later on.
+     */
+    private warnWhenStorageIsTemporary(appDatabasePersistent: boolean): void {
+        const warn = () =>
+            this.notifications.warning(
+                "This browser isn't letting wosu! save, so changes last only until this tab closes."
+            );
+        if (!appDatabasePersistent || !safeLocalStorage.isPersistent()) warn();
+        else safeLocalStorage.degraded.once(warn);
     }
 
     /**
@@ -816,8 +836,8 @@ export class Game {
         const n = this.notifications.progress(`Importing ${osz.length} beatmap${osz.length > 1 ? "s" : ""}…`);
         n.progress.value = NaN;
         const result = await this.library.importMany(osz);
-        if (result.ok.length) {
-            const first = result.ok[0];
+        const [first] = result.ok;
+        if (first) {
             n.complete(
                 result.ok.length === 1
                     ? `Imported ${first.artist} - ${first.title}`
@@ -997,12 +1017,9 @@ export class Game {
     toggleFullscreen(): void {
         // A locked pointer stays locked across the switch (Chrome; fullscreen also uses up the click's
         // activation, so a lock let go of here couldn't come back without another click).
-        try {
-            if (document.fullscreenElement) void document.exitFullscreen();
-            else void document.documentElement.requestFullscreen({ navigationUI: "hide" });
-        } catch {
-            this.notifications.error("Fullscreen is not available.");
-        }
+        void toggleDocumentFullscreen().then((switched) => {
+            if (!switched) this.notifications.error("Fullscreen is not available.");
+        });
     }
 
     async takeScreenshot(): Promise<void> {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-    formatLegacyAccuracy,
     healthGraphPoints,
     importedSkinElement,
     isGradeLetterSized,
@@ -132,12 +131,6 @@ describe("legacyRankingSource", () => {
 });
 
 describe("ranking screen values", () => {
-    it("formats accuracy like stable", () => {
-        expect(formatLegacyAccuracy(0.98765)).toBe("98.77%");
-        expect(formatLegacyAccuracy(1)).toBe("100.00%");
-        expect(formatLegacyAccuracy(NaN)).toBe("0.00%");
-    });
-
     it("plots the HP graph across its box, green above half health", () => {
         const box = { x: 10, y: 20, w: 100, h: 50 };
         const { points, high } = healthGraphPoints(

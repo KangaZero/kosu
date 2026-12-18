@@ -28,6 +28,8 @@ import {
 } from "@/gameplay/hud/layout/HudLayout";
 import { HudLayoutStore } from "@/gameplay/hud/layout/HudLayoutStore";
 import { UnstableRateTracker, unstableRate } from "@/gameplay/hud/unstableRate";
+import { SafeStorage } from "@/storage/safeStorage";
+import { memoryStorage } from "../storage/memoryStorage";
 
 const area = { w: 1280, h: 720 };
 const unit = layoutUnit(area.w, area.h);
@@ -262,11 +264,8 @@ describe("layout defaults and serialisation", () => {
     });
 
     it("stores layouts per skin, and resetting removes them", () => {
-        const mem = new Map<string, string>();
-        const storage = {
-            getItem: (k: string) => mem.get(k) ?? null,
-            setItem: (k: string, v: string) => void mem.set(k, v),
-        };
+        const native = memoryStorage();
+        const storage = new SafeStorage(() => native);
         const store = new HudLayoutStore(storage);
         const changed: string[] = [];
         store.changed.add((id) => changed.push(id));

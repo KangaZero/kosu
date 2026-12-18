@@ -5,34 +5,33 @@
  * localStorage (small, and read synchronously when a play starts).
  */
 import { Signal } from "@/core/Signal";
-import { type HudLayout, parseLayout, serialiseLayout } from "@/gameplay/hud/layout/HudLayout";
+import { isRecord } from "@/core/typeHelpers";
+import { type HudLayout, parseLayout, toSavedLayout } from "@/gameplay/hud/layout/HudLayout";
+import { type SafeStorage, safeLocalStorage } from "@/storage/safeStorage";
 
 const STORAGE_KEY = "wosu.hudLayouts.v1";
+
+/** Saved layouts by skin id; a corrupt entry drops that skin back to its built-in layout. */
+function parseLayouts(raw: unknown): Record<string, HudLayout> | null {
+    if (!isRecord(raw)) return null;
+    const layouts: Record<string, HudLayout> = {};
+    for (const [skinId, saved] of Object.entries(raw)) {
+        const layout = parseLayout(saved);
+        if (layout) layouts[skinId] = layout;
+    }
+    return layouts;
+}
 
 export class HudLayoutStore {
     /** A skin's layout was saved or reset (skin id). */
     readonly changed = new Signal<[skinId: string]>();
     private layouts: Record<string, HudLayout> | null = null;
 
-    constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage()) {}
+    constructor(private readonly storage: Pick<SafeStorage, "getJson" | "setJson"> = safeLocalStorage) {}
 
     private load(): Record<string, HudLayout> {
-        if (this.layouts) return this.layouts;
-        const out: Record<string, HudLayout> = {};
-        try {
-            const raw = this.storage?.getItem(STORAGE_KEY);
-            const v: unknown = raw ? JSON.parse(raw) : null;
-            if (v && typeof v === "object" && !Array.isArray(v)) {
-                for (const [id, l] of Object.entries(v as Record<string, unknown>)) {
-                    const layout = parseLayout(l);
-                    if (layout) out[id] = layout;
-                }
-            }
-        } catch {
-            /* corrupt: every skin falls back to its built-in layout */
-        }
-        this.layouts = out;
-        return out;
+        this.layouts ??= this.storage.getJson(STORAGE_KEY, {}, parseLayouts);
+        return this.layouts;
     }
 
     /** The skin's saved layout, or null for its built-in one. */
@@ -46,29 +45,15 @@ export class HudLayoutStore {
 
     /** Save a layout (null: back to the built-in one). */
     set(skinId: string, layout: HudLayout | null): void {
-        const all = this.load();
-        if (layout) all[skinId] = parseLayout(serialiseLayout(layout)) ?? layout;
-        else if (all[skinId]) delete all[skinId];
+        const layouts = this.load();
+        if (layout) layouts[skinId] = parseLayout(toSavedLayout(layout)) ?? layout;
+        else if (layouts[skinId]) delete layouts[skinId];
         else return;
-        try {
-            this.storage?.setItem(
-                STORAGE_KEY,
-                JSON.stringify(
-                    Object.fromEntries(Object.entries(all).map(([k, l]) => [k, JSON.parse(serialiseLayout(l))]))
-                )
-            );
-        } catch {
-            /* private mode / quota: kept for this session */
-        }
+        this.storage.setJson(
+            STORAGE_KEY,
+            Object.fromEntries(Object.entries(layouts).map(([id, saved]) => [id, toSavedLayout(saved)]))
+        );
         this.changed.emit(skinId);
-    }
-}
-
-function safeStorage(): Storage | null {
-    try {
-        return globalThis.localStorage ?? null;
-    } catch {
-        return null;
     }
 }
 
