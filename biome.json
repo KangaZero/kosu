@@ -58,7 +58,7 @@
             },
             "preset": "recommended",
             "style": {
-                "noMagicNumbers": "warn",
+                "noMagicNumbers": "error",
                 "noNonNullAssertion": "error",
                 "noParameterAssign": "error",
                 "useConst": "error",
