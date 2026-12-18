@@ -17,9 +17,9 @@ import { difficultyRange } from "@/core/math";
  *    half-spin spinner counting, OsuLegacyHealthProcessor, stable's ranks.
  * Both use the same spinner speed requirement (spinnerClearRpm) and cap.
  */
-export type GameplayMechanics = "lazer" | "stable";
+export type GameplayMechanics = (typeof GAMEPLAY_MECHANICS)[number];
 
-export const GAMEPLAY_MECHANICS: readonly GameplayMechanics[] = ["lazer", "stable"];
+export const GAMEPLAY_MECHANICS = ["lazer", "stable"] as const;
 
 /** wosu! is modelled on lazer, so its mechanics are the default. */
 export const DEFAULT_MECHANICS: GameplayMechanics = "lazer";

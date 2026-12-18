@@ -7,7 +7,9 @@ import type { BreakPeriod } from "@/beatmap/types";
  * song time, so seeking (skip) and pausing need no bookkeeping.
  */
 
-export type CountdownElement = "ready" | "count3" | "count2" | "count1" | "go";
+/** The countdown sprites in the order they play. */
+export const COUNTDOWN_ELEMENTS = ["ready", "count3", "count2", "count1", "go"] as const;
+export type CountdownElement = (typeof COUNTDOWN_ELEMENTS)[number];
 
 export interface CountdownStep {
     element: CountdownElement;

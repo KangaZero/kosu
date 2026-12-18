@@ -17,18 +17,9 @@
  * time something changes.
  */
 
-export type Anchor =
-    | "TopLeft"
-    | "TopCentre"
-    | "TopRight"
-    | "CentreLeft"
-    | "Centre"
-    | "CentreRight"
-    | "BottomLeft"
-    | "BottomCentre"
-    | "BottomRight";
+export type Anchor = (typeof ANCHORS)[number];
 
-export const ANCHORS: readonly Anchor[] = [
+export const ANCHORS = [
     "TopLeft",
     "TopCentre",
     "TopRight",
@@ -38,7 +29,7 @@ export const ANCHORS: readonly Anchor[] = [
     "BottomLeft",
     "BottomCentre",
     "BottomRight",
-];
+] as const;
 
 const FACTORS: Record<Anchor, { x: number; y: number }> = {
     TopLeft: { x: 0, y: 0 },

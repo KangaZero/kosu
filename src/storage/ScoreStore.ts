@@ -18,9 +18,9 @@ import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
-export type Grade = "XH" | "X" | "SH" | "S" | "A" | "B" | "C" | "D" | "F";
+export type Grade = (typeof GRADES)[number];
 
-export const GRADES: readonly Grade[] = ["XH", "X", "SH", "S", "A", "B", "C", "D", "F"];
+export const GRADES = ["XH", "X", "SH", "S", "A", "B", "C", "D", "F"] as const;
 
 export interface ScoreRecord {
     id?: number;

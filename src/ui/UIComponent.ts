@@ -1,4 +1,5 @@
 import { Container, type DestroyOptions, type FederatedPointerEvent, Rectangle } from "pixi.js";
+import type { UISampleName } from "@/audio/UISounds";
 import { frame, scene } from "@/core/frame";
 import { lerpColor } from "@/core/math";
 import { Disposer } from "@/core/Signal";
@@ -9,7 +10,7 @@ export interface InteractiveOptions {
     /** Play hover/click UI sounds (default true), or which lazer sample set to use. */
     sounds?: boolean | UISampleSet;
     /** A specific sample to play on activation instead of the set's select sound (null: none). */
-    selectSample?: string | null;
+    selectSample?: UISampleName | null | undefined;
     /** osu!stable sounds the menu skin may play instead of the hover / select sound (e.g. back-button-hover). */
     skinSounds?: { hover?: readonly string[]; select?: readonly string[] };
     /** Use a rectangular hit area matching the logical size (default true). */

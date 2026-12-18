@@ -1,4 +1,5 @@
 import { adjustDifficulty, type ModAcronym, type ModSettingsMap, sanitizeMods } from "@/gameplay/mods";
+import type { Grade } from "@/storage/ScoreStore";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
 
@@ -81,7 +82,7 @@ export const VIRTUAL_SS = 0.01;
 export const GRADE_SPACING = 2 / 360;
 
 /** The rank band (in gauge units) a grade letter belongs to. */
-export function gradeBand(grade: string): [number, number] {
+export function gradeBand(grade: Grade): [number, number] {
     switch (grade) {
         case "X":
         case "XH":
@@ -107,7 +108,7 @@ export function gradeBand(grade: string): [number, number] {
  * hit-ratio rules (a 96% play with a miss is an A), the gauge is kept
  * inside the achieved grade's band so it points at the letter shown.
  */
-export function gaugeTarget(accuracy: number, grade: string, passed: boolean): number {
+export function gaugeTarget(accuracy: number, grade: Grade, passed: boolean): number {
     const acc = Number.isFinite(accuracy) ? clamp01(accuracy) : 0;
     if (passed && (grade === "X" || grade === "XH")) return 1;
     const half = GRADE_SPACING / 2;

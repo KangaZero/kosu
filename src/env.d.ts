@@ -8,3 +8,8 @@ declare const __ASSET_PACKS__: Record<"default-hitsounds" | "ui-samples" | "resu
 
 /** Hashed path of the Font Awesome subset (tools/iconFont.ts), injected by Vite. */
 declare const __ICON_FONT__: string;
+
+interface Window {
+    /** The running game, exposed in dev builds only (src/main.ts) for console debugging. */
+    game?: import("@/app/Game").Game;
+}

@@ -9,7 +9,7 @@ import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam, resolveAssetUrl, setParam } from "@/audio/base";
 import { playOneShot, SILENT_SOUND, type SoundHandle } from "@/audio/SoundHandle";
 
-export type SampleSetName = "normal" | "soft" | "drum";
+export type SampleSetName = (typeof SETS)[number];
 export type HitsoundName =
     | "hitnormal"
     | "hitwhistle"
@@ -22,7 +22,7 @@ export type HitsoundName =
     | "spinnerbonus";
 export type SampleName = `${SampleSetName}-${HitsoundName}` | "combobreak";
 
-const SETS: readonly SampleSetName[] = ["normal", "soft", "drum"];
+const SETS = ["normal", "soft", "drum"] as const;
 const OGG_AND_WAV: readonly HitsoundName[] = [
     "hitnormal",
     "hitwhistle",

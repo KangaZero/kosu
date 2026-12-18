@@ -9,7 +9,7 @@ async function main(): Promise<void> {
     if (!host) throw new Error("#app host element missing");
     try {
         const game = await Game.boot(host);
-        if (import.meta.env.DEV) (window as unknown as { game: Game }).game = game;
+        if (import.meta.env.DEV) window.game = game;
     } catch (e) {
         console.error("failed to start", e);
         showFatal(host, e);

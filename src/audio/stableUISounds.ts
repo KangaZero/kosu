@@ -50,22 +50,13 @@ export const STABLE_UI_SOUNDS: Readonly<Partial<Record<UISampleName, readonly st
 };
 
 /** Main menu buttons: stable has a hover and a click sound for each (menu-<name>-hover / -click). */
-export type StableMenuButton = "play" | "freeplay" | "multiplayer" | "edit" | "direct" | "options" | "exit" | "back";
+export type StableMenuButton = (typeof MENU_BUTTONS)[number];
 
 export function menuButtonSounds(button: StableMenuButton): { hover: string; click: string } {
     return { hover: `menu-${button}-hover`, click: `menu-${button}-click` };
 }
 
-const MENU_BUTTONS: readonly StableMenuButton[] = [
-    "play",
-    "freeplay",
-    "multiplayer",
-    "edit",
-    "direct",
-    "options",
-    "exit",
-    "back",
-];
+const MENU_BUTTONS = ["play", "freeplay", "multiplayer", "edit", "direct", "options", "exit", "back"] as const;
 
 /** Sounds wosu! plays only from a skin (lazer has no sample for them). */
 export const STABLE_SKIN_ONLY_SOUNDS = {

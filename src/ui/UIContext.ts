@@ -1,4 +1,5 @@
 import type { Container } from "pixi.js";
+import type { UISampleName } from "@/audio/UISounds";
 
 /**
  * Services that leaf UI components need without threading them through
@@ -14,7 +15,10 @@ export interface UISoundsLike {
     denied(): void;
     typed(): void;
     tick(normalized: number): void;
-    play(name: string, opts?: { volume?: number; rate?: number; throttle?: number; skin?: readonly string[] }): boolean;
+    play(
+        name: UISampleName,
+        opts?: { volume?: number; rate?: number; throttle?: number; skin?: readonly string[] }
+    ): boolean;
     /** A sound only the menu skin provides (silent without one). */
     playSkin(names: readonly string[], opts?: { volume?: number; rate?: number; throttle?: number }): boolean;
     select(): void;

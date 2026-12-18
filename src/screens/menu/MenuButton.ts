@@ -1,5 +1,6 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { menuButtonSounds, type StableMenuButton } from "@/audio/stableUISounds";
+import type { UISampleName } from "@/audio/UISounds";
 import { clamp01, lerpColor } from "@/core/math";
 import { type Tween, tween } from "@/core/Tweener";
 import { type IconName, icon } from "@/ui/icons";
@@ -62,7 +63,7 @@ export class MenuButton extends UIComponent {
         hotkeys: string[] = [],
         private readonly pad: { left?: number; right?: number } = {},
         /** lazer's MainMenuButton sampleName (play uses its own). */
-        selectSample: string = "Menu/button-default-select",
+        selectSample: UISampleName = "Menu/button-default-select",
         /** osu!stable's button of the same role, for a skin's menu-<name>-hover / -click sounds. */
         stableSounds: StableMenuButton | null = null
     ) {

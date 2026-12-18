@@ -1,4 +1,5 @@
 import { deflateSync, inflateSync } from "fflate";
+import { allOf } from "@/core/typeHelpers";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import type { ModAcronym, ModSettingsMap } from "@/gameplay/mods";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -13,7 +14,8 @@ import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 
 /** Bits of a frame's `buttons`. */
 export const BUTTON_BITS: Readonly<Record<GameplayButton, number>> = { K1: 1, K2: 2, M1: 4, M2: 8 };
-const BUTTON_ORDER: readonly GameplayButton[] = ["K1", "K2", "M1", "M2"];
+/** Press-event button indices in the replay format: never reorder (saved replays decode by position). */
+const BUTTON_ORDER = allOf<GameplayButton>()(["K1", "K2", "M1", "M2"]);
 /** A frame's `buttons` bit for the smoke key (lazer's ReplayButtonState.Smoke); never judged. */
 export const SMOKE_BIT = 16;
 /** The bits of a frame's `buttons` that judge (all but smoke). */

@@ -7,8 +7,8 @@
  * `$variables`. Trigger groups (hitsound/pass/fail triggers) are skipped.
  */
 
-export type StoryboardLayer = "Background" | "Fail" | "Pass" | "Foreground" | "Overlay";
-export const STORYBOARD_LAYERS: readonly StoryboardLayer[] = ["Background", "Fail", "Pass", "Foreground", "Overlay"];
+export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
+export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
 
 /** Anchor point of a sprite, as fractions of its size. */
 export interface Origin {
