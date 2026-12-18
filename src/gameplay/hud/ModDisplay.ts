@@ -1,4 +1,5 @@
 import { Container, Sprite } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 import type { Rect } from "@/gameplay/hud/layout/HudLayout";
 import { extendedModInfo, type ModAcronym, type ModSet, modSettingsOf, sortedMods } from "@/gameplay/mods";
 import { ModIcon } from "@/overlays/mods/ModIcon";
@@ -26,10 +27,10 @@ export function skinModIcon(chain: SkinChain, acronym: ModAcronym): SkinTexture 
     if (!name) return null;
     const last = chain.layers.length - 1;
     for (let i = 0; i < last; i++) {
-        const l = chain.layers[i];
-        if (!l.skin || l.textures === false) continue;
-        const t = l.skin.texture(name);
-        if (t) return t;
+        const layer = elementAt(chain.layers, i);
+        if (!layer.skin || layer.textures === false) continue;
+        const texture = layer.skin.texture(name);
+        if (texture) return texture;
     }
     return null;
 }
@@ -88,7 +89,7 @@ export class ModDisplay extends Container {
         const h = Math.max(BADGE_HEIGHT, ...views.map((v) => v.h));
         views.forEach((v, i) => {
             // Right-aligned row, each icon centred on the row's height.
-            v.view.position.set(xs[i] - width, (h - v.h) / 2);
+            v.view.position.set(elementAt(xs, i) - width, (h - v.h) / 2);
             this.row.addChild(v.view);
         });
         this.box = { x: -width, y: 0, w: width, h };

@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 import { Colors } from "@/ui/theme";
 
 const POOL = 40;
@@ -72,14 +73,14 @@ export class HitErrorMeter extends Container {
     }
 
     add(error: number): void {
-        const t = this.ticks[this.next];
+        const tick = elementAt(this.ticks, this.next);
         this.next = (this.next + 1) % POOL;
         const e = Math.max(-this.w50, Math.min(this.w50, error));
         const abs = Math.abs(error);
-        t.sprite.tint = abs <= this.w300 ? Colors.great : abs <= this.w100 ? Colors.ok : Colors.meh;
-        t.sprite.x = e * this.pxPerMs;
-        t.at = this.clock;
-        t.sprite.visible = true;
+        tick.sprite.tint = abs <= this.w300 ? Colors.great : abs <= this.w100 ? Colors.ok : Colors.meh;
+        tick.sprite.x = e * this.pxPerMs;
+        tick.at = this.clock;
+        tick.sprite.visible = true;
         this.average = this.hasAverage ? this.average * 0.85 + e * 0.15 : e;
         this.hasAverage = true;
     }

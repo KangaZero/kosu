@@ -1,3 +1,5 @@
+import { elementAt } from "@/core/typeHelpers";
+
 /**
  * lazer's HitEventExtensions.CalculateUnstableRate: 10 × the (population)
  * standard deviation of the hit errors, each divided by the playback
@@ -19,11 +21,11 @@ export class UnstableRateTracker {
             this.rate = rate;
         }
         for (let i = this.count; i < errors.length; i++) {
-            const v = errors[i] / rate;
+            const error = elementAt(errors, i) / rate;
             this.count++;
-            const delta = v - this.mean;
+            const delta = error - this.mean;
             this.mean += delta / this.count;
-            this.m2 += delta * (v - this.mean);
+            this.m2 += delta * (error - this.mean);
         }
         return this.value;
     }

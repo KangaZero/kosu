@@ -12,6 +12,7 @@
  */
 import type { OsuDifficultyAttributes } from "@/beatmap/difficulty";
 import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 
 /** Scales the final value to stay around what it used to be as the formula changes. */
 export const PERFORMANCE_BASE_MULTIPLIER = 1.15;
@@ -68,13 +69,13 @@ export function erf(x: number): number {
             1.85777706184603153e-1,
         ];
         const q = [2.36012909523441209e1, 2.44024637934444173e2, 1.28261652607737228e3, 2.84423683343917062e3];
-        let num = p[4] * t;
-        let den = t;
+        let numerator = elementAt(p, 4) * t;
+        let denominator = t;
         for (let i = 0; i < 3; i++) {
-            num = (num + p[i]) * t;
-            den = (den + q[i]) * t;
+            numerator = (numerator + elementAt(p, i)) * t;
+            denominator = (denominator + elementAt(q, i)) * t;
         }
-        return (x * (num + p[3])) / (den + q[3]);
+        return (x * (numerator + elementAt(p, 3))) / (denominator + elementAt(q, 3));
     }
     return 1 - erfc(x);
 }
@@ -92,13 +93,13 @@ function erfc(x: number): number {
             1.57449261107098347e1, 1.17693950891312499e2, 5.37181101862009858e2, 1.62138957456669019e3,
             3.29079923573345963e3, 4.36261909014324716e3, 3.43936767414372164e3, 1.23033935480374942e3,
         ];
-        let num = c[8] * x;
-        let den = x;
+        let numerator = elementAt(c, 8) * x;
+        let denominator = x;
         for (let i = 0; i < 7; i++) {
-            num = (num + c[i]) * x;
-            den = (den + d[i]) * x;
+            numerator = (numerator + elementAt(c, i)) * x;
+            denominator = (denominator + elementAt(d, i)) * x;
         }
-        result = (num + c[7]) / (den + d[7]);
+        result = (numerator + elementAt(c, 7)) / (denominator + elementAt(d, 7));
     } else {
         if (x >= 26.6) return 0;
         const p = [
@@ -110,13 +111,13 @@ function erfc(x: number): number {
             2.33520497626869185e-3,
         ];
         const z = 1 / (x * x);
-        let num = p[5] * z;
-        let den = z;
+        let numerator = elementAt(p, 5) * z;
+        let denominator = z;
         for (let i = 0; i < 4; i++) {
-            num = (num + p[i]) * z;
-            den = (den + q[i]) * z;
+            numerator = (numerator + elementAt(p, i)) * z;
+            denominator = (denominator + elementAt(q, i)) * z;
         }
-        result = (z * (num + p[4])) / (den + q[4]);
+        result = (z * (numerator + elementAt(p, 4))) / (denominator + elementAt(q, 4));
         result = (1 / Math.sqrt(Math.PI) - result) / x;
     }
     const xsq = Math.trunc(x * 16) / 16;

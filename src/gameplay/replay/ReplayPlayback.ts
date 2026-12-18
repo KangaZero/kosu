@@ -1,3 +1,4 @@
+import { elementAt } from "@/core/typeHelpers";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Replay";
 
@@ -27,19 +28,19 @@ export class ReplayPlayback {
     /** Apply every event up to `time`, in order. */
     advance(time: number, apply: (e: ReplayEvent) => void): void {
         const ev = this.events;
-        while (this.index < ev.length && ev[this.index].time <= time) {
-            const e = ev[this.index++];
-            if (e.kind === "frame") {
+        while (this.index < ev.length && elementAt(ev, this.index).time <= time) {
+            const event = elementAt(ev, this.index++);
+            if (event.kind === "frame") {
                 for (const b of Object.keys(BUTTON_BITS) as GameplayButton[])
-                    this.down[b] = (e.buttons & BUTTON_BITS[b]) !== 0;
-                this.smoke = (e.buttons & SMOKE_BIT) !== 0;
-                this.last = e;
-            } else if (e.kind === "press") {
-                this.down[e.button] = true;
-                this.counts[e.button]++;
-                this.last = e;
+                    this.down[b] = (event.buttons & BUTTON_BITS[b]) !== 0;
+                this.smoke = (event.buttons & SMOKE_BIT) !== 0;
+                this.last = event;
+            } else if (event.kind === "press") {
+                this.down[event.button] = true;
+                this.counts[event.button]++;
+                this.last = event;
             }
-            apply(e);
+            apply(event);
         }
     }
 
@@ -47,12 +48,12 @@ export class ReplayPlayback {
     cursorAt(time: number): { x: number; y: number } {
         const from = this.last;
         for (let i = this.index; i < this.events.length; i++) {
-            const e = this.events[i];
-            if (e.kind === "resume") continue;
-            const span = e.time - from.time;
+            const event = elementAt(this.events, i);
+            if (event.kind === "resume") continue;
+            const span = event.time - from.time;
             if (!(span > 0) || time <= from.time) return { x: from.x, y: from.y };
             const t = Math.min(1, (time - from.time) / span);
-            return { x: from.x + (e.x - from.x) * t, y: from.y + (e.y - from.y) * t };
+            return { x: from.x + (event.x - from.x) * t, y: from.y + (event.y - from.y) * t };
         }
         return { x: from.x, y: from.y };
     }

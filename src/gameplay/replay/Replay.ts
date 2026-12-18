@@ -1,5 +1,5 @@
 import { deflateSync, inflateSync } from "fflate";
-import { allOf } from "@/core/typeHelpers";
+import { allOf, elementAt } from "@/core/typeHelpers";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import type { ModAcronym, ModSettingsMap } from "@/gameplay/mods";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -119,7 +119,7 @@ class ByteReader {
 
     byte(): number {
         if (this.pos >= this.buf.length) throw new Error("replay data is truncated");
-        return this.buf[this.pos++];
+        return elementAt(this.buf, this.pos++);
     }
 
     varint(): number {
@@ -198,7 +198,13 @@ export function decodeReplay(data: Uint8Array): ReplayEvent[] {
                 buttons: extra & (PRESS_BITS | SMOKE_BIT),
             });
         } else if (kind === KIND_PRESS && extra < BUTTON_ORDER.length) {
-            events.push({ kind: "press", time: t / UNITS, x: x / UNITS, y: y / UNITS, button: BUTTON_ORDER[extra] });
+            events.push({
+                kind: "press",
+                time: t / UNITS,
+                x: x / UNITS,
+                y: y / UNITS,
+                button: elementAt(BUTTON_ORDER, extra),
+            });
         } else {
             throw new Error("replay data is corrupt");
         }

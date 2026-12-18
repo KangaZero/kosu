@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
+import { elementAt } from "@/core/typeHelpers";
 import {
     adjustDifficulty,
     audioPitch,
@@ -114,10 +115,12 @@ describe("mod settings model", () => {
 
     it("formats values and the extended icon text", () => {
         const [speed, pitch] = modSettingDefs("DT");
+        assert.isDefined(speed, "DT has a speed setting");
+        assert.isDefined(pitch, "DT has a pitch setting");
         expect(formatSetting(speed, 1.3)).toBe("1.30x");
         expect(formatSetting(pitch, true)).toBe("On");
-        expect(formatSetting(modSettingDefs("FL")[2], 240)).toBe("240 ms");
-        expect(formatSetting(modSettingDefs("FL")[0], 1.5)).toBe("1.5x");
+        expect(formatSetting(elementAt(modSettingDefs("FL"), 2), 240)).toBe("240 ms");
+        expect(formatSetting(elementAt(modSettingDefs("FL"), 0), 1.5)).toBe("1.5x");
         expect(extendedModInfo("DT", dt(1.3).settings)).toBe("1.30x");
         expect(extendedModInfo("DT", dt().settings)).toBe("");
         expect(extendedModInfo("HD", dt(1.3).settings)).toBe("");

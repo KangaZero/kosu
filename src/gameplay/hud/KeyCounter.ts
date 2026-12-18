@@ -1,6 +1,7 @@
 import { type BitmapText, Container, Graphics, Sprite } from "pixi.js";
 import { Easing } from "@/core/easing";
 import { damp } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { fallbackBackgroundTexture, fallbackKeyTexture } from "@/gameplay/hud/keyOverlayFallback";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import type { KeyOverlayStyle } from "@/settings/Settings";
@@ -56,12 +57,15 @@ class KeyTracker {
             if (!this.primed) {
                 // (Re)built mid-play: start from the totals so far.
                 this.counts[i] =
-                    k.buttons.length === 1 ? counts[k.buttons[0]] : Math.max(...k.buttons.map((b) => counts[b]));
+                    k.buttons.length === 1
+                        ? counts[elementAt(k.buttons, 0)]
+                        : Math.max(...k.buttons.map((button) => counts[button]));
                 return;
             }
             const presses = Math.max(0, ...k.buttons.map((b) => counts[b] - (this.lastCounts[b] ?? counts[b])));
             const held = k.buttons.some((b) => this.lastDown[b]);
-            if (presses > 0) this.counts[i] += held && k.buttons.length > 1 ? presses - 1 : presses;
+            if (presses > 0)
+                this.counts[i] = elementAt(this.counts, i) + (held && k.buttons.length > 1 ? presses - 1 : presses);
         });
         this.primed = true;
         for (const b of ["K1", "K2", "M1", "M2"] as const) {
@@ -71,7 +75,7 @@ class KeyTracker {
     }
 
     isDown(i: number, down: Record<GameplayButton, boolean>): boolean {
-        return this.defs[i].buttons.some((b) => down[b]);
+        return elementAt(this.defs, i).buttons.some((button) => down[button]);
     }
 }
 
@@ -146,7 +150,7 @@ export class KeyCounter extends Container implements KeyOverlay {
     update(dt: number, down: Record<GameplayButton, boolean>, counts: Record<GameplayButton, number>): void {
         this.tracker.update(down, counts);
         this.keys.forEach((k, i) => {
-            const count = this.tracker.counts[i];
+            const count = elementAt(this.tracker.counts, i);
             const target = this.tracker.isDown(i, down) ? 1 : 0;
             const lit = target > k.lit ? target : damp(k.lit, target, 40, dt);
             const changed = k.dirty || Math.abs(lit - k.lit) > 0.005 || k.shown !== count;

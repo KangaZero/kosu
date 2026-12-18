@@ -5,6 +5,7 @@ import type { SampleBank } from "@/audio/SampleBank";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
 import type { PlayableSlider, SampleSet } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { HitsoundPlayer, spinnerSpinRate } from "@/gameplay/HitsoundPlayer";
 import { NO_MODS } from "@/gameplay/mods";
 import type { LegacySkin } from "@/skin/LegacySkin";
@@ -59,7 +60,7 @@ describe("HitsoundPlayer", () => {
         const circle = beatmap.hitObjects.find((h) => h.kind === "circle" && h.hitSample.normalSet === 0)!;
         player.hit(circle);
         const cp = beatmap.controlPoints.at(circle.time);
-        const [name, volume] = calls[0].args as [string, number];
+        const [name, volume] = elementAt(calls, 0).args as [string, number];
         expect(name).toBe(`${setName(cp.sampleSet)}-hitnormal`);
         expect(volume).toBeCloseTo((circle.hitSample.volume || cp.volume) / 100);
         expect(calls).toHaveLength(1 + [2, 4, 8].filter((b) => circle.hitSound & b).length);
@@ -124,13 +125,14 @@ describe("HitsoundPlayer", () => {
     it("pans by horizontal position", () => {
         const { bank, calls } = fakeBank();
         const player = new HitsoundPlayer(bank, beatmap, null, null);
-        const left = { ...beatmap.hitObjects[0], x: 0 };
-        const right = { ...beatmap.hitObjects[0], x: 512 };
+        const firstObject = elementAt(beatmap.hitObjects, 0);
+        const left = { ...firstObject, x: 0 };
+        const right = { ...firstObject, x: 512 };
         player.hit(left);
         const first = calls.length;
         player.hit(right);
-        expect((calls[0].args[2] as { pan: number }).pan).toBeCloseTo(-0.4);
-        expect((calls[first].args[2] as { pan: number }).pan).toBeCloseTo(0.4);
+        expect((elementAt(calls, 0).args[2] as { pan: number }).pan).toBeCloseTo(-0.4);
+        expect((elementAt(calls, first).args[2] as { pan: number }).pan).toBeCloseTo(0.4);
     });
 
     it("starts one slide loop per slider and stops it", () => {
@@ -149,7 +151,7 @@ describe("HitsoundPlayer", () => {
         const player = new HitsoundPlayer(bank, beatmap, null, null);
         const sliders = beatmap.hitObjects.filter((h) => h.kind === "slider").slice(0, 3) as PlayableSlider[];
         for (const s of sliders) player.setSliding(s, true);
-        player.setSpinning(beatmap.hitObjects[0], true, 0.5);
+        player.setSpinning(elementAt(beatmap.hitObjects, 0), true, 0.5);
         player.stopAll();
         expect(loops.length).toBeGreaterThan(0);
         expect(loops.every((l) => l.stopped)).toBe(true);
@@ -158,16 +160,16 @@ describe("HitsoundPlayer", () => {
     it("raises the spinnerspin pitch with spin progress (SpinnerFrequencyModulate)", () => {
         const { bank, loops } = fakeBank();
         const player = new HitsoundPlayer(bank, beatmap, null, null);
-        const h = beatmap.hitObjects[0];
-        player.setSpinning(h, true, 0);
-        expect(loops[0].rate).toBeCloseTo(20_000 / 44_100);
-        player.setSpinning(h, true, 0.5);
-        expect(loops[0].rate).toBeCloseTo(40_000 / 44_100);
-        player.setSpinning(h, true, 1);
-        expect(loops[0].rate).toBeCloseTo(60_000 / 44_100);
+        const hitObject = elementAt(beatmap.hitObjects, 0);
+        player.setSpinning(hitObject, true, 0);
+        expect(elementAt(loops, 0).rate).toBeCloseTo(20_000 / 44_100);
+        player.setSpinning(hitObject, true, 0.5);
+        expect(elementAt(loops, 0).rate).toBeCloseTo(40_000 / 44_100);
+        player.setSpinning(hitObject, true, 1);
+        expect(elementAt(loops, 0).rate).toBeCloseTo(60_000 / 44_100);
         player.spinnerFrequencyModulate = false;
-        player.setSpinning(h, true, 0.7);
-        expect(loops[0].rate).toBe(1);
+        player.setSpinning(hitObject, true, 0.7);
+        expect(elementAt(loops, 0).rate).toBe(1);
         expect(loops).toHaveLength(1);
     });
 });

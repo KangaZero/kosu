@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { lzmaCompress } from "@/core/lzma";
 import { md5Hex } from "@/core/md5";
+import { elementAt } from "@/core/typeHelpers";
 import { encodeOsr, legacyFrames, legacyModBits } from "@/gameplay/replay/osr";
 import type { ReplayEvent } from "@/gameplay/replay/Replay";
 
@@ -13,20 +14,20 @@ function lzmaDecodeLiterals(data: Uint8Array): Uint8Array {
     let pos = 13;
     expect(data[pos++]).toBe(0);
     let code = 0;
-    for (let i = 0; i < 4; i++) code = (code * 256 + data[pos++]) >>> 0;
+    for (let i = 0; i < 4; i++) code = (code * 256 + elementAt(data, pos++)) >>> 0;
     let range = 0xffffffff;
     const bit = (probs: Uint16Array, i: number): number => {
-        const p = probs[i];
-        const bound = (range >>> 11) * p;
+        const probability = elementAt(probs, i);
+        const bound = (range >>> 11) * probability;
         let b: number;
         if (code < bound) {
             range = bound;
-            probs[i] = p + ((2048 - p) >> 5);
+            probs[i] = probability + ((2048 - probability) >> 5);
             b = 0;
         } else {
             code -= bound;
             range -= bound;
-            probs[i] = p - (p >> 5);
+            probs[i] = probability - (probability >> 5);
             b = 1;
         }
         if (range < 2 ** 24) {
@@ -72,7 +73,7 @@ describe("lzma", () => {
         ];
         for (const s of samples) expect(lzmaDecodeLiterals(lzmaCompress(s))).toEqual(s);
         // Replay-like text compresses well even without matches.
-        expect(lzmaCompress(samples[1]).length).toBeLessThan(samples[1].length / 2);
+        expect(lzmaCompress(elementAt(samples, 1)).length).toBeLessThan(elementAt(samples, 1).length / 2);
     });
 });
 
@@ -124,8 +125,8 @@ describe(".osr export", () => {
         let p = 39;
         const str = () => {
             if (osr[p++] === 0) return;
-            const n = osr[p++];
-            p += n;
+            const stringLength = elementAt(osr, p++);
+            p += stringLength;
         };
         str();
         str();
