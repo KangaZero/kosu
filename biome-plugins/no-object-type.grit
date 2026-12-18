@@ -1,0 +1,7 @@
+language js
+
+// `object` only says "not a primitive". Name the real type (a class, an
+// interface, `WeakKey` for an identity key), or take a generic.
+TsNonPrimitiveType() as $type where {
+    register_diagnostic(span=$type, message="`object` says only \"not a primitive\": name the real type, or take a generic.", severity="error")
+}

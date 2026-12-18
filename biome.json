@@ -131,6 +131,7 @@
             }
         }
     ],
+    "plugins": ["./biome-plugins/descriptive-names.grit", "./biome-plugins/no-object-type.grit"],
     "vcs": {
         "clientKind": "git",
         "defaultBranch": "main",
