@@ -1,4 +1,5 @@
 import { Container, Graphics, Rectangle, type Text, type Texture } from "pixi.js";
+import { cachedBeatmapArt } from "@/app/beatmapArt";
 import { enterDocumentFullscreen } from "@/app/fullscreen";
 import type { Selection } from "@/app/Game";
 import { Screen } from "@/app/Screen";
@@ -18,7 +19,7 @@ import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
 import { PlayerScreen, type ReplayViewState } from "@/screens/play/PlayerScreen";
 import { modAdjustedStars } from "@/screens/select/modStars";
-import { coverFill, formatStars, setBackground } from "@/screens/select/visuals";
+import { coverFill, formatStars } from "@/screens/select/visuals";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
 import { Checkbox } from "@/ui/Checkbox";
@@ -134,7 +135,7 @@ export class PlayerLoaderScreen extends Screen {
         this.eventMode = "passive";
         this.layoutMeta();
 
-        setBackground(g, set).then((tex) => {
+        cachedBeatmapArt(g, set, "panel").then((tex) => {
             if (this.destroyed) return;
             this.thumbTexture = tex;
             this.drawThumb();

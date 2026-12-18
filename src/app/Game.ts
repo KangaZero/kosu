@@ -1,6 +1,7 @@
 import { Container, Graphics, Texture } from "pixi.js";
 import { App } from "@/app/App";
 import { BackgroundManager } from "@/app/BackgroundManager";
+import { type ArtSource, artKey, loadBeatmapArt, onlineArt } from "@/app/beatmapArt";
 import { Cursor, type CursorTextures, setOsCursorVisible } from "@/app/Cursor";
 import { FpsCounter } from "@/app/FpsCounter";
 import { toggleDocumentFullscreen } from "@/app/fullscreen";
@@ -20,11 +21,12 @@ import { BeatmapLibrary, type LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { loadPack, packFetch } from "@/core/assetPacks";
 import { Bindable } from "@/core/Bindable";
+import { downloadBlob } from "@/core/download";
 import { afterNextFrame, whenIdle } from "@/core/idle";
 import { type ModSet, modSettingsOf, NO_MODS, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { decodeReplay, type ReplayInfo } from "@/gameplay/replay/Replay";
 import { DEFAULT_MECHANICS } from "@/gameplay/scoring/mechanics";
-import { TextureCache, textureFromBlob, textureFromUrl } from "@/graphics/textures";
+import { TextureCache } from "@/graphics/textures";
 import { type Action, resolveBindings } from "@/input/bindings";
 import { InputManager, KeyPriority } from "@/input/InputManager";
 import { openFileDialog } from "@/input/PointerLock";
@@ -33,7 +35,7 @@ import { TextInputProxy } from "@/input/TextInputProxy";
 import { BeatmapApi } from "@/online/BeatmapApi";
 import { ALWAYS_BUNDLED, bundledSelection } from "@/online/bundled";
 import { DownloadManager, type DownloadTask } from "@/online/Downloader";
-import { coverUrl, type OnlineSet, resolveProviders } from "@/online/providers";
+import { type OnlineSet, resolveProviders } from "@/online/providers";
 import type { BeatmapListingOverlay } from "@/overlays/BeatmapListingOverlay";
 import { DialogOverlay } from "@/overlays/DialogOverlay";
 import { NowPlayingOverlay } from "@/overlays/NowPlayingOverlay";
@@ -1000,16 +1002,17 @@ export class Game {
             this.background.setDefault();
             return;
         }
-        await this.background.setFrom(`set:${set.key}`, async () => {
-            const blob = await this.library.getBackground(set.key);
-            if (blob) return textureFromBlob(blob);
-            if (set.onlineSetId) return textureFromUrl(coverUrl(set.onlineSetId, "jpg"));
-            return null;
-        });
+        await this.showBeatmapBackground(set);
     }
 
     async setBackgroundForOnline(sid: number): Promise<void> {
-        await this.background.setFrom(`online:${sid}`, () => textureFromUrl(coverUrl(sid, "jpg")));
+        await this.showBeatmapBackground(onlineArt(sid));
+    }
+
+    private showBeatmapBackground(source: ArtSource): Promise<void> {
+        return this.background.setFrom(artKey(source), (signal) =>
+            loadBeatmapArt(this.library, source, "screen", signal)
+        );
     }
 
     toggleFullscreen(): void {
@@ -1026,13 +1029,8 @@ export class Game {
             this.uiSounds.playSkin(["shutter"]);
             const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
             if (!blob) throw new Error("empty");
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
             const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-            a.href = url;
-            a.download = `wosu-${stamp}.png`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            downloadBlob(blob, `wosu-${stamp}.png`);
             this.notifications.success("Screenshot saved.");
         } catch (e) {
             console.warn("screenshot failed", e);

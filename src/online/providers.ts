@@ -94,7 +94,7 @@ export interface Provider {
 
 const SAYO_CDN = "https://cdn.sayobot.cn:25225";
 
-type CoverFormat = "webp" | "jpg";
+export type CoverFormat = "webp" | "jpg";
 export type CoverUrl = `${typeof SAYO_CDN}/beatmaps/${number}/covers/cover.${CoverFormat}`;
 
 /** CORS-enabled cover image (webp; jpg for engines without webp). */

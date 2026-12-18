@@ -1,12 +1,14 @@
 import { Container, Graphics, Rectangle } from "pixi.js";
+import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { formatBytes, formatTimeAgo } from "@/core/format";
+import { LatestRequest } from "@/core/LatestRequest";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
-import { coverFill, formatBpm, formatLength, formatStars, setThumbnail, shadeGradient } from "@/screens/select/visuals";
+import { coverFill, formatBpm, formatLength, formatStars, shadeGradient } from "@/screens/select/visuals";
 import { IconButton } from "@/ui/Button";
 import { fitText, label } from "@/ui/text";
 import { Colors, starColor } from "@/ui/theme";
@@ -25,7 +27,7 @@ export class BeatmapDetailsDialog extends Overlay {
     private readonly card = new Container();
     private content = new Container();
     private cardH = 0;
-    private token = 0;
+    private readonly coverRequest = new LatestRequest();
 
     constructor(game: Game) {
         super(game);
@@ -54,9 +56,9 @@ export class BeatmapDetailsDialog extends Overlay {
             cover.roundRect(0, 0, WIDTH, COVER_H, 10).fill(shadeGradient(0.15, 0.85, true));
         };
         drawCover(0x2a2a36);
-        const token = ++this.token;
-        void setThumbnail(this.game, set).then((tex) => {
-            if (tex && token === this.token && !cover.destroyed) drawCover(coverFill(tex, 0, 0, WIDTH, COVER_H));
+        const signal = this.coverRequest.start();
+        void cachedBeatmapArt(this.game, set, "thumbnail").then((tex) => {
+            if (tex && !signal.aborted && !cover.destroyed) drawCover(coverFill(tex, 0, 0, WIDTH, COVER_H));
         });
         const title = label("", { size: 22, weight: "700", shadow: true });
         const artist = label("", { size: 15, weight: "600", shadow: true });

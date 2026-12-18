@@ -11,6 +11,7 @@
 
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam } from "@/audio/base";
+import { LatestRequest } from "@/core/LatestRequest";
 import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
 
@@ -40,7 +41,8 @@ export class PreviewPlayer {
 
     private readonly engine: AudioEngine;
     private current: Clip | null = null;
-    private generation = 0;
+    /** The clip being started; a newer play, stop or dispose aborts it. */
+    private readonly playRequest = new LatestRequest();
 
     constructor(engine: AudioEngine) {
         this.engine = engine;
@@ -72,7 +74,7 @@ export class PreviewPlayer {
      * policy) or was superseded by a newer call.
      */
     async play(url: string, opts: PreviewPlayOptions): Promise<void> {
-        const gen = ++this.generation;
+        const signal = this.playRequest.start();
         const fadeInMs = opts.fadeInMs ?? 200;
         const volume = clamp01(opts.volume ?? 1);
         if (this.current) {
@@ -82,15 +84,15 @@ export class PreviewPlayer {
         }
         let clip: Clip;
         try {
-            clip = await this.startClip(url, true, gen);
+            clip = await this.startClip(url, true, signal);
         } catch (e) {
-            if (gen !== this.generation) throw new Error("preview superseded");
+            if (signal.aborted) throw new Error("preview superseded");
             // Likely a CORS failure on the routed attempt: retry unrouted.
-            clip = await this.startClip(url, false, gen).catch((err) => {
+            clip = await this.startClip(url, false, signal).catch((err) => {
                 throw err instanceof Error ? err : new Error(String(e));
             });
         }
-        if (gen !== this.generation) {
+        if (signal.aborted) {
             this.disposeClip(clip);
             throw new Error("preview superseded");
         }
@@ -99,20 +101,20 @@ export class PreviewPlayer {
     }
 
     stop(fadeOutMs: number): void {
-        this.generation++;
+        this.playRequest.cancel();
         const c = this.current;
         this.current = null;
         if (c) this.fadeOutAndDispose(c, fadeOutMs);
     }
 
     dispose(): void {
-        this.generation++;
+        this.playRequest.cancel();
         if (this.current) this.disposeClip(this.current);
         this.current = null;
         this.ended.clear();
     }
 
-    private startClip(url: string, routed: boolean, gen: number): Promise<Clip> {
+    private startClip(url: string, routed: boolean, signal: AbortSignal): Promise<Clip> {
         const el = this.createElement();
         const clip: Clip = { el, url, source: null, gain: null, fadeTimer: null, level: 0, disposed: false };
         el.preload = "auto";
@@ -145,8 +147,18 @@ export class PreviewPlayer {
                 this.disposeClip(clip);
                 reject(new Error(`preview failed to load: ${url}`));
             };
-            const cleanupListeners = (): void => el.removeEventListener("error", onError);
+            // Superseded while loading: stop the download now, not when it finishes.
+            const onAbort = (): void => {
+                cleanupListeners();
+                this.disposeClip(clip);
+                reject(new Error("preview superseded"));
+            };
+            const cleanupListeners = (): void => {
+                el.removeEventListener("error", onError);
+                signal.removeEventListener("abort", onAbort);
+            };
             el.addEventListener("error", onError);
+            signal.addEventListener("abort", onAbort, { once: true });
             el.src = url;
             let p: Promise<void> | undefined;
             try {
@@ -160,7 +172,7 @@ export class PreviewPlayer {
             Promise.resolve(p).then(
                 () => {
                     cleanupListeners();
-                    if (gen !== this.generation) {
+                    if (signal.aborted) {
                         this.disposeClip(clip);
                         reject(new Error("preview superseded"));
                         return;

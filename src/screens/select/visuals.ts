@@ -1,34 +1,11 @@
 import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
-import type { Game } from "@/app/Game";
-import type { LibrarySet } from "@/beatmap/Library";
 import { clamp01 } from "@/core/math";
-import { textureFromBlob, textureFromUrl } from "@/graphics/textures";
-import { coverUrl } from "@/online/providers";
 
 /**
- * Small rendering helpers shared by song select panels: thumbnail lookup
- * (cached in the game-wide texture LRU), cover-fit texture fills (no
- * stencil masks needed for rounded/sheared shapes) and star rows.
+ * Small rendering helpers shared by song select panels: cover-fit texture
+ * fills (no stencil masks needed for rounded/sheared shapes) and star rows.
+ * Beatmap art itself comes from app/beatmapArt.
  */
-export function setThumbnail(game: Game, set: LibrarySet): Promise<Texture | null> {
-    return game.covers.get(`thumb:${set.key}`, async () => {
-        const blob = await game.library.getThumbnail(set.key);
-        if (blob) return textureFromBlob(blob, 512);
-        if (set.onlineSetId) return textureFromUrl(coverUrl(set.onlineSetId, "jpg"), undefined, 1024);
-        return null;
-    });
-}
-
-/** Full background (wedge, loader card), separately cached. */
-export function setBackground(game: Game, set: LibrarySet): Promise<Texture | null> {
-    return game.covers.get(`bg:${set.key}`, async () => {
-        const blob = await game.library.getBackground(set.key);
-        if (blob) return textureFromBlob(blob, 1280);
-        if (set.onlineSetId) return textureFromUrl(coverUrl(set.onlineSetId, "jpg"), undefined, 1024);
-        return null;
-    });
-}
-
 /** Texture fill matrix that covers a w×h box at (x, y) (CSS object-fit: cover). */
 export function coverMatrix(tex: Texture, x: number, y: number, w: number, h: number): Matrix {
     const tw = tex.width || 1,

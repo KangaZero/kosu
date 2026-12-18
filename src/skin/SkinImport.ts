@@ -2,7 +2,9 @@
  * Recognising and naming imported skins (lazer's SkinImporter), kept free
  * of Pixi and IndexedDB so it runs headlessly.
  */
+
 import { archiveFilePaths, OszArchive } from "@/beatmap/archive";
+import { safeFilename } from "@/core/download";
 import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
 
 /** What an archive holds: a skin, a beatmap set, or neither. */
@@ -91,13 +93,7 @@ export function skinId(meta: SkinMetadata): string {
 
 /** A file name for exporting: the skin's display name without characters file systems reject. */
 export function exportFilename(meta: SkinMetadata): string {
-    const safe =
-        meta.name
-            // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what file systems reject
-            .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_")
-            .replace(/\s+/g, " ")
-            .trim() || "skin";
-    return `${safe}.osk`;
+    return `${safeFilename(meta.name, "skin")}.osk`;
 }
 
 /** An opened skin archive with its metadata. */

@@ -1,7 +1,9 @@
 import { Graphics, type Text, type Texture } from "pixi.js";
+import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
+import { LatestRequest } from "@/core/LatestRequest";
 import type { FilterEntry } from "@/screens/select/filter";
-import { coverFill, setThumbnail, shadeGradient } from "@/screens/select/visuals";
+import { coverFill, shadeGradient } from "@/screens/select/visuals";
 import { fitText, label } from "@/ui/text";
 import { Colors, starColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
@@ -27,7 +29,7 @@ export class SetPanel extends UIComponent {
     private readonly mapper: Text;
     private readonly badge: Text;
     private texture: Texture | null = null;
-    private loadToken = 0;
+    private readonly thumbnailRequest = new LatestRequest();
     /** Animated by the carousel: 0 = idle, 1 = selected. */
     selectProgress = 0;
     private drawnSelect = -1;
@@ -69,9 +71,9 @@ export class SetPanel extends UIComponent {
         if (!sameSet) {
             const set = entry.set;
             this.texture = null;
-            const token = ++this.loadToken;
-            setThumbnail(this.game, set).then((tex) => {
-                if (token !== this.loadToken || this.destroyed) return;
+            const signal = this.thumbnailRequest.start();
+            cachedBeatmapArt(this.game, set, "thumbnail").then((tex) => {
+                if (signal.aborted || this.destroyed) return;
                 this.texture = tex;
                 this.drawBg();
             });
@@ -97,7 +99,7 @@ export class SetPanel extends UIComponent {
         this.hovered = false;
         this.hoverWash.alpha = 0;
         this.entry = null;
-        this.loadToken++;
+        this.thumbnailRequest.cancel();
         this.texture = null;
     }
 
