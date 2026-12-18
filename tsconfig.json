@@ -1,9 +1,14 @@
 {
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "allowJs": false,
     "esModuleInterop": true,
     "exactOptionalPropertyTypes": true,
-    "incremental": true,
+    // Vite never runs tsc: it transpiles each file on its own (isolatedModules),
+    // so tsc is only the type checker and a .tsbuildinfo cache buys no build
+    // speed. Off on purpose: TS7 trusted a stale cache and missed errors in
+    // files depending on a changed type (local false greens CI never saw).
+    "incremental": false,
     "isolatedModules": true,
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",

@@ -1,26 +1,23 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.5/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "assist": {
     "actions": {
       "source": {
         "organizeImports": "on",
         "useSortedAttributes": "on",
-        "useSortedKeys": "on"
+        "useSortedKeys": "off"
       }
     },
     "enabled": true
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": true
-    }
   },
   "files": {
     "ignoreUnknown": true,
     "includes": [
       "**",
-      "!lib/tokyo-map-data.ts",
-      "!lib/intro/melody.ts",
+      "!!.direnv",
+      "!!dist",
+      "!!public/vendor",
+      "!!tests/fixtures",
       "!pnpm-lock.yaml",
       "!.playwright-mcp"
     ]
@@ -43,9 +40,8 @@
   },
   "linter": {
     "domains": {
-      "next": "all",
       "project": "all",
-      "react": "all"
+      "test": "all"
     },
     "enabled": true,
     "rules": {
@@ -54,19 +50,12 @@
         "useImportExtensions": "off"
       },
       "nursery": {
-        "preset": "recommended",
-        "useTailwindSortedClasses": {
-          "level": "error"
-        }
-      },
-      "performance": {
-        "noJsxPropsBind": "off"
+        "preset": "recommended"
       },
       "preset": "recommended",
       "style": {
         "noNonNullAssertion": "error",
         "noParameterAssign": "error",
-        "useComponentExportOnlyModules": "off",
         "useConst": "error",
         "useExportType": "error",
         "useImportType": "error",
@@ -80,34 +69,16 @@
   },
   "overrides": [
     {
-      "includes": ["components/ui/**"],
-      "linter": {
-        "rules": {
-          "a11y": {
-            "useKeyWithClickEvents": "off",
-            "useSemanticElements": "off"
+      "assist": {
+        "actions": {
+          "source": {
+            "useSortedKeys": "on"
           }
         }
-      }
-    },
-    {
-      "includes": ["components/canvasui/**"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "useHookAtTopLevel": "off"
-          },
-          "style": {
-            "noNonNullAssertion": "off"
-          }
-        }
-      }
+      },
+      "includes": ["**/*.json"]
     }
   ],
-  "tailwind": {
-    "mergeFunctions": ["clsx", "cn", "twMerge"],
-    "variantFunctions": ["cva"]
-  },
   "vcs": {
     "clientKind": "git",
     "defaultBranch": "main",
