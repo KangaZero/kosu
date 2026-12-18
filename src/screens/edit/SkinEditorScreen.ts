@@ -4,6 +4,7 @@ import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH, playableOptions } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { Debounced } from "@/core/Debounced";
 import { formatMultiplier } from "@/core/format";
 import { clamp } from "@/core/math";
 import { HUDOverlay } from "@/gameplay/hud/HUDOverlay";
@@ -36,6 +37,7 @@ import {
     withOrigin,
 } from "@/gameplay/hud/layout/HudLayout";
 import { hudLayouts } from "@/gameplay/hud/layout/HudLayoutStore";
+import { LayoutHistory, type LayoutSnapshot, snapshotKey } from "@/gameplay/hud/layout/LayoutHistory";
 import type { LeaderboardSource } from "@/gameplay/hud/leaderboard";
 import { NO_MODS, playbackRate, sortedMods } from "@/gameplay/mods";
 import { playfieldFrame } from "@/gameplay/playfieldFrame";
@@ -68,6 +70,18 @@ const COMMIT_DELAY = 400;
 const HISTORY_LIMIT = 100;
 
 const colours = new ColorProvider("pink");
+
+/** Anything that reports changes, whatever its value type (settings of several types in one list). */
+interface ChangeSource {
+    readonly changed: { add(listener: () => void): () => void };
+}
+
+/** Where the preview's HUD area sits and how big one layout unit is. */
+interface EditorGeometry {
+    area: Area;
+    areaX: number;
+    unit: number;
+}
 const ACCENT = Colors.pink;
 const GUIDE = 0xff66aa;
 
@@ -172,10 +186,9 @@ class ListRow extends UIComponent {
             .fill({ color: this.selected ? colours.dark2 : colours.background3 });
         this.text.y = h / 2;
         let x = w - 4;
-        for (let i = this.buttons.length - 1; i >= 0; i--) {
-            const b = this.buttons[i];
-            x -= b.w;
-            b.position.set(x, (h - b.h) / 2);
+        for (const button of this.buttons.toReversed()) {
+            x -= button.w;
+            button.position.set(x, (h - button.h) / 2);
         }
         fitText(this.text, x - this.text.x - 4, this.caption);
     }
@@ -261,10 +274,9 @@ export class SkinEditorScreen extends Screen {
     private working: HudLayout | null = null;
     /** The skin's built-in layout is in effect (nothing saved / reset to default). */
     private builtIn = true;
-    private savedKey = "builtin";
-    private history: { key: string; builtIn: boolean; layout: string }[] = [];
-    private historyIndex = -1;
-    private commitTimer: ReturnType<typeof setTimeout> | null = null;
+    private savedKey = snapshotKey({ builtIn: true });
+    private readonly history = new LayoutHistory(HISTORY_LIMIT);
+    private readonly pendingCommit = new Debounced(() => this.commit(), COMMIT_DELAY);
     private selectedId: string | null = null;
     private hoverId: string | null = null;
     private drag: DragState | null = null;
@@ -277,8 +289,8 @@ export class SkinEditorScreen extends Screen {
 
     // Selected component's settings.
     private syncing = false;
-    private readonly anchorB = new Bindable<string>("closest");
-    private readonly originB = new Bindable<string>("Centre");
+    private readonly anchorB = new Bindable<Anchor | "closest">("closest");
+    private readonly originB = new Bindable<Anchor>("Centre");
     private readonly xB = new BindableNumber(0, -1500, 1500, 0.5);
     private readonly yB = new BindableNumber(0, -1500, 1500, 0.5);
     private readonly scaleB = new BindableNumber(1, MIN_SCALE, 5, 0.01);
@@ -342,23 +354,47 @@ export class SkinEditorScreen extends Screen {
         );
         this.eventMode = "passive";
 
-        for (const b of [
-            this.anchorB,
-            this.originB,
-            this.xB,
-            this.yB,
-            this.scaleB,
-            this.rotationB,
-            this.visibleB,
-        ] as Bindable<unknown>[]) {
-            this.offs.push(b.changed.add(() => this.onPropertyChanged(b)));
-        }
+        this.offs.push(
+            this.anchorB.changed.add((anchor) =>
+                this.editSelected(
+                    (element, geometry, box) =>
+                        anchor === "closest"
+                            ? withClosestAnchor({ ...element, fixedAnchor: false }, box, geometry.area, geometry.unit)
+                            : { ...withAnchor(element, anchor, geometry.area, geometry.unit), fixedAnchor: true },
+                    "now"
+                )
+            ),
+            this.originB.changed.add((origin) =>
+                this.editSelected(
+                    (element, geometry, box) => ({
+                        ...withOrigin(element, origin, box, geometry.area, geometry.unit),
+                        fixedAnchor: true,
+                    }),
+                    "now"
+                )
+            ),
+            this.xB.changed.add((x) => this.editSelected((element) => ({ ...element, x }), "settled")),
+            this.yB.changed.add((y) => this.editSelected((element) => ({ ...element, y }), "settled")),
+            this.scaleB.changed.add((scale) => this.editSelected((element) => ({ ...element, scale }), "settled")),
+            this.rotationB.changed.add((rotation) =>
+                this.editSelected((element) => ({ ...element, rotation: normaliseDegrees(rotation) }), "settled")
+            ),
+            this.visibleB.changed.add((visible) => {
+                if (this.editSelected((element) => ({ ...element, visible }), "now")) this.refreshList();
+            })
+        );
         // Settings that move the built-in layout: recapture it.
         const s = g.settings;
-        for (const b of [s.hudScale, s.progressBar, s.progressGraph, s.hudScore, s.keyOverlayStyle, s.hudAccuracy] as {
-            changed: { add(fn: () => void): () => void };
-        }[]) {
-            this.offs.push(b.changed.add(() => queueMicrotask(() => this.recaptureBuiltIn())));
+        const layoutSettings: readonly ChangeSource[] = [
+            s.hudScale,
+            s.progressBar,
+            s.progressGraph,
+            s.hudScore,
+            s.keyOverlayStyle,
+            s.hudAccuracy,
+        ];
+        for (const setting of layoutSettings) {
+            this.offs.push(setting.changed.add(() => queueMicrotask(() => this.recaptureBuiltIn())));
         }
         this.offs.push(g.skins.current.changed.add(() => this.rebuild()));
         // The preview's dim follows Background dim live (settings can be opened over the editor).
@@ -460,9 +496,8 @@ export class SkinEditorScreen extends Screen {
         hud.layout(this._w, this._h);
         this.builtIn = !saved;
         this.working = saved ?? hud.captureLayout();
-        this.savedKey = this.stateKey();
-        this.history = [];
-        this.historyIndex = -1;
+        this.savedKey = snapshotKey(this.snapshot());
+        this.history.clear();
         this.selectedId = null;
         this.commit();
         this.refreshAll();
@@ -480,12 +515,14 @@ export class SkinEditorScreen extends Screen {
     // State, history, saving
     // ------------------------------------------------------------------
 
-    private stateKey(): string {
-        return this.builtIn || !this.working ? "builtin" : serialiseLayout(this.working);
+    private snapshot(): LayoutSnapshot {
+        return this.builtIn || !this.working
+            ? { builtIn: true }
+            : { builtIn: false, layout: serialiseLayout(this.working) };
     }
 
     private get dirty(): boolean {
-        return this.stateKey() !== this.savedKey;
+        return snapshotKey(this.snapshot()) !== this.savedKey;
     }
 
     /** Push the working layout to the preview. */
@@ -499,34 +536,21 @@ export class SkinEditorScreen extends Screen {
         this.builtIn = false;
     }
 
+    /** Record the current layout as an undo step. */
     private commit(): void {
-        if (this.commitTimer) clearTimeout(this.commitTimer);
-        this.commitTimer = null;
+        this.pendingCommit.cancel();
         if (!this.working) return;
-        const key = this.stateKey();
-        if (this.history[this.historyIndex]?.key === key) return;
-        this.history = this.history.slice(0, this.historyIndex + 1);
-        this.history.push({ key, builtIn: this.builtIn, layout: serialiseLayout(this.working) });
-        if (this.history.length > HISTORY_LIMIT) this.history.shift();
-        this.historyIndex = this.history.length - 1;
+        this.history.record(this.snapshot());
         this.refreshTop();
     }
 
-    private scheduleCommit(): void {
-        if (this.commitTimer) clearTimeout(this.commitTimer);
-        this.commitTimer = setTimeout(() => {
-            this.commitTimer = null;
-            this.commit();
-        }, COMMIT_DELAY);
-    }
-
-    private restore(entry: { builtIn: boolean; layout: string }): void {
-        this.builtIn = entry.builtIn;
-        if (entry.builtIn) {
+    private restore(snapshot: LayoutSnapshot): void {
+        this.builtIn = snapshot.builtIn;
+        if (snapshot.builtIn) {
             this.hud?.setLayout(null);
             this.recaptureBuiltIn();
         } else {
-            this.working = parseLayout(entry.layout);
+            this.working = parseLayout(snapshot.layout);
             this.applyWorking();
         }
         if (this.selectedId && !this.working?.elements.some((e) => e.id === this.selectedId)) this.selectedId = null;
@@ -534,16 +558,14 @@ export class SkinEditorScreen extends Screen {
     }
 
     private undo(): void {
-        if (this.commitTimer) this.commit();
-        if (this.historyIndex <= 0) return;
-        this.historyIndex--;
-        this.restore(this.history[this.historyIndex]);
+        this.pendingCommit.flush();
+        const snapshot = this.history.undo();
+        if (snapshot) this.restore(snapshot);
     }
 
     private redo(): void {
-        if (this.historyIndex >= this.history.length - 1) return;
-        this.historyIndex++;
-        this.restore(this.history[this.historyIndex]);
+        const snapshot = this.history.redo();
+        if (snapshot) this.restore(snapshot);
     }
 
     private resetToDefault(): void {
@@ -559,14 +581,14 @@ export class SkinEditorScreen extends Screen {
     private revert(): void {
         if (!this.dirty) return;
         const saved = hudLayouts().get(this.skinId);
-        this.restore({ builtIn: !saved, layout: saved ? serialiseLayout(saved) : "" });
+        this.restore(saved ? { builtIn: false, layout: serialiseLayout(saved) } : { builtIn: true });
         this.commit();
     }
 
     private save(): void {
-        if (this.commitTimer) this.commit();
+        this.pendingCommit.flush();
         hudLayouts().set(this.skinId, this.builtIn ? null : this.working);
-        this.savedKey = this.stateKey();
+        this.savedKey = snapshotKey(this.snapshot());
         const name = this.skinName;
         this.game.notifications.success(
             this.builtIn ? `${name} uses its built-in HUD layout again.` : `Saved the HUD layout for ${name}.`
@@ -605,7 +627,7 @@ export class SkinEditorScreen extends Screen {
     // Editing operations
     // ------------------------------------------------------------------
 
-    private get geometry(): { area: Area; areaX: number; unit: number } | null {
+    private get geometry(): EditorGeometry | null {
         if (!this.hud) return null;
         const a = this.hud.area;
         return { area: { w: a.w, h: a.h }, areaX: a.x, unit: a.unit };
@@ -672,12 +694,14 @@ export class SkinEditorScreen extends Screen {
 
     private reorder(id: string, toFront: boolean): void {
         if (!this.working) return;
-        const i = this.working.elements.findIndex((e) => e.id === id);
-        if (i < 0) return;
+        const elements = this.working.elements;
+        const index = elements.findIndex((e) => e.id === id);
+        const element = elements[index];
+        if (!element) return;
         this.customise();
-        const [el] = this.working.elements.splice(i, 1);
-        if (toFront) this.working.elements.push(el);
-        else this.working.elements.unshift(el);
+        elements.splice(index, 1);
+        if (toFront) elements.push(element);
+        else elements.unshift(element);
         this.applyWorking();
         this.commit();
         this.refreshList();
@@ -688,33 +712,27 @@ export class SkinEditorScreen extends Screen {
         const g = this.geometry;
         if (!el || !g) return;
         this.updateEntry({ ...el, x: el.x + dx, y: el.y + dy });
-        this.scheduleCommit();
+        this.pendingCommit.schedule();
     }
 
-    private onPropertyChanged(b: Bindable<unknown>): void {
-        if (this.syncing) return;
-        const el = this.entry(this.selectedId);
-        const g = this.geometry;
-        const box = el ? this.boxOf(el.id) : null;
-        if (!el || !g || !box) return;
-        let next = el;
-        if (b === this.anchorB) {
-            const v = this.anchorB.value;
-            next =
-                v === "closest"
-                    ? withClosestAnchor({ ...el, fixedAnchor: false }, box, g.area, g.unit)
-                    : { ...withAnchor(el, v as Anchor, g.area, g.unit), fixedAnchor: true };
-        } else if (b === this.originB) {
-            next = { ...withOrigin(el, this.originB.value as Anchor, box, g.area, g.unit), fixedAnchor: true };
-        } else if (b === this.xB) next = { ...el, x: this.xB.value };
-        else if (b === this.yB) next = { ...el, y: this.yB.value };
-        else if (b === this.scaleB) next = { ...el, scale: this.scaleB.value };
-        else if (b === this.rotationB) next = { ...el, rotation: normaliseDegrees(this.rotationB.value) };
-        else if (b === this.visibleB) next = { ...el, visible: this.visibleB.value };
-        this.updateEntry(next);
-        if (b === this.visibleB) this.refreshList();
-        if (b === this.anchorB || b === this.originB || b === this.visibleB) this.commit();
-        else this.scheduleCommit();
+    /**
+     * Apply `change` to the selected component (not while the controls are
+     * being filled from it), then record an undo step now or once edits
+     * settle. Returns whether anything was applied.
+     */
+    private editSelected(
+        change: (element: HudElementLayout, geometry: EditorGeometry, box: Rect) => HudElementLayout,
+        undoStep: "now" | "settled"
+    ): boolean {
+        if (this.syncing) return false;
+        const element = this.entry(this.selectedId);
+        const geometry = this.geometry;
+        const box = element ? this.boxOf(element.id) : null;
+        if (!element || !geometry || !box) return false;
+        this.updateEntry(change(element, geometry, box));
+        if (undoStep === "now") this.commit();
+        else this.pendingCommit.schedule();
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -742,10 +760,9 @@ export class SkinEditorScreen extends Screen {
 
     /** The topmost component under an area point. */
     private pick(p: Point): string | null {
-        const els = this.working?.elements ?? [];
-        for (let i = els.length - 1; i >= 0; i--) {
-            const q = this.cornersOf(els[i]);
-            if (q && quadContains(q, p)) return els[i].id;
+        for (const element of (this.working?.elements ?? []).toReversed()) {
+            const corners = this.cornersOf(element);
+            if (corners && quadContains(corners, p)) return element.id;
         }
         return null;
     }
@@ -755,9 +772,9 @@ export class SkinEditorScreen extends Screen {
         const el = this.entry(this.selectedId);
         const q = el ? this.cornersOf(el) : null;
         if (!q) return -1;
-        for (let i = 0; i < 4; i++) {
-            const s = this.areaToScreen(q[i]);
-            if (Math.abs(s.x - screen.x) <= HANDLE && Math.abs(s.y - screen.y) <= HANDLE) return i;
+        for (const [index, corner] of q.entries()) {
+            const onScreen = this.areaToScreen(corner);
+            if (Math.abs(onScreen.x - screen.x) <= HANDLE && Math.abs(onScreen.y - screen.y) <= HANDLE) return index;
         }
         return -1;
     }
@@ -891,8 +908,9 @@ export class SkinEditorScreen extends Screen {
             ArrowUp: [0, -step],
             ArrowDown: [0, step],
         };
-        if (arrows[e.code] && this.selectedId && !ctrl) {
-            this.nudge(...arrows[e.code]);
+        const arrow = arrows[e.code];
+        if (arrow && this.selectedId && !ctrl) {
+            this.nudge(...arrow);
             return true;
         }
         if (action === "back") {
@@ -916,8 +934,8 @@ export class SkinEditorScreen extends Screen {
     private refreshTop(): void {
         const dirty = this.dirty;
         this.subtitle.text = `${this.skinName} · ${this.builtIn ? "built-in layout" : "custom layout"}${dirty ? " · unsaved changes" : ""}`;
-        this.undoButton.enabled = this.historyIndex > 0;
-        this.redoButton.enabled = this.historyIndex < this.history.length - 1;
+        this.undoButton.enabled = this.history.canUndo;
+        this.redoButton.enabled = this.history.canRedo;
         this.undoButton.alpha = this.undoButton.enabled ? 1 : 0.4;
         this.redoButton.alpha = this.redoButton.enabled ? 1 : 0.4;
         this.saveButton.enabled = dirty;
@@ -937,9 +955,8 @@ export class SkinEditorScreen extends Screen {
             y += 28;
         };
         head("Components");
-        const els = this.working?.elements ?? [];
-        for (let i = els.length - 1; i >= 0; i--) {
-            const el = els[i];
+        const elements = this.working?.elements ?? [];
+        for (const el of elements.toReversed()) {
             const comp = this.hud?.components.find((x) => x.id === el.id);
             const hiddenBySettings = !!comp && !comp.allowed();
             const name = componentInfo(el.type).name + (el.id !== el.type ? ` (${el.id.split("-").pop()})` : "");
@@ -962,7 +979,7 @@ export class SkinEditorScreen extends Screen {
             c.addChild(row);
             y += ROW_H + 2;
         }
-        if (!els.length) {
+        if (!elements.length) {
             const empty = label("No components. Add some below.", { size: 13, color: Colors.gray9 });
             empty.position.set(4, y + 4);
             c.addChild(empty);
@@ -1035,7 +1052,7 @@ export class SkinEditorScreen extends Screen {
             y += h + 8;
         };
         add(
-            new Dropdown<string>(
+            new Dropdown<Anchor | "closest">(
                 [{ value: "closest", label: "Closest" }, ...ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) }))],
                 this.anchorB,
                 ACCENT
@@ -1044,7 +1061,7 @@ export class SkinEditorScreen extends Screen {
             "Anchor"
         );
         add(
-            new Dropdown<string>(
+            new Dropdown<Anchor>(
                 ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) })),
                 this.originB,
                 ACCENT
@@ -1240,7 +1257,7 @@ export class SkinEditorScreen extends Screen {
     }
 
     override destroy(options?: Parameters<Container["destroy"]>[0]): void {
-        if (this.commitTimer) clearTimeout(this.commitTimer);
+        this.pendingCommit.cancel();
         for (const off of this.offs) off();
         this.hud?.destroy();
         this.hud = null;
