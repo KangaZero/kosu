@@ -1,3 +1,5 @@
+import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import type { Grade } from "@/storage/ScoreStore";
 
 /**
@@ -159,11 +161,8 @@ export function legacyRankingScale(w: number, h: number): number {
     return Math.max(0.1, Math.min(h / 768, w / 1024));
 }
 
-/** Stable's accuracy text on the ranking screen ("98.76%"). */
-export function formatLegacyAccuracy(accuracy: number): string {
-    const pct = Number.isFinite(accuracy) ? Math.max(0, Math.min(1, accuracy)) * 100 : 0;
-    return `${pct.toFixed(2)}%`;
-}
+/** Segments at or above this average health are drawn green. */
+const HALF_HEALTH = 0.5;
 
 /**
  * The HP graph's polyline in its box: points (x, y) with y down, and
@@ -177,17 +176,18 @@ export function healthGraphPoints(
 ): { points: Point[]; high: boolean[] } {
     // Samples can arrive out of order (the end-of-map sample after a seek past it).
     const samples = unsorted.filter((s) => Number.isFinite(s[0])).sort((a, b) => a[0] - b[0]);
-    if (!samples.length) return { points: [], high: [] };
-    const t0 = samples[0][0];
-    const t1 = samples[samples.length - 1][0];
-    const span = Math.max(1, t1 - t0);
-    const hpOf = (hp: number) => (Number.isFinite(hp) ? Math.max(0, Math.min(1, hp)) : 0);
-    const points = samples.map(([t, hp]) => ({
-        x: box.x + ((t - t0) / span) * box.w,
-        y: box.y + (1 - hpOf(hp)) * box.h,
+    const firstSample = samples[0];
+    const lastSample = samples.at(-1);
+    if (!firstSample || !lastSample) return { points: [], high: [] };
+    const startTime = firstSample[0];
+    const span = Math.max(1, lastSample[0] - startTime);
+    const healths = samples.map(([, health]) => (Number.isFinite(health) ? clamp01(health) : 0));
+    const points = samples.map(([time], index) => ({
+        x: box.x + ((time - startTime) / span) * box.w,
+        y: box.y + (1 - elementAt(healths, index)) * box.h,
     }));
-    const high: boolean[] = [];
-    for (let i = 1; i < samples.length; i++) high.push((hpOf(samples[i - 1][1]) + hpOf(samples[i][1])) / 2 >= 0.5);
+    // A segment is green when its average health is at least half.
+    const high = healths.slice(1).map((health, index) => (elementAt(healths, index) + health) / 2 >= HALF_HEALTH);
     return { points, high };
 }
 

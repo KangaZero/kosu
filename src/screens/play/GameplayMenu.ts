@@ -1,4 +1,5 @@
 import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
+import { formatAccuracy } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { Triangles } from "@/ui/Triangles";
@@ -111,7 +112,7 @@ export class GameplayMenu extends UIComponent {
         for (const child of this.info.removeChildren()) child.destroy();
         const lines: [string, string][] = [["Retry count: ", String(c.retries)]];
         if (c.progress !== null) lines.push(["Song progress: ", `${Math.round(c.progress)}%`]);
-        if (c.accuracy !== null) lines.push(["Accuracy: ", `${(c.accuracy * 100).toFixed(2)}%`]);
+        if (c.accuracy !== null) lines.push(["Accuracy: ", formatAccuracy(c.accuracy)]);
         lines.forEach(([caption, value], i) => {
             const a = label(caption, { size: 18, weight: "400" });
             const b = label(value, { size: 18, weight: "700" });
@@ -179,7 +180,7 @@ export class GameplayMenu extends UIComponent {
                 this.select(this.selected < 0 ? 0 : (this.selected + 1) % n, true);
                 return true;
             case "select":
-                if (this.selected >= 0) this.buttons[this.selected].activate();
+                this.buttons[this.selected]?.activate();
                 return true;
             case "back":
                 this.buttons[this.back === "first" ? 0 : n - 1]?.activate();

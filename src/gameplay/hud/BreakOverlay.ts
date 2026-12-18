@@ -1,6 +1,7 @@
 import { BitmapText, Container, Graphics, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
 import { Easing } from "@/core/easing";
+import { formatAccuracy } from "@/core/format";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
 import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
@@ -80,7 +81,7 @@ export class BreakOverlay extends Container {
             this.counter.text = String(Math.max(0, second));
         }
         this.counter.y = -42;
-        this.accText.text = `${(accuracy * 100).toFixed(2)}%`;
+        this.accText.text = formatAccuracy(accuracy);
         if (grade !== this.shownGrade) {
             this.shownGrade = grade;
             this.gradeText.text = gradeLabel(grade);

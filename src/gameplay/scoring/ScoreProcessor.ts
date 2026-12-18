@@ -26,6 +26,9 @@ export interface ScoreOptions {
  */
 const LAZER_TICK_VALUE = 30;
 const LAZER_TAIL_VALUE = 150;
+/** ScoreV1 for a slider tick, and for a head, repeat or tail. */
+const STABLE_TICK_SCORE = 10;
+const STABLE_SLIDER_PART_SCORE = 30;
 
 /**
  * osu!stable ScoreV1 rules:
@@ -59,6 +62,11 @@ export class ScoreProcessor {
     /** stable's combo-end judgements (see comboEnd): gekis, and katus (hit300k + hit100k). */
     countGeki = 0;
     countKatu = 0;
+    /**
+     * Slider ticks and repeats: lazer's LargeTickHit judgement covers both (a
+     * repeat is a SliderEndCircle judged as a large tick), and its "slider
+     * tick" statistic and pp's tick-miss count read that judgement.
+     */
     sliderTicksHit = 0;
     sliderTicksTotal = 0;
     /** Slider tails (lazer's "slider end" statistic). */
@@ -128,7 +136,7 @@ export class ScoreProcessor {
 
     /** Slider head (stable only; lazer's head goes through `applyMain`) / tick / repeat / tail. */
     applyNested(kind: NestedKind, hit: boolean): void {
-        if (kind === "tick") {
+        if (kind === "tick" || kind === "repeat") {
             this.sliderTicksTotal++;
             if (hit) this.sliderTicksHit++;
         } else if (kind === "tail") {
@@ -141,7 +149,7 @@ export class ScoreProcessor {
             if (hit) this.accuracyBase += value;
         }
         if (hit) {
-            this.score += kind === "tick" ? 10 : 30;
+            this.score += kind === "tick" ? STABLE_TICK_SCORE : STABLE_SLIDER_PART_SCORE;
             this.incrementCombo();
         } else if (kind !== "tail") {
             this.breakCombo();

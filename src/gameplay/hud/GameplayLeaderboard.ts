@@ -1,8 +1,8 @@
 import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, Texture } from "pixi.js";
 import { Easing, type EasingFn } from "@/core/easing";
+import { formatAccuracy } from "@/core/format";
 import { damp, formatNumber } from "@/core/math";
 import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from "@/gameplay/hud/leaderboard";
-import { formatAccuracy } from "@/gameplay/hud/ScoreDisplay";
 import { fillCover } from "@/ui/coverFill";
 import { counterText, fitText, label } from "@/ui/text";
 

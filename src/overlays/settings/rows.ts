@@ -12,6 +12,7 @@ import { TextBox } from "@/ui/TextBox";
 import { label, textStyle } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
+import { onTap } from "@/ui/UIContext";
 
 /** Horizontal padding inside the settings content column. */
 export const ROW_PAD = 20;
@@ -75,7 +76,7 @@ export class SettingsRow extends UIComponent {
         this.restore.alpha = 0;
         this.restore.eventMode = "none";
         this.restore.cursor = "pointer";
-        this.restore.on("pointertap", () => this.bindable?.setDefault());
+        onTap(this.restore, () => this.bindable?.setDefault());
         this.restore.on("pointerover", () => tween(this.restore, { scaleX: 1.6 }, { duration: 200 }));
         this.restore.on("pointerout", () => tween(this.restore, { scaleX: 1 }, { duration: 200 }));
         this.addChild(this.restore, control);

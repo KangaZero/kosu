@@ -8,7 +8,7 @@ import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
-import { ui, uiSounds } from "@/ui/UIContext";
+import { onTap, ui, uiSounds } from "@/ui/UIContext";
 
 export interface DropdownItem<T> {
     value: T;
@@ -209,7 +209,7 @@ class DropdownMenu<T> extends UIComponent {
             row.addChild(hl, text);
             row.on("pointerover", () => tween(hl, { alpha: 0.12 }, { duration: 100 }));
             row.on("pointerout", () => tween(hl, { alpha: 0 }, { duration: 300 }));
-            row.on("pointertap", () => onPick(item.value));
+            onTap(row, () => onPick(item.value));
             this.scroll.content.addChild(row);
             this.rows.push({ item, row, hl, text });
         }

@@ -202,6 +202,10 @@ describe("generated skin", () => {
         const style = { size: 50, weight: 8 };
         expect(textWidth("100", style)).toBeGreaterThan(textWidth("10", style));
         expect(skinIniText({ name: "x", comboColours: [0x010203] })).toContain("Combo1: 1,2,3");
+        // Left out: what the skin chain uses, not 0 / off.
+        const sparse = skinIniText({});
+        expect(sparse).toContain("HitCircleOverlap: -2");
+        expect(sparse).toContain("CursorRotate: 1");
     });
 });
 

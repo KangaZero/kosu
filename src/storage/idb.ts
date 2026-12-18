@@ -7,6 +7,13 @@
  * The game must still run there, just without persistence, so every
  * failure to open degrades to a Map-backed database with the same API.
  */
+import { Signal } from "@/core/Signal";
+
+/**
+ * A database was closed so another tab could upgrade it (database name).
+ * Every later transaction on it fails: the page has to reload.
+ */
+export const databaseClosed = new Signal<[name: string]>();
 
 export interface StoreSchema {
     name: string;
@@ -247,7 +254,10 @@ export async function openDatabase(
             req.onblocked = () => reject(new Error("IndexedDB open blocked by another tab"));
         });
         // Another tab upgrading the schema: release our handle so it can.
-        db.onversionchange = () => db.close();
+        db.onversionchange = () => {
+            db.close();
+            databaseClosed.emit(name);
+        };
         return new IdbDatabase(db);
     } catch (e) {
         console.warn(`[storage] IndexedDB "${name}" unavailable, using memory`, e);

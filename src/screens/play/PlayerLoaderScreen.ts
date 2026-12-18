@@ -1,4 +1,5 @@
 import { Container, Graphics, Rectangle, type Text, type Texture } from "pixi.js";
+import { enterDocumentFullscreen } from "@/app/fullscreen";
 import type { Selection } from "@/app/Game";
 import { Screen } from "@/app/Screen";
 import { MusicTrack } from "@/audio/MusicTrack";
@@ -100,11 +101,7 @@ export class PlayerLoaderScreen extends Screen {
         this.mods = this.replay ? withSettings(this.replay.mods, this.replay.modSettings) : g.mods.value;
         if (g.settings.fullscreenOnPlay.value && !document.fullscreenElement) {
             // Still inside the click/keypress that started the play, so the browser allows it.
-            try {
-                void document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
-            } catch {
-                /* unsupported */
-            }
+            void enterDocumentFullscreen();
         }
 
         this.title = label(set.titleUnicode || set.title, { size: 36, weight: "500", italic: true, shadow: true });

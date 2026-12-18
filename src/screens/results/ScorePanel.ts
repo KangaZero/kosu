@@ -1,6 +1,8 @@
 import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game, Selection } from "@/app/Game";
+import { formatAccuracy } from "@/core/format";
 import { clamp01, formatNumber } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { textureFromBlob, textureFromUrl } from "@/graphics/textures";
@@ -164,11 +166,10 @@ export class ScorePanel extends UIComponent {
         this.scoreWrap.position.set(PANEL_W / 2, pillsW > 0 ? SCORE_Y : (SCORE_Y + PILLS_Y) / 2);
 
         // --- statistics grid -------------------------------------------------
-        const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
         const int = (v: number) => formatNumber(v);
         this.grid(
             [
-                { title: "ACCURACY", value: r.accuracy, format: pct, color: Colors.grayC, integer: false },
+                { title: "ACCURACY", value: r.accuracy, format: formatAccuracy, color: Colors.grayC, integer: false },
                 {
                     title: "MAX COMBO",
                     value: r.maxCombo,
@@ -413,7 +414,7 @@ export class ScorePanel extends UIComponent {
         this.rows.forEach((row, i) => {
             const a = clamp01((t - T_STATS - i * 110) / 300);
             row.alpha = a;
-            row.y = this.rowBaseY[i] + (1 - easeOutQuint(a)) * 10;
+            row.y = elementAt(this.rowBaseY, i) + (1 - easeOutQuint(a)) * 10;
         });
     }
 }

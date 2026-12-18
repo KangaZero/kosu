@@ -163,10 +163,17 @@ function decodeOnce(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuff
     });
 }
 
+/** An MPEG audio frame opens with 11 set bits: 0xFF, then a byte with its top three bits set. */
+const FRAME_SYNC_FIRST_BYTE = 0xff;
+const FRAME_SYNC_SECOND_BYTE_MASK = 0xe0;
+
 /** Index of the next plausible MPEG frame sync at or after `from`, or -1. */
 function findFrameSync(bytes: Uint8Array, from: number): number {
-    for (let i = Math.max(0, from); i + 1 < bytes.length; i++) {
-        if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return i;
+    let index = bytes.indexOf(FRAME_SYNC_FIRST_BYTE, Math.max(0, from));
+    while (index !== -1) {
+        const next = bytes[index + 1];
+        if (next !== undefined && (next & FRAME_SYNC_SECOND_BYTE_MASK) === FRAME_SYNC_SECOND_BYTE_MASK) return index;
+        index = bytes.indexOf(FRAME_SYNC_FIRST_BYTE, index + 1);
     }
     return -1;
 }
@@ -360,11 +367,9 @@ export class MusicTrack {
     play(leadInMs = 0): void {
         if (this.disposed) return;
         if ((this.ctx.state as string) === "suspended") {
-            try {
-                void (this.ctx as AudioContext).resume();
-            } catch {
-                /* ignore */
-            }
+            (this.ctx as AudioContext).resume().catch(() => {
+                /* still blocked: the engine's unlock resumes it on the next gesture */
+            });
         }
         let wait = leadInMs;
         if (!(wait > 0) && this.position < 0) wait = -this.position * 1000;

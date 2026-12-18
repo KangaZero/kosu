@@ -1,5 +1,6 @@
 import { BufferImageSource, Texture } from "pixi.js";
 import { STABLE_UI_SAMPLE_NAMES } from "@/audio/stableUISounds";
+import { archiveFilePaths } from "@/beatmap/archive";
 import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
 import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
 import type { WosuSkinExtras } from "@/skin/wosu/elements";
@@ -267,8 +268,8 @@ export class LegacySkin {
             }
             for (const [stem, file] of picks) {
                 jobs.push(
-                    decodeSample(source, ctx, file).then((buf) => {
-                        skin.samples.set(stem, buf);
+                    decodeSample(source, ctx, file).then((buffer) => {
+                        if (buffer !== undefined) skin.samples.set(stem, buffer);
                     })
                 );
             }
@@ -355,18 +356,18 @@ export class LegacySkin {
  * sometimes zipped inside one folder: then that folder is the root.
  */
 function skinRoot(all: readonly string[]): { root: string; files: string[] } {
-    const norm = all.map((f) => f.replace(/\\/g, "/")).filter((f) => !f.endsWith("/"));
-    const top = norm.filter((f) => !f.includes("/"));
-    const looksLikeSkin = (fs: string[]) =>
-        fs.some((f) => /^skin\.ini$/i.test(f) || IMAGE_RE.test(f) || AUDIO_RE.test(f));
-    if (!looksLikeSkin(top)) {
-        const dirs = new Set(norm.filter((f) => f.includes("/")).map((f) => f.split("/")[0]));
-        if (dirs.size === 1) {
-            const [dir] = dirs;
-            return { root: `${dir}/`, files: norm.filter((f) => f.startsWith(`${dir}/`)) };
+    const paths = archiveFilePaths(all);
+    const topLevel = paths.filter((path) => !path.includes("/"));
+    const looksLikeSkin = (candidates: string[]) =>
+        candidates.some((path) => /^skin\.ini$/i.test(path) || IMAGE_RE.test(path) || AUDIO_RE.test(path));
+    if (!looksLikeSkin(topLevel)) {
+        const folders = new Set(paths.filter((path) => path.includes("/")).map((path) => path.split("/")[0]));
+        if (folders.size === 1) {
+            const [folder] = folders;
+            return { root: `${folder}/`, files: paths.filter((path) => path.startsWith(`${folder}/`)) };
         }
     }
-    return { root: "", files: norm };
+    return { root: "", files: paths };
 }
 
 function basename(p: string): string {
@@ -392,13 +393,24 @@ async function decodeImage(source: SkinFiles, file: string): Promise<Texture | n
     }
 }
 
-async function decodeSample(source: SkinFiles, ctx: BaseAudioContext, file: string): Promise<AudioBuffer | null> {
+/** Skins and mappers mute a sound with an empty or tiny file. */
+const MUTED_SAMPLE_MAX_BYTES = 100;
+
+/**
+ * null: the skin mutes this sound on purpose. undefined: the file can't be
+ * read or decoded, so the sound falls through to the next skin layer.
+ */
+async function decodeSample(
+    source: SkinFiles,
+    audioContext: BaseAudioContext,
+    file: string
+): Promise<AudioBuffer | null | undefined> {
     try {
         const bytes = await source.readBytes(file);
-        // Skins and mappers mute sounds with empty or tiny files: silence, not "missing".
-        if (bytes.byteLength < 100) return null;
-        return await ctx.decodeAudioData(bytes.slice().buffer);
-    } catch {
-        return null;
+        if (bytes.byteLength < MUTED_SAMPLE_MAX_BYTES) return null;
+        return await audioContext.decodeAudioData(bytes.slice().buffer);
+    } catch (error) {
+        console.warn(`[skin] "${file}" can't be decoded: the next skin's sound plays instead`, error);
+        return undefined;
     }
 }
