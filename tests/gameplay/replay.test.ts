@@ -27,6 +27,10 @@ import { ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 const FIXDIR = join(__dirname, "..", "fixtures", "map1");
 const osuFile = readdirSync(FIXDIR).find((f) => f.endsWith(".osu"))!;
 const fixture = parseOsu(readFileSync(join(FIXDIR, osuFile), "utf8"));
+/** Each seed is a different sloppy play. */
+const REPLAY_SEEDS = [1, 7, 42] as const;
+/** Playback renders at its own uneven frames: a seed apart from the live play's. */
+const PLAYBACK_SEED_OFFSET = 100;
 
 /** Rules + driver as the Player builds them, with every judgement logged. */
 function setup(mods: ModSet, mechanics: GameplayMechanics) {
@@ -98,9 +102,8 @@ function livePlay(mods: ModSet, mechanics: GameplayMechanics, seed: number) {
         }
         if (!resumed && t >= resumeAt) {
             resumed = true;
-            const r = rec.resume(t);
+            rec.resume(t);
             s.driver.resume();
-            expect(r.kind).toBe("resume");
         }
         const a = path.cursorAt(t);
         const held = a.held && !(t > releaseEarly && t < releaseEarly + 200);
@@ -138,24 +141,38 @@ function summary(s: ReturnType<typeof setup>) {
 }
 
 describe.each(GAMEPLAY_MECHANICS)("replays (%s)", (mechanics) => {
-    const cases: [string, ModSet][] = [
+    /** Record a live play, then watch its replay through the playback. */
+    const recordAndWatch = (mods: ModSet, seed: number) => {
+        const live = livePlay(mods, mechanics, seed);
+        const watched = watch(decodeReplay(encodeReplay(live.events)), mods, mechanics, seed + PLAYBACK_SEED_OFFSET);
+        return { live, watched };
+    };
+    /** What a replay must reproduce: the score and every judgement, in order. */
+    const outcome = (play: ReturnType<typeof setup>) => ({ summary: summary(play), log: play.log });
+    const sloppyCases: [string, ModSet][] = [
         ["no mods", NO_MODS],
         ["HR", sanitizeMods(["HR"])],
         ["DT HD", sanitizeMods(["DT", "HD"])],
-        ["Relax", sanitizeMods(["RX"])],
         ["Autopilot", sanitizeMods(["AP"])],
     ];
-    it.each(cases)("a recorded play replays to the same judgements (%s)", (_name, mods) => {
-        for (const seed of [1, 7, 42]) {
-            const live = livePlay(mods, mechanics, seed);
-            const data = encodeReplay(live.events);
-            const watched = watch(decodeReplay(data), mods, mechanics, seed + 100);
-            expect(summary(watched)).toEqual(summary(live));
-            expect(watched.log).toEqual(live.log);
-            // A sloppy play, so the comparison means something (Relax still aims well enough).
-            if (inputMode(mods) !== "relax")
-                expect(live.score.accuracy < 1 || live.score.sliderTicksHit < live.score.sliderTicksTotal).toBe(true);
+    it.each(sloppyCases)("a recorded play replays to the same judgements (%s)", (_name, mods) => {
+        for (const seed of REPLAY_SEEDS) {
+            const { live, watched } = recordAndWatch(mods, seed);
+            expect(outcome(watched)).toEqual(outcome(live));
+            // A sloppy play, so the comparison means something.
+            expect(live.score.accuracy < 1 || live.score.sliderTicksHit < live.score.sliderTicksTotal).toBe(true);
         }
+    });
+    // Relax still aims well enough that its play can come out clean.
+    it("a recorded play replays to the same judgements (Relax)", () => {
+        for (const seed of REPLAY_SEEDS) {
+            const { live, watched } = recordAndWatch(sanitizeMods(["RX"]), seed);
+            expect(outcome(watched)).toEqual(outcome(live));
+        }
+    });
+    it("the live play's pause is recorded as one resume", () => {
+        const live = livePlay(NO_MODS, mechanics, REPLAY_SEEDS[0]);
+        expect(live.events.filter((event) => event.kind === "resume")).toHaveLength(1);
     });
 });
 
