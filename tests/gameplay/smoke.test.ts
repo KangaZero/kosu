@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import type { CursorState, GameplayRules } from "@/gameplay/GameplayRules";
 import { RulesDriver } from "@/gameplay/RulesDriver";
 import { legacyFrames } from "@/gameplay/replay/osr";
@@ -40,17 +41,17 @@ describe("SmokeSegment", () => {
     it("fades a point from 0.6 to 0 over 4 s while the key is held", () => {
         const s = new SmokeSegment(0, 8, 8, fixed);
         s.addPosition(0, 0, 0);
-        expect(quads(s, 0)[0].alpha).toBe(1);
-        expect(quads(s, 1000)[0].alpha).toBeCloseTo(0.45);
-        expect(quads(s, 3000)[0].alpha).toBeCloseTo(0.15);
+        expect(elementAt(quads(s, 0), 0).alpha).toBe(1);
+        expect(elementAt(quads(s, 1000), 0).alpha).toBeCloseTo(0.45);
+        expect(elementAt(quads(s, 3000), 0).alpha).toBeCloseTo(0.15);
         expect(quads(s, 4000)).toHaveLength(0);
     });
 
     it("grows from 0.65 to 1 over 1.2 s", () => {
         const s = new SmokeSegment(0, 8, 8, fixed);
         s.addPosition(0, 0, 0);
-        expect(quads(s, 0)[0].scale).toBeCloseTo(0.65);
-        expect(quads(s, 1200)[0].scale).toBeCloseTo(1);
+        expect(elementAt(quads(s, 0), 0).scale).toBeCloseTo(0.65);
+        expect(elementAt(quads(s, 1200), 0).scale).toBeCloseTo(1);
     });
 
     it("flashes back in on release, then fades out within its lifetime", () => {
@@ -61,10 +62,10 @@ describe("SmokeSegment", () => {
         // 1 s held: lifetime = end + 8000 + 1000/3 + 1000/2.
         expect(s.lifetimeEnd).toBeCloseTo(1000 + 8000 + 1000 / 3 + 500);
         const atRelease = quads(s, 1000);
-        expect(atRelease[0].alpha).toBeCloseTo(0.45);
+        expect(elementAt(atRelease, 0).alpha).toBeCloseTo(0.45);
         // The re-fade-in reaches full opacity (oldest point first) shortly after.
         const later = quads(s, 1000 + 400);
-        expect(later[0].alpha).toBeCloseTo(1, 1);
+        expect(elementAt(later, 0).alpha).toBeCloseTo(1, 1);
         expect(quads(s, s.lifetimeEnd)).toHaveLength(0);
         expect(quads(s, s.lifetimeEnd - 2000).length).toBeGreaterThan(0);
     });
@@ -119,9 +120,9 @@ describe("smoke in replays", () => {
         const steps: CursorState[] = [];
         const rules = { update: (_t: number, c: CursorState) => steps.push(c) } as unknown as GameplayRules;
         const d = new RulesDriver(rules, "normal", null);
-        d.apply(events[1]);
+        d.apply(elementAt(events, 1));
         expect(steps.at(-1)!.held).toBe(false);
-        d.apply(events[2]);
+        d.apply(elementAt(events, 2));
         expect(steps.at(-1)!.held).toBe(true);
         expect(PRESS_BITS & SMOKE_BIT).toBe(0);
     });

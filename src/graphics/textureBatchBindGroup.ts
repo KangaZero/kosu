@@ -29,6 +29,7 @@
  * this file (the hash and the resource layout must stay the same).
  */
 import { BindGroup, type BindResource, Texture, type TextureSource } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 
 /** A cached group nobody drew with for this long is dropped (ms). */
 export const UNUSED_MS = 10_000;
@@ -86,12 +87,7 @@ function cachedGroupClass(): GroupCtor {
             super(resources);
         }
 
-        /** Read by pixi on every use of the group (WebGPU), before the GPU bind group lookup. */
-        override get _key(): string {
-            this.used();
-            return super._key;
-        }
-
+        /** Called by pixi on every use of the group (WebGPU). */
         override _touch(now: number): void {
             this.used();
             super._touch(now);
@@ -136,7 +132,7 @@ function cachedGroupClass(): GroupCtor {
 export function getTextureBatchBindGroup(textures: TextureSource[], size: number, maxTextures: number): BindGroup {
     let uid = 2166136261;
     for (let i = 0; i < size; i++) {
-        uid ^= textures[i].uid;
+        uid ^= elementAt(textures, i).uid;
         uid = Math.imul(uid, 16777619);
         uid >>>= 0;
     }
@@ -153,7 +149,7 @@ function generateTextureBatchBindGroup(
     const resources: Record<number, BindResource> = {};
     let bindIndex = 0;
     for (let i = 0; i < maxTextures; i++) {
-        const texture = i < size ? textures[i] : Texture.EMPTY.source;
+        const texture = i < size ? elementAt(textures, i) : Texture.EMPTY.source;
         resources[bindIndex++] = texture.source;
         resources[bindIndex++] = texture.style;
     }

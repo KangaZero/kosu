@@ -1,4 +1,5 @@
 import { Container, Sprite } from "pixi.js";
+import { elementAt } from "@/core/typeHelpers";
 import type { SkinChain } from "@/skin/SkinChain";
 
 type FontPrefix = "hitCirclePrefix" | "scorePrefix" | "comboPrefix";
@@ -59,7 +60,7 @@ export class LegacySpriteText extends Container {
             height = Math.max(height, g.texture.height * g.scale);
             n++;
         }
-        for (let i = n; i < this.sprites.length; i++) this.sprites[i].visible = false;
+        for (let index = n; index < this.sprites.length; index++) elementAt(this.sprites, index).visible = false;
         this.pivot.set(x * this.originX, height * this.originY);
     }
 }

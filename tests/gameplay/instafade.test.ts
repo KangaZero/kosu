@@ -1,6 +1,7 @@
 import { Container, Texture, TextureSource } from "pixi.js";
 import { describe, expect, it, vi } from "vitest";
 import type { PlayableCircle, PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { CIRCLE_HIT_FADE, type DrawableContext, hitAnimationShown, sliderShown } from "@/gameplay/drawables/context";
 import { DrawableHitCircle } from "@/gameplay/drawables/DrawableHitCircle";
 import { DrawableSlider } from "@/gameplay/drawables/DrawableSlider";
@@ -145,7 +146,7 @@ describe("instafade hit circles", () => {
         const d = new DrawableHitCircle(ctx, circle, true);
         expect(d.updateAt(980)).toBe(true); // before the hit: still approaching
         expect(d.updateAt(990)).toBe(false);
-        expect(d.children[0].visible).toBe(false);
+        expect(elementAt(d.children, 0).visible).toBe(false);
     });
 
     it("keeps the expand-and-fade without it, and applies live", () => {
@@ -153,7 +154,7 @@ describe("instafade hit circles", () => {
         const ctx = makeCtx([s]);
         const d = new DrawableHitCircle(ctx, circle, true);
         expect(d.updateAt(1050)).toBe(true);
-        expect(d.children[0].visible).toBe(true);
+        expect(elementAt(d.children, 0).visible).toBe(true);
         ctx.instafadeCircles = true;
         expect(d.updateAt(1060)).toBe(false);
     });
@@ -178,14 +179,14 @@ describe("instafade hit circles", () => {
         const ctx = makeCtx([sliderState()]);
         ctx.instafadeCircles = true;
         const d = new DrawableSlider(ctx, makeSlider(), true);
-        const head = d.children[d.children.length - 1];
+        const head = elementAt(d.children, d.children.length - 1);
         d.updateAt(1001);
         expect(head.visible).toBe(false);
         d.updateAt(1260);
-        const repeat = (d.children[3] as Container).children[0];
+        const repeat = elementAt(elementAt(d.children, 3).children, 0);
         expect(repeat.visible).toBe(false);
         d.updateAt(1470);
-        const tail = (d.children[1] as Container).children[0];
+        const tail = elementAt(elementAt(d.children, 1).children, 0);
         expect(tail.visible).toBe(false);
         // The body still fades out after the end.
         expect(d.updateAt(1600)).toBe(true);
@@ -196,9 +197,9 @@ describe("instafade hit circles", () => {
         const ctx = makeCtx([sliderState()]);
         const d = new DrawableSlider(ctx, makeSlider(), true);
         d.updateAt(1260);
-        expect(shown((d.children[3] as Container).children[0])).toBe(true);
+        expect(shown(elementAt(elementAt(d.children, 3).children, 0))).toBe(true);
         d.updateAt(1050);
-        expect(shown(d.children[d.children.length - 1])).toBe(true);
+        expect(shown(elementAt(d.children, d.children.length - 1))).toBe(true);
     });
 });
 
@@ -217,8 +218,8 @@ describe("instafade sliders", () => {
         const ctx = makeCtx([sliderState()]);
         const d = new DrawableSlider(ctx, makeSlider(), true);
         expect(d.updateAt(1600)).toBe(true);
-        expect(d.children[0].alpha).toBeGreaterThan(0);
-        expect(d.children[0].alpha).toBeLessThan(1);
+        expect(elementAt(d.children, 0).alpha).toBeGreaterThan(0);
+        expect(elementAt(d.children, 0).alpha).toBeLessThan(1);
         ctx.instafadeSliders = true;
         expect(d.updateAt(1610)).toBe(false);
     });

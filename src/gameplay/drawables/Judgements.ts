@@ -1,5 +1,6 @@
 import { BitmapText, Container, type Sprite, Texture } from "pixi.js";
 import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import {
     ease,
     frameAt,
@@ -241,14 +242,13 @@ export class Judgements extends Container {
      */
     private resolve(kind: JudgementKind): Piece | null {
         const layers = this.chain.layers;
-        for (let i = 0; i < layers.length; i++) {
-            const l = layers[i];
-            if (!l.skin || l.textures === false) continue;
-            const skin = l.skin;
-            const defaultLook = i === layers.length - 1;
+        for (const [index, layer] of layers.entries()) {
+            if (!layer.skin || layer.textures === false) continue;
+            const skin = layer.skin;
+            const defaultLook = index === layers.length - 1;
             // Beatmap skins have no version of their own.
             const oldPoints =
-                l.config === undefined &&
+                layer.config === undefined &&
                 layerVersion(skin.config) < 2 &&
                 !!(skin.texture("sliderpoint30") || skin.texture("sliderpoint10"));
             if (kind === "tickHit" || kind === "smallTickHit") {
@@ -302,9 +302,10 @@ export class Judgements extends Container {
     private addPiece(kind: JudgementKind, x: number, y: number, time: number): boolean {
         const piece = this.pieces[kind];
         if (!piece) return false;
-        const tex = piece.frames[0].texture;
+        // Every resolved piece has at least one frame.
+        const texture = elementAt(piece.frames, 0).texture;
         const isNew = piece.style === "new" && !piece.defaultLook;
-        const main = (isNew ? this.belowMains : this.mains).get(tex);
+        const main = (isNew ? this.belowMains : this.mains).get(texture);
         main.position.set(x, y);
         const legacyMiss = kind === "miss" && !piece.defaultLook;
         const e: SpriteEntry = {
@@ -314,7 +315,7 @@ export class Judgements extends Container {
             x,
             y,
             time,
-            temp: isNew ? this.temps.get(tex) : null,
+            temp: isNew ? this.temps.get(texture) : null,
             particles: [],
             parts: [],
             spin: legacyMiss ? ((Math.random() * 2 - 1) * 8.6 * Math.PI) / 180 : (Math.random() * 2 - 1) * 0.2,
@@ -348,16 +349,16 @@ export class Judgements extends Container {
 
     private updateSprites(time: number): void {
         const base = this.radius / 64;
-        for (let i = this.activeSprites.length - 1; i >= 0; i--) {
-            const e = this.activeSprites[i];
-            const dt = time - e.time;
-            if (dt > this.lifetime(e) || dt < -50) {
-                this.release(e);
-                this.activeSprites.splice(i, 1);
+        for (let index = this.activeSprites.length - 1; index >= 0; index--) {
+            const entry = elementAt(this.activeSprites, index);
+            const elapsed = time - entry.time;
+            if (elapsed > this.lifetime(entry) || elapsed < -50) {
+                this.release(entry);
+                this.activeSprites.splice(index, 1);
                 continue;
             }
-            if (e.piece.defaultLook) this.updateDefault(e, dt, base);
-            else this.updateLegacy(e, dt, base);
+            if (entry.piece.defaultLook) this.updateDefault(entry, elapsed, base);
+            else this.updateLegacy(entry, elapsed, base);
         }
     }
 
@@ -439,15 +440,16 @@ export class Judgements extends Container {
                 const explosion = (1 - clamp01(pt / PARTICLE_DURATION)) * s.alpha;
                 const ps = legacyScale(this.radius, p);
                 const area = PARTICLE_AREA * base;
-                for (let i = 0; i < e.parts.length; i++) {
-                    const part = e.parts[i],
-                        sp = e.particles[i];
+                // `parts` and `particles` are filled together, one sprite per particle.
+                for (let particleIndex = 0; particleIndex < e.parts.length; particleIndex++) {
+                    const part = elementAt(e.parts, particleIndex);
+                    const particleSprite = elementAt(e.particles, particleIndex);
                     const progress = clamp01(pt / part.duration);
                     const d = part.distance * progress * area;
-                    sp.position.set(e.x + d * Math.sin(part.direction), e.y + d * Math.cos(part.direction));
-                    sp.alpha = (1 - progress) * explosion;
-                    sp.visible = sp.alpha > 0.001;
-                    sp.scale.set(ps);
+                    particleSprite.position.set(e.x + d * Math.sin(part.direction), e.y + d * Math.cos(part.direction));
+                    particleSprite.alpha = (1 - progress) * explosion;
+                    particleSprite.visible = particleSprite.alpha > 0.001;
+                    particleSprite.scale.set(ps);
                 }
             }
             return;
@@ -496,50 +498,50 @@ export class Judgements extends Container {
     update(time: number): void {
         this.updateSprites(time);
         const scale = this.radius / 48;
-        for (let i = this.active.length - 1; i >= 0; i--) {
-            const e = this.active[i];
-            const dt = time - e.time;
-            if (dt > LIFETIME || dt < -50) {
-                e.text.visible = false;
-                this.free.push(e.text);
-                this.active.splice(i, 1);
+        for (let index = this.active.length - 1; index >= 0; index--) {
+            const entry = elementAt(this.active, index);
+            const elapsed = time - entry.time;
+            if (elapsed > LIFETIME || elapsed < -50) {
+                entry.text.visible = false;
+                this.free.push(entry.text);
+                this.active.splice(index, 1);
                 continue;
             }
-            const t = clamp01(dt / LIFETIME);
-            const fadeIn = clamp01(dt / 100);
-            e.text.alpha = Math.min(fadeIn, 1 - ease.InQuad(t));
-            if (e.result === "miss") {
-                const k = ease.InQuint(t);
-                const pop = 1.6 - 0.6 * ease.InQuad(clamp01(dt / 100));
-                e.text.scale.set(scale * pop);
-                e.text.position.set(e.x, e.y + 40 * k);
-                e.text.rotation = e.spin * 0.7 * k;
+            const progress = clamp01(elapsed / LIFETIME);
+            const fadeIn = clamp01(elapsed / 100);
+            entry.text.alpha = Math.min(fadeIn, 1 - ease.InQuad(progress));
+            if (entry.result === "miss") {
+                const fall = ease.InQuint(progress);
+                const pop = 1.6 - 0.6 * ease.InQuad(clamp01(elapsed / 100));
+                entry.text.scale.set(scale * pop);
+                entry.text.position.set(entry.x, entry.y + 40 * fall);
+                entry.text.rotation = entry.spin * 0.7 * fall;
             } else {
-                const k = ease.OutQuint(clamp01(dt / 1800));
-                e.text.scale.set(scale * (0.8 + 0.4 * k), scale);
-                e.text.position.set(e.x, e.y);
-                e.text.rotation = 0;
+                const stretch = ease.OutQuint(clamp01(elapsed / 1800));
+                entry.text.scale.set(scale * (0.8 + 0.4 * stretch), scale);
+                entry.text.position.set(entry.x, entry.y);
+                entry.text.rotation = 0;
             }
         }
         const lightBase = legacyScale(this.radius, this.lighting);
         const lifetime = this.legacyLighting ? LEGACY_LIGHTING_LIFETIME : LIGHTING_LIFETIME;
-        for (let i = this.activeLights.length - 1; i >= 0; i--) {
-            const l = this.activeLights[i];
-            const dt = time - l.time;
-            if (dt > lifetime || dt < -50) {
-                l.sprite.visible = false;
-                this.freeLights.push(l.sprite);
-                this.activeLights.splice(i, 1);
+        for (let index = this.activeLights.length - 1; index >= 0; index--) {
+            const light = elementAt(this.activeLights, index);
+            const elapsed = time - light.time;
+            if (elapsed > lifetime || elapsed < -50) {
+                light.sprite.visible = false;
+                this.freeLights.push(light.sprite);
+                this.activeLights.splice(index, 1);
                 continue;
             }
             if (this.legacyLighting) {
-                l.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuad(clamp01(dt / 600))));
-                l.sprite.alpha = Math.min(clamp01(dt / 200), 1 - clamp01((dt - 400) / 1000));
+                light.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuad(clamp01(elapsed / 600))));
+                light.sprite.alpha = Math.min(clamp01(elapsed / 200), 1 - clamp01((elapsed - 400) / 1000));
                 continue;
             }
-            const t = clamp01(dt / LIGHTING_LIFETIME);
-            l.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuint(t)));
-            l.sprite.alpha = 0.6 * (1 - ease.OutQuad(t));
+            const progress = clamp01(elapsed / LIGHTING_LIFETIME);
+            light.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuint(progress)));
+            light.sprite.alpha = 0.6 * (1 - ease.OutQuad(progress));
         }
     }
 
