@@ -17,7 +17,7 @@ export interface UISoundsLike {
     tick(normalized: number): void;
     play(
         name: UISampleName,
-        opts?: { volume?: number; rate?: number; throttle?: number; skin?: readonly string[] }
+        opts?: { volume?: number; rate?: number; throttle?: number; skin?: readonly string[] | undefined }
     ): boolean;
     /** A sound only the menu skin provides (silent without one). */
     playSkin(names: readonly string[], opts?: { volume?: number; rate?: number; throttle?: number }): boolean;

@@ -15,7 +15,7 @@ export interface ButtonOptions {
     radius?: number;
     fontSize?: number;
     weight?: "400" | "500" | "600" | "700" | "800";
-    icon?: IconName;
+    icon?: IconName | undefined;
     /** Texture for lazer-style drifting triangles (pass skin.tex('triangle')). */
     triangles?: Texture;
     width?: number;

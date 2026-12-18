@@ -33,7 +33,7 @@ export interface ScoreRecord {
     creator: string;
     mods: ModAcronym[];
     /** Customised mod settings the score was set with (lazer stores them with the mods). */
-    modSettings?: ModSettingsMap;
+    modSettings?: ModSettingsMap | undefined;
     score: number;
     accuracy: number; // 0..1
     maxCombo: number;
@@ -42,8 +42,8 @@ export interface ScoreRecord {
     count50: number;
     countMiss: number;
     /** osu!stable's gekis and katus (absent on scores set before they were counted). */
-    countGeki?: number;
-    countKatu?: number;
+    countGeki?: number | undefined;
+    countKatu?: number | undefined;
     grade: Grade;
     passed: boolean;
     date: number;

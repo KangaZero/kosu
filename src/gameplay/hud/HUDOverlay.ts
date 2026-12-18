@@ -73,7 +73,7 @@ export interface HUDOptions {
     /** Judgement rules played (live pp: stable means classic slider accuracy). */
     mechanics?: GameplayMechanics;
     /** What the beatmap info component shows (default: the beatmap's metadata); read when one is built. */
-    beatmapInfo?: BeatmapInfo | (() => BeatmapInfo);
+    beatmapInfo?: BeatmapInfo | (() => BeatmapInfo) | undefined;
     /** The skin editor's preview: always shown, with hidden components drawn faintly. */
     editor?: boolean;
 }

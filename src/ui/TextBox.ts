@@ -10,14 +10,14 @@ import { UIComponent } from "@/ui/UIComponent";
 import { type TextSink, ui, uiSounds } from "@/ui/UIContext";
 
 export interface TextBoxOptions {
-    placeholder?: string;
+    placeholder?: string | undefined;
     fontSize?: number;
     icon?: IconName;
     accent?: number;
     /** Background colour/alpha. */
     color?: number;
     alpha?: number;
-    maxLength?: number;
+    maxLength?: number | undefined;
     /** Keep focus after Enter (search boxes). */
     keepFocusOnCommit?: boolean;
 }

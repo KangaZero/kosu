@@ -30,7 +30,7 @@ export function playOneShot(
     buffer: AudioBuffer,
     volume: number,
     destination: AudioNode,
-    opts: { rate?: number } = {}
+    opts: { rate?: number | undefined } = {}
 ): SoundHandle | null {
     try {
         const src = ctx.createBufferSource();

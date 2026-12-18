@@ -25,7 +25,7 @@ interface Entry {
     fn: KeyHandler;
     priority: number;
     order: number;
-    keyUp?: (e: KeyboardEvent) => void;
+    keyUp?: ((e: KeyboardEvent) => void) | undefined;
 }
 
 /**

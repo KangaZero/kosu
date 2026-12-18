@@ -35,7 +35,7 @@ export interface ResultsOptions {
      * The skin's applause for this score (see skinApplause): played instead
      * of lazer's; null = the skin silences it; undefined = lazer's own.
      */
-    applause?: AudioBuffer | null;
+    applause?: AudioBuffer | null | undefined;
     /**
      * The play's skins (beatmap → selected → default): an imported skin
      * with a ranking-panel gets osu!stable's ranking screen (Settings →

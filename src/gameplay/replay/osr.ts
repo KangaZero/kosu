@@ -89,8 +89,8 @@ export interface OsrScore {
     count50: number;
     countMiss: number;
     /** osu!stable's combo-end counts (0 when unknown). */
-    countGeki?: number;
-    countKatu?: number;
+    countGeki?: number | undefined;
+    countKatu?: number | undefined;
     score: number;
     maxCombo: number;
     perfect: boolean;

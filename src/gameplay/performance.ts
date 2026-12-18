@@ -24,9 +24,9 @@ export interface PerformanceScore {
     countMeh: number;
     countMiss: number;
     /** Slider tails missed (non-classic scores; they drop combo-less judgements). */
-    sliderEndsDropped?: number;
+    sliderEndsDropped?: number | undefined;
     /** Slider ticks / repeats missed (non-classic scores). */
-    largeTickMisses?: number;
+    largeTickMisses?: number | undefined;
     /** osu!stable-style sliders (lazer's Classic "no slider head accuracy"): ends and ticks are unknown. */
     classicSliderAccuracy: boolean;
     /** Mod acronyms (NF, SO, RX, AP, HD, FL… matter). */

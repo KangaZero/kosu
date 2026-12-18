@@ -49,7 +49,7 @@ export class SourceStub extends NodeStub {
     buffer: unknown = null;
     loop = false;
     onended: (() => void) | null = null;
-    started: { when?: number; offset?: number } | null = null;
+    started: { when?: number | undefined; offset?: number | undefined } | null = null;
     stopped = false;
     start(when?: number, offset?: number): void {
         this.started = { when, offset };

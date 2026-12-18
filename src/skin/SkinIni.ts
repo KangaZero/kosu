@@ -10,8 +10,8 @@ export interface SkinConfig {
     version?: number;
     /** Combo1..Combo8, in order. */
     comboColours?: number[];
-    sliderTrackOverride?: number;
-    sliderBorder?: number;
+    sliderTrackOverride?: number | undefined;
+    sliderBorder?: number | undefined;
     /** Slider ball tint (only used when allowSliderBallTint is false). */
     sliderBall?: number;
     spinnerBackground?: number;

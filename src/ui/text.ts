@@ -48,11 +48,9 @@ export function textStyle(o: TextOptions = {}): TextStyle {
             wordWrapWidth: o.wrap ?? 0,
             breakWords: o.wrap !== undefined,
             letterSpacing: o.letterSpacing ?? 0,
-            lineHeight: o.lineHeight,
+            ...(o.lineHeight !== undefined && { lineHeight: o.lineHeight }),
             padding: 2,
-            dropShadow: o.shadow
-                ? { alpha: 0.45, blur: 4, color: 0x000000, distance: 1, angle: Math.PI / 2 }
-                : undefined,
+            ...(o.shadow && { dropShadow: { alpha: 0.45, blur: 4, color: 0x000000, distance: 1, angle: Math.PI / 2 } }),
         });
         styleCache.set(key, s);
     }

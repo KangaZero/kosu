@@ -12,7 +12,7 @@ export interface InteractiveOptions {
     /** A specific sample to play on activation instead of the set's select sound (null: none). */
     selectSample?: UISampleName | null | undefined;
     /** osu!stable sounds the menu skin may play instead of the hover / select sound (e.g. back-button-hover). */
-    skinSounds?: { hover?: readonly string[]; select?: readonly string[] };
+    skinSounds?: { hover?: readonly string[]; select?: readonly string[] } | undefined;
     /** Use a rectangular hit area matching the logical size (default true). */
     rectHitArea?: boolean;
 }
