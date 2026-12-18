@@ -31,6 +31,11 @@ typecheck:
 # Run the test suite once (non-watch).
 test:
     pnpm test
+# Compare time, CPU, memory and bundle size between two refs (default main vs HEAD).
+# Flags pass through: `just bench --base main --head refactor --rounds 5`.
+bench *flags:
+    node bench/run.ts {{flags}}
+
 # Full gate: everything CI runs, in the same order.
 verify: lint typecheck test build
 
