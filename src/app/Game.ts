@@ -3,8 +3,10 @@ import { App } from "@/app/App";
 import { BackgroundManager } from "@/app/BackgroundManager";
 import { type ArtSource, artKey, loadBeatmapArt, onlineArt } from "@/app/beatmapArt";
 import { Cursor, type CursorTextures, setOsCursorVisible } from "@/app/Cursor";
+import { cursorVisibility } from "@/app/cursorPolicy";
 import { FpsCounter } from "@/app/FpsCounter";
 import { toggleDocumentFullscreen } from "@/app/fullscreen";
+import { type GlobalShortcut, runGlobalShortcut } from "@/app/globalShortcuts";
 import { LazyOverlay } from "@/app/LazyOverlay";
 import type * as Deferred from "@/app/lazy";
 import { MusicController } from "@/app/MusicController";
@@ -28,7 +30,7 @@ import { type ModSet, modSettingsOf, NO_MODS, sanitizeMods, sortedMods } from "@
 import { decodeReplay, type ReplayInfo } from "@/gameplay/replay/Replay";
 import { DEFAULT_MECHANICS } from "@/gameplay/scoring/mechanics";
 import { TextureCache } from "@/graphics/textures";
-import { type Action, resolveBindings } from "@/input/bindings";
+import { resolveBindings } from "@/input/bindings";
 import { InputManager, KeyPriority } from "@/input/InputManager";
 import { openFileDialog } from "@/input/PointerLock";
 import { pointerLockWanted } from "@/input/pointerLockPolicy";
@@ -46,7 +48,7 @@ import { ToastTray } from "@/overlays/notifications/ToastTray";
 import type { ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
 import type { SettingsOverlay } from "@/overlays/settings/SettingsOverlay";
 import { Toolbar } from "@/overlays/Toolbar";
-import { VolumeOverlay } from "@/overlays/VolumeOverlay";
+import { VolumeOverlay, wheelSteps } from "@/overlays/VolumeOverlay";
 import { IntroScreen } from "@/screens/IntroScreen";
 import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { GameSettings } from "@/settings/Settings";
@@ -514,19 +516,20 @@ export class Game {
         }
     }
 
-    /** Old site links (search.html?q=…) arrive as query params. */
+    /** Old site links (search.html?q=…, ?sid=…) open the beatmap listing with that search. */
     private handleLaunchParams(): void {
-        try {
-            const url = new URL(window.location.href);
-            const q = url.searchParams.get("q") ?? url.searchParams.get("search");
-            const sid = url.searchParams.get("sid");
-            if (q || sid) this.pendingListingQuery = q ?? sid;
-        } catch {
-            /* ignore */
-        }
+        const params = new URLSearchParams(window.location.search);
+        this.launchSearch = params.get("q") || params.get("search") || params.get("sid") || null;
     }
 
-    pendingListingQuery: string | null = null;
+    private launchSearch: string | null = null;
+
+    /** The launch link's search, handed out once (to the first main menu). */
+    takeLaunchSearch(): string | null {
+        const search = this.launchSearch;
+        this.launchSearch = null;
+        return search;
+    }
 
     // ------------------------------------------------------------------
     // Settings → systems
@@ -611,31 +614,25 @@ export class Game {
      * leave a stale state behind.
      */
     updateCursorVisibility(): void {
-        const c = this.cursor;
-        const s = this.settings;
+        const cursor = this.cursor;
         const screen = this.screens.current;
-        const touch = this.input.lastPointerKind.value === "touch";
-        // lazer hides cursors until a mouse source exists, and for touch.
-        const validInput = this.input.pointerSeen && !touch;
-        // Gameplay provides the cursor unless its pause/fail menu or an overlay (settings while paused) is up,
-        // or a replay (autoplay) drives it.
-        const overlayOver = c.external && this.overlays.anyOpen;
-        const menuProvided = c.external
-            ? !c.gameplayActive || c.replayLoaded || overlayOver
-            : (screen?.showMenuCursor ?? true);
-        // "Use system cursor in menus": the OS cursor stands in for the menu cursor, except while the
-        // pointer is locked (the browser hides it then, so the game keeps drawing its own).
-        const hardware = s.hardwareCursor.value && !this.input.pointerLock.virtual;
-        c.menuStateVisible = validInput && menuProvided && !hardware;
-        // Autoplay / a replay drive the gameplay cursor, but never over the pause or fail menu.
-        c.gameplayShown =
-            c.gameplayActive &&
-            !overlayOver &&
-            (c.replayLoaded || (this.input.pointerSeen && (!touch || s.gameplayCursorDuringTouch.value)));
-        c.hideMenuOnNonMouseInput = screen?.hideMenuCursorOnNonMouseInput ?? false;
-        c.idleAllowed = !this.textInput.focused;
-        // The OS cursor only ever stands in for the menu cursor.
-        setOsCursorVisible(hardware && menuProvided && !touch);
+        const visibility = cursorVisibility({
+            pointerSeen: this.input.pointerSeen,
+            touch: this.input.lastPointerKind.value === "touch",
+            gameplayProvides: cursor.external,
+            gameplayActive: cursor.gameplayActive,
+            replayLoaded: cursor.replayLoaded,
+            overlayOpen: this.overlays.anyOpen,
+            screenShowsMenuCursor: screen?.showMenuCursor ?? true,
+            systemCursorInMenus: this.settings.hardwareCursor.value,
+            virtualPointer: this.input.pointerLock.virtual,
+            gameplayCursorDuringTouch: this.settings.gameplayCursorDuringTouch.value,
+        });
+        cursor.menuStateVisible = visibility.menuCursor;
+        cursor.gameplayShown = visibility.gameplayCursor;
+        cursor.hideMenuOnNonMouseInput = screen?.hideMenuCursorOnNonMouseInput ?? false;
+        cursor.idleAllowed = !this.textInput.focused;
+        setOsCursorVisible(visibility.osCursor);
     }
 
     /**
@@ -675,13 +672,22 @@ export class Game {
     // ------------------------------------------------------------------
 
     private bindGlobalInput(): void {
-        this.input.pushKeyHandler((e, action) => this.onGlobalKey(e, action), KeyPriority.global);
+        const shortcuts = this.globalShortcuts();
+        this.input.pushKeyHandler(
+            (event) =>
+                runGlobalShortcut(
+                    shortcuts,
+                    (action) => this.input.matches(event, action),
+                    this.screens.current?.allowOverlays ?? true
+                ),
+            KeyPriority.global
+        );
         window.addEventListener(
             "wheel",
             (e) => {
                 if (!e.altKey) return;
                 e.preventDefault();
-                this.volume.adjust(e.deltaY < 0 ? 0.05 : -0.05);
+                this.volume.adjust(wheelSteps(e));
             },
             { passive: false }
         );
@@ -705,68 +711,33 @@ export class Game {
         });
     }
 
-    private onGlobalKey(e: KeyboardEvent, _action: Action | null): boolean {
-        const allowOverlays = this.screens.current?.allowOverlays ?? true;
-        // Every action checks its own bindings: a key may also be bound in another context (F3).
-        const is = (a: Action) => this.input.matches(e, a);
-        if (is("toggleSettings")) {
-            if (allowOverlays) this.settingsOverlay.toggle();
-            return true;
-        }
-        if (is("toggleNotifications")) {
-            if (allowOverlays) this.notificationOverlay.toggle();
-            return true;
-        }
-        if (is("toggleBeatmapListing")) {
-            if (allowOverlays) this.listing.toggle();
-            return true;
-        }
-        if (is("toggleSkinEditor")) {
+    /**
+     * Keys that work on every screen, checked in this order. Overlay keys
+     * still take the key where overlays aren't allowed, so gameplay never
+     * sees them; the music keys go through to the screen there instead.
+     */
+    private globalShortcuts(): readonly GlobalShortcut[] {
+        return [
+            { action: "toggleSettings", scope: "overlayScreens", run: () => this.settingsOverlay.toggle() },
+            { action: "toggleNotifications", scope: "overlayScreens", run: () => this.notificationOverlay.toggle() },
+            { action: "toggleBeatmapListing", scope: "overlayScreens", run: () => this.listing.toggle() },
             // The editor closes itself (it has the key first); gameplay doesn't open it.
-            if (allowOverlays) this.openSkinEditor();
-            return true;
-        }
-        if (is("toggleNowPlaying")) {
-            if (allowOverlays) this.nowPlaying.toggle();
-            return true;
-        }
-        if (is("volumeUp")) {
-            this.volume.adjust(0.05);
-            return true;
-        }
-        if (is("volumeDown")) {
-            this.volume.adjust(-0.05);
-            return true;
-        }
-        if (is("toggleMute")) {
-            this.volume.toggleMute();
-            return true;
-        }
-        if (is("musicPlay")) {
-            if (allowOverlays) this.music.togglePause();
-            return allowOverlays;
-        }
-        if (is("musicNext")) {
-            if (allowOverlays) void this.music.next();
-            return allowOverlays;
-        }
-        if (is("musicPrev")) {
-            if (allowOverlays) void this.music.prev();
-            return allowOverlays;
-        }
-        if (is("toggleFps")) {
-            this.settings.showFps.value = !this.settings.showFps.value;
-            return true;
-        }
-        if (is("screenshot")) {
-            void this.takeScreenshot();
-            return true;
-        }
-        if (is("fullscreen")) {
-            this.toggleFullscreen();
-            return true;
-        }
-        return false;
+            { action: "toggleSkinEditor", scope: "overlayScreens", run: () => this.openSkinEditor() },
+            { action: "toggleNowPlaying", scope: "overlayScreens", run: () => this.nowPlaying.toggle() },
+            { action: "volumeUp", scope: "everywhere", run: () => this.volume.adjust(1) },
+            { action: "volumeDown", scope: "everywhere", run: () => this.volume.adjust(-1) },
+            { action: "toggleMute", scope: "everywhere", run: () => this.volume.toggleMute() },
+            { action: "musicPlay", scope: "overlayScreensElsePassThrough", run: () => this.music.togglePause() },
+            { action: "musicNext", scope: "overlayScreensElsePassThrough", run: () => void this.music.next() },
+            { action: "musicPrev", scope: "overlayScreensElsePassThrough", run: () => void this.music.prev() },
+            {
+                action: "toggleFps",
+                scope: "everywhere",
+                run: () => (this.settings.showFps.value = !this.settings.showFps.value),
+            },
+            { action: "screenshot", scope: "everywhere", run: () => void this.takeScreenshot() },
+            { action: "fullscreen", scope: "everywhere", run: () => this.toggleFullscreen() },
+        ];
     }
 
     private openPopup(menu: UIComponent, close: () => void): void {

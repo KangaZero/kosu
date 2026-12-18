@@ -15,9 +15,15 @@ const ARC_START = Math.PI * 0.75;
 const ARC_SWEEP = Math.PI * 1.5;
 const SPACING = 10;
 const MARGIN = 24;
+/** One volume step: a key press, a wheel notch. */
 const STEP = 0.05;
 /** Idle time before the meters fade away (lazer: 1s). */
 const HIDE_AFTER = 1000;
+
+/** One step per wheel event: up (away from the player) turns it up, a sideways scroll does nothing. */
+export function wheelSteps(event: WheelEvent): number {
+    return -Math.sign(event.deltaY);
+}
 
 /**
  * One circular meter (lazer's VolumeMeter): a dark disc, a 270° gauge in
@@ -176,10 +182,11 @@ export class VolumeOverlay extends UIComponent {
         return this.visible && this.meters.some((m) => m.hovered);
     }
 
-    /** Change the hovered channel (master when none is hovered). */
-    adjust(delta: number): void {
+    /** Change the hovered channel (master when none is hovered) by whole steps; negative turns it down. */
+    adjust(steps: number): void {
+        if (steps === 0) return;
         const meter = this.meters.find((m) => m.hovered) ?? this.masterMeter;
-        this.change(meter, delta);
+        this.change(meter, steps * STEP);
     }
 
     toggleMute(): void {

@@ -396,11 +396,8 @@ export class MainMenuScreen extends Screen {
         if (!this.game.music.current.value) {
             if (this.game.settings.menuMusic.value) void this.game.music.playRandom();
         } else this.onTrack(this.game.music.current.value);
-        if (this.game.pendingListingQuery) {
-            const q = this.game.pendingListingQuery;
-            this.game.pendingListingQuery = null;
-            this.game.listing.use((l) => l.search(q));
-        }
+        const launchSearch = this.game.takeLaunchSearch();
+        if (launchSearch) this.game.listing.use((listing) => listing.search(launchSearch));
     }
 
     override onSuspending(): void {
