@@ -402,7 +402,7 @@ const mino: Provider = {
         const fetchSize = o.kind === "popular" ? 100 : o.limit;
         const page = o.kind === "random" ? Math.floor(Math.random() * 50) : Math.floor(o.offset / fetchSize);
         let url = `https://catboy.best/api/v2/search?limit=${fetchSize}&p=${page}&mode=0`;
-        if (o.kind === "search") url += "&query=" + encodeURIComponent(o.keyword);
+        if (o.kind === "search") url += `&query=${encodeURIComponent(o.keyword)}`;
         return { url, fetchSize };
     },
     infoUrl: (sid) => `https://catboy.best/api/v2/s/${sid}`,

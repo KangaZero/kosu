@@ -208,7 +208,7 @@ async function readLegacyUncached(): Promise<LegacyData> {
         try {
             for (let i = 0; i < ls.length; i++) {
                 const key = ls.key(i);
-                if (!key || !key.startsWith(LF_PREFIX)) continue;
+                if (!key?.startsWith(LF_PREFIX)) continue;
                 const name = key.slice(LF_PREFIX.length);
                 if (values.has(name)) continue;
                 const raw = ls.getItem(key);

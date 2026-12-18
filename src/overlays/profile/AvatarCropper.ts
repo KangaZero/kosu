@@ -84,7 +84,9 @@ export class AvatarCropper extends UIComponent {
         const f = this.frameSize;
         this.fill(this.frame, f, 8);
         this.outline.clear().roundRect(0, 0, f, f, 8).stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
-        this.previews.forEach((g, i) => this.fill(g, PREVIEW_SIZES[i], Math.round(PREVIEW_SIZES[i] * 0.2)));
+        this.previews.forEach((g, i) => {
+            this.fill(g, PREVIEW_SIZES[i], Math.round(PREVIEW_SIZES[i] * 0.2));
+        });
     }
 
     private onDown(e: FederatedPointerEvent): void {

@@ -332,7 +332,7 @@ export class SongSelectScreen extends Screen {
         const lib = this.game.library;
         const resolve = (key: string, file: string | null, refStars?: number | null): Selection | null => {
             const set = lib.get(key);
-            if (!set || !set.difficulties.length) return null;
+            if (!set?.difficulties.length) return null;
             const diff =
                 (file ? set.difficulties.find((x) => x.file === file) : undefined) ??
                 closestDifficulty(set, refStars ?? null);

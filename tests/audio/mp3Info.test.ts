@@ -42,12 +42,16 @@ function synthMp3(o: SynthOptions = {}): ArrayBuffer {
     }
     if (o.tag) {
         const f = new Array(frameLen).fill(0);
-        header.forEach((b, i) => (f[i] = b));
+        header.forEach((b, i) => {
+            f[i] = b;
+        });
         const id = 36; // MPEG1 stereo: 4-byte header + 32-byte side info
         for (let i = 0; i < 4; i++) f[id + i] = o.tag.charCodeAt(i);
         f[id + 7] = 0x0f; // flags: frames | bytes | toc | quality
         const lame = id + 8 + 4 + 4 + 100 + 4;
-        (o.encoder ?? "LAME3.100").split("").forEach((c, i) => (f[lame + i] = c.charCodeAt(0)));
+        (o.encoder ?? "LAME3.100").split("").forEach((c, i) => {
+            f[lame + i] = c.charCodeAt(0);
+        });
         const delay = o.encDelay ?? 576;
         const padding = o.encPadding ?? 1000;
         f[lame + 21] = (delay >> 4) & 0xff;
@@ -57,7 +61,9 @@ function synthMp3(o: SynthOptions = {}): ArrayBuffer {
     }
     for (let n = 0; n < (o.frames ?? 3); n++) {
         const f = new Array(frameLen).fill(0x55);
-        header.forEach((b, i) => (f[i] = b));
+        header.forEach((b, i) => {
+            f[i] = b;
+        });
         f[36] = 0; // make sure no accidental identifier
         parts.push(...f);
     }

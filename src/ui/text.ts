@@ -92,9 +92,9 @@ export function fitText(t: Text, maxWidth: number, full: string = t.text): void 
         hi = full.length;
     while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;
-        t.text = full.slice(0, mid).trimEnd() + "…";
+        t.text = `${full.slice(0, mid).trimEnd()}…`;
         if (t.width <= maxWidth) lo = mid;
         else hi = mid - 1;
     }
-    t.text = full.slice(0, lo).trimEnd() + "…";
+    t.text = `${full.slice(0, lo).trimEnd()}…`;
 }

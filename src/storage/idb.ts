@@ -137,7 +137,7 @@ class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
 
     private static id(key: IDBValidKey): string {
         // Distinguish 1 from '1' like IndexedDB does.
-        return typeof key + ":" + String(key);
+        return `${typeof key}:${String(key)}`;
     }
 
     async get(key: K): Promise<V | undefined> {

@@ -13,7 +13,7 @@ export function assetBase(): string {
     } catch {
         // import.meta.env is unavailable outside Vite; keep '/'
     }
-    return base.endsWith("/") ? base : base + "/";
+    return base.endsWith("/") ? base : `${base}/`;
 }
 
 /** Absolute URL for a path under the public asset base. */

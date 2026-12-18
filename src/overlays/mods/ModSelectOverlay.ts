@@ -273,7 +273,9 @@ export class ModSelectOverlay extends Overlay {
         tween(this.footerLayer, { y: FOOTER }, { duration: 300, ease: "OutQuint" });
         this.customisation.state = "collapsed";
         tween(this.customisation, { alpha: 0 }, { duration: 300, ease: "OutQuint" });
-        this.columns.forEach((c, i) => tween(c, { y: this.columnY[i] + 120 }, { duration: 300, ease: "OutQuint" }));
+        this.columns.forEach((c, i) => {
+            tween(c, { y: this.columnY[i] + 120 }, { duration: 300, ease: "OutQuint" });
+        });
         await tween(this.columnLayer, { alpha: 0 }, { duration: 250, ease: "OutQuint" }).finished;
     }
 

@@ -115,7 +115,7 @@ export class SampleBank {
     /** Load every sample (missing ones are skipped). Idempotent. */
     load(baseUrl: string = resolveAssetUrl("assets/skins/default/")): Promise<void> {
         if (!this.loading) {
-            const base = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+            const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
             this.loading = Promise.all(sampleManifest().map((spec) => this.loadOne(base, spec))).then(() => undefined);
         }
         return this.loading;

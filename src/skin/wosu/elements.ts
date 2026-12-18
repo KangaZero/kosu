@@ -66,7 +66,7 @@ export function generateWosuSkin(o: WosuSkinOptions, cache: SkinCache = new Map(
     const accent = o.cursorColour;
     const used = new Set<string>();
     /** Run `draw` (or reuse what it drew for the same `deps`), adding its images. */
-    const group = (name: string, deps: unknown[], draw: (put: Put) => number | void): number => {
+    const group = (name: string, deps: unknown[], draw: ((put: Put) => number) | ((put: Put) => void)): number => {
         const key = `${name}:${JSON.stringify(deps)}`;
         used.add(key);
         let hit = cache.get(key);

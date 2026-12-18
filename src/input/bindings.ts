@@ -314,7 +314,7 @@ export function captionOf(action: Action): string {
 export function codeLabel(code: string): string {
     if (code.startsWith("Key")) return code.slice(3);
     if (code.startsWith("Digit")) return code.slice(5);
-    if (code.startsWith("Numpad")) return "Num " + code.slice(6);
+    if (code.startsWith("Numpad")) return `Num ${code.slice(6)}`;
     const map: Record<string, string> = {
         Space: "Space",
         Escape: "Esc",
