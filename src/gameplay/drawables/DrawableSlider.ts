@@ -1,12 +1,12 @@
 import { Container, type Sprite, Texture } from "pixi.js";
 import type { PlayableSlider, SliderEvent } from "@/beatmap/types";
+import { clamp01 } from "@/core/math";
 import {
     ApproachCircle,
     approachAlpha,
     CirclePiece,
     capped,
     cappedFrames,
-    clamp01,
     comboColor,
     type DrawableContext,
     ease,

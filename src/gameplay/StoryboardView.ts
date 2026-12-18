@@ -11,6 +11,7 @@ import {
     type StoryboardLayer,
     type StoryboardSprite,
 } from "@/beatmap/storyboard";
+import { clamp } from "@/core/math";
 import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
 
 /** osu!'s storyboard space. */
@@ -425,8 +426,9 @@ export class StoryboardView {
     }
 }
 
+/** A colour channel (0–255). */
 function clamp255(v: number): number {
-    return v < 0 ? 0 : v > 255 ? 255 : v;
+    return clamp(v, 0, 255);
 }
 
 async function decodeImage(blob: Blob): Promise<LoadedImage | null> {

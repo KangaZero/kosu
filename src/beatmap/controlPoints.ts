@@ -8,6 +8,7 @@
  * every lookup is a single binary search.
  */
 import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from "@/beatmap/types";
+import { clamp } from "@/core/math";
 
 const DEFAULT_BEAT_LENGTH = 500; // 120 BPM
 
@@ -28,10 +29,14 @@ class Timeline implements ControlPointTimeline {
     }
 }
 
+/** Slider velocity multiplier range (lazer's DifficultyControlPoint.SliderVelocityBindable). */
+const MIN_SLIDER_VELOCITY = 0.1;
+const MAX_SLIDER_VELOCITY = 10;
+
 export function sliderVelocityOf(beatLength: number): number {
     if (!Number.isFinite(beatLength) || beatLength >= 0) return 1;
     const sv = -100 / beatLength;
-    return sv < 0.1 ? 0.1 : sv > 10 ? 10 : sv;
+    return clamp(sv, MIN_SLIDER_VELOCITY, MAX_SLIDER_VELOCITY);
 }
 
 export function buildControlPointTimeline(

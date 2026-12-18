@@ -1,13 +1,13 @@
 import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game, Selection } from "@/app/Game";
-import { formatNumber } from "@/core/math";
+import { clamp01, formatNumber } from "@/core/math";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { textureFromBlob, textureFromUrl } from "@/graphics/textures";
 import { coverUrl } from "@/online/providers";
 import { AccuracyCircle } from "@/screens/results/AccuracyCircle";
 import { ModPill } from "@/screens/results/ModPill";
-import { clamp01, easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "@/screens/results/resultsMath";
+import { easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { Avatar } from "@/ui/Avatar";
 import { icon } from "@/ui/icons";

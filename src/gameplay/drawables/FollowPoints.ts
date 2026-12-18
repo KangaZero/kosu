@@ -1,6 +1,7 @@
 import { Container, type Sprite } from "pixi.js";
 import type { PlayableBeatmap } from "@/beatmap/types";
-import { clamp01, ease, frameAt, sprite } from "@/gameplay/drawables/context";
+import { clamp01 } from "@/core/math";
+import { ease, frameAt, sprite } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 const SPACING = 32;

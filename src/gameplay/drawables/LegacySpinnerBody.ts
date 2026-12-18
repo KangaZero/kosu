@@ -1,5 +1,6 @@
 import { Container, Rectangle, Sprite, Texture } from "pixi.js";
-import { clamp01, ease, sprite } from "@/gameplay/drawables/context";
+import { clamp01 } from "@/core/math";
+import { ease, sprite } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 

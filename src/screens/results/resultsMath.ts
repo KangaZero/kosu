@@ -1,9 +1,8 @@
+import { clamp01 } from "@/core/math";
 import { adjustDifficulty, type ModAcronym, type ModSettingsMap, sanitizeMods } from "@/gameplay/mods";
 import type { Grade } from "@/storage/ScoreStore";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
-
-export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /** Strong ease-out (lazer's accuracy circle uses OutPow10). */
 export const easeOutPow = (t: number, p = 6): number => 1 - (1 - clamp01(t)) ** p;

@@ -20,15 +20,18 @@ import type {
     SampleSet,
     TimingPoint,
 } from "@/beatmap/types";
-import type { Vec2 } from "@/core/math";
+import { clamp, type Vec2 } from "@/core/math";
 
 const LATEST_FORMAT = 14;
 
 /** Coordinates beyond this are treated as corrupt (lazer's MAX_COORDINATE_VALUE). */
 const MAX_COORDINATE = 131072;
 
+/** U+FEFF byte order mark: some editors prefix .osu files with it, which would hide the format line. */
+const BOM = "\uFEFF";
+
 export function parseOsu(raw: string): BeatmapData {
-    const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
+    const text = raw.startsWith(BOM) ? raw.slice(1) : raw;
     const lines = text.split(/\r\n|\r|\n/);
 
     let formatVersion = LATEST_FORMAT;
@@ -127,10 +130,6 @@ function num(v: string | undefined, fallback: number): number {
     if (v === undefined || v.trim() === "") return fallback;
     const n = Number(v);
     return Number.isFinite(n) ? n : fallback;
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-    return v < lo ? lo : v > hi ? hi : v;
 }
 
 function toSampleSet(n: number): SampleSet {

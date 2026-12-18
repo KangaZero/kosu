@@ -9,7 +9,7 @@
  */
 
 import type { CurveType, PathPoint, SliderPath } from "@/beatmap/types";
-import type { Vec2 } from "@/core/math";
+import { clamp01, type Vec2 } from "@/core/math";
 
 const BEZIER_TOLERANCE = 0.25;
 const CATMULL_DETAIL = 50;
@@ -330,7 +330,7 @@ class PolylinePath implements SliderPath {
     directionAt(t: number): Vec2 {
         const pts = this.points;
         if (pts.length < 2) return { x: 1, y: 0 };
-        const tc = t < 0 ? 0 : t > 1 ? 1 : t;
+        const tc = clamp01(t);
         let i = this.segmentAt(tc);
         if (i >= pts.length - 1) i = pts.length - 2;
         // Walk to the nearest non-degenerate segment.

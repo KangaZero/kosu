@@ -1,4 +1,5 @@
 import { BitmapText, Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { clamp01 } from "@/core/math";
 import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
@@ -13,7 +14,7 @@ import {
     legacyRankingScale,
     rankingGradeElements,
 } from "@/screens/results/rankingLayout";
-import { clamp01, easeOutQuint, formatDate } from "@/screens/results/resultsMath";
+import { easeOutQuint, formatDate } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { modIconElement } from "@/skin/modIcons";
 import { opaqueBounds } from "@/skin/opaqueBounds";

@@ -14,6 +14,8 @@
  * 0.65 to 1 over 1.2 s and turns by up to ±0.25 rad over 0.5 s.
  */
 
+import { clamp01 } from "@/core/math";
+
 // fade anim values
 const INITIAL_FADE_OUT_DURATION = 4000;
 const RE_FADE_IN_SPEED = 3;
@@ -59,7 +61,6 @@ export interface SmokeQuad {
     angle: number;
 }
 
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const outQuint = (f: number) => 1 - (1 - f) ** 5;
 
 /** osu-framework's StatelessRNG.NextSingle: a uniform [0, 1) from (seed, index), without state. */
