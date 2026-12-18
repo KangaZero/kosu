@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import {
     quantize,
@@ -7,12 +8,14 @@ import {
     type ReplayResume,
 } from "@/gameplay/replay/Replay";
 
+/** Frames recorded per second of gameplay while only the cursor moves. */
+const RECORD_RATE = 120;
 /**
  * Gameplay ms between frames while only the cursor moves (lazer's
  * ReplayRecorder records at 60 per second; judgement steps on recorded
  * frames here, so twice that keeps it as fine as the 8 ms sub-steps).
  */
-export const RECORD_INTERVAL = 1000 / 120;
+export const RECORD_INTERVAL = MILLISECONDS_PER_SECOND / RECORD_RATE;
 
 /**
  * lazer's ReplayRecorder: records a frame whenever the held buttons change

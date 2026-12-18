@@ -4,6 +4,14 @@ import { formatAccuracy } from "@/core/format";
 import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import type { SkinChain } from "@/skin/SkinChain";
 
+/** LegacyScoreCounter: digits shown (zero-padded), scale, and the roll duration in ms. */
+const SCORE_DIGITS = 8;
+const SCORE_SCALE = 0.96;
+const SCORE_ROLL_DURATION = 1000;
+/** LegacyAccuracyCounter: scale relative to the score's, and the roll duration in ms. */
+const ACCURACY_RELATIVE_SCALE = 0.6;
+const ACCURACY_ROLL_DURATION = 375;
+
 /**
  * lazer's RollingCounter: every new value starts a transform from the
  * value shown now to the new one, over a fixed duration.
@@ -45,13 +53,13 @@ class Rolling {
  */
 export class ScoreCounter extends Container {
     private readonly text: LegacySpriteText;
-    private readonly roll = new Rolling(0, 1000, Easing.Out);
+    private readonly roll = new Rolling(0, SCORE_ROLL_DURATION, Easing.Out);
 
     constructor(chain: SkinChain) {
         super();
         this.eventMode = "none";
         this.text = new LegacySpriteText(new LegacyFont(chain, "score"), { fixedWidth: true, alignRight: true });
-        this.text.scale.set(0.96);
+        this.text.scale.set(SCORE_SCALE);
         this.addChild(this.text);
         this.text.text = "00000000";
     }
@@ -73,7 +81,7 @@ export class ScoreCounter extends Container {
     }
 
     update(dt: number): void {
-        this.text.text = String(Math.round(this.roll.step(dt))).padStart(8, "0");
+        this.text.text = String(Math.round(this.roll.step(dt))).padStart(SCORE_DIGITS, "0");
     }
 }
 
@@ -83,13 +91,13 @@ export class ScoreCounter extends Container {
  */
 export class AccuracyCounter extends Container {
     private readonly text: LegacySpriteText;
-    private readonly roll = new Rolling(1, 375, Easing.OutQuad);
+    private readonly roll = new Rolling(1, ACCURACY_ROLL_DURATION, Easing.OutQuad);
 
     constructor(chain: SkinChain) {
         super();
         this.eventMode = "none";
         this.text = new LegacySpriteText(new LegacyFont(chain, "score"), { fixedWidth: true, alignRight: true });
-        this.text.scale.set(0.6 * 0.96);
+        this.text.scale.set(ACCURACY_RELATIVE_SCALE * SCORE_SCALE);
         this.addChild(this.text);
         this.text.text = formatAccuracy(1);
     }
@@ -120,6 +128,18 @@ const FADE_OUT = 100;
 const ROLLING_DURATION = 20;
 const FONT_HEIGHT_RATIO = 0.625;
 const VERTICAL_OFFSET = 9;
+/** The pop-out copy's origin sits this far right of the main number's, lazer units. */
+const POP_OUT_ORIGIN_SHIFT = 3;
+/** The main number catches up this long before the big pop-out ends, ms. */
+const CATCH_UP_LEAD = 140;
+/** A pop start time (ms) meaning "no pop running": every pop has long finished. */
+const NEVER_POPPED = -1e9;
+/** Small pop: the main number's peak scale, and how far above 1 it grows. */
+const SMALL_POP_PEAK_SCALE = 1.1;
+const SMALL_POP_GROWTH = 0.1;
+/** Big pop-out: the copy's starting scale and alpha (0–1). */
+const BIG_POP_START_SCALE = 1.56;
+const BIG_POP_START_ALPHA = 0.6;
 
 interface Fade {
     from: number;
@@ -149,8 +169,8 @@ export class ComboCounter extends Container {
     private popOutId = 0;
     private scheduled: { id: number; at: number } | null = null;
     private mainFade: Fade = { from: 0, to: 0, start: 0, duration: 0 };
-    private smallPopAt = -1e9;
-    private bigPopAt = -1e9;
+    private smallPopAt = NEVER_POPPED;
+    private bigPopAt = NEVER_POPPED;
 
     constructor(chain: SkinChain) {
         super();
@@ -166,7 +186,7 @@ export class ComboCounter extends Container {
         // the pop-out's origin is 3 units further right, so it grows a little to the left.
         const h = this.main.textHeight;
         this.main.pivot.set(0, FONT_HEIGHT_RATIO * h + VERTICAL_OFFSET);
-        this.pop.pivot.set(3, FONT_HEIGHT_RATIO * h + VERTICAL_OFFSET);
+        this.pop.pivot.set(POP_OUT_ORIGIN_SHIFT, FONT_HEIGHT_RATIO * h + VERTICAL_OFFSET);
         this.main.position.set(0, -(1 - FONT_HEIGHT_RATIO) * h + VERTICAL_OFFSET);
         this.pop.position.set(0, -(1 - FONT_HEIGHT_RATIO) * h + VERTICAL_OFFSET);
     }
@@ -226,7 +246,7 @@ export class ComboCounter extends Container {
         // transformPopOut
         this.pop.text = `${next}x`;
         this.bigPopAt = this.clock;
-        this.scheduled = { id: this.popOutId, at: this.clock + BIG_POP_OUT - 140 };
+        this.scheduled = { id: this.popOutId, at: this.clock + BIG_POP_OUT - CATCH_UP_LEAD };
     }
 
     private onCountRolling(current: number, next: number): void {
@@ -265,7 +285,7 @@ export class ComboCounter extends Container {
 
     private noPopOut(v: number): void {
         this.main.text = `${v}x`;
-        this.smallPopAt = -1e9;
+        this.smallPopAt = NEVER_POPPED;
     }
 
     private fadeMain(to: number, duration: number): void {
@@ -295,12 +315,16 @@ export class ComboCounter extends Container {
         const s = now - this.smallPopAt;
         const half = SMALL_POP_OUT / 2;
         this.main.scale.set(
-            s < half ? 1 + 0.1 * Easing.In(s / half) : s < SMALL_POP_OUT ? 1.1 - 0.1 * Easing.Out((s - half) / half) : 1
+            s < half
+                ? 1 + SMALL_POP_GROWTH * Easing.In(s / half)
+                : s < SMALL_POP_OUT
+                  ? SMALL_POP_PEAK_SCALE - SMALL_POP_GROWTH * Easing.Out((s - half) / half)
+                  : 1
         );
         // Big pop-out: 1.56 → 1 and 0.6 → 0 alpha over 300 ms (linear).
         const b = Math.min(1, (now - this.bigPopAt) / BIG_POP_OUT);
-        this.pop.scale.set(1.56 + (1 - 1.56) * b);
-        this.pop.alpha = 0.6 * (1 - b);
+        this.pop.scale.set(BIG_POP_START_SCALE + (1 - BIG_POP_START_SCALE) * b);
+        this.pop.alpha = BIG_POP_START_ALPHA * (1 - b);
         this.pop.visible = b < 1;
     }
 }

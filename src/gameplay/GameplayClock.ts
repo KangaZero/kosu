@@ -1,5 +1,8 @@
 import type { MusicTrack } from "@/audio/MusicTrack";
 
+/** Frame time follows the track backwards only when it jumps back further than this, in ms (a seek, not jitter). */
+const BACKWARD_JUMP_THRESHOLD_MS = 50;
+
 /**
  * Song-time clock for a play (lazer's GameplayClockContainer, minus the
  * framework). Time comes straight from the audio track, so judgement and
@@ -60,7 +63,7 @@ export class GameplayClock {
         if (this.started && !this._paused && !this.stopped) {
             if (this.track.isPlaying) {
                 const t = this.track.currentTime;
-                if (t > this._frameTime || this._frameTime - t > 50) this._frameTime = t;
+                if (t > this._frameTime || this._frameTime - t > BACKWARD_JUMP_THRESHOLD_MS) this._frameTime = t;
             } else {
                 this._frameTime += dt * this.rate;
             }

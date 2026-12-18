@@ -4,6 +4,7 @@ import { Easing, type EasingFn } from "@/core/easing";
 import { formatAccuracy, formatNumber } from "@/core/format";
 import { damp } from "@/core/math";
 import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from "@/gameplay/hud/leaderboard";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { canvasTexture } from "@/graphics/canvasTexture";
 import { fillCover } from "@/ui/coverFill";
 import { counterText, fitText, label } from "@/ui/text";
@@ -23,15 +24,45 @@ const CORNER_RADIUS = 10;
 const BORDER = 2;
 const PANEL_TRANSITION = 500;
 const TEXT_TRANSITION = 200;
+/** Panel fills, top and bottom alpha (0–1) of the vertical gradient: left layer, right layer, border. */
+const LEFT_LAYER_TOP_ALPHA = 0.2;
+const LEFT_LAYER_BOTTOM_ALPHA = 0.5;
+const RIGHT_LAYER_TOP_ALPHA = 0.1;
+const RIGHT_LAYER_BOTTOM_ALPHA = 0.3;
+const BORDER_TOP_ALPHA = 0.2;
+/** The avatar tile's fill when there is no picture. */
+const AVATAR_PLACEHOLDER_COLOUR = 0x1a1a1a;
+/** Score box insets inside the right layer: left (past the avatar), right, top and bottom. */
+const SCORE_BOX_LEFT_PADDING = 4;
+const SCORE_BOX_RIGHT_PADDING = 20;
+const SCORE_BOX_VERTICAL_PADDING = 5;
+/** Baseline of the name / accuracy row below the score box's top. */
+const TOP_ROW_HEIGHT = 16;
+/** Room kept beside the name for the accuracy text ("100.00%"). */
+const ACCURACY_TEXT_ROOM = 48;
+/** A right layer within this of full width counts as fully expanded (name truncation). */
+const EXPANDED_TOLERANCE = 0.5;
 // DrawableGameplayLeaderboard.
 const FLOW_X = SHEAR_WIDTH + ELASTIC_WIDTH_LENIENCE;
-export const LEADERBOARD_WIDTH = 260 + FLOW_X;
+/** Width of the panel column; the leaderboard adds the flow's left inset. */
+const COLUMN_WIDTH = 260;
+export const LEADERBOARD_WIDTH = COLUMN_WIDTH + FLOW_X;
 export const LEADERBOARD_HEIGHT = 300;
 const SPACING = 2.5;
 const LAYOUT_DURATION = 450;
 const FADE_DURATION = 100;
-/** o!f ScrollContainer's distance-decay scroll (0.99 per ms) as a half-life. */
-const SCROLL_HALF_LIFE = Math.log(0.5) / Math.log(0.99);
+/** o!f ScrollContainer's distance-decay scroll: the fraction of the distance left after each ms. */
+const SCROLL_DECAY_PER_MS = 0.99;
+/** A half-life is the time to fall to this fraction. */
+const HALF_LIFE_FRACTION = 0.5;
+/** o!f ScrollContainer's distance-decay scroll as a half-life, ms. */
+const SCROLL_HALF_LIFE = Math.log(HALF_LIFE_FRACTION) / Math.log(SCROLL_DECAY_PER_MS);
+/** Scroll offsets within this of an end count as at that end (no edge fade there). */
+const SCROLL_EDGE_TOLERANCE = 0.5;
+/** Text resolution changes smaller than this keep the current text textures. */
+const RESOLUTION_EPSILON = 0.01;
+/** At or below this alpha the list is hidden and skips its update. */
+const MIN_VISIBLE_ALPHA = 0.001;
 /** lazer's local leaderboard lists every score; this many keeps the cost bounded. */
 export const MAX_SCORES = 50;
 
@@ -190,9 +221,9 @@ class LeaderboardPanel extends Container {
         this.sheared.setFromMatrix(new Matrix(1, 0, -SHEAR, 1, 0, 0));
         this.sheared.addChild(this.shape);
         this.positionText = label("", { size: 14, weight: "600" });
-        this.positionText.anchor.set(0.5);
+        this.positionText.anchor.set(ANCHOR_CENTRE);
         this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), { size: 18, weight: "700", color: 0x666666 });
-        this.initial.anchor.set(0.5);
+        this.initial.anchor.set(ANCHOR_CENTRE);
         this.nameText = label(entry.name, { size: 14, weight: "600" });
         this.nameText.anchor.set(0, 1);
         this.accuracyText = counterText("", { size: 12 });
@@ -301,18 +332,22 @@ class LeaderboardPanel extends Container {
         this.sheared.x = x;
         const g = this.shape.clear();
         // The two layers meet at the avatar's centre; lazer masks both to the panel's rounded shape.
-        halfRoundRect(g, 0, left, PANEL_HEIGHT, CORNER_RADIUS, "left").fill(verticalGradient(c, 0.2, 0.5));
-        halfRoundRect(g, left, right, PANEL_HEIGHT, CORNER_RADIUS, "right").fill(verticalGradient(c, 0.1, 0.3));
+        halfRoundRect(g, 0, left, PANEL_HEIGHT, CORNER_RADIUS, "left").fill(
+            verticalGradient(c, LEFT_LAYER_TOP_ALPHA, LEFT_LAYER_BOTTOM_ALPHA)
+        );
+        halfRoundRect(g, left, right, PANEL_HEIGHT, CORNER_RADIUS, "right").fill(
+            verticalGradient(c, RIGHT_LAYER_TOP_ALPHA, RIGHT_LAYER_BOTTOM_ALPHA)
+        );
         g.roundRect(0, 0, w, PANEL_HEIGHT, CORNER_RADIUS).stroke({
             width: BORDER,
-            fill: verticalGradient(c, 0.2, 1),
+            fill: verticalGradient(c, BORDER_TOP_ALPHA, 1),
             alignment: 1,
         });
         // Avatar tile (lazer draws it in front of both layers): the profile picture, else the initial.
         const pad = 1.3;
         const tile = AVATAR_SIZE - pad * 2;
         if (this._avatar) fillCover(g, this._avatar, left - AVATAR_SIZE / 2 + pad, pad, tile, tile, CORNER_RADIUS);
-        else g.roundRect(left - AVATAR_SIZE / 2 + pad, pad, tile, tile, CORNER_RADIUS).fill(0x1a1a1a);
+        else g.roundRect(left - AVATAR_SIZE / 2 + pad, pad, tile, tile, CORNER_RADIUS).fill(AVATAR_PLACEHOLDER_COLOUR);
         // Text is counter-sheared: placed at its sheared position, drawn upright.
         const unshear = (sx: number, sy: number) => x + sx - SHEAR * sy;
         const mid = PANEL_HEIGHT / 2;
@@ -322,19 +357,27 @@ class LeaderboardPanel extends Container {
         );
         this.initial.position.set(unshear(left, mid), mid);
         // Score components: counter-sheared about the right layer's top-left, so only offset by x.
-        const boxLeft = x + left + AVATAR_SIZE / 2 + 4;
-        const boxRight = x + left + right - 20;
-        const top = 5;
-        const bottom = PANEL_HEIGHT - 5;
-        const row1 = top + 16;
+        const boxLeft = x + left + AVATAR_SIZE / 2 + SCORE_BOX_LEFT_PADDING;
+        const boxRight = x + left + right - SCORE_BOX_RIGHT_PADDING;
+        const top = SCORE_BOX_VERTICAL_PADDING;
+        const bottom = PANEL_HEIGHT - SCORE_BOX_VERTICAL_PADDING;
+        const row1 = top + TOP_ROW_HEIGHT;
         this.nameText.position.set(boxLeft, row1);
         this.accuracyText.position.set(boxRight, row1);
         this.scoreText.position.set(boxLeft, bottom + 1);
         this.comboText.position.set(boxRight, bottom);
-        if (!this.nameFitted && right >= EXPANDED_RIGHT - 0.5) {
+        if (!this.nameFitted && right >= EXPANDED_RIGHT - EXPANDED_TOLERANCE) {
             // Truncate once at full width, leaving room for "100.00%".
             this.nameFitted = true;
-            fitText(this.nameText, EXPANDED_RIGHT - AVATAR_SIZE / 2 - 4 - 20 - 48, this.entry.name);
+            fitText(
+                this.nameText,
+                EXPANDED_RIGHT -
+                    AVATAR_SIZE / 2 -
+                    SCORE_BOX_LEFT_PADDING -
+                    SCORE_BOX_RIGHT_PADDING -
+                    ACCURACY_TEXT_ROOM,
+                this.entry.name
+            );
         }
     }
 }
@@ -423,7 +466,7 @@ export class GameplayLeaderboard extends Container {
 
     /** Render the panels' text at `r` × the screen's pixel density (they are scaled up with the HUD). */
     setTextResolution(r: number): void {
-        if (Math.abs(r - this.textResolution) < 0.01) return;
+        if (Math.abs(r - this.textResolution) < RESOLUTION_EPSILON) return;
         this.textResolution = r;
         for (const p of this.panels) for (const t of p.texts) t.resolution = r;
     }
@@ -459,7 +502,7 @@ export class GameplayLeaderboard extends Container {
         }
         this.alphaAnim.step(dt);
         this.flow.alpha = this.alphaAnim.value;
-        this.flow.visible = this.flow.alpha > 0.001;
+        this.flow.visible = this.flow.alpha > MIN_VISIBLE_ALPHA;
         if (!this.flow.visible) return;
         for (const p of this.panels) p.update(dt);
         this.updateScroll(dt);
@@ -485,7 +528,7 @@ export class GameplayLeaderboard extends Container {
             this.fade.visible = requiresScroll;
         }
         if (!requiresScroll) return;
-        this.fade.texture = fadeMask(current > 0.5, current < maxScroll - 0.5);
+        this.fade.texture = fadeMask(current > SCROLL_EDGE_TOLERANCE, current < maxScroll - SCROLL_EDGE_TOLERANCE);
         for (const p of this.panels) p.visible = p.y + PANEL_HEIGHT > current && p.y < current + LEADERBOARD_HEIGHT;
     }
 

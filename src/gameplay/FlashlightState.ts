@@ -1,3 +1,4 @@
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { FlashlightSettings } from "@/gameplay/mods";
 
 /**
@@ -19,19 +20,27 @@ export const BREAK_TIME_SCALE = 2.5;
  * the remaining visible area is mixed 80% towards black (FlashlightDim).
  */
 export const SLIDER_DIM = 0.8;
+/** OsuFlashlight.scale_animation_speed per second, relative to the default size. */
+const SCALE_ANIMATION_SPEED_PER_SECOND = 1.875;
 /**
  * OsuFlashlight.scale_animation_speed: stable's 0.1 units per 60 fps frame,
  * relative to the default size (1.875 / 1000 per ms).
  */
-const SCALE_ANIMATION_SPEED = 1.875 / 1000;
+const SCALE_ANIMATION_SPEED = SCALE_ANIMATION_SPEED_PER_SECOND / MILLISECONDS_PER_SECOND;
+/** Combo from which the flashlight shrinks the first time, then the second time. */
+const FIRST_SHRINK_COMBO = 100;
+const SECOND_SHRINK_COMBO = 200;
+/** Flashlight size relative to 0 combo after the first shrink (2.6 / 3.2), then the second (2.0 / 3.2). */
+const FIRST_SHRINK_SCALE = 0.8125;
+const SECOND_SHRINK_SCALE = 0.625;
 
 /**
  * ModFlashlight.GetComboScaleFor (stable's Ruleset.cs sizes, relative to
  * the size at 0 combo): smaller from 100 and again from 200 combo.
  */
 export function comboScaleFor(combo: number): number {
-    if (combo >= 200) return 0.625; // 2.0 / 3.2
-    if (combo >= 100) return 0.8125; // 2.6 / 3.2
+    if (combo >= SECOND_SHRINK_COMBO) return SECOND_SHRINK_SCALE;
+    if (combo >= FIRST_SHRINK_COMBO) return FIRST_SHRINK_SCALE;
     return 1;
 }
 

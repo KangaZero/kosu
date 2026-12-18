@@ -2,6 +2,7 @@ import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SliderEvent } from "@/beatmap/types";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_MINUTE } from "@/core/units";
 import type { ModSet } from "@/gameplay/mods";
 import { ComboEndTracker, type ComboEndVariant } from "@/gameplay/scoring/comboEnd";
 import type { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
@@ -25,8 +26,18 @@ import {
     spinnerResult,
 } from "@/gameplay/scoring/ScoreProcessor";
 
+/** Spun Out's fixed spin speed in RPM (stable). */
+const SPUN_OUT_RPM = 287;
 /** Spun Out's fixed spin speed (stable: 287 RPM). */
-const SPUN_OUT_RAD_PER_MS = (287 / 60000) * Math.PI * 2;
+const SPUN_OUT_RAD_PER_MS = (SPUN_OUT_RPM / MILLISECONDS_PER_MINUTE) * Math.PI * 2;
+/** Spun Out spins at least this factor above a spinner's clear rate, so it still clears past OD 10. */
+const SPUN_OUT_CLEAR_MARGIN = 1.01;
+/** OsuModClassic: autopilot narrows the classic hittable range by this much, in ms. */
+const AUTOPILOT_HITTABLE_RANGE_REDUCTION = 200;
+/** stable's note lock: an unjudged earlier object blocks a click only if it ends more than this before, in ms. */
+const NOTE_LOCK_END_LENIENCY = 3;
+/** Time constant (ms) of the smoothing on the spinner's RPM counter. */
+const RPM_SMOOTHING_MS = 200;
 /** Follow area while tracking, in circle radii (lazer DrawableSliderBall.FOLLOW_AREA). */
 const FOLLOW_RADIUS_SCALE = 2.4;
 const TWO_PI = Math.PI * 2;
@@ -182,13 +193,13 @@ export class GameplayRules {
         this.radius = d.circleRadius;
         this.preempt = d.preempt;
         // OsuModClassic: autopilot narrows the classic hittable range by 200 ms.
-        this.hittableRange = MISS_WINDOW - (mods.has("AP") ? 200 : 0);
+        this.hittableRange = MISS_WINDOW - (mods.has("AP") ? AUTOPILOT_HITTABLE_RANGE_REDUCTION : 0);
         this.suddenDeath = mods.has("SD");
         this.perfect = mods.has("PF");
         this.relax = mods.has("RX");
         this.autoSpin = mods.has("SO") || mods.has("AT");
         // Spun Out must still clear past OD 10 (Difficulty Adjust's extended limits ask more than 287 RPM).
-        const clearRate = (spinnerClearRpm(d.od) / 60000) * TWO_PI * 1.01;
+        const clearRate = (spinnerClearRpm(d.od) / MILLISECONDS_PER_MINUTE) * TWO_PI * SPUN_OUT_CLEAR_MARGIN;
         this.autoSpinRate = mods.has("AT") ? MAX_SPIN_RAD_PER_MS : Math.max(SPUN_OUT_RAD_PER_MS, clearRate);
         this.spinCounters = beatmap.hitObjects.map((h) => (h.kind === "spinner" ? this.spinCounter(h, d.od) : null));
         this.states = beatmap.hitObjects.map((h, i) => this.initialState(h, i));
@@ -342,7 +353,7 @@ export class GameplayRules {
         if (result === null) return "shake";
         for (let j = this.firstPending; j < i; j++) {
             if (elementAt(this.states, j).result !== null) continue;
-            if (elementAt(objs, j).endTime + 3 < hitObject.time) return "shake";
+            if (elementAt(objs, j).endTime + NOTE_LOCK_END_LENIENCY < hitObject.time) return "shake";
         }
         return Math.abs(hitObject.time - time) < this.hittableRange ? "hit" : "shake";
     }
@@ -593,8 +604,8 @@ export class GameplayRules {
         }
         s.rotation += delta;
         // Smoothed RPM for the counter.
-        const instRpm = dt > 0 ? (Math.abs(delta) / dt) * (60000 / TWO_PI) : 0;
-        s.rpm += (instRpm - s.rpm) * Math.min(1, dt / 200);
+        const instRpm = dt > 0 ? (Math.abs(delta) / dt) * (MILLISECONDS_PER_MINUTE / TWO_PI) : 0;
+        s.rpm += (instRpm - s.rpm) * Math.min(1, dt / RPM_SMOOTHING_MS);
         if (delta === 0) return;
         const c = this.spinCounterAt(i);
         if (stable) this.spinStable(i, s, c, delta);

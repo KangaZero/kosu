@@ -57,7 +57,12 @@ export interface ReplayInfo {
 }
 
 export function buttonMask(down: Readonly<Record<GameplayButton, boolean>>): number {
-    return (down.K1 ? 1 : 0) | (down.K2 ? 2 : 0) | (down.M1 ? 4 : 0) | (down.M2 ? 8 : 0);
+    return (
+        (down.K1 ? BUTTON_BITS.K1 : 0) |
+        (down.K2 ? BUTTON_BITS.K2 : 0) |
+        (down.M1 ? BUTTON_BITS.M1 : 0) |
+        (down.M2 ? BUTTON_BITS.M2 : 0)
+    );
 }
 
 /**
@@ -80,9 +85,17 @@ const FORMAT_VERSION = 1;
 const KIND_FRAME = 0;
 const KIND_PRESS = 1;
 const KIND_RESUME = 2;
+/** The writer's starting buffer size in bytes (it doubles when full). */
+const INITIAL_WRITER_CAPACITY = 1024;
+/** Varint bytes carry 7 payload bits each, so values go base 128; the top bit flags that more bytes follow. */
+const VARINT_BASE = 0x80;
+const VARINT_CONTINUE_BIT = 0x80;
+/** A varint whose byte weight passes 2^49 is corrupt: its value could no longer be exact. */
+const MAX_VARINT_WEIGHT_BITS = 49;
+const MAX_VARINT_WEIGHT = 2 ** MAX_VARINT_WEIGHT_BITS;
 
 class ByteWriter {
-    private buf = new Uint8Array(1024);
+    private buf = new Uint8Array(INITIAL_WRITER_CAPACITY);
     length = 0;
 
     byte(b: number): void {
@@ -97,9 +110,9 @@ class ByteWriter {
     /** Unsigned varint (arithmetic, so values past 2^31 survive). */
     varint(value: number): void {
         let n = value;
-        while (n >= 0x80) {
-            this.byte((n % 0x80) | 0x80);
-            n = Math.floor(n / 0x80);
+        while (n >= VARINT_BASE) {
+            this.byte((n % VARINT_BASE) | VARINT_CONTINUE_BIT);
+            n = Math.floor(n / VARINT_BASE);
         }
         this.byte(n);
     }
@@ -128,9 +141,9 @@ class ByteReader {
         for (;;) {
             const b = this.byte();
             n += (b & 0x7f) * mul;
-            if (b < 0x80) return n;
-            mul *= 0x80;
-            if (mul > 2 ** 49) throw new Error("replay data is corrupt");
+            if (b < VARINT_CONTINUE_BIT) return n;
+            mul *= VARINT_BASE;
+            if (mul > MAX_VARINT_WEIGHT) throw new Error("replay data is corrupt");
         }
     }
 

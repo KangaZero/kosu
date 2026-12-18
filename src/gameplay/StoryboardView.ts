@@ -21,6 +21,12 @@ const SB_W = 640;
 const SB_H = 480;
 /** Images larger than this are downscaled (and drawn scaled back up). */
 const MAX_TEXTURE = 4096;
+/** The storyboard area's mask fill: any opaque colour, only its shape matters. */
+const MASK_FILL = 0xffffff;
+/** Letterbox borders narrower than this (screen px) stay hidden. */
+const MIN_BORDER_WIDTH = 0.5;
+/** A storyboard sample reached later than this (ms, a skip or a seek) is dropped instead of played. */
+const MAX_SAMPLE_LATENESS_MS = 150;
 
 interface LoadedImage {
     texture: Texture;
@@ -201,7 +207,7 @@ export class StoryboardView {
         this.mask
             .clear()
             .rect(x, 0, SB_W * scale, h)
-            .fill(0xffffff);
+            .fill(MASK_FILL);
         if (this.borders) {
             const [left, right] = this.borders;
             const side = Math.max(0, x);
@@ -211,7 +217,7 @@ export class StoryboardView {
             right.anchor.set(1, 0);
             right.position.set(w - side, 0);
             for (const b of this.borders) {
-                b.visible = side > 0.5;
+                b.visible = side > MIN_BORDER_WIDTH;
                 b.width = side;
                 b.height = h;
             }
@@ -376,7 +382,7 @@ export class StoryboardView {
         while (this.nextSample < samples.length && elementAt(samples, this.nextSample).time <= until) {
             const sample = elementAt(samples, this.nextSample++);
             // Late by more than a moment (a skip or a seek): don't blast it now.
-            if (!playing || !engine || time - sample.time > 150) continue;
+            if (!playing || !engine || time - sample.time > MAX_SAMPLE_LATENESS_MS) continue;
             if (sample.layer === "Fail" ? !this.failed : sample.layer === "Pass" ? this.failed : false) continue;
             const buffer = this.sounds.get(normalizeStoryboardPath(sample.path));
             if (!buffer || engine.context.state !== "running") continue;

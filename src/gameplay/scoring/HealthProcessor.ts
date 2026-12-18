@@ -41,6 +41,62 @@ const COMBO_PERFECT = 0;
 const COMBO_GOOD = 1;
 const COMBO_NONE = 2;
 
+/** Health gained (0–1) for a great / ok / meh main judgement, before stable's HP multiplier. */
+const GREAT_HEALTH = 0.03;
+const OK_HEALTH = 0.011;
+const MEH_HEALTH = 0.002;
+/** Health gained for a slider tick, and for a slider repeat or tail (stable: head too). */
+const TICK_HEALTH = 0.015;
+const SLIDER_PART_HEALTH = 0.02;
+/** Health gained for a spinner spin, and for a bonus spin. */
+const SPIN_HEALTH = 0.0085;
+const BONUS_SPIN_HEALTH = 0.01;
+/** lazer's health bonus for hitting a combo's last object, by its combo result. */
+const COMBO_PERFECT_BONUS = 0.07;
+const COMBO_GOOD_BONUS = 0.05;
+const COMBO_NONE_BONUS = 0.03;
+/** Health lost for a missed main judgement at HP 0, 5 and 10. */
+const MISS_PENALTY_AT_HP_ZERO = 0.03;
+const MISS_PENALTY_AT_HP_FIVE = 0.125;
+const MISS_PENALTY_AT_HP_TEN = 0.2;
+/** Health lost for a missed tick or repeat (stable: head and end too) at HP 0, 5 and 10. */
+const TICK_PENALTY_AT_HP_ZERO = 0.02;
+const TICK_PENALTY_AT_HP_FIVE = 0.075;
+const TICK_PENALTY_AT_HP_TEN = 0.14;
+/** OD stable's drain simulation counts spinner spins with when none is given. */
+const DEFAULT_OD = 5;
+
+/** lazer's drain search: the lowest health a perfect play should reach at HP 0, 5 and 10. */
+const LAZER_TARGET_HEALTH_AT_HP_ZERO = 0.99;
+const LAZER_TARGET_HEALTH_AT_HP_FIVE = 0.9;
+const LAZER_TARGET_HEALTH_AT_HP_TEN = 0.4;
+/** lazer's drain search stops when the lowest health is this close to the target. */
+const LAZER_TARGET_TOLERANCE = 0.01;
+/** lazer's drain search runs until its int adjustment overflows: 31 doublings. */
+const LAZER_DRAIN_ITERATIONS = 31;
+
+/** stable's drain search: a perfect play must never drop to this health, at HP 0, 5 and 10. */
+const STABLE_LOWEST_HEALTH_AT_HP_ZERO = 0.975;
+const STABLE_LOWEST_HEALTH_AT_HP_FIVE = 0.8;
+const STABLE_LOWEST_HEALTH_AT_HP_TEN = 0.3;
+/** stable's drain search: a perfect play must end at least this healthy, at HP 0, 5 and 10. */
+const STABLE_END_HEALTH_AT_HP_ZERO = 0.99;
+const STABLE_END_HEALTH_AT_HP_FIVE = 0.9;
+const STABLE_END_HEALTH_AT_HP_TEN = 0.4;
+/** stable's drain search: the average health recovered per object must reach this, at HP 0 and 5 (0 at HP 10). */
+const STABLE_RECOVERY_AT_HP_ZERO = 0.04;
+const STABLE_RECOVERY_AT_HP_FIVE = 0.02;
+/**
+ * stable's drain search: after a failed attempt the test drop shrinks by DROP_SHRINK (by
+ * LOW_END_DROP_SHRINK when the play ends too low), and when it ends too low or recovers too
+ * little the gain multiplier grows by MULTIPLIER_GROWTH.
+ */
+const DROP_SHRINK = 0.96;
+const LOW_END_DROP_SHRINK = 0.94;
+const MULTIPLIER_GROWTH = 1.01;
+/** Safety cap on stable's drain search attempts. */
+const STABLE_DRAIN_MAX_ATTEMPTS = 5000;
+
 interface Period {
     start: number;
     end: number;
@@ -95,8 +151,18 @@ export class HealthProcessor {
     constructor(private readonly o: HealthOptions) {
         const hp = o.hpDifficulty;
         this.mechanics = o.mechanics ?? DEFAULT_MECHANICS;
-        this.missPenalty = difficultyRange(hp, 0.03, 0.125, 0.2);
-        this.tickPenalty = difficultyRange(hp, 0.02, 0.075, 0.14);
+        this.missPenalty = difficultyRange(
+            hp,
+            MISS_PENALTY_AT_HP_ZERO,
+            MISS_PENALTY_AT_HP_FIVE,
+            MISS_PENALTY_AT_HP_TEN
+        );
+        this.tickPenalty = difficultyRange(
+            hp,
+            TICK_PENALTY_AT_HP_ZERO,
+            TICK_PENALTY_AT_HP_FIVE,
+            TICK_PENALTY_AT_HP_TEN
+        );
         this.livesLeft = o.lives ?? 0;
         const objects = o.objects ?? [];
         this.drainStart = o.drainStart;
@@ -114,7 +180,7 @@ export class HealthProcessor {
         if (this.mechanics === "stable") {
             const r =
                 objects.length > 0
-                    ? computeLegacyDrain(objects, o.breaks, o.drainStart, hp, o.od ?? 5)
+                    ? computeLegacyDrain(objects, o.breaks, o.drainStart, hp, o.od ?? DEFAULT_OD)
                     : { drop: 0, multiplier: 1 };
             this.drainRate = o.drainRate ?? r.drop;
             this.hpMultiplier = r.multiplier;
@@ -157,7 +223,12 @@ export class HealthProcessor {
         if (!isSlider) this.trackCombo(result);
         let delta = isSlider ? 0 : this.mainIncrease(result);
         if (this.lastInCombo[index] && result !== "miss") {
-            delta += this.comboResult === COMBO_PERFECT ? 0.07 : this.comboResult === COMBO_GOOD ? 0.05 : 0.03;
+            delta +=
+                this.comboResult === COMBO_PERFECT
+                    ? COMBO_PERFECT_BONUS
+                    : this.comboResult === COMBO_GOOD
+                      ? COMBO_GOOD_BONUS
+                      : COMBO_NONE_BONUS;
         }
         this.change(delta, !(isSlider && result !== "miss"));
     }
@@ -180,16 +251,16 @@ export class HealthProcessor {
                 this.change(kind === "tail" ? 0 : -this.tickPenalty);
                 return;
             }
-            this.change(kind === "tick" ? 0.015 : 0.02);
+            this.change(kind === "tick" ? TICK_HEALTH : SLIDER_PART_HEALTH);
             return;
         }
-        if (hit) this.change((kind === "tick" ? 0.015 : 0.02) * this.hpMultiplier);
+        if (hit) this.change((kind === "tick" ? TICK_HEALTH : SLIDER_PART_HEALTH) * this.hpMultiplier);
         else this.change(-this.tickPenalty);
     }
 
     /** A spinner spin (SmallBonus) or bonus spin (LargeBonus). Bonus results never fail you. */
     applySpin(bonus: boolean): void {
-        this.change((bonus ? 0.01 : 0.0085) * this.hpMultiplier, false);
+        this.change((bonus ? BONUS_SPIN_HEALTH : SPIN_HEALTH) * this.hpMultiplier, false);
     }
 
     /** Force a failure (Sudden Death / Perfect). */
@@ -203,11 +274,11 @@ export class HealthProcessor {
     private mainIncrease(result: HitResult): number {
         switch (result) {
             case "great":
-                return 0.03 * this.hpMultiplier;
+                return GREAT_HEALTH * this.hpMultiplier;
             case "ok":
-                return 0.011 * this.hpMultiplier;
+                return OK_HEALTH * this.hpMultiplier;
             case "meh":
-                return 0.002 * this.hpMultiplier;
+                return MEH_HEALTH * this.hpMultiplier;
             case "miss":
                 return -this.missPenalty;
         }
@@ -271,20 +342,25 @@ export function computeLazerDrain(
             for (const ev of h.events)
                 increases.push({
                     time: ev.time,
-                    amount: ev.kind === "head" ? 0.03 : ev.kind === "tick" ? 0.015 : 0.02,
+                    amount: ev.kind === "head" ? GREAT_HEALTH : ev.kind === "tick" ? TICK_HEALTH : SLIDER_PART_HEALTH,
                 });
             // The slider itself: IgnoreHit, recorded at its end with no health.
             increases.push({ time: h.endTime, amount: 0 });
         } else {
-            increases.push({ time: h.endTime, amount: 0.03 });
+            increases.push({ time: h.endTime, amount: GREAT_HEALTH });
         }
     }
     if (increases.length <= 1) return 0;
-    const target = difficultyRange(hp, 0.99, 0.9, 0.4);
+    const target = difficultyRange(
+        hp,
+        LAZER_TARGET_HEALTH_AT_HP_ZERO,
+        LAZER_TARGET_HEALTH_AT_HP_FIVE,
+        LAZER_TARGET_HEALTH_AT_HP_TEN
+    );
     let adjustment = 1;
     let result = 1;
     // lazer's loop ends when its int adjustment overflows (31 doublings).
-    for (let iteration = 0; iteration < 31; iteration++) {
+    for (let iteration = 0; iteration < LAZER_DRAIN_ITERATIONS; iteration++) {
         let health = 1;
         let lowest = 1;
         let currentBreak = 0;
@@ -301,7 +377,7 @@ export function computeLazerDrain(
             health = Math.min(1, health + amount);
             if (lowest < 0) break;
         }
-        if (Math.abs(lowest - target) <= 0.01) break;
+        if (Math.abs(lowest - target) <= LAZER_TARGET_TOLERANCE) break;
         adjustment *= 2;
         result += (1 / adjustment) * Math.sign(lowest - target);
     }
@@ -320,23 +396,33 @@ export function computeLegacyDrain(
     hp: number,
     od: number
 ): { drop: number; multiplier: number } {
-    const lowestHpEver = difficultyRange(hp, 0.975, 0.8, 0.3);
-    const lowestHpEnd = difficultyRange(hp, 0.99, 0.9, 0.4);
-    const hpRecoveryAvailable = difficultyRange(hp, 0.04, 0.02, 0);
+    const lowestHpEver = difficultyRange(
+        hp,
+        STABLE_LOWEST_HEALTH_AT_HP_ZERO,
+        STABLE_LOWEST_HEALTH_AT_HP_FIVE,
+        STABLE_LOWEST_HEALTH_AT_HP_TEN
+    );
+    const lowestHpEnd = difficultyRange(
+        hp,
+        STABLE_END_HEALTH_AT_HP_ZERO,
+        STABLE_END_HEALTH_AT_HP_FIVE,
+        STABLE_END_HEALTH_AT_HP_TEN
+    );
+    const hpRecoveryAvailable = difficultyRange(hp, STABLE_RECOVERY_AT_HP_ZERO, STABLE_RECOVERY_AT_HP_FIVE, 0);
     // Nested increases per object, before the multiplier: slider parts, and
     // a spinner's non-bonus spins (lazer's SpinsRequired + the bonus gap).
     const nested = objects.map((h) => {
-        if (h.kind === "slider") return h.events.map((ev) => (ev.kind === "tick" ? 0.015 : 0.02));
+        if (h.kind === "slider") return h.events.map((ev) => (ev.kind === "tick" ? TICK_HEALTH : SLIDER_PART_HEALTH));
         if (h.kind === "spinner") {
             const n = lazerSpinnerSpins(od, h.endTime - h.time).spinsRequired + BONUS_SPINS_GAP;
-            return new Array<number>(n).fill(0.0085);
+            return new Array<number>(n).fill(SPIN_HEALTH);
         }
         return [];
     });
 
     let testDrop = 0.00025;
     let multiplier = 1;
-    for (let guard = 0; guard < 5000; guard++) {
+    for (let guard = 0; guard < STABLE_DRAIN_MAX_ATTEMPTS; guard++) {
         let currentHp = 1;
         let currentHpUncapped = 1;
         let lastTime = drainStart;
@@ -361,7 +447,7 @@ export function computeLegacyDrain(
             lastTime = hitObject.endTime;
             if (currentHp <= lowestHpEver) {
                 fail = true;
-                testDrop *= 0.96;
+                testDrop *= DROP_SHRINK;
                 break;
             }
             const hpReduction = testDrop * (hitObject.endTime - hitObject.time);
@@ -370,21 +456,21 @@ export function computeLegacyDrain(
             for (const amount of elementAt(nested, i)) increase(amount);
             if (hpOverkill > 0 && currentHp - hpOverkill <= lowestHpEver) {
                 fail = true;
-                testDrop *= 0.96;
+                testDrop *= DROP_SHRINK;
                 break;
             }
-            increase(0.03);
+            increase(GREAT_HEALTH);
         }
         if (!fail && currentHp < lowestHpEnd) {
             fail = true;
-            testDrop *= 0.94;
-            multiplier *= 1.01;
+            testDrop *= LOW_END_DROP_SHRINK;
+            multiplier *= MULTIPLIER_GROWTH;
         }
         const recovery = (currentHpUncapped - 1) / Math.max(1, objects.length);
         if (!fail && recovery < hpRecoveryAvailable) {
             fail = true;
-            testDrop *= 0.96;
-            multiplier *= 1.01;
+            testDrop *= DROP_SHRINK;
+            multiplier *= MULTIPLIER_GROWTH;
         }
         if (!fail && !Number.isFinite(multiplier)) return { drop: 0, multiplier: 1 };
         if (!fail) return { drop: testDrop, multiplier };

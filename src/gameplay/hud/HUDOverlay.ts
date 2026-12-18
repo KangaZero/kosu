@@ -91,6 +91,29 @@ const NEXT_MODE: Record<HudVisibility, HudVisibility> = {
 };
 /** How faintly the skin editor shows hidden components. */
 const EDITOR_HIDDEN_ALPHA = 0.3;
+/** The widest screen shape osu! skins are drawn for (16:9): the legacy HUD keeps to an area this shape. */
+export const LEGACY_ASPECT_WIDTH = 16;
+export const LEGACY_ASPECT_HEIGHT = 9;
+/** wosu!'s HUD unit is 1 at this screen height (px), kept between the min and max. */
+const HUD_REFERENCE_HEIGHT = 720;
+const MIN_HUD_UNIT = 0.6;
+const MAX_HUD_UNIT = 1.6;
+/** Legacy layout: the accuracy's inset from the right edge, and its gap below the score, lazer units. */
+const LEGACY_ACCURACY_RIGHT_INSET = 17;
+const LEGACY_ACCURACY_GAP = 9;
+/** Legacy layout: the combo counter's scale. */
+const LEGACY_COMBO_SCALE = 1.28;
+/** Legacy layout: gap between the progress pie's right edge and the accuracy, lazer units. */
+const LEGACY_PIE_GAP = 18;
+/** Default layout: the hit error meter's height above the bottom inset, HUD units. */
+const HIT_ERROR_METER_RAISE = 14;
+/** Legacy leaderboard: space kept above the combo counter (its height × this, plus the extra), lazer units at combo scale. */
+const LEGACY_COMBO_HEIGHT_FACTOR = 1.56;
+const LEGACY_COMBO_EXTRA_HEIGHT = 20;
+/** Legacy leaderboard: room left for lazer's spectator list, lazer units. */
+const SPECTATOR_LIST_HEIGHT = 185;
+/** Gap kept above the song progress block, HUD units. */
+const PROGRESS_BLOCK_GAP = 6;
 
 /**
  * Everything drawn over the playfield in screen space: score/accuracy
@@ -429,10 +452,10 @@ export class HUDOverlay extends Container {
         // osu! skins are drawn for screens up to 16:9 (full-screen frames in
         // scorebar-bg, scores meant to sit inside them): on wider screens the
         // legacy HUD keeps to a centred 16:9 area, as on a 16:9 monitor.
-        const w = this.legacy ? Math.min(fullWidth, (h * 16) / 9) : fullWidth;
+        const w = this.legacy ? Math.min(fullWidth, (h * LEGACY_ASPECT_WIDTH) / LEGACY_ASPECT_HEIGHT) : fullWidth;
         this.areaW = w;
         this.content.x = (fullWidth - w) / 2;
-        const base = clamp(h / 720, 0.6, 1.6);
+        const base = clamp(h / HUD_REFERENCE_HEIGHT, MIN_HUD_UNIT, MAX_HUD_UNIT);
         this.unit = base * this.settings.hudScale.value;
         this.legacyUnit = scaleToReferenceScreen(w, h) * this.settings.hudScale.value;
         if (this.custom) this.placeCustom();
@@ -480,7 +503,7 @@ export class HUDOverlay extends Container {
         }
         if (accuracy) {
             accuracy.view.scale.set(lu);
-            accuracy.view.position.set(w - 17 * lu, (scoreBelow + 9) * lu);
+            accuracy.view.position.set(w - LEGACY_ACCURACY_RIGHT_INSET * lu, (scoreBelow + LEGACY_ACCURACY_GAP) * lu);
         }
         const health = this.find("health");
         if (health) {
@@ -490,7 +513,7 @@ export class HUDOverlay extends Container {
         // lazer: bottom-left, 10 units margin, scale 1.28.
         const combo = this.find("combo");
         if (combo) {
-            combo.view.scale.set(1.28 * lu);
+            combo.view.scale.set(LEGACY_COMBO_SCALE * lu);
             combo.view.position.set(10 * lu, h - this.comboInset());
         }
         const progress = this.find("songProgress");
@@ -503,9 +526,9 @@ export class HUDOverlay extends Container {
         if (pie && accuracy) {
             // lazer's legacy layout: right edge 18 units left of the accuracy, centred on it.
             const acc = accuracy.box();
-            const top = scoreBelow + 9;
+            const top = scoreBelow + LEGACY_ACCURACY_GAP;
             pie.view.scale.set(lu);
-            pie.view.position.set(w - (acc.w + 18) * lu, (top + acc.h / 2) * lu);
+            pie.view.position.set(w - (acc.w + LEGACY_PIE_GAP) * lu, (top + acc.h / 2) * lu);
         }
         const legacyMeter = this.find("legacyHitErrorMeter");
         if (legacyMeter) {
@@ -516,7 +539,7 @@ export class HUDOverlay extends Container {
         const meter = this.find("hitErrorMeter");
         if (meter) {
             meter.view.scale.set(unit);
-            meter.view.position.set(w / 2, h - this.bottomInset() - 14 * unit);
+            meter.view.position.set(w / 2, h - this.bottomInset() - HIT_ERROR_METER_RAISE * unit);
         }
         const keys = this.find("keyCounter");
         if (keys)
@@ -566,7 +589,9 @@ export class HUDOverlay extends Container {
         if (this.legacy) {
             const combo = this.find("combo");
             const comboHeight = combo ? -combo.box().y : 0;
-            const above = (comboHeight * 1.56 + 20) * 1.28 + 185;
+            const above =
+                (comboHeight * LEGACY_COMBO_HEIGHT_FACTOR + LEGACY_COMBO_EXTRA_HEIGHT) * LEGACY_COMBO_SCALE +
+                SPECTATOR_LIST_HEIGHT;
             lb.view.position.set(10 * lu, this.h - (above + LEADERBOARD_HEIGHT) * lu);
         } else lb.view.position.set(10 * lu, this.h / 2 - (LEADERBOARD_HEIGHT / 2) * lu);
     }
@@ -580,7 +605,7 @@ export class HUDOverlay extends Container {
     private bottomInset(): number {
         const p = this.find("songProgress");
         const block = p && this.progressShown ? p.box().h : 0;
-        return (this.progressShown ? block + 6 : 10) * this.unit;
+        return (this.progressShown ? block + PROGRESS_BLOCK_GAP : 10) * this.unit;
     }
 
     /** lazer's margin under the combo counter, raised above the song progress block while it shows. */

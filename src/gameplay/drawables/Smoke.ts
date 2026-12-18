@@ -3,6 +3,9 @@ import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import { SMOKE_FALLBACK_SIZE, SMOKE_SIZE_FACTOR, type SmokeQuad, SmokeTrail } from "@/gameplay/SmokeSegment";
 import type { SkinChain } from "@/skin/SkinChain";
 
+/** The culling bounds span this many playfield widths and heights: the playfield and one more beyond each edge. */
+const BOUNDS_SPAN_PLAYFIELDS = 3;
+
 /**
  * Cursor smoke (lazer's SmokeContainer with Legacy/DefaultSmokeSegment):
  * hold the smoke key to lay the skin's cursor-smoke along the cursor's
@@ -32,7 +35,12 @@ export class SmokeLayer extends ParticleContainer {
         this.sy = (2 * hh) / this.tex.height;
         this.trail = new SmokeTrail(hw, hh);
         // Smoke can be drawn anywhere the cursor goes; bounds are only for culling.
-        this.boundsArea = new Rectangle(-PLAYFIELD_WIDTH, -PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH * 3, PLAYFIELD_HEIGHT * 3);
+        this.boundsArea = new Rectangle(
+            -PLAYFIELD_WIDTH,
+            -PLAYFIELD_HEIGHT,
+            PLAYFIELD_WIDTH * BOUNDS_SPAN_PLAYFIELDS,
+            PLAYFIELD_HEIGHT * BOUNDS_SPAN_PLAYFIELDS
+        );
     }
 
     /**

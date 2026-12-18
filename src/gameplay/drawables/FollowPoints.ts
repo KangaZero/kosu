@@ -6,6 +6,12 @@ import { ease, frameAt, sprite } from "@/gameplay/drawables/context";
 import type { SkinTexture } from "@/skin/LegacySkin";
 
 const SPACING = 32;
+/** The first point's distance from the start object, in SPACINGs. */
+const FIRST_POINT_SPACINGS = 1.5;
+/** Each point slides into place from this fraction (0–1) of the connection's length behind its spot. */
+const SLIDE_IN_FRACTION = 0.1;
+/** Each point shrinks from this scale to 1× as it fades in. */
+const POINT_START_SCALE = 1.5;
 
 interface Point {
     x0: number;
@@ -58,12 +64,12 @@ export class FollowPoints extends Container {
             const startTime = previous.endTime;
             const duration = next.time - startTime;
             const rotation = Math.atan2(deltaY, deltaX);
-            for (let d = SPACING * 1.5; d < distance - SPACING; d += SPACING) {
+            for (let d = SPACING * FIRST_POINT_SPACINGS; d < distance - SPACING; d += SPACING) {
                 const f = d / distance;
                 const fadeOut = startTime + f * duration;
                 this.points.push({
-                    x0: startX + (f - 0.1) * deltaX,
-                    y0: startY + (f - 0.1) * deltaY,
+                    x0: startX + (f - SLIDE_IN_FRACTION) * deltaX,
+                    y0: startY + (f - SLIDE_IN_FRACTION) * deltaY,
                     x1: startX + f * deltaX,
                     y1: startY + f * deltaY,
                     rotation,
@@ -96,7 +102,7 @@ export class FollowPoints extends Container {
                 point.y0 + (point.y1 - point.y0) * eased
             );
             pointSprite.rotation = point.rotation;
-            pointSprite.scale.set(this.scaleBase * (1.5 - 0.5 * eased));
+            pointSprite.scale.set(this.scaleBase * (POINT_START_SCALE - (POINT_START_SCALE - 1) * eased));
             pointSprite.alpha = time < point.fadeOut ? fadeInProgress : 1 - clamp01((time - point.fadeOut) / fade);
             if (animated) {
                 const frame = frameAt(this.frames, time - point.fadeIn, this.frameLength, true);

@@ -1,4 +1,5 @@
 import { difficultyRange } from "@/beatmap/difficultyFormulas";
+import { MILLISECONDS_PER_MINUTE, MILLISECONDS_PER_SECOND } from "@/core/units";
 
 /**
  * Which client's gameplay mechanics to reproduce. Scoring is ScoreV1 in
@@ -33,6 +34,23 @@ export const TAIL_LENIENCY = 36;
 /** lazer Spinner.bonus_spins_gap: spins between clearing and the first bonus spin. */
 export const BONUS_SPINS_GAP = 2;
 
+/** The spin speed (RPM) wosu! requires to clear a spinner at OD 0, 5 and 10 (see spinnerClearRpm). */
+const CLEAR_RPM_AT_OD_ZERO = 108;
+const CLEAR_RPM_AT_OD_FIVE = 180;
+const CLEAR_RPM_AT_OD_TEN = 270;
+/** lazer's own spinner clear speed (RPM) at OD 0, 5 and 10. */
+const LAZER_CLEAR_RPM_AT_OD_ZERO = 90;
+const LAZER_CLEAR_RPM_AT_OD_FIVE = 150;
+const LAZER_CLEAR_RPM_AT_OD_TEN = 225;
+/** lazer's fastest spin speed (RPM) that still earns bonus spins, at OD 0, 5 and 10. */
+const LAZER_MAX_BONUS_RPM_AT_OD_ZERO = 250;
+const LAZER_MAX_BONUS_RPM_AT_OD_FIVE = 380;
+const LAZER_MAX_BONUS_RPM_AT_OD_TEN = 430;
+/** RPM ÷ this = half spins per second (60 s per minute, 2 half spins per spin). */
+const RPM_PER_HALF_SPIN_PER_SECOND = 30;
+/** Half spins past stable's requirement before its bonus spins start. */
+const STABLE_BONUS_HALF_SPINS_GAP = 3;
+
 /**
  * The spin speed (RPM) wosu! requires to clear a spinner, in both
  * mechanics: DifficultyRange(OD, 108, 180, 270), i.e. 1.8 / 3 / 4.5 full
@@ -50,7 +68,7 @@ export const BONUS_SPINS_GAP = 2;
  * MAX_SPIN_RPM.
  */
 export function spinnerClearRpm(od: number): number {
-    return difficultyRange(od, 108, 180, 270);
+    return difficultyRange(od, CLEAR_RPM_AT_OD_ZERO, CLEAR_RPM_AT_OD_FIVE, CLEAR_RPM_AT_OD_TEN);
 }
 
 /**
@@ -59,7 +77,7 @@ export function spinnerClearRpm(od: number): number {
  * none, so a high-polling mouse could otherwise finish a spinner at once.
  */
 export const MAX_SPIN_RAD_PER_MS = 0.05;
-export const MAX_SPIN_RPM = (MAX_SPIN_RAD_PER_MS * 60000) / (Math.PI * 2);
+export const MAX_SPIN_RPM = (MAX_SPIN_RAD_PER_MS * MILLISECONDS_PER_MINUTE) / (Math.PI * 2);
 
 /**
  * lazer Spinner.ApplyDefaultsToSelf: spins needed to clear at `clearRpm`
@@ -70,11 +88,17 @@ export const MAX_SPIN_RPM = (MAX_SPIN_RAD_PER_MS * 60000) / (Math.PI * 2);
 export function lazerSpinnerSpins(
     od: number,
     durationMs: number,
-    clearRpm = difficultyRange(od, 90, 150, 225)
+    clearRpm = difficultyRange(od, LAZER_CLEAR_RPM_AT_OD_ZERO, LAZER_CLEAR_RPM_AT_OD_FIVE, LAZER_CLEAR_RPM_AT_OD_TEN)
 ): { spinsRequired: number; maxBonusSpins: number } {
     const minRps = clearRpm / 60;
-    const maxRps = difficultyRange(od, 250, 380, 430) / 60;
-    const seconds = durationMs / 1000;
+    const maxBonusRpm = difficultyRange(
+        od,
+        LAZER_MAX_BONUS_RPM_AT_OD_ZERO,
+        LAZER_MAX_BONUS_RPM_AT_OD_FIVE,
+        LAZER_MAX_BONUS_RPM_AT_OD_TEN
+    );
+    const maxRps = maxBonusRpm / 60;
+    const seconds = durationMs / MILLISECONDS_PER_SECOND;
     // Allow a 0.1 ms floating point error in the duration (as lazer does).
     const durationError = 0.0001;
     const spinsRequired = Math.trunc(minRps * seconds + durationError);
@@ -90,7 +114,7 @@ export function lazerSpinnerSpins(
  * speed (wosu! plays with spinnerClearRpm): half spins = seconds × RPM / 30.
  */
 export function stableSpinnerHalfSpins(durationMs: number, clearRpm: number): number {
-    return Math.trunc((durationMs / 1000) * (clearRpm / 30));
+    return Math.trunc((durationMs / MILLISECONDS_PER_SECOND) * (clearRpm / RPM_PER_HALF_SPIN_PER_SECOND));
 }
 
 /**
@@ -99,7 +123,7 @@ export function stableSpinnerHalfSpins(durationMs: number, clearRpm: number): nu
  * spin (every full rotation after the first half), or nothing?
  */
 export function stableHalfSpinAward(halfSpins: number, halfSpinsRequired: number): "bonus" | "spin" | null {
-    const beforeBonus = halfSpinsRequired + 3;
+    const beforeBonus = halfSpinsRequired + STABLE_BONUS_HALF_SPINS_GAP;
     if (halfSpins > beforeBonus && (halfSpins - beforeBonus) % 2 === 0) return "bonus";
     if (halfSpins > 1 && halfSpins % 2 === 0) return "spin";
     return null;

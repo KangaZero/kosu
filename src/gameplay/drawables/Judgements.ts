@@ -2,17 +2,21 @@ import { BitmapText, Container, type Sprite, Texture } from "pixi.js";
 import { clamp01 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import {
+    DEGREES_PER_HALF_TURN,
     ease,
     frameAt,
     fromDefaultSkin,
     layerVersion,
     legacyScale,
     legacyVersion,
+    MIN_VISIBLE_ALPHA,
+    OBJECT_RADIUS,
     SIXTY_FRAME_TIME,
     sprite,
 } from "@/gameplay/drawables/context";
 import { type ComboEndKind, type ComboEndVariant, comboEndKind } from "@/gameplay/scoring/comboEnd";
 import type { HitResult } from "@/gameplay/scoring/ScoreProcessor";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { Colors, Fonts } from "@/ui/theme";
@@ -20,7 +24,16 @@ import { Colors, Fonts } from "@/ui/theme";
 const LIFETIME = 800;
 const LIGHTING_LIFETIME = 600;
 /** lazer's DrawableOsuJudgement lighting: 0.8× → 1.2× over 600ms, in over 200ms, out from 400ms to 1400ms. */
-const LEGACY_LIGHTING_LIFETIME = 1400;
+const LEGACY_LIGHTING_GROW = 600;
+const LEGACY_LIGHTING_FADE_IN = 200;
+const LEGACY_LIGHTING_FADE_OUT_START = 400;
+const LEGACY_LIGHTING_FADE_OUT = 1000;
+const LEGACY_LIGHTING_LIFETIME = LEGACY_LIGHTING_FADE_OUT_START + LEGACY_LIGHTING_FADE_OUT;
+/** Hit lighting (legacy and wosu!'s default alike) grows from LIGHTING_START_SCALE by LIGHTING_GROWTH (0.8× → 1.2×). */
+const LIGHTING_START_SCALE = 0.8;
+const LIGHTING_GROWTH = 0.4;
+/** wosu!'s default hit lighting's starting opacity (0–1); it fades out over LIGHTING_LIFETIME. */
+const DEFAULT_LIGHTING_ALPHA = 0.6;
 /** LegacyJudgementPieceOld/New: fade in over 120ms, fade out from 500ms over 600ms. */
 const FADE_IN = 120;
 const FADE_OUT_DELAY = 500;
@@ -30,8 +43,111 @@ const LEGACY_LIFETIME = FADE_OUT_DELAY + FADE_OUT;
 const PARTICLES = 150;
 const PARTICLE_DURATION = 1600;
 const PARTICLE_AREA = 140;
+const PARTICLE_LEAD = 100;
+/**
+ * Each particle flies out at most PARTICLE_REACH (0–1) of PARTICLE_AREA and
+ * lives between PARTICLE_DURATION / PARTICLE_DURATION_DIVISOR and all of PARTICLE_DURATION.
+ */
+const PARTICLE_REACH = 0.5;
+const PARTICLE_DURATION_DIVISOR = 3;
 /** LegacyJudgementPieceSliderTickHit: rises 10 units over 300ms, then fades over 60ms. */
-const TICK_HIT_LIFETIME = 360;
+const TICK_HIT_RISE = 10;
+const TICK_HIT_RISE_DURATION = 300;
+const TICK_HIT_FADE = 60;
+const TICK_HIT_LIFETIME = TICK_HIT_RISE_DURATION + TICK_HIT_FADE;
+/** Entries timed more than this many ms ahead of the song (after a seek back) are dropped. */
+const REWIND_TOLERANCE = 50;
+/** Miss tilt limits: wosu!'s default misses tilt up to ±DEFAULT_MISS_TILT rad, legacy ones ±LEGACY_MISS_TILT_DEGREES. */
+const DEFAULT_MISS_TILT = 0.2;
+const LEGACY_MISS_TILT_DEGREES = 8.6;
+/** The chance (0–1) that a fallback-text miss tilts left rather than right. */
+const TEXT_TILT_LEFT_CHANCE = 0.5;
+/**
+ * Misses of every style shrink from MISS_START_SCALE by MISS_SHRINK (to 1×)
+ * over MISS_SHRINK_DURATION ms; legacy slider point misses start at
+ * TICK_MISS_START_SCALE and shrink by TICK_MISS_SHRINK instead.
+ */
+const MISS_START_SCALE = 1.6;
+const MISS_SHRINK = 0.6;
+const MISS_SHRINK_DURATION = 100;
+const TICK_MISS_START_SCALE = 1.2;
+const TICK_MISS_SHRINK = 0.2;
+/** Version 2+ legacy misses drop from LEGACY_MISS_RISE units above their spot by LEGACY_MISS_DROP units (−5 → +75). */
+const LEGACY_MISS_RISE = 5;
+const LEGACY_MISS_DROP = 80;
+/**
+ * wosu!'s default judgements fade in over DEFAULT_FADE_IN ms and out over the
+ * last DEFAULT_FADE_OUT ms of LIFETIME; misses drop DEFAULT_MISS_DROP units.
+ */
+const DEFAULT_FADE_IN = 120;
+const DEFAULT_FADE_OUT = 200;
+const DEFAULT_FADE_OUT_START = LIFETIME - DEFAULT_FADE_OUT;
+const DEFAULT_MISS_DROP = 20;
+/**
+ * wosu!'s default hit pop keyframes (scales relative to the image, times in
+ * ms): from startScale, grow by `growth` (ease out) until growEnd, shrink by
+ * `shrink` over shrinkDuration (to settleScale at shrinkEnd), then grow by
+ * settleGrowth over settleDuration (to 1×).
+ */
+const DEFAULT_POP = {
+    startScale: 0.6,
+    growth: 0.5,
+    growEnd: 96,
+    peakScale: 1.1,
+    shrink: 0.2,
+    shrinkDuration: 24,
+    shrinkEnd: 120,
+    settleScale: 0.9,
+    settleGrowth: 0.1,
+    settleDuration: 100,
+};
+/**
+ * LegacyJudgementPieceOld's hit pop keyframes (scales relative to the image,
+ * times in ms): from startScale, grow by `growth` until growEnd, hold
+ * peakScale until holdEnd, shrink by `shrink` over stepDuration (until
+ * shrinkEnd), then go from settleScale to the final scale over another
+ * stepDuration (until settleEnd).
+ */
+const LEGACY_HIT_POP = {
+    startScale: 0.6,
+    growth: 0.5,
+    growEnd: 96,
+    peakScale: 1.1,
+    holdEnd: 120,
+    shrink: 0.2,
+    shrinkEnd: 144,
+    settleScale: 0.95,
+    settleEnd: 168,
+    stepDuration: 24,
+};
+/** LegacyJudgementPieceNew: the image grows from NEW_STYLE_START_SCALE by NEW_STYLE_GROWTH (0.9× → 1.05×). */
+const NEW_STYLE_START_SCALE = 0.9;
+const NEW_STYLE_GROWTH = 0.15;
+/**
+ * LegacyJudgementPieceNew's additive flash: rises to FLASH_ALPHA (ease out)
+ * over FLASH_RISE ms from FLASH_LEAD ms before the judgement, peaking at
+ * FLASH_PEAK, then fades over FLASH_FADE ms, popping like the old style to
+ * FLASH_FINAL_SCALE.
+ */
+const FLASH_ALPHA = 0.5;
+const FLASH_LEAD = 16;
+const FLASH_RISE = 56;
+const FLASH_PEAK = FLASH_RISE - FLASH_LEAD;
+const FLASH_FADE = 300;
+const FLASH_FINAL_SCALE = 1.05;
+/**
+ * The fallback text: 1× for circles of TEXT_SCALE_RADIUS osu! px, fading in
+ * over TEXT_FADE_IN ms. Hits stretch from TEXT_START_WIDTH by
+ * TEXT_WIDTH_GROWTH over TEXT_STRETCH_DURATION ms; misses fall TEXT_MISS_DROP
+ * units and tilt up to TEXT_MISS_TILT rad.
+ */
+const TEXT_SCALE_RADIUS = 48;
+const TEXT_FADE_IN = 100;
+const TEXT_START_WIDTH = 0.8;
+const TEXT_WIDTH_GROWTH = 0.4;
+const TEXT_STRETCH_DURATION = 1800;
+const TEXT_MISS_DROP = 40;
+const TEXT_MISS_TILT = 0.7;
 
 const TEXT: Record<HitResult, string> = { great: "GREAT", ok: "OK", meh: "MEH", miss: "MISS" };
 const COLOR: Record<HitResult, number> = { great: Colors.great, ok: Colors.ok, meh: Colors.meh, miss: Colors.miss };
@@ -144,10 +260,12 @@ class SpritePool {
 
 /** LegacyJudgementPieceOld's hit pop: 0.6 → 1.1 (96ms), hold, → 0.9 (to 144ms), then 0.95 → `final` (to 168ms). */
 function legacyHitScale(dt: number, final: number): number {
-    if (dt < 96) return 0.6 + 0.5 * clamp01(dt / 96);
-    if (dt < 120) return 1.1;
-    if (dt < 144) return 1.1 - 0.2 * ((dt - 120) / 24);
-    if (dt < 168) return 0.95 + (final - 0.95) * ((dt - 144) / 24);
+    const pop = LEGACY_HIT_POP;
+    if (dt < pop.growEnd) return pop.startScale + pop.growth * clamp01(dt / pop.growEnd);
+    if (dt < pop.holdEnd) return pop.peakScale;
+    if (dt < pop.shrinkEnd) return pop.peakScale - pop.shrink * ((dt - pop.holdEnd) / pop.stepDuration);
+    if (dt < pop.settleEnd)
+        return pop.settleScale + (final - pop.settleScale) * ((dt - pop.shrinkEnd) / pop.stepDuration);
     return final;
 }
 
@@ -291,7 +409,7 @@ export class Judgements extends Container {
         text.visible = true;
         text.text = TEXT[result];
         text.tint = COLOR[result];
-        this.active.push({ text, result, x, y, time, spin: Math.random() < 0.5 ? -1 : 1 });
+        this.active.push({ text, result, x, y, time, spin: Math.random() < TEXT_TILT_LEFT_CHANCE ? -1 : 1 });
     }
 
     /** A slider head, tick (`tick`) or repeat was hit or missed (shown only if the skin has art for it). */
@@ -318,14 +436,18 @@ export class Judgements extends Container {
             temp: isNew ? this.temps.get(texture) : null,
             particles: [],
             parts: [],
-            spin: legacyMiss ? ((Math.random() * 2 - 1) * 8.6 * Math.PI) / 180 : (Math.random() * 2 - 1) * 0.2,
+            spin: legacyMiss
+                ? ((Math.random() * 2 - 1) * LEGACY_MISS_TILT_DEGREES * Math.PI) / DEGREES_PER_HALF_TURN
+                : (Math.random() * 2 - 1) * DEFAULT_MISS_TILT,
         };
         e.temp?.position.set(x, y);
         if (isNew && piece.particle) {
             for (let i = 0; i < PARTICLES; i++) {
                 e.parts.push({
-                    distance: Math.random() * 0.5,
-                    duration: PARTICLE_DURATION / 3 + Math.random() * ((PARTICLE_DURATION * 2) / 3),
+                    distance: Math.random() * PARTICLE_REACH,
+                    duration:
+                        PARTICLE_DURATION / PARTICLE_DURATION_DIVISOR +
+                        Math.random() * ((PARTICLE_DURATION * 2) / PARTICLE_DURATION_DIVISOR),
                     direction: Math.random() * Math.PI * 2,
                 });
                 e.particles.push(this.particleSprites.get(piece.particle.texture));
@@ -348,11 +470,11 @@ export class Judgements extends Container {
     }
 
     private updateSprites(time: number): void {
-        const base = this.radius / 64;
+        const base = this.radius / OBJECT_RADIUS;
         for (let index = this.activeSprites.length - 1; index >= 0; index--) {
             const entry = elementAt(this.activeSprites, index);
             const elapsed = time - entry.time;
-            if (elapsed > this.lifetime(entry) || elapsed < -50) {
+            if (elapsed > this.lifetime(entry) || elapsed < -REWIND_TOLERANCE) {
                 this.release(entry);
                 this.activeSprites.splice(index, 1);
                 continue;
@@ -374,20 +496,26 @@ export class Judgements extends Container {
         // Animated judgements play once at the skin's frame rate, holding the last frame.
         const f = frameAt(frames, dt, this.chain.frameDuration(n), false);
         if (s.texture !== f.texture) s.texture = f.texture;
-        s.alpha = Math.min(clamp01(dt / 120), 1 - clamp01((dt - 600) / 200));
+        s.alpha = Math.min(
+            clamp01(dt / DEFAULT_FADE_IN),
+            1 - clamp01((dt - DEFAULT_FADE_OUT_START) / DEFAULT_FADE_OUT)
+        );
         let pop: number;
         if (e.kind === "miss" || e.kind === "tickMiss") {
-            pop = 1.6 - 0.6 * ease.OutQuad(clamp01(dt / 100));
+            pop = MISS_START_SCALE - MISS_SHRINK * ease.OutQuad(clamp01(dt / MISS_SHRINK_DURATION));
             s.rotation = e.spin * clamp01(dt / LIFETIME);
-            s.y = e.y + 20 * ease.InQuad(clamp01(dt / LIFETIME));
+            s.y = e.y + DEFAULT_MISS_DROP * ease.InQuad(clamp01(dt / LIFETIME));
         } else if (n > 1) {
             pop = 1;
-        } else if (dt < 96) {
-            pop = 0.6 + 0.5 * ease.OutQuad(dt / 96);
-        } else if (dt < 120) {
-            pop = 1.1 - 0.2 * ((dt - 96) / 24);
+        } else if (dt < DEFAULT_POP.growEnd) {
+            pop = DEFAULT_POP.startScale + DEFAULT_POP.growth * ease.OutQuad(dt / DEFAULT_POP.growEnd);
+        } else if (dt < DEFAULT_POP.shrinkEnd) {
+            pop =
+                DEFAULT_POP.peakScale - DEFAULT_POP.shrink * ((dt - DEFAULT_POP.growEnd) / DEFAULT_POP.shrinkDuration);
         } else {
-            pop = 0.9 + 0.1 * clamp01((dt - 120) / 100);
+            pop =
+                DEFAULT_POP.settleScale +
+                DEFAULT_POP.settleGrowth * clamp01((dt - DEFAULT_POP.shrinkEnd) / DEFAULT_POP.settleDuration);
         }
         s.scale.set(base * f.scale * pop);
     }
@@ -419,24 +547,29 @@ export class Judgements extends Container {
         s.position.set(e.x, e.y);
         s.rotation = 0;
         if (e.piece.style === "tickHit") {
-            s.alpha = 1 - clamp01((dt - 300) / 60);
-            s.y = e.y - 10 * ease.OutQuad(clamp01(dt / 300));
+            s.alpha = 1 - clamp01((dt - TICK_HIT_RISE_DURATION) / TICK_HIT_FADE);
+            s.y = e.y - TICK_HIT_RISE * ease.OutQuad(clamp01(dt / TICK_HIT_RISE_DURATION));
             s.scale.set(scale);
             return;
         }
         s.alpha = legacyAlpha(dt);
         if (e.piece.style === "new") {
-            s.scale.set(scale * (animated ? 1 : 0.9 + 0.15 * clamp01(dt / LEGACY_LIFETIME)));
+            s.scale.set(
+                scale * (animated ? 1 : NEW_STYLE_START_SCALE + NEW_STYLE_GROWTH * clamp01(dt / LEGACY_LIFETIME))
+            );
             const t = e.temp;
             if (t) {
                 if (t.texture !== f.texture) t.texture = f.texture;
-                t.alpha = dt < 40 ? 0.5 * ease.OutQuad(clamp01((dt + 16) / 56)) : 0.5 * (1 - clamp01((dt - 40) / 300));
-                t.visible = t.alpha > 0.001;
-                t.scale.set(scale * legacyHitScale(dt, 1.05));
+                t.alpha =
+                    dt < FLASH_PEAK
+                        ? FLASH_ALPHA * ease.OutQuad(clamp01((dt + FLASH_LEAD) / FLASH_RISE))
+                        : FLASH_ALPHA * (1 - clamp01((dt - FLASH_PEAK) / FLASH_FADE));
+                t.visible = t.alpha > MIN_VISIBLE_ALPHA;
+                t.scale.set(scale * legacyHitScale(dt, FLASH_FINAL_SCALE));
             }
             const p = e.piece.particle;
             if (p) {
-                const pt = dt + 100;
+                const pt = dt + PARTICLE_LEAD;
                 const explosion = (1 - clamp01(pt / PARTICLE_DURATION)) * s.alpha;
                 const ps = legacyScale(this.radius, p);
                 const area = PARTICLE_AREA * base;
@@ -448,7 +581,7 @@ export class Judgements extends Container {
                     const d = part.distance * progress * area;
                     particleSprite.position.set(e.x + d * Math.sin(part.direction), e.y + d * Math.cos(part.direction));
                     particleSprite.alpha = (1 - progress) * explosion;
-                    particleSprite.visible = particleSprite.alpha > 0.001;
+                    particleSprite.visible = particleSprite.alpha > MIN_VISIBLE_ALPHA;
                     particleSprite.scale.set(ps);
                 }
             }
@@ -460,10 +593,13 @@ export class Judgements extends Container {
         }
         if (e.kind === "tickMiss") {
             s.alpha = Math.min(clamp01(dt / FADE_IN), 1 - clamp01((dt - FADE_OUT_DELAY / 2) / FADE_OUT));
-            s.scale.set(scale * (1.2 - 0.2 * ease.InQuad(clamp01(dt / 100))));
+            s.scale.set(
+                scale * (TICK_MISS_START_SCALE - TICK_MISS_SHRINK * ease.InQuad(clamp01(dt / MISS_SHRINK_DURATION)))
+            );
         } else if (e.kind === "miss") {
-            s.scale.set(scale * (1.6 - 0.6 * ease.InQuad(clamp01(dt / 100))));
-            if (this.version > 1) s.y = e.y - 5 + 80 * ease.InQuad(clamp01(dt / LEGACY_LIFETIME));
+            s.scale.set(scale * (MISS_START_SCALE - MISS_SHRINK * ease.InQuad(clamp01(dt / MISS_SHRINK_DURATION))));
+            if (this.version > 1)
+                s.y = e.y - LEGACY_MISS_RISE + LEGACY_MISS_DROP * ease.InQuad(clamp01(dt / LEGACY_LIFETIME));
             s.rotation =
                 dt < FADE_IN
                     ? e.spin * (dt / FADE_IN)
@@ -475,7 +611,7 @@ export class Judgements extends Container {
 
     private makeText(): BitmapText {
         const t = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 20 } });
-        t.anchor.set(0.5);
+        t.anchor.set(ANCHOR_CENTRE);
         this.texts.addChild(t);
         return t;
     }
@@ -497,28 +633,28 @@ export class Judgements extends Container {
 
     update(time: number): void {
         this.updateSprites(time);
-        const scale = this.radius / 48;
+        const scale = this.radius / TEXT_SCALE_RADIUS;
         for (let index = this.active.length - 1; index >= 0; index--) {
             const entry = elementAt(this.active, index);
             const elapsed = time - entry.time;
-            if (elapsed > LIFETIME || elapsed < -50) {
+            if (elapsed > LIFETIME || elapsed < -REWIND_TOLERANCE) {
                 entry.text.visible = false;
                 this.free.push(entry.text);
                 this.active.splice(index, 1);
                 continue;
             }
             const progress = clamp01(elapsed / LIFETIME);
-            const fadeIn = clamp01(elapsed / 100);
+            const fadeIn = clamp01(elapsed / TEXT_FADE_IN);
             entry.text.alpha = Math.min(fadeIn, 1 - ease.InQuad(progress));
             if (entry.result === "miss") {
                 const fall = ease.InQuint(progress);
-                const pop = 1.6 - 0.6 * ease.InQuad(clamp01(elapsed / 100));
+                const pop = MISS_START_SCALE - MISS_SHRINK * ease.InQuad(clamp01(elapsed / MISS_SHRINK_DURATION));
                 entry.text.scale.set(scale * pop);
-                entry.text.position.set(entry.x, entry.y + 40 * fall);
-                entry.text.rotation = entry.spin * 0.7 * fall;
+                entry.text.position.set(entry.x, entry.y + TEXT_MISS_DROP * fall);
+                entry.text.rotation = entry.spin * TEXT_MISS_TILT * fall;
             } else {
-                const stretch = ease.OutQuint(clamp01(elapsed / 1800));
-                entry.text.scale.set(scale * (0.8 + 0.4 * stretch), scale);
+                const stretch = ease.OutQuint(clamp01(elapsed / TEXT_STRETCH_DURATION));
+                entry.text.scale.set(scale * (TEXT_START_WIDTH + TEXT_WIDTH_GROWTH * stretch), scale);
                 entry.text.position.set(entry.x, entry.y);
                 entry.text.rotation = 0;
             }
@@ -528,20 +664,26 @@ export class Judgements extends Container {
         for (let index = this.activeLights.length - 1; index >= 0; index--) {
             const light = elementAt(this.activeLights, index);
             const elapsed = time - light.time;
-            if (elapsed > lifetime || elapsed < -50) {
+            if (elapsed > lifetime || elapsed < -REWIND_TOLERANCE) {
                 light.sprite.visible = false;
                 this.freeLights.push(light.sprite);
                 this.activeLights.splice(index, 1);
                 continue;
             }
             if (this.legacyLighting) {
-                light.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuad(clamp01(elapsed / 600))));
-                light.sprite.alpha = Math.min(clamp01(elapsed / 200), 1 - clamp01((elapsed - 400) / 1000));
+                light.sprite.scale.set(
+                    lightBase *
+                        (LIGHTING_START_SCALE + LIGHTING_GROWTH * ease.OutQuad(clamp01(elapsed / LEGACY_LIGHTING_GROW)))
+                );
+                light.sprite.alpha = Math.min(
+                    clamp01(elapsed / LEGACY_LIGHTING_FADE_IN),
+                    1 - clamp01((elapsed - LEGACY_LIGHTING_FADE_OUT_START) / LEGACY_LIGHTING_FADE_OUT)
+                );
                 continue;
             }
             const progress = clamp01(elapsed / LIGHTING_LIFETIME);
-            light.sprite.scale.set(lightBase * (0.8 + 0.4 * ease.OutQuint(progress)));
-            light.sprite.alpha = 0.6 * (1 - ease.OutQuad(progress));
+            light.sprite.scale.set(lightBase * (LIGHTING_START_SCALE + LIGHTING_GROWTH * ease.OutQuint(progress)));
+            light.sprite.alpha = DEFAULT_LIGHTING_ALPHA * (1 - ease.OutQuad(progress));
         }
     }
 
