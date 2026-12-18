@@ -3,8 +3,8 @@
  * mirror can honour, and a pager that streams result pages for one query
  * (dedupes, applies the client-side status filter, aborts on dispose).
  */
-import { Signal } from '../../core/Signal';
-import { isAbortError, type ListOptions, type ListResult } from '../../online/BeatmapApi';
+import { Signal } from "../../core/Signal";
+import { isAbortError, type ListOptions, type ListResult } from "../../online/BeatmapApi";
 import {
     isStandardSet,
     minoGenreIds,
@@ -13,10 +13,10 @@ import {
     type ListKind,
     type OnlineSet,
     type ProviderId,
-} from '../../online/providers';
+} from "../../online/providers";
 
-export type ListingTab = 'latest' | 'popular' | 'random' | 'favourites' | 'search';
-export type StatusChoice = 'any' | 'ranked' | 'loved' | 'qualified' | 'pending' | 'graveyard';
+export type ListingTab = "latest" | "popular" | "random" | "favourites" | "search";
+export type StatusChoice = "any" | "ranked" | "loved" | "qualified" | "pending" | "graveyard";
 
 export interface ListingQuery {
     tab: ListingTab;
@@ -34,20 +34,20 @@ export interface Choice<T> {
 }
 
 export const TABS: Choice<ListingTab>[] = [
-    { value: 'latest', label: 'latest' },
-    { value: 'popular', label: 'popular' },
-    { value: 'random', label: 'random' },
-    { value: 'favourites', label: 'favourites' },
-    { value: 'search', label: 'search results' },
+    { value: "latest", label: "latest" },
+    { value: "popular", label: "popular" },
+    { value: "random", label: "random" },
+    { value: "favourites", label: "favourites" },
+    { value: "search", label: "search results" },
 ];
 
 export const STATUSES: Choice<StatusChoice>[] = [
-    { value: 'any', label: 'Any' },
-    { value: 'ranked', label: 'Ranked' },
-    { value: 'loved', label: 'Loved' },
-    { value: 'qualified', label: 'Qualified' },
-    { value: 'pending', label: 'Pending' },
-    { value: 'graveyard', label: 'Graveyard' },
+    { value: "any", label: "Any" },
+    { value: "ranked", label: "Ranked" },
+    { value: "loved", label: "Loved" },
+    { value: "qualified", label: "Qualified" },
+    { value: "pending", label: "Pending" },
+    { value: "graveyard", label: "Graveyard" },
 ];
 
 /** `approved` codes per status choice (ranked includes approved, pending includes WIP). */
@@ -62,26 +62,26 @@ const STATUS_CODES: Record<StatusChoice, number[]> = {
 
 // Masks from the old genres page (SayoBot's bit values).
 const GENRES: Choice<number>[] = [
-    { value: 1, label: 'Any' },
-    { value: 4, label: 'Video Game' },
-    { value: 8, label: 'Anime' },
-    { value: 16, label: 'Rock' },
-    { value: 32, label: 'Pop' },
-    { value: 128, label: 'Novelty' },
-    { value: 1024, label: 'Electronic' },
-    { value: 2 + 64 + 256, label: 'Other' },
+    { value: 1, label: "Any" },
+    { value: 4, label: "Video Game" },
+    { value: 8, label: "Anime" },
+    { value: 16, label: "Rock" },
+    { value: 32, label: "Pop" },
+    { value: 128, label: "Novelty" },
+    { value: 1024, label: "Electronic" },
+    { value: 2 + 64 + 256, label: "Other" },
 ];
 
 const LANGUAGES: Choice<number>[] = [
-    { value: 1, label: 'Any' },
-    { value: 4, label: 'English' },
-    { value: 8, label: 'Japanese' },
-    { value: 16, label: 'Chinese' },
-    { value: 64, label: 'Korean' },
-    { value: 128, label: 'French' },
-    { value: 256, label: 'German' },
-    { value: 32, label: 'Instrumental' },
-    { value: 2 + 1024, label: 'Other' },
+    { value: 1, label: "Any" },
+    { value: 4, label: "English" },
+    { value: 8, label: "Japanese" },
+    { value: 16, label: "Chinese" },
+    { value: 64, label: "Korean" },
+    { value: 128, label: "French" },
+    { value: 256, label: "German" },
+    { value: 32, label: "Instrumental" },
+    { value: 2 + 1024, label: "Other" },
 ];
 
 /**
@@ -89,26 +89,28 @@ const LANGUAGES: Choice<number>[] = [
  * server-side; Mino only maps some genres to osu! ids (filtered per page).
  */
 export function genreChoices(provider: ProviderId): Choice<number>[] {
-    return GENRES.filter(g => provider === 'sayobot' || g.value === 1 || minoGenreIds(g.value) !== null);
+    return GENRES.filter((g) => provider === "sayobot" || g.value === 1 || minoGenreIds(g.value) !== null);
 }
 
 export function languageChoices(provider: ProviderId): Choice<number>[] {
-    return LANGUAGES.filter(l => provider === 'sayobot' || l.value === 1 || minoLangIds(l.value) !== null);
+    return LANGUAGES.filter((l) => provider === "sayobot" || l.value === 1 || minoLangIds(l.value) !== null);
 }
 
 /** Genre/language rows apply to the browsing tabs only. */
 export function supportsGenreFilter(tab: ListingTab): boolean {
-    return tab === 'latest' || tab === 'popular' || tab === 'random';
+    return tab === "latest" || tab === "popular" || tab === "random";
 }
 
 export function statusPredicate(choice: StatusChoice): ((s: OnlineSet) => boolean) | null {
-    const preds = STATUS_CODES[choice].map(c => statusFilter(c)).filter(p => p !== null);
+    const preds = STATUS_CODES[choice].map((c) => statusFilter(c)).filter((p) => p !== null);
     if (!preds.length) return null;
-    return s => preds.some(p => p(s));
+    return (s) => preds.some((p) => p(s));
 }
 
 export function sameQuery(a: ListingQuery, b: ListingQuery): boolean {
-    return a.tab === b.tab && a.keyword === b.keyword && a.genre === b.genre && a.lang === b.lang && a.status === b.status;
+    return (
+        a.tab === b.tab && a.keyword === b.keyword && a.genre === b.genre && a.lang === b.lang && a.status === b.status
+    );
 }
 
 export interface PagerSource {
@@ -120,7 +122,7 @@ export interface PagerSource {
     fallback(sid: number): OnlineSet;
 }
 
-export type PagerState = 'idle' | 'loading' | 'error' | 'end';
+export type PagerState = "idle" | "loading" | "error" | "end";
 
 const PAGE_SIZE = 30;
 const FAVOURITES_PAGE = 12;
@@ -131,8 +133,8 @@ const MAX_EMPTY_PAGES = 6;
 export class ListingPager {
     readonly sets: OnlineSet[] = [];
     readonly changed = new Signal<[]>();
-    state: PagerState = 'idle';
-    error = '';
+    state: PagerState = "idle";
+    error = "";
     private readonly seen = new Set<number>();
     private readonly controller = new AbortController();
     private readonly accept: ((s: OnlineSet) => boolean) | null;
@@ -140,10 +142,13 @@ export class ListingPager {
     private offset = 0;
     private emptyPages = 0;
 
-    constructor(private readonly source: PagerSource, readonly query: ListingQuery) {
+    constructor(
+        private readonly source: PagerSource,
+        readonly query: ListingQuery
+    ) {
         this.accept = statusPredicate(query.status);
-        this.favouriteIds = query.tab === 'favourites' ? source.favourites() : null;
-        if (query.tab === 'search' && !query.keyword.trim()) this.state = 'end';
+        this.favouriteIds = query.tab === "favourites" ? source.favourites() : null;
+        if (query.tab === "search" && !query.keyword.trim()) this.state = "end";
     }
 
     get disposed(): boolean {
@@ -156,8 +161,8 @@ export class ListingPager {
     }
 
     async loadMore(): Promise<void> {
-        if (this.state === 'loading' || this.state === 'end' || this.disposed) return;
-        this.setState('loading');
+        if (this.state === "loading" || this.state === "end" || this.disposed) return;
+        this.setState("loading");
         try {
             const page = await this.fetchPage();
             if (this.disposed) return;
@@ -169,17 +174,17 @@ export class ListingPager {
                 added++;
             }
             this.emptyPages = added ? 0 : this.emptyPages + 1;
-            this.setState(page.end || this.emptyPages >= MAX_EMPTY_PAGES ? 'end' : 'idle');
+            this.setState(page.end || this.emptyPages >= MAX_EMPTY_PAGES ? "end" : "idle");
         } catch (e) {
             if (this.disposed || isAbortError(e)) return;
             this.error = e instanceof Error ? e.message : String(e);
-            this.setState('error');
+            this.setState("error");
         }
     }
 
     retry(): void {
-        if (this.state !== 'error') return;
-        this.state = 'idle';
+        if (this.state !== "error") return;
+        this.state = "idle";
         void this.loadMore();
     }
 
@@ -191,25 +196,31 @@ export class ListingPager {
     private async fetchPage(): Promise<{ sets: OnlineSet[]; end: boolean }> {
         const q = this.query;
         const signal = this.controller.signal;
-        if (q.tab === 'favourites') return this.favouritesPage(signal);
-        if (q.tab === 'search') {
+        if (q.tab === "favourites") return this.favouritesPage(signal);
+        if (q.tab === "search") {
             const keyword = q.keyword.trim();
             const lead: OnlineSet[] = [];
             // A bare number is most likely a set id: show that set first.
             if (this.offset === 0 && /^\d{1,9}$/.test(keyword)) {
-                const hit = await this.source.setInfo(Number(keyword), signal).catch(e => {
+                const hit = await this.source.setInfo(Number(keyword), signal).catch((e) => {
                     if (isAbortError(e)) throw e;
                     return null;
                 });
                 if (hit && isStandardSet(hit)) lead.push(hit);
             }
-            const r = await this.source.list('search', { offset: this.offset, limit: PAGE_SIZE, keyword, signal, standardOnly: true });
+            const r = await this.source.list("search", {
+                offset: this.offset,
+                limit: PAGE_SIZE,
+                keyword,
+                signal,
+                standardOnly: true,
+            });
             this.offset = r.nextOffset;
             return { sets: lead.concat(r.sets), end: r.end };
         }
         const filtered = supportsGenreFilter(q.tab) && (q.genre !== 1 || q.lang !== 1);
-        const kind: ListKind = filtered ? 'genre' : q.tab;
-        const random = kind === 'random';
+        const kind: ListKind = filtered ? "genre" : q.tab;
+        const random = kind === "random";
         const r = await this.source.list(kind, {
             // Random pages pick their own offset every time.
             offset: random ? undefined : this.offset,
@@ -226,14 +237,16 @@ export class ListingPager {
     private async favouritesPage(signal: AbortSignal): Promise<{ sets: OnlineSet[]; end: boolean }> {
         const ids = this.favouriteIds ?? [];
         const slice = ids.slice(this.offset, this.offset + FAVOURITES_PAGE);
-        const sets = await Promise.all(slice.map(async sid => {
-            try {
-                return (await this.source.setInfo(sid, signal)) ?? this.source.fallback(sid);
-            } catch (e) {
-                if (isAbortError(e)) throw e;
-                return this.source.fallback(sid);
-            }
-        }));
+        const sets = await Promise.all(
+            slice.map(async (sid) => {
+                try {
+                    return (await this.source.setInfo(sid, signal)) ?? this.source.fallback(sid);
+                } catch (e) {
+                    if (isAbortError(e)) throw e;
+                    return this.source.fallback(sid);
+                }
+            })
+        );
         this.offset += slice.length;
         return { sets, end: this.offset >= ids.length };
     }

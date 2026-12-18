@@ -42,7 +42,7 @@ export type UpgradeFn = (db: IDBDatabase, oldVersion: number, tx: IDBTransaction
 function promisify<T>(req: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => {
         req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
+        req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed"));
     });
 }
 
@@ -57,48 +57,54 @@ function getIndexedDB(): IDBFactory | null {
 }
 
 class IdbStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
-    constructor(private readonly db: IDBDatabase, private readonly name: string) {}
+    constructor(
+        private readonly db: IDBDatabase,
+        private readonly name: string
+    ) {}
 
     private async run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
         const tx = this.db.transaction(this.name, mode);
         const result = await promisify(fn(tx.objectStore(this.name)));
-        if (mode === 'readwrite') {
+        if (mode === "readwrite") {
             // Resolve only once the write is durable (committed).
             await new Promise<void>((resolve, reject) => {
                 tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-                tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+                tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+                tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
             });
         }
         return result;
     }
 
     get(key: K): Promise<V | undefined> {
-        return this.run('readonly', s => s.get(key) as IDBRequest<V | undefined>);
+        return this.run("readonly", (s) => s.get(key) as IDBRequest<V | undefined>);
     }
 
     put(value: V, key?: K): Promise<K> {
-        return this.run('readwrite', s => (s.keyPath === null ? s.put(value, key) : s.put(value)) as unknown as IDBRequest<K>);
+        return this.run(
+            "readwrite",
+            (s) => (s.keyPath === null ? s.put(value, key) : s.put(value)) as unknown as IDBRequest<K>
+        );
     }
 
     async delete(key: K): Promise<void> {
-        await this.run('readwrite', s => s.delete(key));
+        await this.run("readwrite", (s) => s.delete(key));
     }
 
     getAll(): Promise<V[]> {
-        return this.run('readonly', s => s.getAll() as IDBRequest<V[]>);
+        return this.run("readonly", (s) => s.getAll() as IDBRequest<V[]>);
     }
 
     keys(): Promise<K[]> {
-        return this.run('readonly', s => s.getAllKeys() as unknown as IDBRequest<K[]>);
+        return this.run("readonly", (s) => s.getAllKeys() as unknown as IDBRequest<K[]>);
     }
 
     async clear(): Promise<void> {
-        await this.run('readwrite', s => s.clear());
+        await this.run("readwrite", (s) => s.clear());
     }
 
     count(): Promise<number> {
-        return this.run('readonly', s => s.count());
+        return this.run("readonly", (s) => s.count());
     }
 }
 
@@ -131,7 +137,7 @@ class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
 
     private static id(key: IDBValidKey): string {
         // Distinguish 1 from '1' like IndexedDB does.
-        return typeof key + ':' + String(key);
+        return typeof key + ":" + String(key);
     }
 
     async get(key: K): Promise<V | undefined> {
@@ -153,7 +159,7 @@ class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
             k = this.nextId as unknown as K;
         }
         if (k === undefined) throw new Error(`store ${this.schema.name}: missing key`);
-        if (typeof k === 'number' && k >= this.nextId) this.nextId = Math.floor(k) + 1;
+        if (typeof k === "number" && k >= this.nextId) this.nextId = Math.floor(k) + 1;
         this.map.set(MemoryStore.id(k), { key: k, value });
         return k;
     }
@@ -163,11 +169,11 @@ class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
     }
 
     async getAll(): Promise<V[]> {
-        return this.sorted().map(e => e.value);
+        return this.sorted().map((e) => e.value);
     }
 
     async keys(): Promise<K[]> {
-        return this.sorted().map(e => e.key);
+        return this.sorted().map((e) => e.key);
     }
 
     async clear(): Promise<void> {
@@ -181,8 +187,9 @@ class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
     /** IndexedDB returns records in key order: numbers before strings. */
     private sorted(): { key: K; value: V }[] {
         return [...this.map.values()].sort((a, b) => {
-            const ta = typeof a.key, tb = typeof b.key;
-            if (ta !== tb) return ta === 'number' ? -1 : 1;
+            const ta = typeof a.key,
+                tb = typeof b.key;
+            if (ta !== tb) return ta === "number" ? -1 : 1;
             return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
         });
     }
@@ -216,7 +223,7 @@ export async function openDatabase(
     name: string,
     version: number,
     schemas: readonly StoreSchema[],
-    upgrade?: UpgradeFn,
+    upgrade?: UpgradeFn
 ): Promise<Database> {
     const idb = getIndexedDB();
     if (!idb) return new MemoryDatabase(schemas);
@@ -236,8 +243,8 @@ export async function openDatabase(
         };
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
             req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error ?? new Error('IndexedDB open failed'));
-            req.onblocked = () => reject(new Error('IndexedDB open blocked by another tab'));
+            req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
+            req.onblocked = () => reject(new Error("IndexedDB open blocked by another tab"));
         });
         // Another tab upgrading the schema: release our handle so it can.
         db.onversionchange = () => db.close();
@@ -289,7 +296,7 @@ export async function openExistingDatabase(name: string): Promise<IDBDatabase | 
 export async function readAllEntries(db: IDBDatabase, storeName: string): Promise<Map<string, unknown>> {
     const out = new Map<string, unknown>();
     if (!db.objectStoreNames.contains(storeName)) return out;
-    const tx = db.transaction(storeName, 'readonly');
+    const tx = db.transaction(storeName, "readonly");
     const store = tx.objectStore(storeName);
     const [keys, values] = await Promise.all([promisify(store.getAllKeys()), promisify(store.getAll())]);
     for (let i = 0; i < keys.length; i++) out.set(String(keys[i]), values[i]);
@@ -300,18 +307,18 @@ export async function readAllEntries(db: IDBDatabase, storeName: string): Promis
 // The application database
 // ---------------------------------------------------------------------------
 
-export const APP_DB_NAME = 'webosu';
+export const APP_DB_NAME = "webosu";
 /** 2: adds `replays` (created by the default upgrade; existing data is untouched). */
 export const APP_DB_VERSION = 2;
 
 export const APP_STORES: readonly StoreSchema[] = [
-    { name: 'sets' },
-    { name: 'blobs' },
-    { name: 'thumbs' },
-    { name: 'scores', keyPath: 'id', autoIncrement: true },
-    { name: 'kv' },
+    { name: "sets" },
+    { name: "blobs" },
+    { name: "thumbs" },
+    { name: "scores", keyPath: "id", autoIncrement: true },
+    { name: "kv" },
     /** Encoded replay per score id (kept out of `scores`, which is mirrored in memory). */
-    { name: 'replays' },
+    { name: "replays" },
 ];
 
 /** Typed handles for the app's stores. */
@@ -328,12 +335,12 @@ export interface AppDatabase {
 function wrap(db: Database): AppDatabase {
     return {
         persistent: db.persistent,
-        sets: db.store('sets'),
-        blobs: db.store('blobs'),
-        thumbs: db.store('thumbs'),
-        scores: db.store('scores'),
-        kv: db.store('kv'),
-        replays: db.store('replays'),
+        sets: db.store("sets"),
+        blobs: db.store("blobs"),
+        thumbs: db.store("thumbs"),
+        scores: db.store("scores"),
+        kv: db.store("kv"),
+        replays: db.store("replays"),
     };
 }
 

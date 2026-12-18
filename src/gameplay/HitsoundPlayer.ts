@@ -1,8 +1,8 @@
-import type { HitsoundName, LoopHandle, SampleBank, SampleName, ScheduledSample } from '../audio/SampleBank';
-import { sampleSetName } from '../audio/SampleBank';
-import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from '../beatmap/types';
-import type { LegacySkin } from '../skin/LegacySkin';
-import type { CancellableSound, TimedSounds } from './TimedSounds';
+import type { HitsoundName, LoopHandle, SampleBank, SampleName, ScheduledSample } from "../audio/SampleBank";
+import { sampleSetName } from "../audio/SampleBank";
+import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from "../beatmap/types";
+import type { LegacySkin } from "../skin/LegacySkin";
+import type { CancellableSound, TimedSounds } from "./TimedSounds";
 
 /** Stereo spread by horizontal position (lazer's balance adjust). */
 const PAN_AMOUNT = 0.8;
@@ -25,11 +25,15 @@ export function spinnerSpinRate(progress: number, modulate: boolean): number {
  * legacy last tick and lazer's tail leniency are both 36 ms before it).
  */
 export function nestedSoundTime(h: PlayableSlider, ev: SliderEvent): number {
-    return ev.kind === 'tail' ? h.endTime : ev.time;
+    return ev.kind === "tail" ? h.endTime : ev.time;
 }
 
 function group(sounds: (ScheduledSample | null)[]): CancellableSound {
-    return { cancel: () => { for (const s of sounds) s?.cancel(); } };
+    return {
+        cancel: () => {
+            for (const s of sounds) s?.cancel();
+        },
+    };
 }
 
 /**
@@ -58,7 +62,7 @@ export class HitsoundPlayer {
         private readonly beatmap: PlayableBeatmap,
         private readonly custom: LegacySkin | null = null,
         /** The selected skin's hitsounds, used wherever the map doesn't override (index-less, like osu!). */
-        private readonly userSkin: LegacySkin | null = null,
+        private readonly userSkin: LegacySkin | null = null
     ) {}
 
     /** osu!'s sample index: the object's own, else its timing point's (0 = the game's samples). */
@@ -76,13 +80,21 @@ export class HitsoundPlayer {
         const skin = this.userSkin?.sample(key);
         if (skin !== undefined) return skin;
         // Skins name the spinner sounds without a sample set ("spinnerspin.wav").
-        return name === 'spinnerspin' || name === 'spinnerbonus' ? this.userSkin?.sample(name) : undefined;
+        return name === "spinnerspin" || name === "spinnerbonus" ? this.userSkin?.sample(name) : undefined;
     }
 
     /** `when`: audio-context time to start at (0: now). */
-    private playOne(set: number, name: HitsoundName, index: number, volume: number, pan: number, when = 0): ScheduledSample | null {
+    private playOne(
+        set: number,
+        name: HitsoundName,
+        index: number,
+        volume: number,
+        pan: number,
+        when = 0
+    ): ScheduledSample | null {
         const o = this.override(set, name, index);
-        if (o === undefined) return this.samples.play(`${sampleSetName(set)}-${name}` as SampleName, volume, { pan, when });
+        if (o === undefined)
+            return this.samples.play(`${sampleSetName(set)}-${name}` as SampleName, volume, { pan, when });
         return o ? this.samples.playBuffer(o, volume, { pan, when }) : null;
     }
 
@@ -97,15 +109,24 @@ export class HitsoundPlayer {
      * whistle/finish/clap from the addition set. A hit object that names
      * its own sample file plays just that file instead.
      */
-    private playHit(bits: number, normal: number, addition: number, index: number, volume: number, pan: number, filename = '', when = 0): CancellableSound {
+    private playHit(
+        bits: number,
+        normal: number,
+        addition: number,
+        index: number,
+        volume: number,
+        pan: number,
+        filename = "",
+        when = 0
+    ): CancellableSound {
         if (filename && this.custom && this.useBeatmapSamples) {
             const f = this.custom.file(filename);
             if (f !== undefined) return group([f ? this.samples.playBuffer(f, volume, { pan, when }) : null]);
         }
-        const out = [this.playOne(normal, 'hitnormal', index, volume, pan, when)];
-        if (bits & 2) out.push(this.playOne(addition, 'hitwhistle', index, volume, pan, when));
-        if (bits & 4) out.push(this.playOne(addition, 'hitfinish', index, volume, pan, when));
-        if (bits & 8) out.push(this.playOne(addition, 'hitclap', index, volume, pan, when));
+        const out = [this.playOne(normal, "hitnormal", index, volume, pan, when)];
+        if (bits & 2) out.push(this.playOne(addition, "hitwhistle", index, volume, pan, when));
+        if (bits & 4) out.push(this.playOne(addition, "hitfinish", index, volume, pan, when));
+        if (bits & 8) out.push(this.playOne(addition, "hitclap", index, volume, pan, when));
         return group(out);
     }
 
@@ -113,7 +134,11 @@ export class HitsoundPlayer {
         return (x / 512 - 0.5) * PAN_AMOUNT;
     }
 
-    private sets(time: number, normal: SampleSet, addition: SampleSet): { normal: number; addition: number; volume: number } {
+    private sets(
+        time: number,
+        normal: SampleSet,
+        addition: SampleSet
+    ): { normal: number; addition: number; volume: number } {
         const cp = this.beatmap.controlPoints.at(time);
         const n = normal || cp.sampleSet || 1;
         const a = addition || n;
@@ -126,9 +151,18 @@ export class HitsoundPlayer {
 
     /** Circle hit or spinner completion. */
     hit(h: PlayableHitObject, when = 0): CancellableSound {
-        const time = h.kind === 'spinner' ? h.endTime : h.time;
+        const time = h.kind === "spinner" ? h.endTime : h.time;
         const s = this.sets(time, h.hitSample.normalSet, h.hitSample.additionSet);
-        return this.playHit(h.hitSound, s.normal, s.addition, this.indexAt(time, h.hitSample.index), this.volumeFor(h, s.volume), this.pan(h.x), h.hitSample.filename, when);
+        return this.playHit(
+            h.hitSound,
+            s.normal,
+            s.addition,
+            this.indexAt(time, h.hitSample.index),
+            this.volumeFor(h, s.volume),
+            this.pan(h.x),
+            h.hitSample.filename,
+            when
+        );
     }
 
     /** Slider head (edge 0), repeats and tail; `when` as in nested. */
@@ -137,12 +171,30 @@ export class HitsoundPlayer {
         const sets = h.edgeSets[edge] ?? { normalSet: 0 as SampleSet, additionSet: 0 as SampleSet };
         const s = this.sets(time, sets.normalSet || h.hitSample.normalSet, sets.additionSet || h.hitSample.additionSet);
         const bits = h.edgeSounds[edge] ?? h.hitSound;
-        return this.playHit(bits, s.normal, s.addition, this.indexAt(time, h.hitSample.index), this.volumeFor(h, s.volume), this.pan(x), '', when);
+        return this.playHit(
+            bits,
+            s.normal,
+            s.addition,
+            this.indexAt(time, h.hitSample.index),
+            this.volumeFor(h, s.volume),
+            this.pan(x),
+            "",
+            when
+        );
     }
 
     tick(h: PlayableSlider, time: number, x: number, when = 0): CancellableSound {
         const s = this.sets(time, h.hitSample.normalSet, h.hitSample.additionSet);
-        return group([this.playOne(s.normal, 'slidertick', this.indexAt(time, h.hitSample.index), this.volumeFor(h, s.volume), this.pan(x), when)]);
+        return group([
+            this.playOne(
+                s.normal,
+                "slidertick",
+                this.indexAt(time, h.hitSample.index),
+                this.volumeFor(h, s.volume),
+                this.pan(x),
+                when
+            ),
+        ]);
     }
 
     /**
@@ -151,9 +203,9 @@ export class HitsoundPlayer {
      * schedule lands on the music (see TimedSounds).
      */
     nested(h: PlayableSlider, ev: SliderEvent, when = 0): CancellableSound {
-        if (ev.kind === 'tick') return this.tick(h, ev.time, ev.x, when);
-        if (ev.kind === 'repeat') return this.sliderEdge(h, ev.spanIndex + 1, ev.x, when);
-        if (ev.kind === 'tail') return this.sliderEdge(h, h.slides, ev.x, when);
+        if (ev.kind === "tick") return this.tick(h, ev.time, ev.x, when);
+        if (ev.kind === "repeat") return this.sliderEdge(h, ev.spanIndex + 1, ev.x, when);
+        if (ev.kind === "tail") return this.sliderEdge(h, h.slides, ev.x, when);
         return this.sliderEdge(h, 0, h.x, when);
     }
 
@@ -169,8 +221,8 @@ export class HitsoundPlayer {
         const s = this.sets(h.time, h.hitSample.normalSet, h.hitSample.additionSet);
         const vol = this.volumeFor(h, s.volume) * 0.6;
         const index = this.indexAt(h.time, h.hitSample.index);
-        const loops = [this.loop(s.normal, 'sliderslide', index, vol)];
-        if (h.hitSound & 2) loops.push(this.loop(s.addition, 'sliderwhistle', index, vol));
+        const loops = [this.loop(s.normal, "sliderslide", index, vol)];
+        if (h.hitSound & 2) loops.push(this.loop(s.addition, "sliderwhistle", index, vol));
         this.slides.set(h.index, loops);
     }
 
@@ -188,7 +240,12 @@ export class HitsoundPlayer {
         if (this.spinIndex !== h.index) {
             this.stopSpin();
             const s = this.sets(h.time, h.hitSample.normalSet, h.hitSample.additionSet);
-            this.spin = this.loop(s.normal, 'spinnerspin', this.indexAt(h.time, h.hitSample.index), this.volumeFor(h, s.volume) * 0.5);
+            this.spin = this.loop(
+                s.normal,
+                "spinnerspin",
+                this.indexAt(h.time, h.hitSample.index),
+                this.volumeFor(h, s.volume) * 0.5
+            );
             this.spinIndex = h.index;
         }
         this.spin?.setRate(spinnerSpinRate(progress, this.spinnerFrequencyModulate));
@@ -196,17 +253,23 @@ export class HitsoundPlayer {
 
     spinnerBonus(h: PlayableHitObject): void {
         const s = this.sets(h.endTime, h.hitSample.normalSet, h.hitSample.additionSet);
-        this.playOne(s.normal, 'spinnerbonus', this.indexAt(h.endTime, h.hitSample.index), this.volumeFor(h, s.volume), this.pan(h.x));
+        this.playOne(
+            s.normal,
+            "spinnerbonus",
+            this.indexAt(h.endTime, h.hitSample.index),
+            this.volumeFor(h, s.volume),
+            this.pan(h.x)
+        );
     }
 
     comboBreak(): void {
-        const map = this.useBeatmapSamples ? this.custom?.sample('combobreak') : undefined;
-        const own = map !== undefined ? map : this.userSkin?.sample('combobreak');
+        const map = this.useBeatmapSamples ? this.custom?.sample("combobreak") : undefined;
+        const own = map !== undefined ? map : this.userSkin?.sample("combobreak");
         if (own !== undefined) {
             if (own) this.samples.playBuffer(own, 0.8);
             return;
         }
-        this.samples.play('combobreak', 0.8);
+        this.samples.play("combobreak", 0.8);
     }
 
     private stopSpin(): void {

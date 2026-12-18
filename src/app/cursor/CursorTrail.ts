@@ -1,5 +1,5 @@
-import { Particle, ParticleContainer, Rectangle } from 'pixi.js';
-import { STABLE_MAGIC_SCALE, type TrailSkin } from './CursorSkin';
+import { Particle, ParticleContainer, Rectangle } from "pixi.js";
+import { STABLE_MAGIC_SCALE, type TrailSkin } from "./CursorSkin";
 
 /** CursorTrail.max_sprites. */
 const MAX_PARTS = 2048;
@@ -63,8 +63,8 @@ export class CursorTrail extends ParticleContainer {
         this.fadeExponent = legacy ? 1 : 1.7;
         this.displayWidth = (skin.texture.texture.width * skin.texture.scale) / STABLE_MAGIC_SCALE;
         this.anchor0 = skin.disjoint && !skin.centre ? 0 : 0.5;
-        this.blendMode = skin.disjoint ? 'normal' : 'add';
-        this.eventMode = 'none';
+        this.blendMode = skin.disjoint ? "normal" : "add";
+        this.eventMode = "none";
         // Particles are in screen space; skip bounds walking entirely.
         this.boundsArea = new Rectangle(-1e6, -1e6, 2e6, 2e6);
         this.particleChildren = this.parts;
@@ -88,8 +88,10 @@ export class CursorTrail extends ParticleContainer {
             this.lastY = y;
             return;
         }
-        const x1 = this.lastX, y1 = this.lastY;
-        const dx = x - x1, dy = y - y1;
+        const x1 = this.lastX,
+            y1 = this.lastY;
+        const dx = x - x1,
+            dy = y - y1;
         const distance = Math.hypot(dx, dy);
         if (distance <= 0) return;
         const multiplier = this.skin.legacy ? 1 / Math.max(this.userScale, 1) : 1;
@@ -97,7 +99,8 @@ export class CursorTrail extends ParticleContainer {
         if (!(interval > 0)) return;
         // AvoidDrawingNearCursor (legacy continuous trail).
         const stopAt = distance - (this.skin.legacy ? interval : 0);
-        const ux = dx / distance, uy = dy / distance;
+        const ux = dx / distance,
+            uy = dy / distance;
         for (let d = interval; d < stopAt; d += interval) {
             this.lastX = x1 + ux * d;
             this.lastY = y1 + uy * d;
@@ -107,9 +110,14 @@ export class CursorTrail extends ParticleContainer {
 
     private addPart(x: number, y: number): void {
         if (this.parts.length >= MAX_PARTS) this.pool.push(this.parts.shift()!);
-        const p = this.pool.pop() ??
-            Object.assign(new Particle({ texture: this.skin.texture.texture, anchorX: this.anchor0, anchorY: this.anchor0 }), { born: 0 });
-        const s = (this.skin.texture.scale / STABLE_MAGIC_SCALE) * this.partScale * this.cursorScale * this.playfieldScale;
+        const p =
+            this.pool.pop() ??
+            Object.assign(
+                new Particle({ texture: this.skin.texture.texture, anchorX: this.anchor0, anchorY: this.anchor0 }),
+                { born: 0 }
+            );
+        const s =
+            (this.skin.texture.scale / STABLE_MAGIC_SCALE) * this.partScale * this.cursorScale * this.playfieldScale;
         p.x = x;
         p.y = y;
         p.scaleX = s;

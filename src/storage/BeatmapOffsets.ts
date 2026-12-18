@@ -4,11 +4,11 @@
  * Offsets persist in localStorage (they're read synchronously when a play
  * starts); last plays live for the session, like lazer's reference score.
  */
-import { Signal } from '../core/Signal';
-import { clampBeatmapOffset, type PlayTiming } from '../gameplay/offsetCalibration';
-import { beatmapKeyOf } from './ScoreStore';
+import { Signal } from "../core/Signal";
+import { clampBeatmapOffset, type PlayTiming } from "../gameplay/offsetCalibration";
+import { beatmapKeyOf } from "./ScoreStore";
 
-const STORAGE_KEY = 'wosu.beatmapOffsets.v1';
+const STORAGE_KEY = "wosu.beatmapOffsets.v1";
 
 export class BeatmapOffsetStore {
     /** An offset changed (key = beatmapKeyOf). */
@@ -18,7 +18,7 @@ export class BeatmapOffsetStore {
     private offsets: Record<string, number> | null = null;
     private readonly lastPlays = new Map<string, PlayTiming | null>();
 
-    constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null = safeStorage()) {}
+    constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage()) {}
 
     private load(): Record<string, number> {
         if (this.offsets) return this.offsets;
@@ -26,9 +26,9 @@ export class BeatmapOffsetStore {
         try {
             const raw = this.storage?.getItem(STORAGE_KEY);
             const v: unknown = raw ? JSON.parse(raw) : null;
-            if (v && typeof v === 'object' && !Array.isArray(v)) {
+            if (v && typeof v === "object" && !Array.isArray(v)) {
                 for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
-                    if (typeof n === 'number' && Number.isFinite(n) && n !== 0) parsed[k] = clampBeatmapOffset(n);
+                    if (typeof n === "number" && Number.isFinite(n) && n !== 0) parsed[k] = clampBeatmapOffset(n);
                 }
             }
         } catch {
@@ -83,6 +83,14 @@ export function beatmapOffsets(): BeatmapOffsetStore {
 }
 
 /** Offsets are keyed like local scores (beatmapKeyOf): the online id when known. */
-export function offsetKeyFor(set: { title: string; onlineSetId?: number | null }, diff: { beatmapId: number; version: string }): string {
-    return beatmapKeyOf({ beatmapId: diff.beatmapId, title: set.title, version: diff.version, setId: set.onlineSetId ?? 0 });
+export function offsetKeyFor(
+    set: { title: string; onlineSetId?: number | null },
+    diff: { beatmapId: number; version: string }
+): string {
+    return beatmapKeyOf({
+        beatmapId: diff.beatmapId,
+        title: set.title,
+        version: diff.version,
+        setId: set.onlineSetId ?? 0,
+    });
 }

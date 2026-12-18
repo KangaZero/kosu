@@ -1,10 +1,10 @@
-import { Assets, Container, type Texture } from 'pixi.js';
-import { menuSkin } from '../skin/MenuSkin';
-import { SkinChain } from '../skin/SkinChain';
-import type { SkinManager } from '../skin/SkinManager';
-import { resolveCursorSkin } from './cursor/CursorSkin';
-import { GameplayCursor } from './cursor/GameplayCursor';
-import { MenuCursor } from './cursor/MenuCursor';
+import { Assets, Container, type Texture } from "pixi.js";
+import { menuSkin } from "../skin/MenuSkin";
+import { SkinChain } from "../skin/SkinChain";
+import type { SkinManager } from "../skin/SkinManager";
+import { resolveCursorSkin } from "./cursor/CursorSkin";
+import { GameplayCursor } from "./cursor/GameplayCursor";
+import { MenuCursor } from "./cursor/MenuCursor";
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -75,7 +75,7 @@ export class Cursor extends Container {
 
     private _external = false;
     private pointerInside = true;
-    private windowActive = typeof document === 'undefined' ? true : document.hasFocus();
+    private windowActive = typeof document === "undefined" ? true : document.hasFocus();
     private lastInputWasMouse = true;
     private lastInteraction = performance.now();
     /** Mouse / pen samples arrive as pointerrawupdate (Chrome), so pointermove's would repeat them. */
@@ -94,17 +94,17 @@ export class Cursor extends Container {
     static async loadTextures(): Promise<CursorTextures> {
         const load = (name: string) =>
             Assets.load<Texture>({ src: `${BASE}assets/skin/cursor/${name}.png`, data: { autoGenerateMipmaps: true } });
-        const [menu, menuAdditive] = await Promise.all([load('menu-cursor'), load('menu-cursor-additive')]);
+        const [menu, menuAdditive] = await Promise.all([load("menu-cursor"), load("menu-cursor-additive")]);
         return { menu, menuAdditive };
     }
 
     constructor(
         textures: CursorTextures,
         private readonly skins: SkinManager,
-        private readonly toLogical: (clientX: number, clientY: number) => { x: number; y: number },
+        private readonly toLogical: (clientX: number, clientY: number) => { x: number; y: number }
     ) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.gameplay = new GameplayCursor();
         this.gameplay.visible = false;
         this.menu = new MenuCursor(textures.menu, textures.menuAdditive);
@@ -149,9 +149,14 @@ export class Cursor extends Container {
     /** The menu skin's cursor replaces lazer's arrow when the skin has a cursor image. */
     private applyMenuSkin(): void {
         const skin = menuSkin.value;
-        this.menuSkinActive = !!skin?.texture('cursor') && this.skins.loaded;
+        this.menuSkinActive = !!skin?.texture("cursor") && this.skins.loaded;
         if (!skin || !this.menuSkinActive) return;
-        this.menuSkinned.setSkin(resolveCursorSkin(new SkinChain([{ skin }, { skin: this.skins.default, samples: false }]), this.skins.default));
+        this.menuSkinned.setSkin(
+            resolveCursorSkin(
+                new SkinChain([{ skin }, { skin: this.skins.default, samples: false }]),
+                this.skins.default
+            )
+        );
         this.menuSkinned.reset();
     }
 
@@ -257,12 +262,12 @@ export class Cursor extends Container {
     private sample(e: PointerEvent): void {
         if (!e.isPrimary) return;
         // Locked: the virtual cursor feeds the trails through addSample.
-        if (e.pointerType === 'mouse' && this.virtualPointer()) return;
-        const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+        if (e.pointerType === "mouse" && this.virtualPointer()) return;
+        const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
         for (const ev of events.length ? events : [e]) {
             const p = this.toLogical(ev.clientX, ev.clientY);
             if (this._external && this.samples.length < 512) this.samples.push(p.x, p.y);
-            if (e.pointerType !== 'touch') {
+            if (e.pointerType !== "touch") {
                 this.menu.pointerMove(p.x, p.y);
                 if (this.menuSkinShown && this.menuSamples.length < 512) this.menuSamples.push(p.x, p.y);
             }
@@ -270,67 +275,95 @@ export class Cursor extends Container {
     }
 
     private listen(): void {
-        if (typeof window === 'undefined') return;
+        if (typeof window === "undefined") return;
         const opts = { passive: true } as const;
         const interact = () => {
             if (this.windowActive) this.lastInteraction = performance.now();
         };
-        window.addEventListener('pointermove', e => {
-            this.pointerInside = true;
-            if (e.pointerType !== 'touch') this.lastInputWasMouse = true;
-            interact();
-            // Samples come from pointerrawupdate where the browser has it (one source, no repeats).
-            if (!this.rawSamples || e.pointerType === 'touch') this.sample(e);
-        }, opts);
+        window.addEventListener(
+            "pointermove",
+            (e) => {
+                this.pointerInside = true;
+                if (e.pointerType !== "touch") this.lastInputWasMouse = true;
+                interact();
+                // Samples come from pointerrawupdate where the browser has it (one source, no repeats).
+                if (!this.rawSamples || e.pointerType === "touch") this.sample(e);
+            },
+            opts
+        );
         // Chrome: every sample as it arrives rather than once per displayed frame.
-        window.addEventListener('pointerrawupdate', e => {
-            const pe = e as PointerEvent;
-            if (pe.pointerType === 'touch') return;
-            this.rawSamples = true;
-            this.sample(pe);
-        }, opts);
+        window.addEventListener(
+            "pointerrawupdate",
+            (e) => {
+                const pe = e as PointerEvent;
+                if (pe.pointerType === "touch") return;
+                this.rawSamples = true;
+                this.sample(pe);
+            },
+            opts
+        );
         // Mouse events fire for every button (pointer events only for the first one held).
-        window.addEventListener('mousedown', e => {
-            this.lastInputWasMouse = true;
-            interact();
-            const p = this.virtualPointer() ?? this.toLogical(e.clientX, e.clientY);
-            this.menu.pointerDown(p.x, p.y);
-            if (this.menu.stateVisible) this.menuSkinned.setDownCount(heldButtons(e.buttons));
-        }, opts);
-        window.addEventListener('mouseup', e => {
-            interact();
-            this.menu.pointerUp(e.buttons !== 0);
-            this.menuSkinned.setDownCount(heldButtons(e.buttons));
-        }, opts);
-        window.addEventListener('pointerdown', e => {
-            this.pointerInside = true;
-            if (e.pointerType === 'touch') this.lastInputWasMouse = false;
-            interact();
-        }, opts);
-        window.addEventListener('keydown', e => {
-            if (!e.repeat) this.lastInputWasMouse = false;
-            interact();
-        }, opts);
-        window.addEventListener('keyup', interact, opts);
+        window.addEventListener(
+            "mousedown",
+            (e) => {
+                this.lastInputWasMouse = true;
+                interact();
+                const p = this.virtualPointer() ?? this.toLogical(e.clientX, e.clientY);
+                this.menu.pointerDown(p.x, p.y);
+                if (this.menu.stateVisible) this.menuSkinned.setDownCount(heldButtons(e.buttons));
+            },
+            opts
+        );
+        window.addEventListener(
+            "mouseup",
+            (e) => {
+                interact();
+                this.menu.pointerUp(e.buttons !== 0);
+                this.menuSkinned.setDownCount(heldButtons(e.buttons));
+            },
+            opts
+        );
+        window.addEventListener(
+            "pointerdown",
+            (e) => {
+                this.pointerInside = true;
+                if (e.pointerType === "touch") this.lastInputWasMouse = false;
+                interact();
+            },
+            opts
+        );
+        window.addEventListener(
+            "keydown",
+            (e) => {
+                if (!e.repeat) this.lastInputWasMouse = false;
+                interact();
+            },
+            opts
+        );
+        window.addEventListener("keyup", interact, opts);
         // Pointer left the page: hide the drawn cursor instead of leaving it stuck at the edge.
-        window.addEventListener('pointerout', e => {
-            if (!e.relatedTarget && e.pointerType !== 'touch') this.pointerInside = false;
-        }, opts);
-        document.documentElement.addEventListener('mouseleave', () => (this.pointerInside = false), opts);
-        window.addEventListener('pointerover', () => (this.pointerInside = true), opts);
-        window.addEventListener('blur', () => {
+        window.addEventListener(
+            "pointerout",
+            (e) => {
+                if (!e.relatedTarget && e.pointerType !== "touch") this.pointerInside = false;
+            },
+            opts
+        );
+        document.documentElement.addEventListener("mouseleave", () => (this.pointerInside = false), opts);
+        window.addEventListener("pointerover", () => (this.pointerInside = true), opts);
+        window.addEventListener("blur", () => {
             this.windowActive = false;
             this.menu.pointerUp(false);
             this.menuSkinned.setDownCount(0);
         });
-        window.addEventListener('focus', () => {
+        window.addEventListener("focus", () => {
             this.windowActive = true;
             this.lastInteraction = performance.now();
         });
     }
 }
 
-const NO_OS_CURSOR_CLASS = 'wosu-no-os-cursor';
+const NO_OS_CURSOR_CLASS = "wosu-no-os-cursor";
 let osCursorShown: boolean | null = null;
 
 /**
@@ -341,10 +374,10 @@ let osCursorShown: boolean | null = null;
  * the canvas (the hidden text input, the page around a resizing canvas).
  */
 export function setOsCursorVisible(visible: boolean): void {
-    if (osCursorShown === visible || typeof document === 'undefined') return;
+    if (osCursorShown === visible || typeof document === "undefined") return;
     osCursorShown = visible;
     if (!document.getElementById(NO_OS_CURSOR_CLASS)) {
-        const style = document.createElement('style');
+        const style = document.createElement("style");
         style.id = NO_OS_CURSOR_CLASS;
         style.textContent = `html.${NO_OS_CURSOR_CLASS}, html.${NO_OS_CURSOR_CLASS} * { cursor: none !important; }`;
         document.head.appendChild(style);

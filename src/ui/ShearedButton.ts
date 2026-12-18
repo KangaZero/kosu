@@ -1,9 +1,9 @@
-import { Container, Graphics, type Text } from 'pixi.js';
-import { tween } from '../core/Tweener';
-import { lerpColor } from '../core/math';
-import { icon, type IconName } from './icons';
-import { label, fitText } from './text';
-import { UIComponent, tweenTint } from './UIComponent';
+import { Container, Graphics, type Text } from "pixi.js";
+import { tween } from "../core/Tweener";
+import { lerpColor } from "../core/math";
+import { icon, type IconName } from "./icons";
+import { label, fitText } from "./text";
+import { UIComponent, tweenTint } from "./UIComponent";
 
 /** lazer's global shear: the top edge leans right by 0.2 × height. */
 export const SHEAR = 0.2;
@@ -12,7 +12,15 @@ export const SHEAR = 0.2;
  * Parallelogram with rounded corners, `w` wide including the lean (the
  * top edge spans [shear, w], the bottom edge [0, w - shear]).
  */
-export function drawSheared(g: Graphics, x: number, y: number, w: number, h: number, radius: number, shear = h * SHEAR): Graphics {
+export function drawSheared(
+    g: Graphics,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    radius: number,
+    shear = h * SHEAR
+): Graphics {
     const r = Math.max(0, Math.min(radius, h / 2, (w - shear) / 2));
     const pts = [
         { x: x + shear, y },
@@ -58,13 +66,16 @@ export class ShearedButton extends UIComponent {
     private baseColor: number;
     private fullText: string;
 
-    constructor(caption: string, private readonly opts: ShearedButtonOptions = {}) {
+    constructor(
+        caption: string,
+        private readonly opts: ShearedButtonOptions = {}
+    ) {
         super();
         this.fullText = caption;
         this.baseColor = opts.color ?? 0x2b3a2e;
         this.bg.tint = this.baseColor;
         this.flash.alpha = 0;
-        this.text = label(caption, { size: opts.fontSize ?? 16, weight: '700', color: 0xffffff });
+        this.text = label(caption, { size: opts.fontSize ?? 16, weight: "700", color: 0xffffff });
         this.text.anchor.set(0.5);
         this.text.tint = opts.textColor ?? 0xffffff;
         this.body.addChild(this.bg, this.flash, this.text);
@@ -74,7 +85,7 @@ export class ShearedButton extends UIComponent {
             this.body.addChild(this.glyph);
         }
         this.addChild(this.body);
-        this.makeInteractive({ sounds: 'button' });
+        this.makeInteractive({ sounds: "button" });
         this.resize(opts.width ?? 200, opts.height ?? 50);
     }
 
@@ -118,18 +129,20 @@ export class ShearedButton extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean): void {
-        tween(this.body, { scale: pressed ? 0.95 : 1 }, pressed
-            ? { duration: 2000, ease: 'OutQuint' }
-            : { duration: 500, ease: 'OutElastic' });
+        tween(
+            this.body,
+            { scale: pressed ? 0.95 : 1 },
+            pressed ? { duration: 2000, ease: "OutQuint" } : { duration: 500, ease: "OutElastic" }
+        );
     }
 
     protected override onClick(): void {
         this.flash.alpha = 0.25;
-        tween(this.flash, { alpha: 0 }, { duration: 400, ease: 'OutQuint' });
+        tween(this.flash, { alpha: 0 }, { duration: 400, ease: "OutQuint" });
     }
 
     protected override onEnabledChange(enabled: boolean): void {
         tween(this, { alpha: enabled ? 1 : 0.5 }, { duration: 200 });
-        this.eventMode = enabled ? 'static' : 'none';
+        this.eventMode = enabled ? "static" : "none";
     }
 }

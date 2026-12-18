@@ -28,7 +28,7 @@
  * When upgrading pixi.js, diff its getTextureBatchBindGroup.mjs against
  * this file (the hash and the resource layout must stay the same).
  */
-import { BindGroup, Texture, type BindResource, type TextureSource } from 'pixi.js';
+import { BindGroup, Texture, type BindResource, type TextureSource } from "pixi.js";
 
 /** A cached group nobody drew with for this long is dropped (ms). */
 export const UNUSED_MS = 10_000;
@@ -62,7 +62,10 @@ export function evictTextureBatchBindGroups(unusedMs = UNUSED_MS, now = performa
 }
 
 // For the console and the perf harness.
-(globalThis as Record<symbol, unknown>)[Symbol.for('wosu.textureBatchBindGroups')] = { size: textureBatchBindGroupCount, evict: evictTextureBatchBindGroups };
+(globalThis as Record<symbol, unknown>)[Symbol.for("wosu.textureBatchBindGroups")] = {
+    size: textureBatchBindGroupCount,
+    evict: evictTextureBatchBindGroups,
+};
 
 type GroupCtor = new (resources: Record<number, BindResource>, key: number) => CachedGroup;
 let groupCtor: GroupCtor | null = null;
@@ -76,7 +79,10 @@ function cachedGroupClass(): GroupCtor {
         lastUsed = performance.now();
         private listening = true;
 
-        constructor(resources: Record<number, BindResource>, private readonly cacheKey: number) {
+        constructor(
+            resources: Record<number, BindResource>,
+            private readonly cacheKey: number
+        ) {
             super(resources);
         }
 
@@ -95,7 +101,7 @@ function cachedGroupClass(): GroupCtor {
             if (cache.get(this.cacheKey) === this) cache.delete(this.cacheKey);
             if (!this.listening || !this.resources) return;
             this.listening = false;
-            for (const k in this.resources) this.resources[k]?.off?.('change', this.onResourceChange, this);
+            for (const k in this.resources) this.resources[k]?.off?.("change", this.onResourceChange, this);
         }
 
         protected override onResourceChange(resource: BindResource): void {
@@ -116,7 +122,7 @@ function cachedGroupClass(): GroupCtor {
             // Evicted but drawn again: follow resource changes again and rebuild the key,
             // which may be stale if a texture was resized or reuploaded meanwhile.
             this.listening = true;
-            for (const k in this.resources) this.resources[k]?.on?.('change', this.onResourceChange, this);
+            for (const k in this.resources) this.resources[k]?.on?.("change", this.onResourceChange, this);
             this.markDirty();
         }
 
@@ -136,7 +142,12 @@ export function getTextureBatchBindGroup(textures: TextureSource[], size: number
     return cache.get(uid) ?? generateTextureBatchBindGroup(textures, size, uid, maxTextures);
 }
 
-function generateTextureBatchBindGroup(textures: TextureSource[], size: number, key: number, maxTextures: number): BindGroup {
+function generateTextureBatchBindGroup(
+    textures: TextureSource[],
+    size: number,
+    key: number,
+    maxTextures: number
+): BindGroup {
     if (++created % SWEEP_EVERY === 0) evictTextureBatchBindGroups();
     const resources: Record<number, BindResource> = {};
     let bindIndex = 0;

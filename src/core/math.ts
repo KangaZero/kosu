@@ -20,8 +20,12 @@ export function difficultyRange(difficulty: number, min: number, mid: number, ma
 }
 
 export function lerpColor(a: number, b: number, t: number): number {
-    const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
-    const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+    const ar = (a >> 16) & 255,
+        ag = (a >> 8) & 255,
+        ab = a & 255;
+    const br = (b >> 16) & 255,
+        bg = (b >> 8) & 255,
+        bb = b & 255;
     const r = Math.round(ar + (br - ar) * t);
     const g = Math.round(ag + (bg - ag) * t);
     const bl = Math.round(ab + (bb - ab) * t);
@@ -46,14 +50,40 @@ export function hsvToRgb(h: number, s: number, v: number): number {
     const p = v * (1 - s);
     const q = v * (1 - f * s);
     const t = v * (1 - (1 - f) * s);
-    let r = 0, g = 0, b = 0;
+    let r = 0,
+        g = 0,
+        b = 0;
     switch (((i % 6) + 6) % 6) {
-        case 0: r = v; g = t; b = p; break;
-        case 1: r = q; g = v; b = p; break;
-        case 2: r = p; g = v; b = t; break;
-        case 3: r = p; g = q; b = v; break;
-        case 4: r = t; g = p; b = v; break;
-        default: r = v; g = p; b = q; break;
+        case 0:
+            r = v;
+            g = t;
+            b = p;
+            break;
+        case 1:
+            r = q;
+            g = v;
+            b = p;
+            break;
+        case 2:
+            r = p;
+            g = v;
+            b = t;
+            break;
+        case 3:
+            r = p;
+            g = q;
+            b = v;
+            break;
+        case 4:
+            r = t;
+            g = p;
+            b = v;
+            break;
+        default:
+            r = v;
+            g = p;
+            b = q;
+            break;
     }
     return rgbToHex(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
 }
@@ -63,11 +93,11 @@ export function formatTime(ms: number): string {
     let s = Math.floor(Math.abs(ms) / 1000);
     const m = Math.floor(s / 60);
     s %= 60;
-    return `${neg ? '-' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    return `${neg ? "-" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
 }
 
 export function formatNumber(n: number): string {
-    return Math.round(n).toLocaleString('en-US');
+    return Math.round(n).toLocaleString("en-US");
 }
 
 /** Deterministic PRNG (mulberry32) for reproducible visuals. */

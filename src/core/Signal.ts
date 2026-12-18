@@ -81,10 +81,23 @@ export class Disposer {
 
     /** Listen on a DOM-style target and register the removal. */
     listen<K extends keyof WindowEventMap>(
-        target: Window, type: K, fn: (e: WindowEventMap[K]) => void, options?: AddEventListenerOptions | boolean,
+        target: Window,
+        type: K,
+        fn: (e: WindowEventMap[K]) => void,
+        options?: AddEventListenerOptions | boolean
     ): void;
-    listen(target: EventTarget, type: string, fn: (e: Event) => void, options?: AddEventListenerOptions | boolean): void;
-    listen(target: EventTarget, type: string, fn: (e: never) => void, options?: AddEventListenerOptions | boolean): void {
+    listen(
+        target: EventTarget,
+        type: string,
+        fn: (e: Event) => void,
+        options?: AddEventListenerOptions | boolean
+    ): void;
+    listen(
+        target: EventTarget,
+        type: string,
+        fn: (e: never) => void,
+        options?: AddEventListenerOptions | boolean
+    ): void {
         const handler = fn as unknown as EventListener;
         target.addEventListener(type, handler, options);
         this.fns.push(() => target.removeEventListener(type, handler, options));
@@ -97,7 +110,7 @@ export class Disposer {
             try {
                 fns[i]();
             } catch (e) {
-                console.error('dispose callback failed', e);
+                console.error("dispose callback failed", e);
             }
         }
     }

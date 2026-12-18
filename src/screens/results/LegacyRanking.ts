@@ -1,15 +1,15 @@
-import { BitmapText, Container, Graphics, Rectangle, Sprite } from 'pixi.js';
-import { LegacyFont, LegacySpriteText } from '../../gameplay/hud/SpriteText';
-import { extendedModInfo, sanitizeMods, sortedMods } from '../../gameplay/mods';
-import type { ScoreResult } from '../../gameplay/ScoreResult';
-import { ModIcon } from '../../overlays/mods/ModIcon';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { modIconElement } from '../../skin/modIcons';
-import { opaqueBounds } from '../../skin/opaqueBounds';
-import { fitText, label } from '../../ui/text';
-import { Colors, Fonts, gradeColor, gradeLabel } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+import { BitmapText, Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { LegacyFont, LegacySpriteText } from "../../gameplay/hud/SpriteText";
+import { extendedModInfo, sanitizeMods, sortedMods } from "../../gameplay/mods";
+import type { ScoreResult } from "../../gameplay/ScoreResult";
+import { ModIcon } from "../../overlays/mods/ModIcon";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { modIconElement } from "../../skin/modIcons";
+import { opaqueBounds } from "../../skin/opaqueBounds";
+import { fitText, label } from "../../ui/text";
+import { Colors, Fonts, gradeColor, gradeLabel } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 import {
     HIT_COUNT_IMAGES,
     DEFAULT_DIGIT_WIDTH,
@@ -19,8 +19,8 @@ import {
     legacyRankingScale,
     rankingGradeElements,
     type LegacyRankingLayout,
-} from './rankingLayout';
-import { clamp01, easeOutQuint, formatDate } from './resultsMath';
+} from "./rankingLayout";
+import { clamp01, easeOutQuint, formatDate } from "./resultsMath";
 
 /** Centre height of the pp under the grade (McOsu: 400 of its 480 units). */
 const PP_Y = 640;
@@ -49,8 +49,8 @@ class RankingButton extends UIComponent {
         this.addChild(this.sprite);
         this.resize(this.sprite.width, this.sprite.height);
         this.makeInteractive();
-        this.cursor = 'pointer';
-        this.onFrame(dt => {
+        this.cursor = "pointer";
+        this.onFrame((dt) => {
             const target = this.hovered ? 1 : 0;
             if (this.slide === target) return;
             this.slide += (target - this.slide) * Math.min(1, dt / 60);
@@ -102,13 +102,17 @@ export class LegacyRanking extends UIComponent {
     /** Fired once when the grade lands (the screen plays the applause). */
     onGradeShown: (() => void) | null = null;
 
-    constructor(private readonly chain: SkinChain, private readonly result: ScoreResult, opts: LegacyRankingOptions) {
+    constructor(
+        private readonly chain: SkinChain,
+        private readonly result: ScoreResult,
+        opts: LegacyRankingOptions
+    ) {
         super();
         const r = result;
         const L = (this.layout = legacyRankingLayout(opts.version));
         const first = (name: string): SkinTexture | null => chain.frames(name)[0] ?? null;
 
-        const panelTex = first('ranking-panel');
+        const panelTex = first("ranking-panel");
         if (panelTex) {
             const panel = skinSprite(panelTex);
             panel.position.set(L.panel.x, L.panel.y);
@@ -116,7 +120,7 @@ export class LegacyRanking extends UIComponent {
         }
 
         // --- score and counts (the skin's score font) -------------------------
-        const font = new LegacyFont(chain, 'score');
+        const font = new LegacyFont(chain, "score");
         // Stable draws the numbers at the font's own size times a fixed factor;
         // the layout's sizes are those factors applied to the classic default
         // digit (33 units wide), so other fonts keep their proportions
@@ -128,11 +132,12 @@ export class LegacyRanking extends UIComponent {
             t.position.set(x, y);
             this.content.addChild(t);
         };
-        number(String(Math.max(0, Math.round(r.score))).padStart(8, '0'), L.score.x, L.score.y, L.scoreHeight);
+        number(String(Math.max(0, Math.round(r.score))).padStart(8, "0"), L.score.x, L.score.y, L.scoreHeight);
         const counts = [r.count300, r.count100, r.count50, r.countGeki, r.countKatu, r.countMiss];
         counts.forEach((n, i) => {
-            const col = Math.floor(i / 3), row = i % 3;
-            const tex = HIT_COUNT_IMAGES[i].map(n => first(n)).find(t => !!t) ?? null;
+            const col = Math.floor(i / 3),
+                row = i % 3;
+            const tex = HIT_COUNT_IMAGES[i].map((n) => first(n)).find((t) => !!t) ?? null;
             if (tex) {
                 const s = skinSprite(tex, L.hitImageScale);
                 s.anchor.set(0.5);
@@ -143,7 +148,10 @@ export class LegacyRanking extends UIComponent {
         });
 
         // --- max combo and accuracy -------------------------------------------
-        for (const [name, at] of [['ranking-maxcombo', L.maxComboLabel], ['ranking-accuracy', L.accuracyLabel]] as const) {
+        for (const [name, at] of [
+            ["ranking-maxcombo", L.maxComboLabel],
+            ["ranking-accuracy", L.accuracyLabel],
+        ] as const) {
             const tex = first(name);
             if (!tex) continue;
             const s = skinSprite(tex);
@@ -154,7 +162,7 @@ export class LegacyRanking extends UIComponent {
         number(formatLegacyAccuracy(r.accuracy), L.accuracy.x, L.accuracy.y, L.numberHeight);
 
         // --- HP graph ---------------------------------------------------------------
-        const graphTex = first('ranking-graph');
+        const graphTex = first("ranking-graph");
         if (graphTex) {
             const s = skinSprite(graphTex);
             s.position.set(L.graph.x, L.graph.y);
@@ -163,7 +171,7 @@ export class LegacyRanking extends UIComponent {
         this.content.addChild(this.healthGraph());
 
         if (r.perfect) {
-            const tex = first('ranking-perfect');
+            const tex = first("ranking-perfect");
             if (tex) {
                 const s = skinSprite(tex);
                 s.anchor.set(0.5);
@@ -174,14 +182,14 @@ export class LegacyRanking extends UIComponent {
 
         // --- header: song info on a dark bar, ranking-title on the right (added last) ---
         this.info = this.songInfo();
-        const titleTex = first('ranking-title');
+        const titleTex = first("ranking-title");
         this.title = titleTex ? skinSprite(titleTex) : null;
         if (this.title) this.title.anchor.set(1, 0);
 
         // --- mods and grade --------------------------------------------------
         this.buildMods();
         this.content.addChild(this.mods);
-        this.grade = this.buildGrade(r.passed ? r.grade : 'F');
+        this.grade = this.buildGrade(r.passed ? r.grade : "F");
         if (this.grade) {
             this.grade.alpha = 0;
             this.content.addChild(this.grade);
@@ -193,13 +201,13 @@ export class LegacyRanking extends UIComponent {
         }
 
         // --- buttons ---------------------------------------------------------------
-        const retryTex = opts.allowRetry ? first('ranking-retry') ?? first('pause-retry') : null;
+        const retryTex = opts.allowRetry ? (first("ranking-retry") ?? first("pause-retry")) : null;
         if (retryTex) {
             const b = new RankingButton(retryTex);
             b.onActivate = opts.onRetry;
             this.buttons.push({ button: b, y: L.retryY });
         }
-        const replayTex = opts.hasReplay ? first('ranking-replay') : null;
+        const replayTex = opts.hasReplay ? first("ranking-replay") : null;
         if (replayTex) {
             const b = new RankingButton(replayTex);
             b.onActivate = opts.onReplay;
@@ -213,7 +221,7 @@ export class LegacyRanking extends UIComponent {
         this.skinnedReplay = !!replayTex;
 
         this.addChild(this.content);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
     }
 
     /** The skin brought ranking-retry (or pause-retry) / ranking-replay; the screen adds its own buttons for the rest. */
@@ -223,10 +231,20 @@ export class LegacyRanking extends UIComponent {
     private songInfo(): Container {
         const r = this.result;
         const c = new Container();
-        const title = label('', { size: 22, weight: '600', shadow: true });
+        const title = label("", { size: 22, weight: "600", shadow: true });
         fitText(title, 640, `${r.artist} - ${r.title} [${r.version}]`);
-        const mapper = label(`Beatmap by ${r.creator || 'unknown'}`, { size: 15, weight: '500', color: Colors.grayD, shadow: true });
-        const player = label(`Played by ${r.player || 'Guest'} on ${formatDate(r.date)}.`, { size: 15, weight: '500', color: Colors.grayD, shadow: true });
+        const mapper = label(`Beatmap by ${r.creator || "unknown"}`, {
+            size: 15,
+            weight: "500",
+            color: Colors.grayD,
+            shadow: true,
+        });
+        const player = label(`Played by ${r.player || "Guest"} on ${formatDate(r.date)}.`, {
+            size: 15,
+            weight: "500",
+            color: Colors.grayD,
+            shadow: true,
+        });
         const v2 = this.layout.headerHeight > 80;
         title.position.set(6, v2 ? 8 : 4);
         mapper.position.set(6, v2 ? 40 : 30);
@@ -239,8 +257,11 @@ export class LegacyRanking extends UIComponent {
         const g = new Graphics();
         const { points, high } = healthGraphPoints(this.result.healthGraph, this.layout.graphBox);
         for (let i = 1; i < points.length; i++) {
-            const a = points[i - 1], b = points[i];
-            g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 2.5, color: high[i - 1] ? 0x99ff33 : 0xff3333, cap: 'round' });
+            const a = points[i - 1],
+                b = points[i];
+            g.moveTo(a.x, a.y)
+                .lineTo(b.x, b.y)
+                .stroke({ width: 2.5, color: high[i - 1] ? 0x99ff33 : 0xff3333, cap: "round" });
         }
         return g;
     }
@@ -270,9 +291,12 @@ export class LegacyRanking extends UIComponent {
         }
     }
 
-    private buildGrade(grade: ScoreResult['grade']): Container | null {
+    private buildGrade(grade: ScoreResult["grade"]): Container | null {
         const c = new Container();
-        const tex = rankingGradeElements(grade).map(n => this.chain.texture(n)).find(t => !!t) ?? null;
+        const tex =
+            rankingGradeElements(grade)
+                .map((n) => this.chain.texture(n))
+                .find((t) => !!t) ?? null;
         if (tex) {
             const s = skinSprite(tex);
             s.anchor.set(0.5);
@@ -289,7 +313,12 @@ export class LegacyRanking extends UIComponent {
     /** "123pp", centred, in wosu!'s font with a shadow so it reads on any skin. */
     private ppLabel(pp: number): Container {
         const c = new Container();
-        const t = label(`${Math.round(pp).toLocaleString()}pp`, { size: 44, weight: '800', color: 0xffffff, shadow: true });
+        const t = label(`${Math.round(pp).toLocaleString()}pp`, {
+            size: 44,
+            weight: "800",
+            color: 0xffffff,
+            shadow: true,
+        });
         t.anchor.set(0.5);
         c.addChild(t);
         return c;

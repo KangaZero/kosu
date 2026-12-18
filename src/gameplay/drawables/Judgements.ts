@@ -1,10 +1,20 @@
-import { BitmapText, Container, Texture, type Sprite } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { Colors, Fonts } from '../../ui/theme';
-import { comboEndKind, type ComboEndKind, type ComboEndVariant } from '../scoring/comboEnd';
-import type { HitResult } from '../scoring/ScoreProcessor';
-import { SIXTY_FRAME_TIME, clamp01, ease, frameAt, fromDefaultSkin, layerVersion, legacyScale, legacyVersion, sprite } from './context';
+import { BitmapText, Container, Texture, type Sprite } from "pixi.js";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { Colors, Fonts } from "../../ui/theme";
+import { comboEndKind, type ComboEndKind, type ComboEndVariant } from "../scoring/comboEnd";
+import type { HitResult } from "../scoring/ScoreProcessor";
+import {
+    SIXTY_FRAME_TIME,
+    clamp01,
+    ease,
+    frameAt,
+    fromDefaultSkin,
+    layerVersion,
+    legacyScale,
+    legacyVersion,
+    sprite,
+} from "./context";
 
 const LIFETIME = 800;
 const LIGHTING_LIFETIME = 600;
@@ -22,10 +32,15 @@ const PARTICLE_AREA = 140;
 /** LegacyJudgementPieceSliderTickHit: rises 10 units over 300ms, then fades over 60ms. */
 const TICK_HIT_LIFETIME = 360;
 
-const TEXT: Record<HitResult, string> = { great: 'GREAT', ok: 'OK', meh: 'MEH', miss: 'MISS' };
+const TEXT: Record<HitResult, string> = { great: "GREAT", ok: "OK", meh: "MEH", miss: "MISS" };
 const COLOR: Record<HitResult, number> = { great: Colors.great, ok: Colors.ok, meh: Colors.meh, miss: Colors.miss };
-const IMAGE: Record<HitResult, string> = { great: 'hit300', ok: 'hit100', meh: 'hit50', miss: 'hit0' };
-const PARTICLE: Record<HitResult, string | null> = { great: 'particle300', ok: 'particle100', meh: 'particle50', miss: null };
+const IMAGE: Record<HitResult, string> = { great: "hit300", ok: "hit100", meh: "hit50", miss: "hit0" };
+const PARTICLE: Record<HitResult, string | null> = {
+    great: "particle300",
+    ok: "particle100",
+    meh: "particle50",
+    miss: null,
+};
 
 /**
  * What a judgement can show: the four results, osu!stable's combo-end
@@ -34,11 +49,15 @@ const PARTICLE: Record<HitResult, string | null> = { great: 'particle300', ok: '
  * head, tick or repeat; `smallTickHit` is a hit tick, which osu!stable
  * shows apart from heads and repeats).
  */
-export type JudgementKind = HitResult | ComboEndKind | 'tickHit' | 'smallTickHit' | 'tickMiss';
+export type JudgementKind = HitResult | ComboEndKind | "tickHit" | "smallTickHit" | "tickMiss";
 
 /** The combo-end images and the particles they share with their plain judgement (osu! wiki, Skinning/osu!). */
-const VARIANT_IMAGE: Record<ComboEndKind, string> = { geki: 'hit300g', katuGreat: 'hit300k', katuOk: 'hit100k' };
-const VARIANT_PARTICLE: Record<ComboEndKind, string> = { geki: 'particle300', katuGreat: 'particle300', katuOk: 'particle100' };
+const VARIANT_IMAGE: Record<ComboEndKind, string> = { geki: "hit300g", katuGreat: "hit300k", katuOk: "hit100k" };
+const VARIANT_PARTICLE: Record<ComboEndKind, string> = {
+    geki: "particle300",
+    katuGreat: "particle300",
+    katuOk: "particle100",
+};
 
 /**
  * A skin's judgement for one kind (lazer's LegacySkin / OsuLegacySkinTransformer):
@@ -48,7 +67,7 @@ const VARIANT_PARTICLE: Record<ComboEndKind, string> = { geki: 'particle300', ka
 interface Piece {
     frames: SkinTexture[];
     particle: SkinTexture | null;
-    style: 'old' | 'new' | 'tickHit';
+    style: "old" | "new" | "tickHit";
     /** From wosu!'s default skin: wosu!'s own animation. */
     defaultLook: boolean;
 }
@@ -95,7 +114,10 @@ interface Light {
 class SpritePool {
     private readonly free: Sprite[] = [];
 
-    constructor(readonly layer: Container, private readonly additive: boolean) {}
+    constructor(
+        readonly layer: Container,
+        private readonly additive: boolean
+    ) {}
 
     get(texture: Texture): Sprite {
         const s = this.free.pop() ?? this.make();
@@ -113,7 +135,7 @@ class SpritePool {
 
     private make(): Sprite {
         const s = sprite(Texture.EMPTY);
-        if (this.additive) s.blendMode = 'add';
+        if (this.additive) s.blendMode = "add";
         this.layer.addChild(s);
         return s;
     }
@@ -128,7 +150,8 @@ function legacyHitScale(dt: number, final: number): number {
     return final;
 }
 
-const legacyAlpha = (dt: number): number => Math.min(clamp01(dt / FADE_IN), 1 - clamp01((dt - FADE_OUT_DELAY) / FADE_OUT));
+const legacyAlpha = (dt: number): number =>
+    Math.min(clamp01(dt / FADE_IN), 1 - clamp01((dt - FADE_OUT_DELAY) / FADE_OUT));
 
 /**
  * Judgements and hit lighting, pooled. Like the objects, every frame is
@@ -167,23 +190,40 @@ export class Judgements extends Container {
     private readonly temps: SpritePool;
     private readonly particleSprites: SpritePool;
 
-    constructor(private readonly chain: SkinChain, private readonly radius: number) {
+    constructor(
+        private readonly chain: SkinChain,
+        private readonly radius: number
+    ) {
         super();
         // osu!'s lighting.png: an additive glow under every hit (only when the skin has one).
-        this.lighting = chain.texture('lighting');
-        this.legacyLighting = !fromDefaultSkin(chain, 'lighting');
+        this.lighting = chain.texture("lighting");
+        this.legacyLighting = !fromDefaultSkin(chain, "lighting");
         this.version = legacyVersion(chain);
-        for (const kind of ['great', 'ok', 'meh', 'miss', 'tickHit', 'smallTickHit', 'tickMiss', 'geki', 'katuGreat', 'katuOk'] as const) {
+        for (const kind of [
+            "great",
+            "ok",
+            "meh",
+            "miss",
+            "tickHit",
+            "smallTickHit",
+            "tickMiss",
+            "geki",
+            "katuGreat",
+            "katuOk",
+        ] as const) {
             const p = this.resolve(kind);
             if (p) this.pieces[kind] = p;
         }
-        const particles = new Container(), belowMains = new Container(), mains = new Container(), temps = new Container();
+        const particles = new Container(),
+            belowMains = new Container(),
+            mains = new Container(),
+            temps = new Container();
         this.particleSprites = new SpritePool(particles, true);
         this.belowMains = new SpritePool(belowMains, false);
         this.mains = new SpritePool(mains, false);
         this.temps = new SpritePool(temps, true);
-        this.eventMode = 'none';
-        this.below.eventMode = 'none';
+        this.eventMode = "none";
+        this.below.eventMode = "none";
         this.below.addChild(particles, belowMains);
         this.addChild(this.lights, this.texts, mains, temps);
     }
@@ -207,34 +247,43 @@ export class Judgements extends Container {
             const skin = l.skin;
             const defaultLook = i === layers.length - 1;
             // Beatmap skins have no version of their own.
-            const oldPoints = l.config === undefined && layerVersion(skin.config) < 2 &&
-                !!(skin.texture('sliderpoint30') || skin.texture('sliderpoint10'));
-            if (kind === 'tickHit' || kind === 'smallTickHit') {
-                const t = oldPoints ? skin.texture(kind === 'tickHit' ? 'sliderpoint30' : 'sliderpoint10') : null;
-                if (t) return { frames: [t], particle: null, style: 'tickHit', defaultLook };
+            const oldPoints =
+                l.config === undefined &&
+                layerVersion(skin.config) < 2 &&
+                !!(skin.texture("sliderpoint30") || skin.texture("sliderpoint10"));
+            if (kind === "tickHit" || kind === "smallTickHit") {
+                const t = oldPoints ? skin.texture(kind === "tickHit" ? "sliderpoint30" : "sliderpoint10") : null;
+                if (t) return { frames: [t], particle: null, style: "tickHit", defaultLook };
                 continue;
             }
-            if (kind === 'tickMiss') {
-                const frames = skin.frames('slidertickmiss');
-                if (frames.length) return { frames, particle: null, style: 'old', defaultLook };
+            if (kind === "tickMiss") {
+                const frames = skin.frames("slidertickmiss");
+                if (frames.length) return { frames, particle: null, style: "old", defaultLook };
                 if (oldPoints) return null;
                 continue;
             }
-            const variant = kind === 'geki' || kind === 'katuGreat' || kind === 'katuOk';
+            const variant = kind === "geki" || kind === "katuGreat" || kind === "katuOk";
             if (variant && defaultLook) return null;
             const frames = skin.frames(variant ? VARIANT_IMAGE[kind] : IMAGE[kind]);
             if (!frames.length) continue;
             const name = variant ? VARIANT_PARTICLE[kind] : PARTICLE[kind];
             const particle = name ? skin.texture(name) : null;
-            return { frames, particle, style: particle ? 'new' : 'old', defaultLook };
+            return { frames, particle, style: particle ? "new" : "old", defaultLook };
         }
         return null;
     }
 
     /** A main judgement; `variant`: stable's geki / katu for a combo's last object (shown when the skin has the image). */
-    add(result: HitResult, x: number, y: number, time: number, color: number, variant: ComboEndVariant | null = null): void {
-        if (result !== 'miss' && this.hitLighting && this.lighting) this.addLight(x, y, time, color);
-        if (result === 'great' && this.hideGreat) return;
+    add(
+        result: HitResult,
+        x: number,
+        y: number,
+        time: number,
+        color: number,
+        variant: ComboEndVariant | null = null
+    ): void {
+        if (result !== "miss" && this.hitLighting && this.lighting) this.addLight(x, y, time, color);
+        if (result === "great" && this.hideGreat) return;
         const end = comboEndKind(result, variant);
         if (end && this.addPiece(end, x, y, time)) return;
         if (this.addPiece(result, x, y, time)) return;
@@ -247,29 +296,35 @@ export class Judgements extends Container {
 
     /** A slider head, tick (`tick`) or repeat was hit or missed (shown only if the skin has art for it). */
     addNested(hit: boolean, x: number, y: number, time: number, tick = false): void {
-        this.addPiece(!hit ? 'tickMiss' : tick ? 'smallTickHit' : 'tickHit', x, y, time);
+        this.addPiece(!hit ? "tickMiss" : tick ? "smallTickHit" : "tickHit", x, y, time);
     }
 
     private addPiece(kind: JudgementKind, x: number, y: number, time: number): boolean {
         const piece = this.pieces[kind];
         if (!piece) return false;
         const tex = piece.frames[0].texture;
-        const isNew = piece.style === 'new' && !piece.defaultLook;
+        const isNew = piece.style === "new" && !piece.defaultLook;
         const main = (isNew ? this.belowMains : this.mains).get(tex);
         main.position.set(x, y);
-        const legacyMiss = kind === 'miss' && !piece.defaultLook;
+        const legacyMiss = kind === "miss" && !piece.defaultLook;
         const e: SpriteEntry = {
-            kind, piece, main, x, y, time,
+            kind,
+            piece,
+            main,
+            x,
+            y,
+            time,
             temp: isNew ? this.temps.get(tex) : null,
-            particles: [], parts: [],
-            spin: legacyMiss ? (((Math.random() * 2 - 1) * 8.6) * Math.PI) / 180 : (Math.random() * 2 - 1) * 0.2,
+            particles: [],
+            parts: [],
+            spin: legacyMiss ? ((Math.random() * 2 - 1) * 8.6 * Math.PI) / 180 : (Math.random() * 2 - 1) * 0.2,
         };
         e.temp?.position.set(x, y);
         if (isNew && piece.particle) {
             for (let i = 0; i < PARTICLES; i++) {
                 e.parts.push({
                     distance: Math.random() * 0.5,
-                    duration: PARTICLE_DURATION / 3 + Math.random() * (PARTICLE_DURATION * 2 / 3),
+                    duration: PARTICLE_DURATION / 3 + Math.random() * ((PARTICLE_DURATION * 2) / 3),
                     direction: Math.random() * Math.PI * 2,
                 });
                 e.particles.push(this.particleSprites.get(piece.particle.texture));
@@ -280,14 +335,14 @@ export class Judgements extends Container {
     }
 
     private release(e: SpriteEntry): void {
-        (e.piece.style === 'new' && !e.piece.defaultLook ? this.belowMains : this.mains).release(e.main);
+        (e.piece.style === "new" && !e.piece.defaultLook ? this.belowMains : this.mains).release(e.main);
         if (e.temp) this.temps.release(e.temp);
         for (const p of e.particles) this.particleSprites.release(p);
     }
 
     private lifetime(e: SpriteEntry): number {
         if (e.piece.defaultLook) return LIFETIME;
-        if (e.piece.style === 'tickHit') return TICK_HIT_LIFETIME;
+        if (e.piece.style === "tickHit") return TICK_HIT_LIFETIME;
         return LEGACY_LIFETIME;
     }
 
@@ -320,7 +375,7 @@ export class Judgements extends Container {
         if (s.texture !== f.texture) s.texture = f.texture;
         s.alpha = Math.min(clamp01(dt / 120), 1 - clamp01((dt - 600) / 200));
         let pop: number;
-        if (e.kind === 'miss' || e.kind === 'tickMiss') {
+        if (e.kind === "miss" || e.kind === "tickMiss") {
             pop = 1.6 - 0.6 * ease.OutQuad(clamp01(dt / 100));
             s.rotation = e.spin * clamp01(dt / LIFETIME);
             s.y = e.y + 20 * ease.InQuad(clamp01(dt / LIFETIME));
@@ -362,14 +417,14 @@ export class Judgements extends Container {
         const scale = base * f.scale;
         s.position.set(e.x, e.y);
         s.rotation = 0;
-        if (e.piece.style === 'tickHit') {
+        if (e.piece.style === "tickHit") {
             s.alpha = 1 - clamp01((dt - 300) / 60);
             s.y = e.y - 10 * ease.OutQuad(clamp01(dt / 300));
             s.scale.set(scale);
             return;
         }
         s.alpha = legacyAlpha(dt);
-        if (e.piece.style === 'new') {
+        if (e.piece.style === "new") {
             s.scale.set(scale * (animated ? 1 : 0.9 + 0.15 * clamp01(dt / LEGACY_LIFETIME)));
             const t = e.temp;
             if (t) {
@@ -385,7 +440,8 @@ export class Judgements extends Container {
                 const ps = legacyScale(this.radius, p);
                 const area = PARTICLE_AREA * base;
                 for (let i = 0; i < e.parts.length; i++) {
-                    const part = e.parts[i], sp = e.particles[i];
+                    const part = e.parts[i],
+                        sp = e.particles[i];
                     const progress = clamp01(pt / part.duration);
                     const d = part.distance * progress * area;
                     sp.position.set(e.x + d * Math.sin(part.direction), e.y + d * Math.cos(part.direction));
@@ -400,22 +456,23 @@ export class Judgements extends Container {
             s.scale.set(scale);
             return;
         }
-        if (e.kind === 'tickMiss') {
+        if (e.kind === "tickMiss") {
             s.alpha = Math.min(clamp01(dt / FADE_IN), 1 - clamp01((dt - FADE_OUT_DELAY / 2) / FADE_OUT));
             s.scale.set(scale * (1.2 - 0.2 * ease.InQuad(clamp01(dt / 100))));
-        } else if (e.kind === 'miss') {
+        } else if (e.kind === "miss") {
             s.scale.set(scale * (1.6 - 0.6 * ease.InQuad(clamp01(dt / 100))));
             if (this.version > 1) s.y = e.y - 5 + 80 * ease.InQuad(clamp01(dt / LEGACY_LIFETIME));
-            s.rotation = dt < FADE_IN
-                ? e.spin * (dt / FADE_IN)
-                : e.spin * (1 + ease.InQuad(clamp01((dt - FADE_IN) / (LEGACY_LIFETIME - FADE_IN))));
+            s.rotation =
+                dt < FADE_IN
+                    ? e.spin * (dt / FADE_IN)
+                    : e.spin * (1 + ease.InQuad(clamp01((dt - FADE_IN) / (LEGACY_LIFETIME - FADE_IN))));
         } else {
             s.scale.set(scale * legacyHitScale(dt, 1));
         }
     }
 
     private makeText(): BitmapText {
-        const t = new BitmapText({ text: '', style: { fontFamily: Fonts.venera, fontSize: 20 } });
+        const t = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 20 } });
         t.anchor.set(0.5);
         this.texts.addChild(t);
         return t;
@@ -431,7 +488,7 @@ export class Judgements extends Container {
 
     private makeLight(): Sprite {
         const s = sprite(this.lighting?.texture ?? Texture.EMPTY);
-        s.blendMode = 'add';
+        s.blendMode = "add";
         this.lights.addChild(s);
         return s;
     }
@@ -451,7 +508,7 @@ export class Judgements extends Container {
             const t = clamp01(dt / LIFETIME);
             const fadeIn = clamp01(dt / 100);
             e.text.alpha = Math.min(fadeIn, 1 - ease.InQuad(t));
-            if (e.result === 'miss') {
+            if (e.result === "miss") {
                 const k = ease.InQuint(t);
                 const pop = 1.6 - 0.6 * ease.InQuad(clamp01(dt / 100));
                 e.text.scale.set(scale * pop);

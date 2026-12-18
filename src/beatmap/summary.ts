@@ -5,12 +5,12 @@
  * map states no pixel length); the offline star rating does process the
  * map once, which costs a few milliseconds per difficulty.
  */
-import { NO_MODS } from '../gameplay/mods';
-import { buildControlPointTimeline } from './controlPoints';
-import { createSliderPath } from './curves';
-import { calculateDifficulty } from './difficulty';
-import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from './processing';
-import type { BeatmapData, DifficultySummary } from './types';
+import { NO_MODS } from "../gameplay/mods";
+import { buildControlPointTimeline } from "./controlPoints";
+import { createSliderPath } from "./curves";
+import { calculateDifficulty } from "./difficulty";
+import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "./processing";
+import type { BeatmapData, DifficultySummary } from "./types";
 
 export function summarizeDifficulty(data: BeatmapData, file: string): DifficultySummary {
     const objects = data.hitObjects;
@@ -26,10 +26,10 @@ export function summarizeDifficulty(data: BeatmapData, file: string): Difficulty
     for (const o of objects) {
         if (o.time < firstTime) firstTime = o.time;
         let end = o.time;
-        if (o.kind === 'circle') {
+        if (o.kind === "circle") {
             circles++;
             maxCombo++;
-        } else if (o.kind === 'spinner') {
+        } else if (o.kind === "spinner") {
             spinners++;
             maxCombo++;
             end = Math.max(o.endTime ?? o.time, o.time);
@@ -38,7 +38,7 @@ export function summarizeDifficulty(data: BeatmapData, file: string): Difficulty
             const slides = o.slides ?? 1;
             let length = o.pixelLength ?? 0;
             if (!(length > 0)) {
-                length = createSliderPath({ x: o.x, y: o.y }, o.curveType ?? 'B', o.controlPoints ?? [], 0).length;
+                length = createSliderPath({ x: o.x, y: o.y }, o.curveType ?? "B", o.controlPoints ?? [], 0).length;
             }
             const timing = sliderTiming(data, timeline.at(o.time), length, slides);
             end = o.time + timing.duration;
@@ -77,12 +77,12 @@ export function summarizeDifficulty(data: BeatmapData, file: string): Difficulty
 }
 
 /** Offline estimate; a mirror's official rating replaces it when available. */
-function localStars(data: BeatmapData): Pick<DifficultySummary, 'stars' | 'starSource'> {
+function localStars(data: BeatmapData): Pick<DifficultySummary, "stars" | "starSource"> {
     if (data.general.mode !== 0 || data.hitObjects.length === 0) return { stars: null };
     try {
-        return { stars: calculateDifficulty(buildPlayableBeatmap(data, NO_MODS)).stars, starSource: 'local' };
+        return { stars: calculateDifficulty(buildPlayableBeatmap(data, NO_MODS)).stars, starSource: "local" };
     } catch (e) {
-        console.warn('star rating failed', e);
+        console.warn("star rating failed", e);
         return { stars: null };
     }
 }
@@ -94,7 +94,7 @@ const bpmOf = (beatLength: number): number => (beatLength > 0 ? 60000 / beatLeng
  * most time up to the last object (stable forced the first point to 0).
  */
 function beatLengthStats(data: BeatmapData, lastTime: number): { main: number; min: number; max: number } {
-    const reds = data.timingPoints.filter(p => p.uninherited).sort((a, b) => a.time - b.time);
+    const reds = data.timingPoints.filter((p) => p.uninherited).sort((a, b) => a.time - b.time);
     if (reds.length === 0) return { main: 500, min: 500, max: 500 };
     const durations = new Map<number, number>();
     let min = Infinity;

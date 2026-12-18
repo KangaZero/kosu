@@ -46,7 +46,8 @@ export const Easing = {
     OutElasticQuarter: (t: number) =>
         Math.pow(2, -10 * t) * Math.sin((0.25 * t - ELASTIC_CONST2) * ELASTIC_CONST) + 1 - ELASTIC_OFFSET_QUARTER * t,
     OutBounce: (t: number) => {
-        const n1 = 7.5625, d1 = 2.75;
+        const n1 = 7.5625,
+            d1 = 2.75;
         if (t < 1 / d1) return n1 * t * t;
         if (t < 2 / d1) return n1 * (t -= 1.5 / d1) * t + 0.75;
         if (t < 2.5 / d1) return n1 * (t -= 2.25 / d1) * t + 0.9375;

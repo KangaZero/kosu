@@ -1,7 +1,7 @@
-import { lzmaCompress } from '../../core/lzma';
-import { md5Hex } from '../../core/md5';
-import type { ModAcronym } from '../mods';
-import { BUTTON_BITS, SMOKE_BIT, type ReplayEvent } from './Replay';
+import { lzmaCompress } from "../../core/lzma";
+import { md5Hex } from "../../core/md5";
+import type { ModAcronym } from "../mods";
+import { BUTTON_BITS, SMOKE_BIT, type ReplayEvent } from "./Replay";
 
 /**
  * Export to osu!'s .osr replay format (lazer's LegacyScoreEncoder, as a
@@ -15,8 +15,21 @@ const OSR_VERSION = 20240411;
 
 /** osu!stable's mod bits (lazer's LegacyMods). Daycore has none and exports as Half Time, like lazer. */
 const LEGACY_MODS: Record<ModAcronym, number> = {
-    NF: 1, EZ: 2, HD: 8, HR: 16, SD: 32, DT: 64, RX: 128, HT: 256, DC: 256,
-    NC: 64 | 512, FL: 1024, AT: 2048, SO: 4096, AP: 8192, PF: 32 | 16384,
+    NF: 1,
+    EZ: 2,
+    HD: 8,
+    HR: 16,
+    SD: 32,
+    DT: 64,
+    RX: 128,
+    HT: 256,
+    DC: 256,
+    NC: 64 | 512,
+    FL: 1024,
+    AT: 2048,
+    SO: 4096,
+    AP: 8192,
+    PF: 32 | 16384,
     // lazer-only mods have no stable bit.
     DA: 0,
 };
@@ -45,16 +58,16 @@ export function legacyFrames(events: readonly ReplayEvent[]): string {
     const frames: { time: number; x: number; y: number; z: number }[] = [];
     let held = 0;
     for (const e of events) {
-        if (e.kind === 'frame') {
+        if (e.kind === "frame") {
             held = e.buttons;
             frames.push({ time: e.time, x: e.x, y: e.y, z: legacyButtons(held) });
-        } else if (e.kind === 'press') {
+        } else if (e.kind === "press") {
             frames.push({ time: e.time, x: e.x, y: e.y, z: legacyButtons(held | BUTTON_BITS[e.button]) });
         }
     }
     frames.sort((a, b) => a.time - b.time);
     // stable opens every replay with two placeholder frames (lazer skips them when reading).
-    const parts = ['0|256|-500|0', '-1|256|-500|0'];
+    const parts = ["0|256|-500|0", "-1|256|-500|0"];
     let last = -1;
     for (const f of frames) {
         const t = Math.round(f.time);
@@ -64,8 +77,8 @@ export function legacyFrames(events: readonly ReplayEvent[]): string {
         last = t;
     }
     // The RNG seed frame stable writes last.
-    parts.push('-12345|0|0|0');
-    return parts.join(',') + ',';
+    parts.push("-12345|0|0|0");
+    return parts.join(",") + ",";
 }
 
 export interface OsrScore {
@@ -105,15 +118,15 @@ class OsrWriter {
     }
 
     short(v: number): void {
-        this.sized(2, d => d.setUint16(0, Math.max(0, Math.min(0xffff, v)), true));
+        this.sized(2, (d) => d.setUint16(0, Math.max(0, Math.min(0xffff, v)), true));
     }
 
     int(v: number): void {
-        this.sized(4, d => d.setInt32(0, v, true));
+        this.sized(4, (d) => d.setInt32(0, v, true));
     }
 
     long(v: bigint): void {
-        this.sized(8, d => d.setBigInt64(0, v, true));
+        this.sized(8, (d) => d.setBigInt64(0, v, true));
     }
 
     /** .NET BinaryWriter string as osu! writes it: 0x0b, ULEB128 length, UTF-8 (0x00 when empty). */
@@ -163,8 +176,13 @@ export function encodeOsr(s: OsrScore): Uint8Array<ArrayBuffer> {
     w.string(s.beatmapMd5);
     w.string(s.player);
     // stable's replay hash; nothing checks it for local replays, so any summary of the score does.
-    const geki = s.countGeki ?? 0, katu = s.countKatu ?? 0;
-    w.string(md5Hex(`${s.count100 + s.count300}p${s.count50}o${geki}o${katu}t${s.countMiss}a${s.beatmapMd5}r${s.maxCombo}e${s.perfect}y${s.player}o${s.score}u${mods}`));
+    const geki = s.countGeki ?? 0,
+        katu = s.countKatu ?? 0;
+    w.string(
+        md5Hex(
+            `${s.count100 + s.count300}p${s.count50}o${geki}o${katu}t${s.countMiss}a${s.beatmapMd5}r${s.maxCombo}e${s.perfect}y${s.player}o${s.score}u${mods}`
+        )
+    );
     w.short(s.count300);
     w.short(s.count100);
     w.short(s.count50);
@@ -175,7 +193,7 @@ export function encodeOsr(s: OsrScore): Uint8Array<ArrayBuffer> {
     w.short(s.maxCombo);
     w.byte(s.perfect ? 1 : 0);
     w.int(mods);
-    w.string(''); // life bar graph
+    w.string(""); // life bar graph
     w.long(dotNetTicks(s.date));
     w.bytes(lzmaCompress(new TextEncoder().encode(legacyFrames(s.events))));
     w.long(0n); // online score id

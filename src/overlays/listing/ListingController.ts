@@ -1,12 +1,12 @@
-import type { Game } from '../../app/Game';
-import type { LibrarySet } from '../../beatmap/Library';
-import { Signal } from '../../core/Signal';
-import { standardDifficulties } from '../../online/BeatmapApi';
-import type { DownloadTask } from '../../online/Downloader';
-import { coverUrl, type OnlineDifficulty, type OnlineSet } from '../../online/providers';
-import type { PreviewState } from './PreviewButton';
+import type { Game } from "../../app/Game";
+import type { LibrarySet } from "../../beatmap/Library";
+import { Signal } from "../../core/Signal";
+import { standardDifficulties } from "../../online/BeatmapApi";
+import type { DownloadTask } from "../../online/Downloader";
+import { coverUrl, type OnlineDifficulty, type OnlineSet } from "../../online/providers";
+import type { PreviewState } from "./PreviewButton";
 
-export type DownloadPhase = 'none' | 'queued' | 'downloading' | 'importing' | 'local';
+export type DownloadPhase = "none" | "queued" | "downloading" | "importing" | "local";
 
 export interface DownloadStatus {
     phase: DownloadPhase;
@@ -45,7 +45,7 @@ export class ListingController {
             this.changed.emit(null);
         });
         game.favourites.changed.add(() => this.changed.emit(null));
-        game.downloads.added.add(task => this.watch(task));
+        game.downloads.added.add((task) => this.watch(task));
         for (const t of game.downloads.tasks) if (t.active) this.watch(t);
         const music = game.music;
         music.current.changed.add(() => this.changed.emit(null));
@@ -62,7 +62,7 @@ export class ListingController {
     private watch(task: DownloadTask): void {
         const sid = task.sid;
         task.changed.add(() => {
-            if (task.state === 'done' && !this.game.library.has(sid)) {
+            if (task.state === "done" && !this.game.library.has(sid)) {
                 this.importing.add(sid);
                 // Imports started elsewhere may fail silently: don't spin forever.
                 setTimeout(() => {
@@ -75,11 +75,11 @@ export class ListingController {
     }
 
     status(sid: number): DownloadStatus {
-        if (this.game.library.has(sid)) return { phase: 'local', progress: 1 };
+        if (this.game.library.has(sid)) return { phase: "local", progress: 1 };
         const task = this.game.downloads.get(sid);
-        if (task) return { phase: task.state === 'queued' ? 'queued' : 'downloading', progress: task.progress };
-        if (this.importing.has(sid)) return { phase: 'importing', progress: NaN };
-        return { phase: 'none', progress: 0 };
+        if (task) return { phase: task.state === "queued" ? "queued" : "downloading", progress: task.progress };
+        if (this.importing.has(sid)) return { phase: "importing", progress: NaN };
+        return { phase: "none", progress: 0 };
     }
 
     librarySet(sid: number): LibrarySet | undefined {
@@ -92,18 +92,22 @@ export class ListingController {
         if (local) return Promise.resolve(local);
         const running = this.inflight.get(set.sid);
         if (running) return running;
-        const p = this.game.downloadSet(set).then(async lib => {
-            // Imports carry no star ratings: hand over the mirror's.
-            if (lib) {
-                const diffs = await this.loadDifficulties(set).catch(() => null);
-                if (diffs?.length) await this.game.library.setStars(lib.key, new Map(diffs.map(d => [d.bid, d.stars])));
-            }
-            return lib;
-        }).finally(() => {
-            this.inflight.delete(set.sid);
-            this.importing.delete(set.sid);
-            this.changed.emit(set.sid);
-        });
+        const p = this.game
+            .downloadSet(set)
+            .then(async (lib) => {
+                // Imports carry no star ratings: hand over the mirror's.
+                if (lib) {
+                    const diffs = await this.loadDifficulties(set).catch(() => null);
+                    if (diffs?.length)
+                        await this.game.library.setStars(lib.key, new Map(diffs.map((d) => [d.bid, d.stars])));
+                }
+                return lib;
+            })
+            .finally(() => {
+                this.inflight.delete(set.sid);
+                this.importing.delete(set.sid);
+                this.changed.emit(set.sid);
+            });
         this.inflight.set(set.sid, p);
         this.changed.emit(set.sid);
         return p;
@@ -127,7 +131,8 @@ export class ListingController {
             if (!lib || !this.isActive()) return;
         }
         const d = diff
-            ? lib.difficulties.find(x => diff.bid > 0 && x.beatmapId === diff.bid) ?? lib.difficulties.find(x => x.version === diff.version)
+            ? (lib.difficulties.find((x) => diff.bid > 0 && x.beatmapId === diff.bid) ??
+              lib.difficulties.find((x) => x.version === diff.version))
             : undefined;
         this.game.selectAndShow(lib, d);
     }
@@ -152,9 +157,9 @@ export class ListingController {
 
     previewState(sid: number): PreviewState {
         const cur = this.game.music.current.value;
-        if (cur?.kind !== 'online' || cur.sid !== sid) return 'idle';
-        if (this.game.preview.playing) return 'playing';
-        return this.previewPending === sid ? 'loading' : 'idle';
+        if (cur?.kind !== "online" || cur.sid !== sid) return "idle";
+        if (this.game.preview.playing) return "playing";
+        return this.previewPending === sid ? "loading" : "idle";
     }
 
     /** Length of the playing preview clip in ms (NaN until known). */
@@ -169,7 +174,7 @@ export class ListingController {
     }
 
     togglePreview(set: OnlineSet): void {
-        if (this.previewState(set.sid) !== 'idle') {
+        if (this.previewState(set.sid) !== "idle") {
             this.previewPending = null;
             this.game.music.stopPreview();
             this.changed.emit(set.sid);
@@ -177,7 +182,7 @@ export class ListingController {
         }
         // Remember whether music was playing before the first preview (switching previews keeps it).
         const music = this.game.music;
-        if (music.current.value?.kind !== 'online') music.resumeAfterPreview = music.isPlaying;
+        if (music.current.value?.kind !== "online") music.resumeAfterPreview = music.isPlaying;
         this.previewPending = set.sid;
         this.previewSid = set.sid;
         void this.game.music.playOnline(set).finally(() => {
@@ -199,12 +204,12 @@ export class ListingController {
         // A clip still loading would otherwise keep its card spinning on reopen.
         if (sid !== null) this.changed.emit(sid);
         const cur = music.current.value;
-        if (sid === null || cur?.kind !== 'online' || cur.sid !== sid) return;
+        if (sid === null || cur?.kind !== "online" || cur.sid !== sid) return;
         music.stopPreview();
         // Give whatever the close led to (song select) a moment to start its own track.
         setTimeout(() => {
             const now = music.current.value;
-            const silent = !now || (now.kind === 'online' && now.sid === sid && !music.isPlaying);
+            const silent = !now || (now.kind === "online" && now.sid === sid && !music.isPlaying);
             if (!silent || !music.resumeAfterPreview || !this.game.settings.menuMusic.value || this.isActive()) return;
             const sel = this.game.selection.value;
             if (music.loopFromPreview && sel) void music.playSet(sel.set, { fromPreview: true });

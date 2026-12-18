@@ -7,7 +7,7 @@
  * This folds them into one flat, time-ordered list of ControlPoints so
  * every lookup is a single binary search.
  */
-import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from './types';
+import type { ControlPoint, ControlPointTimeline, SampleSet, TimingPoint } from "./types";
 
 const DEFAULT_BEAT_LENGTH = 500; // 120 BPM
 
@@ -34,19 +34,24 @@ export function sliderVelocityOf(beatLength: number): number {
     return sv < 0.1 ? 0.1 : sv > 10 ? 10 : sv;
 }
 
-export function buildControlPointTimeline(points: readonly TimingPoint[], defaultSampleSet: SampleSet): ControlPointTimeline {
+export function buildControlPointTimeline(
+    points: readonly TimingPoint[],
+    defaultSampleSet: SampleSet
+): ControlPointTimeline {
     const fallbackSet: SampleSet = defaultSampleSet || 1;
     if (points.length === 0) {
-        return new Timeline([{
-            time: 0,
-            beatLength: DEFAULT_BEAT_LENGTH,
-            sliderVelocity: 1,
-            meter: 4,
-            sampleSet: fallbackSet,
-            sampleIndex: 0,
-            volume: 100,
-            kiai: false,
-        }]);
+        return new Timeline([
+            {
+                time: 0,
+                beatLength: DEFAULT_BEAT_LENGTH,
+                sliderVelocity: 1,
+                meter: 4,
+                sampleSet: fallbackSet,
+                sampleIndex: 0,
+                volume: 100,
+                kiai: false,
+            },
+        ]);
     }
 
     // Stable sort by time; at equal times the red line applies first so a
@@ -54,10 +59,10 @@ export function buildControlPointTimeline(points: readonly TimingPoint[], defaul
     const sorted = points
         .map((p, i) => ({ p, i }))
         .sort((a, b) => a.p.time - b.p.time || Number(b.p.uninherited) - Number(a.p.uninherited) || a.i - b.i)
-        .map(e => e.p);
+        .map((e) => e.p);
 
     // Before the first red line, use its tempo (lazer's TimingPointAt).
-    const firstRed = sorted.find(p => p.uninherited);
+    const firstRed = sorted.find((p) => p.uninherited);
     let beatLength = firstRed ? firstRed.beatLength : DEFAULT_BEAT_LENGTH;
     let meter = firstRed ? firstRed.meter : 4;
     let sliderVelocity = 1;

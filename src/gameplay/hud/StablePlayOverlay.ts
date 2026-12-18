@@ -1,24 +1,30 @@
-import { Container, Sprite, type Text } from 'pixi.js';
-import type { BreakPeriod } from '../../beatmap/types';
-import type { SkinChain } from '../../skin/SkinChain';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { legacyVersion } from '../drawables/context';
-import { label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
+import { Container, Sprite, type Text } from "pixi.js";
+import type { BreakPeriod } from "../../beatmap/types";
+import type { SkinChain } from "../../skin/SkinChain";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { legacyVersion } from "../drawables/context";
+import { label } from "../../ui/text";
+import { Colors } from "../../ui/theme";
 import {
-    countdownFrame, crossed, sectionAlpha, sectionPassed, sectionTime, warningArrowsShown,
-    type CountdownElement, type CountdownSchedule,
-} from '../legacyPlayEvents';
+    countdownFrame,
+    crossed,
+    sectionAlpha,
+    sectionPassed,
+    sectionTime,
+    warningArrowsShown,
+    type CountdownElement,
+    type CountdownSchedule,
+} from "../legacyPlayEvents";
 
 /** wosu!'s own countdown, for skins without the images (the default skin). */
 const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; size: number }> = {
-    ready: { text: 'READY?', color: Colors.white, size: 0.11 },
-    count3: { text: '3', color: Colors.pink, size: 0.24 },
-    count2: { text: '2', color: Colors.yellow, size: 0.24 },
-    count1: { text: '1', color: Colors.blue, size: 0.24 },
-    go: { text: 'GO!', color: Colors.green, size: 0.2 },
+    ready: { text: "READY?", color: Colors.white, size: 0.11 },
+    count3: { text: "3", color: Colors.pink, size: 0.24 },
+    count2: { text: "2", color: Colors.yellow, size: 0.24 },
+    count1: { text: "1", color: Colors.blue, size: 0.24 },
+    go: { text: "GO!", color: Colors.green, size: 0.2 },
 };
-const ELEMENTS: readonly CountdownElement[] = ['ready', 'count3', 'count2', 'count1', 'go'];
+const ELEMENTS: readonly CountdownElement[] = ["ready", "count3", "count2", "count1", "go"];
 /** A warning arrow at least this tall (in 768-high units) is a full-frame overlay: drawn once, centred. */
 const FULL_FRAME_ARROW = 384;
 
@@ -62,10 +68,14 @@ export class StablePlayOverlay extends Container {
     /** Plays the first of `names` the skins have. */
     playSample: (names: readonly string[]) => void = () => {};
 
-    constructor(chain: SkinChain, private readonly schedule: CountdownSchedule | null, private readonly breaks: readonly BreakPeriod[]) {
+    constructor(
+        chain: SkinChain,
+        private readonly schedule: CountdownSchedule | null,
+        private readonly breaks: readonly BreakPeriod[]
+    ) {
         super();
-        this.eventMode = 'none';
-        this.arrowLayer.eventMode = 'none';
+        this.eventMode = "none";
+        this.arrowLayer.eventMode = "none";
         this.arrowLayer.visible = false;
         // A skin.ini without a Version line is 1.0 (not the default skin's 2.7 below it).
         const v1 = legacyVersion(chain) < 2;
@@ -77,10 +87,17 @@ export class StablePlayOverlay extends Container {
                 if (tex) {
                     view = new Sprite(tex.texture);
                     // Version 1: count3 hangs off the left edge, count2 off the right.
-                    view.anchor.set(v1 && e === 'count3' ? 0 : v1 && e === 'count2' ? 1 : 0.5, 0.5);
+                    view.anchor.set(v1 && e === "count3" ? 0 : v1 && e === "count2" ? 1 : 0.5, 0.5);
                 } else {
                     const own = OWN_COUNTDOWN[e];
-                    view = label(own.text, { size: 100, weight: '800', italic: true, color: own.color, letterSpacing: 4, shadow: true });
+                    view = label(own.text, {
+                        size: 100,
+                        weight: "800",
+                        italic: true,
+                        color: own.color,
+                        letterSpacing: 4,
+                        shadow: true,
+                    });
                     // Its own style: the size follows the screen (shared label styles must not change).
                     view.style = view.style.clone();
                     view.anchor.set(0.5);
@@ -90,14 +107,14 @@ export class StablePlayOverlay extends Container {
                 this.addChild(view);
             }
         }
-        this.passTex = chain.texture('section-pass');
-        this.failTex = chain.texture('section-fail');
+        this.passTex = chain.texture("section-pass");
+        this.failTex = chain.texture("section-fail");
         this.section.anchor.set(0.5);
         this.section.visible = false;
         this.addChild(this.section);
         // arrow-warning (not tinted) overrides play-warningarrow (red from Version 2, white before).
-        const warning = chain.texture('arrow-warning');
-        this.arrowTex = warning ?? chain.texture('play-warningarrow');
+        const warning = chain.texture("arrow-warning");
+        this.arrowTex = warning ?? chain.texture("play-warningarrow");
         this.arrowFullFrame = !!this.arrowTex && this.arrowTex.texture.height * this.arrowTex.scale >= FULL_FRAME_ARROW;
         if (this.arrowTex) {
             for (let i = 0; i < (this.arrowFullFrame ? 1 : 4); i++) {
@@ -118,7 +135,7 @@ export class StablePlayOverlay extends Container {
         for (const [e, p] of this.countdown) {
             if (p.tex) {
                 p.view.scale.set(u * p.tex.scale);
-                const x = !this.stacked ? w / 2 : e === 'count3' ? side : e === 'count2' ? w - side : w / 2;
+                const x = !this.stacked ? w / 2 : e === "count3" ? side : e === "count2" ? w - side : w / 2;
                 p.view.position.set(x, h / 2);
             } else {
                 const size = Math.max(12, Math.round(h * OWN_COUNTDOWN[e].size));
@@ -134,7 +151,7 @@ export class StablePlayOverlay extends Container {
                 this.arrows[0].position.set(w / 2, h / 2);
             } else {
                 // Two on each side of the (≤16:9) play area, the right pair mirrored to point inwards.
-                const area = Math.min(w, h * 16 / 9);
+                const area = Math.min(w, (h * 16) / 9);
                 const left = (w - area) / 2 + area * 0.16;
                 this.arrows.forEach((a, i) => {
                     const right = i >= 2;
@@ -182,7 +199,7 @@ export class StablePlayOverlay extends Container {
                 if (at === null || !crossed(at, prev, time)) continue;
                 const passed = sectionPassed(hp);
                 this.sectionShown = { time: at, passed };
-                this.playSample([passed ? 'sectionpass' : 'sectionfail']);
+                this.playSample([passed ? "sectionpass" : "sectionfail"]);
             }
         }
         const shown = this.sectionShown;

@@ -1,8 +1,8 @@
-import { Graphics, type Text } from 'pixi.js';
-import { damp } from '../../core/math';
-import { icon } from '../../ui/icons';
-import { label } from '../../ui/text';
-import { UIComponent } from '../../ui/UIComponent';
+import { Graphics, type Text } from "pixi.js";
+import { damp } from "../../core/math";
+import { icon } from "../../ui/icons";
+import { label } from "../../ui/text";
+import { UIComponent } from "../../ui/UIComponent";
 
 const SIZE = 44;
 
@@ -28,15 +28,15 @@ export class HoldForMenuButton extends UIComponent {
 
     constructor() {
         super();
-        this.caption = label('hold for menu', { size: 13, weight: '600' });
+        this.caption = label("hold for menu", { size: 13, weight: "600" });
         this.caption.anchor.set(1, 0.5);
-        this.glyph = icon('pause', 16, 0xffffff);
+        this.glyph = icon("pause", 16, 0xffffff);
         this.addChild(this.caption, this.ring, this.glyph);
         this.makeInteractive({ sounds: false, rectHitArea: false });
-        this.on('pointerdown', () => this.beginHold());
+        this.on("pointerdown", () => this.beginHold());
         const stop = () => (this.holding = false);
-        this.on('pointerup', stop);
-        this.on('pointerupoutside', stop);
+        this.on("pointerup", stop);
+        this.on("pointerupoutside", stop);
         this.resize(SIZE, SIZE);
     }
 
@@ -47,8 +47,8 @@ export class HoldForMenuButton extends UIComponent {
     beginHold(): void {
         this.holding = true;
         this.fired = false;
-        if (typeof window !== 'undefined') {
-            window.addEventListener('pointerup', () => (this.holding = false), { once: true, passive: true });
+        if (typeof window !== "undefined") {
+            window.addEventListener("pointerup", () => (this.holding = false), { once: true, passive: true });
         }
     }
 
@@ -83,11 +83,16 @@ export class HoldForMenuButton extends UIComponent {
         if (p === this.drawnProgress) return;
         this.drawnProgress = p;
         const r = SIZE / 2 - 3;
-        this.ring.clear()
-            .circle(SIZE / 2, SIZE / 2, r).fill({ color: 0x000000, alpha: 0.4 })
-            .circle(SIZE / 2, SIZE / 2, r).stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+        this.ring
+            .clear()
+            .circle(SIZE / 2, SIZE / 2, r)
+            .fill({ color: 0x000000, alpha: 0.4 })
+            .circle(SIZE / 2, SIZE / 2, r)
+            .stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
         if (p > 0) {
-            this.ring.arc(SIZE / 2, SIZE / 2, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2).stroke({ width: 3, color: 0xffffff });
+            this.ring
+                .arc(SIZE / 2, SIZE / 2, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2)
+                .stroke({ width: 3, color: 0xffffff });
         }
     }
 }

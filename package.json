@@ -1,38 +1,38 @@
 {
-  "author": "wosu! contributors",
-  "bugs": {
-    "url": "https://github.com/KangaZero/wosu-kanga/issues"
-  },
-  "dependencies": {
-    "@fortawesome/fontawesome-free": "^7.3.1",
-    "fflate": "^0.8.4",
-    "pixi.js": "^8.23.0"
-  },
-  "description": "wosu! — a browser osu!standard client rendered entirely with PixiJS (WebGL/WebGPU).",
-  "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@types/node": "^26.6.12",
-    "subset-font": "^2.10.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.4",
-    "vitest": "^5.1.2"
-  },
-  "engines": {
-    "node": ">=26"
-  },
-  "homepage": "https://github.com/KangaZero/wosu-kanga",
-  "license": "MIT",
-  "name": "wosu-kanga",
-  "packageManager": "pnpm@12.9.0",
-  "private": true,
-  "scripts": {
-    "build": "vite build --configLoader native",
-    "dev": "vite --configLoader native",
-    "preview": "vite preview --configLoader native",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
-  },
-  "type": "module",
-  "version": "1.0.0"
+    "author": "wosu! contributors",
+    "bugs": {
+        "url": "https://github.com/KangaZero/wosu-kanga/issues"
+    },
+    "dependencies": {
+        "@fortawesome/fontawesome-free": "^7.3.1",
+        "fflate": "^0.8.4",
+        "pixi.js": "^8.23.0"
+    },
+    "description": "wosu! — a browser osu!standard client rendered entirely with PixiJS (WebGL/WebGPU).",
+    "devDependencies": {
+        "@biomejs/biome": "2.6.11",
+        "@types/node": "^26.6.12",
+        "subset-font": "^2.10.0",
+        "typescript": "^7.0.2",
+        "vite": "^8.4.4",
+        "vitest": "^5.1.2"
+    },
+    "engines": {
+        "node": ">=26"
+    },
+    "homepage": "https://github.com/KangaZero/wosu-kanga",
+    "license": "MIT",
+    "name": "wosu-kanga",
+    "packageManager": "pnpm@12.9.0",
+    "private": true,
+    "scripts": {
+        "build": "vite build --configLoader native",
+        "dev": "vite --configLoader native",
+        "preview": "vite preview --configLoader native",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "typecheck": "tsc --noEmit"
+    },
+    "type": "module",
+    "version": "1.0.0"
 }

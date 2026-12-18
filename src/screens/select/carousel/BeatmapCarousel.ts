@@ -1,16 +1,16 @@
-import { Container, type FederatedPointerEvent } from 'pixi.js';
-import type { Game } from '../../../app/Game';
-import type { DifficultySummary } from '../../../beatmap/types';
-import { Signal } from '../../../core/Signal';
-import { damp } from '../../../core/math';
-import { delay, type Tween } from '../../../core/Tweener';
-import { ScrollContainer } from '../../../ui/ScrollContainer';
-import { UIComponent } from '../../../ui/UIComponent';
-import { gesture } from '../../../ui/UIContext';
-import type { FilterEntry } from '../filter';
-import { DIFF_HEIGHT, DiffPanel } from './DiffPanel';
-import { ModStarsQueue, StarPriority } from './ModStarsQueue';
-import { MAX_DOTS, SET_HEIGHT, SetPanel } from './SetPanel';
+import { Container, type FederatedPointerEvent } from "pixi.js";
+import type { Game } from "../../../app/Game";
+import type { DifficultySummary } from "../../../beatmap/types";
+import { Signal } from "../../../core/Signal";
+import { damp } from "../../../core/math";
+import { delay, type Tween } from "../../../core/Tweener";
+import { ScrollContainer } from "../../../ui/ScrollContainer";
+import { UIComponent } from "../../../ui/UIComponent";
+import { gesture } from "../../../ui/UIContext";
+import type { FilterEntry } from "../filter";
+import { DIFF_HEIGHT, DiffPanel } from "./DiffPanel";
+import { ModStarsQueue, StarPriority } from "./ModStarsQueue";
+import { MAX_DOTS, SET_HEIGHT, SetPanel } from "./SetPanel";
 
 const SPACING = 6;
 const SET_STRIDE = SET_HEIGHT + SPACING;
@@ -92,12 +92,12 @@ export class BeatmapCarousel extends UIComponent {
         this.addChild(this.scroll);
         this.scroll.content.addChild(this.diffLayer, this.setLayer);
         this.scroll.wheelStep = SET_STRIDE * 1.5;
-        this.scroll.on('wheel', () => (this.follow = false));
-        this.scroll.on('rightdown', this.onRightDown, this);
-        this.scroll.on('pointerdown', this.onTouchDown, this);
-        this.eventMode = 'passive';
+        this.scroll.on("wheel", () => (this.follow = false));
+        this.scroll.on("rightdown", this.onRightDown, this);
+        this.scroll.on("pointerdown", this.onTouchDown, this);
+        this.eventMode = "passive";
         this.stars = new ModStarsQueue(game);
-        this.onFrame(dt => this.update(dt));
+        this.onFrame((dt) => this.update(dt));
     }
 
     get selectedEntry(): FilterEntry | null {
@@ -146,19 +146,19 @@ export class BeatmapCarousel extends UIComponent {
         this.indexByKey.clear();
         entries.forEach((e, i) => this.indexByKey.set(e.set.key, i));
         this.expansions = this.expansions
-            .map(x => ({ ...x, index: this.indexByKey.get(x.key) ?? -1 }))
-            .filter(x => x.index >= 0)
-            .map(x => ({ ...x, extra: this.extraFor(x.index) }));
+            .map((x) => ({ ...x, index: this.indexByKey.get(x.key) ?? -1 }))
+            .filter((x) => x.index >= 0)
+            .map((x) => ({ ...x, extra: this.extraFor(x.index) }));
         if (!entries.length) {
             this.selIndex = -1;
             this.expansions = [];
             return;
         }
-        let idx = keepKey ? this.indexByKey.get(keepKey) ?? -1 : -1;
+        let idx = keepKey ? (this.indexByKey.get(keepKey) ?? -1) : -1;
         let diff = 0;
         let diffKept = false;
         if (idx >= 0 && keepFile) {
-            const j = entries[idx].diffs.findIndex(d => d.file === keepFile);
+            const j = entries[idx].diffs.findIndex((d) => d.file === keepFile);
             diff = Math.max(0, j);
             diffKept = j >= 0;
         }
@@ -188,7 +188,7 @@ export class BeatmapCarousel extends UIComponent {
         const diffChanged = setChanged || diffIndex !== this.selDiff;
         if (setChanged) {
             for (const x of this.expansions) x.target = 0;
-            let ex = this.expansions.find(x => x.key === entry.set.key);
+            let ex = this.expansions.find((x) => x.key === entry.set.key);
             if (!ex) {
                 ex = { key: entry.set.key, index, extra: this.extraFor(index), p: 0, target: 1 };
                 this.expansions.push(ex);
@@ -199,7 +199,7 @@ export class BeatmapCarousel extends UIComponent {
         this.selDiff = diffIndex;
         if (opts.instant) {
             for (const x of this.expansions) x.p = x.target;
-            this.expansions = this.expansions.filter(x => x.p > 0);
+            this.expansions = this.expansions.filter((x) => x.p > 0);
             this.updateContentHeight();
             this.scroll.scrollTo(this.finalCenterTarget(), false);
         }
@@ -210,7 +210,12 @@ export class BeatmapCarousel extends UIComponent {
     selectByKey(key: string, file?: string | null, opts: { instant?: boolean; silent?: boolean } = {}): boolean {
         const idx = this.indexByKey.get(key);
         if (idx === undefined) return false;
-        const diff = file ? Math.max(0, this.entries[idx].diffs.findIndex(d => d.file === file)) : this.preferredDiff(idx);
+        const diff = file
+            ? Math.max(
+                  0,
+                  this.entries[idx].diffs.findIndex((d) => d.file === file)
+              )
+            : this.preferredDiff(idx);
         this.select(idx, diff, opts);
         return true;
     }
@@ -220,7 +225,8 @@ export class BeatmapCarousel extends UIComponent {
         const cur = this.selectedDiff;
         const diffs = this.entries[index].diffs;
         if (!cur || cur.stars === null) return 0;
-        let best = 0, bestD = Infinity;
+        let best = 0,
+            bestD = Infinity;
         diffs.forEach((d, i) => {
             const dist = Math.abs((d.stars ?? d.od) - (cur.stars as number));
             if (dist < bestD) {
@@ -247,7 +253,7 @@ export class BeatmapCarousel extends UIComponent {
     moveSet(delta: number): void {
         if (this.selIndex < 0) return;
         const n = this.entries.length;
-        const idx = ((this.selIndex + delta) % n + n) % n;
+        const idx = (((this.selIndex + delta) % n) + n) % n;
         this.select(idx, this.preferredDiff(idx));
     }
 
@@ -262,7 +268,8 @@ export class BeatmapCarousel extends UIComponent {
     random(): void {
         const n = this.entries.length;
         if (n === 0) return;
-        const cur = this.selectedEntry, d = this.selectedDiff;
+        const cur = this.selectedEntry,
+            d = this.selectedDiff;
         if (cur && d) {
             this.history.push({ key: cur.set.key, file: d.file });
             if (this.history.length > 50) this.history.shift();
@@ -290,7 +297,8 @@ export class BeatmapCarousel extends UIComponent {
      */
     private onRightDown(e: FederatedPointerEvent): void {
         const target = this.menuTargetAt(e);
-        const startX = e.global.x, startY = e.global.y;
+        const startX = e.global.x,
+            startY = e.global.y;
         let scrolling = !target;
         if (scrolling) {
             this.follow = false;
@@ -306,25 +314,26 @@ export class BeatmapCarousel extends UIComponent {
         };
         // Only one of rightup/rightupoutside fires: drop both, or the other piles up per click.
         const stop = (ev: FederatedPointerEvent) => {
-            this.scroll.off('globalpointermove', move);
-            this.scroll.off('rightup', stop);
-            this.scroll.off('rightupoutside', stop);
+            this.scroll.off("globalpointermove", move);
+            this.scroll.off("rightup", stop);
+            this.scroll.off("rightupoutside", stop);
             if (!scrolling && target) this.menuRequested.emit(target, ev.global.x, ev.global.y);
         };
-        this.scroll.on('globalpointermove', move);
-        this.scroll.on('rightup', stop);
-        this.scroll.on('rightupoutside', stop);
+        this.scroll.on("globalpointermove", move);
+        this.scroll.on("rightup", stop);
+        this.scroll.on("rightupoutside", stop);
     }
 
     private longPress: Tween | null = null;
 
     /** Touch: holding still on a panel opens its context menu. */
     private onTouchDown(e: FederatedPointerEvent): void {
-        if (e.pointerType !== 'touch' || e.button > 0) return;
+        if (e.pointerType !== "touch" || e.button > 0) return;
         const target = this.menuTargetAt(e);
         if (!target) return;
         this.longPress?.cancel();
-        const startX = e.global.x, startY = e.global.y;
+        const startX = e.global.x,
+            startY = e.global.y;
         let fired = false;
         const move = (ev: FederatedPointerEvent) => {
             if (Math.hypot(ev.global.x - startX, ev.global.y - startY) >= CLICK_DRAG_DISTANCE) cancel();
@@ -332,25 +341,29 @@ export class BeatmapCarousel extends UIComponent {
         const cancel = () => {
             this.longPress?.cancel();
             this.longPress = null;
-            this.scroll.off('globalpointermove', move);
+            this.scroll.off("globalpointermove", move);
         };
         const up = () => {
             cancel();
-            this.scroll.off('pointerup', up);
-            this.scroll.off('pointerupoutside', up);
+            this.scroll.off("pointerup", up);
+            this.scroll.off("pointerupoutside", up);
             // The lift that ends a long-press must not also select the panel.
             if (fired) setTimeout(() => (gesture.suppressClicks = false), 0);
         };
-        this.scroll.on('globalpointermove', move);
-        this.scroll.on('pointerup', up);
-        this.scroll.on('pointerupoutside', up);
-        this.longPress = delay(LONG_PRESS_MS, () => {
-            this.longPress = null;
-            if (this.scroll.isDragging) return;
-            fired = true;
-            gesture.suppressClicks = true;
-            this.menuRequested.emit(target, startX, startY);
-        }, this);
+        this.scroll.on("globalpointermove", move);
+        this.scroll.on("pointerup", up);
+        this.scroll.on("pointerupoutside", up);
+        this.longPress = delay(
+            LONG_PRESS_MS,
+            () => {
+                this.longPress = null;
+                if (this.scroll.isDragging) return;
+                fired = true;
+                gesture.suppressClicks = true;
+                this.menuRequested.emit(target, startX, startY);
+            },
+            this
+        );
     }
 
     /** The set/difficulty panel under a pointer event, captured now (panels are pooled). */
@@ -376,7 +389,8 @@ export class BeatmapCarousel extends UIComponent {
     }
 
     activateSelected(): void {
-        const e = this.selectedEntry, d = this.selectedDiff;
+        const e = this.selectedEntry,
+            d = this.selectedDiff;
         if (e && d) this.activated.emit(e, d);
     }
 
@@ -416,7 +430,9 @@ export class BeatmapCarousel extends UIComponent {
     }
 
     private firstVisible(top: number): number {
-        let lo = 0, hi = this.entries.length - 1, ans = this.entries.length;
+        let lo = 0,
+            hi = this.entries.length - 1,
+            ans = this.entries.length;
         while (lo <= hi) {
             const mid = (lo + hi) >> 1;
             if (this.yOf(mid + 1) - SPACING >= top) {
@@ -510,7 +526,11 @@ export class BeatmapCarousel extends UIComponent {
                     // Children ride the set's own slide (one value for the family,
                     // so they never lag behind the header); the selected one
                     // steps out a little further.
-                    dp.x = this.curveX(dContentY - scrollY + DIFF_HEIGHT / 2) + 40 - SET_SLIDE * panel.selectProgress - 20 * dp.selectProgress;
+                    dp.x =
+                        this.curveX(dContentY - scrollY + DIFF_HEIGHT / 2) +
+                        40 -
+                        SET_SLIDE * panel.selectProgress -
+                        20 * dp.selectProgress;
                     dp.alpha = Math.min(1, exp.p * 1.2);
                 }
             }
@@ -564,7 +584,7 @@ export class BeatmapCarousel extends UIComponent {
     private createSetPanel(): SetPanel {
         const p = new SetPanel(this.game);
         this.setLayer.addChild(p);
-        p.onClickPanel = entry => {
+        p.onClickPanel = (entry) => {
             const idx = this.indexByKey.get(entry.set.key);
             if (idx === undefined || idx === this.selIndex) return;
             this.select(idx, this.preferredDiff(idx));
@@ -596,5 +616,4 @@ export class BeatmapCarousel extends UIComponent {
         p.visible = false;
         this.diffPool.push(p);
     }
-
 }

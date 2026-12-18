@@ -1,5 +1,5 @@
-import { zlibSync } from 'fflate';
-import type { Raster } from './raster';
+import { zlibSync } from "fflate";
+import type { Raster } from "./raster";
 
 /** CRC-32 (PNG chunk checksums). */
 const CRC_TABLE = (() => {
@@ -52,9 +52,9 @@ export function encodePng(r: Raster): Uint8Array {
     ihdr[9] = 6; // RGBA
     const parts = [
         new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-        chunk('IHDR', ihdr),
-        chunk('IDAT', zlibSync(raw, { level: 9 })),
-        chunk('IEND', new Uint8Array(0)),
+        chunk("IHDR", ihdr),
+        chunk("IDAT", zlibSync(raw, { level: 9 })),
+        chunk("IEND", new Uint8Array(0)),
     ];
     const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
     let o = 0;

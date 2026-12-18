@@ -1,10 +1,10 @@
-import { Graphics, Matrix, Texture, type FederatedPointerEvent, type FederatedWheelEvent, type Text } from 'pixi.js';
-import { BindableNumber } from '../../core/Bindable';
-import { cropRect, CROP_ZOOM_MAX, CROP_ZOOM_MIN, panCrop, type CropRect } from '../../storage/profile';
-import { Slider } from '../../ui/Slider';
-import { label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+import { Graphics, Matrix, Texture, type FederatedPointerEvent, type FederatedWheelEvent, type Text } from "pixi.js";
+import { BindableNumber } from "../../core/Bindable";
+import { cropRect, CROP_ZOOM_MAX, CROP_ZOOM_MIN, panCrop, type CropRect } from "../../storage/profile";
+import { Slider } from "../../ui/Slider";
+import { label } from "../../ui/text";
+import { Colors } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 
 const PREVIEW_SIZES = [72, 40, 26];
 
@@ -25,18 +25,25 @@ export class AvatarCropper extends UIComponent {
     private centre: { x: number; y: number };
     private drag: { x: number; y: number } | null = null;
 
-    constructor(private readonly image: ImageBitmap, private readonly frameSize = 260) {
+    constructor(
+        private readonly image: ImageBitmap,
+        private readonly frameSize = 260
+    ) {
         super();
         this.texture = Texture.from(image);
         this.centre = { x: image.width / 2, y: image.height / 2 };
-        this.slider = new Slider('Zoom', this.zoom, { format: v => `${v.toFixed(2)}x` });
-        this.hint = label('Drag to move the picture, scroll or use the slider to zoom.', { size: 12, weight: '500', color: Colors.grayA });
-        this.frame.eventMode = 'static';
-        this.frame.cursor = 'grab';
-        this.frame.on('pointerdown', this.onDown, this);
-        this.frame.on('wheel', this.onWheel, this);
+        this.slider = new Slider("Zoom", this.zoom, { format: (v) => `${v.toFixed(2)}x` });
+        this.hint = label("Drag to move the picture, scroll or use the slider to zoom.", {
+            size: 12,
+            weight: "500",
+            color: Colors.grayA,
+        });
+        this.frame.eventMode = "static";
+        this.frame.cursor = "grab";
+        this.frame.on("pointerdown", this.onDown, this);
+        this.frame.on("wheel", this.onWheel, this);
         this.addChild(this.frame, this.outline, ...this.previews, this.slider, this.hint);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.disposer.add(this.zoom.bind(() => this.draw()));
         this.resize(frameSize + 24 + PREVIEW_SIZES[0], frameSize + 80);
     }
@@ -63,11 +70,13 @@ export class AvatarCropper extends UIComponent {
     private fill(g: Graphics, size: number, radius: number): void {
         const c = this.crop;
         const s = size / c.w;
-        g.clear().roundRect(0, 0, size, size, radius).fill({
-            texture: this.texture,
-            matrix: new Matrix(s, 0, 0, s, -c.x * s, -c.y * s),
-            textureSpace: 'global',
-        });
+        g.clear()
+            .roundRect(0, 0, size, size, radius)
+            .fill({
+                texture: this.texture,
+                matrix: new Matrix(s, 0, 0, s, -c.x * s, -c.y * s),
+                textureSpace: "global",
+            });
     }
 
     private draw(): void {
@@ -81,17 +90,17 @@ export class AvatarCropper extends UIComponent {
     private onDown(e: FederatedPointerEvent): void {
         if (e.button > 0) return;
         this.drag = { x: e.global.x, y: e.global.y };
-        this.frame.cursor = 'grabbing';
-        this.frame.on('globalpointermove', this.onMove, this);
+        this.frame.cursor = "grabbing";
+        this.frame.on("globalpointermove", this.onMove, this);
         const up = () => {
             this.drag = null;
-            this.frame.cursor = 'grab';
-            this.frame.off('globalpointermove', this.onMove, this);
-            this.frame.off('pointerup', up);
-            this.frame.off('pointerupoutside', up);
+            this.frame.cursor = "grab";
+            this.frame.off("globalpointermove", this.onMove, this);
+            this.frame.off("pointerup", up);
+            this.frame.off("pointerupoutside", up);
         };
-        this.frame.on('pointerup', up);
-        this.frame.on('pointerupoutside', up);
+        this.frame.on("pointerup", up);
+        this.frame.on("pointerupoutside", up);
     }
 
     private onMove(e: FederatedPointerEvent): void {

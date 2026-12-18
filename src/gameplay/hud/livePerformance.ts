@@ -1,8 +1,8 @@
-import { calculateTimedAttributes, type OsuDifficultyAttributes } from '../../beatmap/difficulty';
-import type { PlayableBeatmap } from '../../beatmap/types';
-import { playbackRate, type ModSet } from '../mods';
-import { calculatePerformance } from '../performance';
-import type { GameplayMechanics } from '../scoring/mechanics';
+import { calculateTimedAttributes, type OsuDifficultyAttributes } from "../../beatmap/difficulty";
+import type { PlayableBeatmap } from "../../beatmap/types";
+import { playbackRate, type ModSet } from "../mods";
+import { calculatePerformance } from "../performance";
+import type { GameplayMechanics } from "../scoring/mechanics";
 
 /** The judgements so far, as the live pp counter needs them. */
 export interface LiveScoreStats {
@@ -28,14 +28,18 @@ export class LivePerformance {
     private readonly timed: OsuDifficultyAttributes[];
     private readonly mods: ReadonlySet<string>;
 
-    constructor(beatmap: PlayableBeatmap, mods: ModSet, private readonly mechanics: GameplayMechanics) {
+    constructor(
+        beatmap: PlayableBeatmap,
+        mods: ModSet,
+        private readonly mechanics: GameplayMechanics
+    ) {
         this.mods = new Set(mods);
         this.timed = calculateTimedAttributes(beatmap, {
             rate: playbackRate(mods),
-            hidden: mods.has('HD'),
-            flashlight: mods.has('FL'),
-            relax: mods.has('RX'),
-            autopilot: mods.has('AP'),
+            hidden: mods.has("HD"),
+            flashlight: mods.has("FL"),
+            relax: mods.has("RX"),
+            autopilot: mods.has("AP"),
         });
     }
 
@@ -53,7 +57,7 @@ export class LivePerformance {
     pp(s: LiveScoreStats): number {
         const attr = this.attributesAfter(s.great + s.ok + s.meh + s.miss);
         if (!attr) return 0;
-        const classic = this.mechanics === 'stable';
+        const classic = this.mechanics === "stable";
         return calculatePerformance(attr, {
             accuracy: s.accuracy,
             maxCombo: s.maxCombo,

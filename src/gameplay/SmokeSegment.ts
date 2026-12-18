@@ -94,7 +94,7 @@ export class SmokeSegment {
         startTime: number,
         readonly halfWidth: number,
         readonly halfHeight: number,
-        private readonly random: () => number = Math.random,
+        private readonly random: () => number = Math.random
     ) {
         this.startTime = startTime;
         this.rotationSeed = Math.floor(random() * 0x7fffffff);
@@ -115,14 +115,17 @@ export class SmokeSegment {
             this.lastY = y;
         }
         const interval = this.pointInterval;
-        const dx = x - this.lastX, dy = y - this.lastY;
+        const dx = x - this.lastX,
+            dy = y - this.lastY;
         const delta = Math.hypot(dx, dy);
         this.totalDistance += delta;
         const count = interval > 0 ? Math.floor(this.totalDistance / interval) : 0;
         if (count > 0) {
-            const ux = delta > 0 ? dx / delta : 0, uy = delta > 0 ? dy / delta : 0;
+            const ux = delta > 0 ? dx / delta : 0,
+                uy = delta > 0 ? dy / delta : 0;
             const along = interval - (this.totalDistance - delta);
-            let px = this.lastX + ux * along, py = this.lastY + uy * along;
+            let px = this.lastX + ux * along,
+                py = this.lastY + uy * along;
             this.totalDistance %= interval;
             const pts = this.points;
             if (pts.length === 0 || pts[pts.length - 1].time <= time) {
@@ -207,7 +210,8 @@ export class SmokeSegment {
 
 /** First index with time >= t (SmokePoint.LowerBoundComparer). */
 function lowerBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0, hi = pts.length;
+    let lo = 0,
+        hi = pts.length;
     while (lo < hi) {
         const mid = (lo + hi) >> 1;
         if (pts[mid].time < t) lo = mid + 1;
@@ -218,7 +222,8 @@ function lowerBound(pts: readonly SmokePoint[], t: number): number {
 
 /** First index with time > t (SmokePoint.UpperBoundComparer). */
 function upperBound(pts: readonly SmokePoint[], t: number): number {
-    let lo = 0, hi = pts.length;
+    let lo = 0,
+        hi = pts.length;
     while (lo < hi) {
         const mid = (lo + hi) >> 1;
         if (pts[mid].time <= t) lo = mid + 1;
@@ -238,7 +243,7 @@ export class SmokeTrail {
     constructor(
         readonly halfWidth: number,
         readonly halfHeight: number,
-        private readonly random: () => number = Math.random,
+        private readonly random: () => number = Math.random
     ) {}
 
     get drawing(): boolean {

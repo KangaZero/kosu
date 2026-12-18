@@ -1,9 +1,9 @@
-import { Container, Sprite, Texture } from 'pixi.js';
-import { STABLE_MAGIC_SCALE, type CursorSkin } from './CursorSkin';
-import { CursorParticles } from './CursorParticles';
-import { CursorRipples } from './CursorRipples';
-import { CursorTrail } from './CursorTrail';
-import { Anim, Ease } from './transforms';
+import { Container, Sprite, Texture } from "pixi.js";
+import { STABLE_MAGIC_SCALE, type CursorSkin } from "./CursorSkin";
+import { CursorParticles } from "./CursorParticles";
+import { CursorRipples } from "./CursorRipples";
+import { CursorTrail } from "./CursorTrail";
+import { Anim, Ease } from "./transforms";
 
 /** LegacyCursor.REVOLUTION_DURATION: CursorRotate spins cursor.png once per 10 s, clockwise. */
 const REVOLUTION_DURATION = 10000;
@@ -18,11 +18,19 @@ interface ExpandStyle {
 
 /** SkinnableCursor (lazer's own cursor): 1 → 1.2 over 400ms OutElasticHalf, back over 400ms OutQuad. */
 const DEFAULT_EXPAND: ExpandStyle = {
-    pressed: 1.2, expandDuration: 400, expandEase: Ease.OutElasticHalf, contractDuration: 400, contractEase: Ease.OutQuad,
+    pressed: 1.2,
+    expandDuration: 400,
+    expandEase: Ease.OutElasticHalf,
+    contractDuration: 400,
+    contractEase: Ease.OutQuad,
 };
 /** LegacyCursor: 1 → 1.3 over 100ms Out, back over 100ms Out. */
 const LEGACY_EXPAND: ExpandStyle = {
-    pressed: 1.3, expandDuration: 100, expandEase: Ease.OutQuad, contractDuration: 100, contractEase: Ease.OutQuad,
+    pressed: 1.3,
+    expandDuration: 100,
+    expandEase: Ease.OutQuad,
+    contractDuration: 100,
+    contractEase: Ease.OutQuad,
 };
 
 /**
@@ -81,7 +89,7 @@ export class GameplayCursor extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.addChild(this.ripples, this.particles, this.sprite, this.middle);
     }
 
@@ -99,12 +107,18 @@ export class GameplayCursor extends Container {
         this.ripples.texture = skin.ripple;
         this.particles.setSkin(skin.particles);
         if (!skin.rotate) this.spin = 0;
-        if (this.expandAnim.end !== 1) this.expandAnim.set(this.downCount > 0 && this.canExpand ? this.style.pressed : 1);
+        if (this.expandAnim.end !== 1)
+            this.expandAnim.set(this.downCount > 0 && this.canExpand ? this.style.pressed : 1);
 
         const old = this.trail;
-        const same = old && skin.trail && old.skin.texture === skin.trail.texture &&
-            old.skin.legacy === skin.trail.legacy && old.skin.disjoint === skin.trail.disjoint &&
-            old.skin.centre === skin.trail.centre && old.skin.rotate === skin.trail.rotate;
+        const same =
+            old &&
+            skin.trail &&
+            old.skin.texture === skin.trail.texture &&
+            old.skin.legacy === skin.trail.legacy &&
+            old.skin.disjoint === skin.trail.disjoint &&
+            old.skin.centre === skin.trail.centre &&
+            old.skin.rotate === skin.trail.rotate;
         if (same) return;
         if (old) {
             old.destroy();
@@ -158,8 +172,7 @@ export class GameplayCursor extends Container {
         if (count > prev) {
             this.expand();
             this.ripple(count - prev);
-        }
-        else if (count === 0 && prev > 0) this.contract();
+        } else if (count === 0 && prev > 0) this.contract();
     }
 
     /** CursorRippleVisualiser.OnPressed: `count` presses ripple at the cursor (when enabled). */
@@ -211,7 +224,8 @@ export class GameplayCursor extends Container {
         const expand = this.expandAnim.update(dt);
         const pop = this.popScaleAnim.update(dt);
         if (this.skin?.rotate) this.spin = (this.spin + (dt / REVOLUTION_DURATION) * Math.PI * 2) % (Math.PI * 2);
-        for (; this.pendingRipples > 0; this.pendingRipples--) this.ripples.add(this.x0, this.y0, this.playfieldScale * this.cursorScale);
+        for (; this.pendingRipples > 0; this.pendingRipples--)
+            this.ripples.add(this.x0, this.y0, this.playfieldScale * this.cursorScale);
         this.ripples.tick(dt);
         this.particles.tick(dt, this.x0, this.y0, this.playfieldScale);
         const unit = (this.playfieldScale * this.cursorScale * pop) / STABLE_MAGIC_SCALE;

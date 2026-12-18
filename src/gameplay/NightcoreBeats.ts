@@ -1,4 +1,4 @@
-import type { TimingPoint } from '../beatmap/types';
+import type { TimingPoint } from "../beatmap/types";
 
 /**
  * The Nightcore mod's beat (lazer's ModNightcore.NightcoreBeatContainer,
@@ -15,7 +15,7 @@ import type { TimingPoint } from '../beatmap/types';
  * plays at the start of every 4-bar segment, except a line's very first
  * beat when it omits its first bar line. Other meters only get the finish.
  */
-export type NightcoreSample = 'nightcore-kick' | 'nightcore-clap' | 'nightcore-hat' | 'nightcore-finish';
+export type NightcoreSample = "nightcore-kick" | "nightcore-clap" | "nightcore-hat" | "nightcore-finish";
 
 /** BeatSyncedContainer.MinimumBeatLength. */
 const MIN_BEAT_LENGTH = 50;
@@ -35,17 +35,19 @@ export interface NightcoreBeat {
 
 /** The red lines (uninherited, positive beat length) in time order. */
 export function redLines(points: readonly TimingPoint[]): TimingPoint[] {
-    return points.filter(p => p.uninherited && p.beatLength > 0).sort((a, b) => a.time - b.time);
+    return points.filter((p) => p.uninherited && p.beatLength > 0).sort((a, b) => a.time - b.time);
 }
 
 /** The half-beat at `time` (lazer's BeatSyncedContainer.Update), or null without red lines. */
 export function nightcoreBeatAt(lines: readonly TimingPoint[], time: number): NightcoreBeat | null {
     if (!lines.length) return null;
     // TimingPointAt: the last line at or before `time`, else the first.
-    let lo = 0, hi = lines.length - 1;
+    let lo = 0,
+        hi = lines.length - 1;
     while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;
-        if (lines[mid].time <= time) lo = mid; else hi = mid - 1;
+        if (lines[mid].time <= time) lo = mid;
+        else hi = mid - 1;
     }
     const tp = lines[lo];
     let beatLength = tp.beatLength / DIVISOR;
@@ -58,17 +60,22 @@ export function nightcoreBeatAt(lines: readonly TimingPoint[], time: number): Ni
 }
 
 /** The samples for half-beat `index` of a line (lazer's playBeatFor); none before the line's first beat. */
-export function nightcoreSamples(index: number, meter: number, omitFirstBarLine: boolean, playHats: boolean): NightcoreSample[] {
+export function nightcoreSamples(
+    index: number,
+    meter: number,
+    omitFirstBarLine: boolean,
+    playHats: boolean
+): NightcoreSample[] {
     if (index < 0) return [];
     const out: NightcoreSample[] = [];
     const segment = meter * DIVISOR * BARS_PER_SEGMENT;
     const inSegment = index % segment;
-    if (inSegment === 0 && (index > 0 || !omitFirstBarLine)) out.push('nightcore-finish');
+    if (inSegment === 0 && (index > 0 || !omitFirstBarLine)) out.push("nightcore-finish");
     const step = meter === 3 ? inSegment % 6 : meter === 4 ? inSegment % 4 : -1;
     if (step < 0) return out;
-    if (step === 0) out.push('nightcore-kick');
-    else if (step === (meter === 3 ? 3 : 2)) out.push('nightcore-clap');
-    else if (playHats) out.push('nightcore-hat');
+    if (step === 0) out.push("nightcore-kick");
+    else if (step === (meter === 3 ? 3 : 2)) out.push("nightcore-clap");
+    else if (playHats) out.push("nightcore-hat");
     return out;
 }
 
@@ -99,7 +106,7 @@ export class NightcoreBeats {
     constructor(
         points: readonly TimingPoint[],
         private readonly playHats: boolean,
-        private readonly play: (sample: NightcoreSample, time: number) => void,
+        private readonly play: (sample: NightcoreSample, time: number) => void
     ) {
         this.lines = redLines(points);
     }
@@ -114,7 +121,8 @@ export class NightcoreBeats {
         const allowance = frame >= 0 && frame <= MAX_FRAME ? Math.max(LATE_ALLOWANCE, frame) : LATE_ALLOWANCE;
         if (beat.since > allowance) return;
         const tp = this.lines[beat.line];
-        for (const s of nightcoreSamples(beat.index, tp.meter, tp.omitFirstBarLine, this.playHats)) this.play(s, time - beat.since);
+        for (const s of nightcoreSamples(beat.index, tp.meter, tp.omitFirstBarLine, this.playHats))
+            this.play(s, time - beat.since);
     }
 
     /** Forget the last beat (after a seek or pause). */

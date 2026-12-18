@@ -1,16 +1,16 @@
-import { Container, Graphics, Sprite, Texture, type Text } from 'pixi.js';
-import { Screen } from '../app/Screen';
-import type { NowPlaying } from '../app/MusicController';
-import { tween, delay } from '../core/Tweener';
-import type { Action } from '../input/bindings';
-import { menuSkin } from '../skin/MenuSkin';
-import { label, fitText } from '../ui/text';
-import { uiSounds } from '../ui/UIContext';
-import { Colors } from '../ui/theme';
-import { MenuButton, MENU_BUTTON_HEIGHT, MENU_WEDGE, type MenuButtonState } from './menu/MenuButton';
-import { OsuLogo } from './menu/OsuLogo';
+import { Container, Graphics, Sprite, Texture, type Text } from "pixi.js";
+import { Screen } from "../app/Screen";
+import type { NowPlaying } from "../app/MusicController";
+import { tween, delay } from "../core/Tweener";
+import type { Action } from "../input/bindings";
+import { menuSkin } from "../skin/MenuSkin";
+import { label, fitText } from "../ui/text";
+import { uiSounds } from "../ui/UIContext";
+import { Colors } from "../ui/theme";
+import { MenuButton, MENU_BUTTON_HEIGHT, MENU_WEDGE, type MenuButtonState } from "./menu/MenuButton";
+import { OsuLogo } from "./menu/OsuLogo";
 
-type MenuState = 'initial' | 'top' | 'play' | 'exit';
+type MenuState = "initial" | "top" | "play" | "exit";
 
 const IDLE_RETURN_MS = 12000;
 
@@ -62,7 +62,7 @@ export class MainMenuScreen extends Screen {
     private leftFlow: FlowButton[] = [];
     /** Flow order right of the logo (left → right). */
     private rightFlow: FlowButton[] = [];
-    private state: MenuState = 'initial';
+    private state: MenuState = "initial";
     private menuScale = 1;
     private leftFlash!: Sprite;
     private rightFlash!: Sprite;
@@ -77,44 +77,68 @@ export class MainMenuScreen extends Screen {
     override load(): void {
         const g = this.game;
         this.logo = new OsuLogo(
-            { triangle: g.skin.tex('triangle'), glow: g.skin.tex('glow'), white: Texture.WHITE },
+            { triangle: g.skin.tex("triangle"), glow: g.skin.tex("glow"), white: Texture.WHITE },
             {
                 beat: () => g.music.beat(),
                 levels: () => g.audio.getLevels(),
-                fft: out => g.audio.getFrequencyData(out),
-                fftDb: out => g.audio.analyser.getFloatFrequencyData(out),
+                fft: (out) => g.audio.getFrequencyData(out),
+                fftDb: (out) => g.audio.analyser.getFloatFrequencyData(out),
                 sampleRate: g.audio.context.sampleRate,
-            },
+            }
         );
         this.logo.onClickLogo = () => this.onLogo();
 
-        const solo = new MenuButton('solo', 'user', 0x6644cc, ['KeyS', 'KeyP'], { left: MENU_WEDGE }, undefined, 'freeplay');
+        const solo = new MenuButton(
+            "solo",
+            "user",
+            0x6644cc,
+            ["KeyS", "KeyP"],
+            { left: MENU_WEDGE },
+            undefined,
+            "freeplay"
+        );
         solo.onActivate = () => this.game.openSongSelect();
-        const imp = new MenuButton('import', 'fileImport', 0xee9900, ['KeyI']);
+        const imp = new MenuButton("import", "fileImport", 0xee9900, ["KeyI"]);
         imp.onActivate = () => this.game.pickFiles();
         this.playButtons = [solo, imp];
 
-        const play = new MenuButton('play', 'play', 0x6644cc, ['KeyP'], { left: MENU_WEDGE }, 'Menu/button-play-select', 'play');
-        play.onActivate = () => this.setState('play');
-        const browse = new MenuButton('browse', 'download', 0xa5cc00, ['KeyB', 'KeyD'], {}, undefined, 'direct');
+        const play = new MenuButton(
+            "play",
+            "play",
+            0x6644cc,
+            ["KeyP"],
+            { left: MENU_WEDGE },
+            "Menu/button-play-select",
+            "play"
+        );
+        play.onActivate = () => this.setState("play");
+        const browse = new MenuButton("browse", "download", 0xa5cc00, ["KeyB", "KeyD"], {}, undefined, "direct");
         browse.onActivate = () => this.game.listing.show();
-        const exit = new MenuButton('exit', 'signOut', 0xee3399, ['KeyQ', 'KeyX'], {}, undefined, 'exit');
+        const exit = new MenuButton("exit", "signOut", 0xee3399, ["KeyQ", "KeyX"], {}, undefined, "exit");
         exit.onActivate = () => this.doExit();
         this.topButtons = [play, browse, exit];
 
-        this.settingsButton = new MenuButton('settings', 'gear', 0x555555, ['KeyO'], { right: MENU_WEDGE }, undefined, 'options');
+        this.settingsButton = new MenuButton(
+            "settings",
+            "gear",
+            0x555555,
+            ["KeyO"],
+            { right: MENU_WEDGE },
+            undefined,
+            "options"
+        );
         this.settingsButton.onActivate = () => this.game.settingsOverlay.toggle();
-        this.backButton = new MenuButton('back', 'chevronLeft', 0x333a5e, [], { right: MENU_WEDGE }, undefined, 'back');
-        this.backButton.onActivate = () => this.setState('top');
+        this.backButton = new MenuButton("back", "chevronLeft", 0x333a5e, [], { right: MENU_WEDGE }, undefined, "back");
+        this.backButton.onActivate = () => this.setState("top");
 
         // lazer's flow order: settings, back, [logo], play-submenu, top level.
         this.leftFlow = [
-            { button: this.settingsButton, min: 'top', max: 'top' },
-            { button: this.backButton, min: 'play', max: 'play' },
+            { button: this.settingsButton, min: "top", max: "top" },
+            { button: this.backButton, min: "play", max: "play" },
         ];
         this.rightFlow = [
-            ...this.playButtons.map(button => ({ button, min: 'play' as const, max: 'play' as const })),
-            ...this.topButtons.map(button => ({ button, min: 'top' as const, max: 'top' as const })),
+            ...this.playButtons.map((button) => ({ button, min: "play" as const, max: "play" as const })),
+            ...this.topButtons.map((button) => ({ button, min: "top" as const, max: "top" as const })),
         ];
         // Outer buttons first, so each button (and its shadow) sits above the next one out.
         for (const { button } of [...this.leftFlow, ...this.rightFlow].reverse()) {
@@ -125,40 +149,44 @@ export class MainMenuScreen extends Screen {
         this.band.scale.y = 0;
         this.area.addChild(this.band, this.buttonLayer);
 
-        const flashTex = g.skin.tex('fadeRight');
+        const flashTex = g.skin.tex("fadeRight");
         this.leftFlash = new Sprite(flashTex);
         this.rightFlash = new Sprite(flashTex);
         this.rightFlash.scale.x = -1;
         for (const f of [this.leftFlash, this.rightFlash]) {
             f.alpha = 0;
-            f.blendMode = 'add';
+            f.blendMode = "add";
         }
 
-        this.tickerTitle = label('', { size: 22, weight: '700', italic: true, shadow: true });
-        this.tickerArtist = label('', { size: 15, weight: '600', italic: true, color: Colors.grayD, shadow: true });
+        this.tickerTitle = label("", { size: 22, weight: "700", italic: true, shadow: true });
+        this.tickerArtist = label("", { size: 15, weight: "600", italic: true, color: Colors.grayD, shadow: true });
         this.tickerTitle.anchor.set(1, 0);
         this.tickerArtist.anchor.set(1, 0);
         this.ticker.addChild(this.tickerTitle, this.tickerArtist);
         this.ticker.alpha = 0;
 
-        this.versionText = label(`wosu! · ${__BUILD_INFO__}`, { size: 12, weight: '600', color: 0xffffff });
+        this.versionText = label(`wosu! · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: 0xffffff });
         this.versionText.alpha = 0.4;
         this.versionText.anchor.set(1, 1);
 
         // The logo renders above the button area, so the buttons come out from under it.
         this.addChild(this.leftFlash, this.rightFlash, this.area, this.logo, this.ticker, this.versionText);
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
 
-        this.disposer.add(g.music.current.bind(n => this.onTrack(n), true));
-        this.disposer.add(g.settings.menuBackgroundSource.bind(() => {
-            if (this.isCurrent) this.showBackground(g.music.current.value);
-        }));
+        this.disposer.add(g.music.current.bind((n) => this.onTrack(n), true));
+        this.disposer.add(
+            g.settings.menuBackgroundSource.bind(() => {
+                if (this.isCurrent) this.showBackground(g.music.current.value);
+            })
+        );
         // skin.ini MenuGlow: lazer's logo visualiser and side flash colour.
-        this.disposer.add(menuSkin.bind(skin => {
-            const glow = skin?.config.menuGlow ?? 0xffffff;
-            this.logo.visualiser.tint = glow;
-            this.leftFlash.tint = this.rightFlash.tint = glow;
-        }, true));
+        this.disposer.add(
+            menuSkin.bind((skin) => {
+                const glow = skin?.config.menuGlow ?? 0xffffff;
+                this.logo.visualiser.tint = glow;
+                this.leftFlash.tint = this.rightFlash.tint = glow;
+            }, true)
+        );
         this.disposer.add(g.input.pointerMoved.add(() => (this.idle = 0)));
     }
 
@@ -174,17 +202,17 @@ export class MainMenuScreen extends Screen {
         fitText(this.tickerArtist, this._w * 0.5, n.artist);
         this.ticker.alpha = 0;
         this.ticker.x = this._w - 10 + 30;
-        tween(this.ticker, { alpha: 1, x: this._w - 10 }, { duration: 1000, ease: 'OutQuint' });
+        tween(this.ticker, { alpha: 1, x: this._w - 10 }, { duration: 1000, ease: "OutQuint" });
         tween(this.ticker, { alpha: 0 }, { duration: 1000, delay: 5000 });
     }
 
     /** lazer's BackgroundSource: the skin's background (menu-background, else wosu!'s), or the track's beatmap. */
     private showBackground(n: NowPlaying | null): void {
         const bg = this.game.background;
-        if (this.game.settings.menuBackgroundSource.value === 'skin') {
+        if (this.game.settings.menuBackgroundSource.value === "skin") {
             bg.setDefault();
             bg.setBlur(0, 800);
-        } else if (n?.kind === 'library') {
+        } else if (n?.kind === "library") {
             void this.game.setBackgroundForSet(n.set);
             bg.setBlur(0, 800);
         } else if (n) {
@@ -196,9 +224,9 @@ export class MainMenuScreen extends Screen {
 
     private onLogo(): void {
         this.idle = 0;
-        if (this.state === 'initial') this.setState('top');
-        else if (this.state === 'top') this.setState('play');
-        else if (this.state === 'play') this.game.openSongSelect();
+        if (this.state === "initial") this.setState("top");
+        else if (this.state === "top") this.setState("play");
+        else if (this.state === "play") this.game.openSongSelect();
     }
 
     private setState(s: MenuState): void {
@@ -206,26 +234,26 @@ export class MainMenuScreen extends Screen {
         const prev = this.state;
         this.state = s;
         this.idle = 0;
-        const buttonsOn = s === 'top' || s === 'play';
+        const buttonsOn = s === "top" || s === "play";
         // lazer delays the button area by 150ms when leaving the lone logo,
         // so the logo has started shrinking into place first.
-        const delay = prev === 'initial' ? 150 : 0;
+        const delay = prev === "initial" ? 150 : 0;
         // lazer's ButtonSystem state sounds.
-        if (s === 'initial' && prev !== 'exit') uiSounds()?.play('Menu/back-to-logo');
-        else if (s === 'top' && prev === 'play') uiSounds()?.play('Menu/back-to-top');
+        if (s === "initial" && prev !== "exit") uiSounds()?.play("Menu/back-to-logo");
+        else if (s === "top" && prev === "play") uiSounds()?.play("Menu/back-to-top");
         for (const f of [...this.leftFlow, ...this.rightFlow]) f.button.setState(this.buttonStateFor(f, s), { delay });
-        tween(this.area, { alpha: buttonsOn ? 1 : 0 }, { duration: 300, ease: 'None', delay });
-        if (buttonsOn) tween(this.band, { scaleY: 1 }, { duration: 400, ease: 'OutQuint', delay });
-        else tween(this.band, { scaleY: 0 }, { duration: 300, ease: 'InSine' });
+        tween(this.area, { alpha: buttonsOn ? 1 : 0 }, { duration: 300, ease: "None", delay });
+        if (buttonsOn) tween(this.band, { scaleY: 1 }, { duration: 400, ease: "OutQuint", delay });
+        else tween(this.band, { scaleY: 0 }, { duration: 300, ease: "InSine" });
         this.moveLogo(prev, true);
     }
 
     /** lazer MainMenuButton.UpdateState. */
     private buttonStateFor(f: FlowButton, s: MenuState): MenuButtonState {
-        if (s === 'initial' || s === 'exit') return 'contracted';
+        if (s === "initial" || s === "exit") return "contracted";
         const v = STATE_ORDER[s];
-        if (v >= STATE_ORDER[f.min] && v <= STATE_ORDER[f.max]) return 'expanded';
-        return v < STATE_ORDER[f.min] ? 'contracted' : 'exploded';
+        if (v >= STATE_ORDER[f.min] && v <= STATE_ORDER[f.max]) return "expanded";
+        return v < STATE_ORDER[f.min] ? "contracted" : "exploded";
     }
 
     private get bigLogoDiameter(): number {
@@ -249,7 +277,7 @@ export class MainMenuScreen extends Screen {
     /** lazer ButtonSystem.updateLogoState. */
     private moveLogo(prev: MenuState, animate: boolean): void {
         const cy = this._h / 2;
-        const centred = this.state === 'initial' || this.state === 'exit';
+        const centred = this.state === "initial" || this.state === "exit";
         const x = centred ? this._w / 2 : this.logoButtonsX;
         const scale = centred ? 1 : LOGO_TOP_SCALE;
         if (!animate) {
@@ -257,22 +285,30 @@ export class MainMenuScreen extends Screen {
             return;
         }
         if (centred) {
-            delay(this.area.alpha * 150, () => {
-                if (this.state !== 'initial' && this.state !== 'exit') return;
-                // Exiting runs its own shrink-and-fade on the scale.
-                const to: Record<string, number> = { x: this._w / 2, y: this._h / 2 };
-                if (this.state !== 'exit') to.scale = 1;
-                tween(this.logo, to, { duration: 800, ease: 'OutExpo' });
-            }, this.logo);
-        } else if (prev === 'initial') {
+            delay(
+                this.area.alpha * 150,
+                () => {
+                    if (this.state !== "initial" && this.state !== "exit") return;
+                    // Exiting runs its own shrink-and-fade on the scale.
+                    const to: Record<string, number> = { x: this._w / 2, y: this._h / 2 };
+                    if (this.state !== "exit") to.scale = 1;
+                    tween(this.logo, to, { duration: 800, ease: "OutExpo" });
+                },
+                this.logo
+            );
+        } else if (prev === "initial") {
             const impact = this.logo.scale.x > 0.6;
-            tween(this.logo, { x, y: cy, scale }, { duration: 200, ease: 'In' });
-            delay(200, () => {
-                if (impact && (this.state === 'top' || this.state === 'play')) this.logo.impact(2);
-            }, this.logo);
+            tween(this.logo, { x, y: cy, scale }, { duration: 200, ease: "In" });
+            delay(
+                200,
+                () => {
+                    if (impact && (this.state === "top" || this.state === "play")) this.logo.impact(2);
+                },
+                this.logo
+            );
         } else {
             tween(this.logo, { x, y: cy }, { duration: 0 });
-            tween(this.logo, { scale }, { duration: 200, ease: 'OutQuint' });
+            tween(this.logo, { scale }, { duration: 200, ease: "OutQuint" });
         }
     }
 
@@ -283,14 +319,18 @@ export class MainMenuScreen extends Screen {
     /** Size-dependent layout (on resize). Button positions are per-frame, see layoutFlow. */
     private layout(): void {
         if (!this.logo) return;
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         // lazer's DrawSizePreservingFillContainer: 1024×768 target, minimum strategy.
         this.menuScale = Math.min(w / 1024, h / 768);
         this.logo.setDiameter(this.bigLogoDiameter);
         this.moveLogo(this.state, false);
         this.buttonLayer.scale.set(this.menuScale);
         const bandH = MENU_BUTTON_HEIGHT * this.menuScale;
-        this.band.clear().rect(-20, -bandH / 2, w + 40, bandH).fill(0x323232);
+        this.band
+            .clear()
+            .rect(-20, -bandH / 2, w + 40, bandH)
+            .fill(0x323232);
         this.band.position.set(0, h / 2);
         const flashW = Math.min(300, w * 0.2);
         this.leftFlash.position.set(0, 0);
@@ -313,7 +353,7 @@ export class MainMenuScreen extends Screen {
     private layoutFlow(): void {
         const k = this.menuScale;
         this.buttonLayer.position.set(this.logo.x, this.logo.y);
-        const logoSize = (this.logo.diameter / 0.94) * this.logo.scale.x / k;
+        const logoSize = ((this.logo.diameter / 0.94) * this.logo.scale.x) / k;
         const facadeHalf = (logoSize * FACADE_SCALE * this.logo.flowScale) / 2;
         const top = -MENU_BUTTON_HEIGHT / 2;
         let x = facadeHalf - MENU_WEDGE;
@@ -342,16 +382,15 @@ export class MainMenuScreen extends Screen {
         this.fadeIn(600);
         this.layout();
         this.logo.scale.set(0.85);
-        tween(this.logo, { scale: 1 }, { duration: 1500, ease: 'OutElastic' });
+        tween(this.logo, { scale: 1 }, { duration: 1500, ease: "OutElastic" });
         this.game.music.loopFromPreview = false;
         if (!this.game.music.current.value) {
             if (this.game.settings.menuMusic.value) void this.game.music.playRandom();
-        }
-        else this.onTrack(this.game.music.current.value);
+        } else this.onTrack(this.game.music.current.value);
         if (this.game.pendingListingQuery) {
             const q = this.game.pendingListingQuery;
             this.game.pendingListingQuery = null;
-            this.game.listing.use(l => l.search(q));
+            this.game.listing.use((l) => l.search(q));
         }
     }
 
@@ -369,10 +408,10 @@ export class MainMenuScreen extends Screen {
         const now = this.game.music.current.value;
         if (now) this.onTrack(now);
         if (!this.game.music.isPlaying && this.game.settings.menuMusic.value) {
-            if (now?.kind === 'library') void this.game.music.playSet(now.set);
+            if (now?.kind === "library") void this.game.music.playSet(now.set);
             else void this.game.music.playRandom();
         }
-        if (this.state === 'initial') this.setState('top');
+        if (this.state === "initial") this.setState("top");
     }
 
     override onExiting(): number {
@@ -381,10 +420,10 @@ export class MainMenuScreen extends Screen {
     }
 
     private doExit(): void {
-        this.state = 'exit';
-        this.setState('initial');
-        this.state = 'exit';
-        tween(this.logo, { scale: this.logo.scale.x * 0.8, alpha: 0 }, { duration: 600, ease: 'InQuad' });
+        this.state = "exit";
+        this.setState("initial");
+        this.state = "exit";
+        tween(this.logo, { scale: this.logo.scale.x * 0.8, alpha: 0 }, { duration: 600, ease: "InQuad" });
         delay(300, () => this.exit(), this);
     }
 
@@ -405,10 +444,12 @@ export class MainMenuScreen extends Screen {
             const amp = Math.min(1, 0.4 + lv.overall);
             // Side flashes: alternate sides each beat, both in kiai (lazer MenuSideFlashes).
             const strength = (beat.kiai ? 0.35 : 0.15) * amp;
-            const targets = beat.kiai ? [this.leftFlash, this.rightFlash] : [beat.beatIndex % 2 === 0 ? this.leftFlash : this.rightFlash];
+            const targets = beat.kiai
+                ? [this.leftFlash, this.rightFlash]
+                : [beat.beatIndex % 2 === 0 ? this.leftFlash : this.rightFlash];
             for (const f of targets) {
                 f.alpha = strength;
-                tween(f, { alpha: 0 }, { duration: Math.max(300, (beat.beatLength || 500) * 1.5), ease: 'OutQuint' });
+                tween(f, { alpha: 0 }, { duration: Math.max(300, (beat.beatLength || 500) * 1.5), ease: "OutQuint" });
             }
             for (const f of this.rightFlow) f.button.onBeat(beat.beatLength);
             for (const f of this.leftFlow) f.button.onBeat(beat.beatLength);
@@ -416,31 +457,32 @@ export class MainMenuScreen extends Screen {
         // Runs after this frame's tweens: one pass from the current animated
         // widths/logo scale, so connected elements always move together.
         this.layoutFlow();
-        if (this.state === 'top' || this.state === 'play') {
+        if (this.state === "top" || this.state === "play") {
             this.idle += dt;
-            if (this.idle > IDLE_RETURN_MS && !this.game.overlays.anyOpen) this.setState('initial');
+            if (this.idle > IDLE_RETURN_MS && !this.game.overlays.anyOpen) this.setState("initial");
         }
     }
 
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
         this.idle = 0;
-        if (action === 'back') {
-            if (this.state === 'play') this.setState('top');
-            else if (this.state === 'top') this.setState('initial');
+        if (action === "back") {
+            if (this.state === "play") this.setState("top");
+            else if (this.state === "top") this.setState("initial");
             else this.doExit();
             return true;
         }
-        if (action === 'select') {
+        if (action === "select") {
             this.onLogo();
             return true;
         }
         if (e.ctrlKey || e.metaKey || e.altKey) return false;
-        if (this.state === 'initial' && (e.code === 'Space' || e.code === 'KeyP')) {
-            this.setState('top');
+        if (this.state === "initial" && (e.code === "Space" || e.code === "KeyP")) {
+            this.setState("top");
             return true;
         }
-        const pool = this.state === 'play' ? [...this.playButtons, this.backButton] : [...this.topButtons, this.settingsButton];
-        const hit = pool.find(b => b.hotkeys.includes(e.code));
+        const pool =
+            this.state === "play" ? [...this.playButtons, this.backButton] : [...this.topButtons, this.settingsButton];
+        const hit = pool.find((b) => b.hotkeys.includes(e.code));
         if (hit) {
             hit.activate();
             return true;

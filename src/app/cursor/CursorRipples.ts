@@ -1,6 +1,6 @@
-import { Container, Graphics, GraphicsContext, Sprite } from 'pixi.js';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import { Ease } from './transforms';
+import { Container, Graphics, GraphicsContext, Sprite } from "pixi.js";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import { Ease } from "./transforms";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
 const DURATION = 700;
@@ -16,7 +16,9 @@ function defaultRing(): GraphicsContext {
     if (!ringContext) {
         const r = DEFAULT_SIZE / 2;
         // A masked border is drawn inside the edge: the stroke's centre sits half a border in.
-        ringContext = new GraphicsContext().circle(0, 0, r - DEFAULT_BORDER / 2).stroke({ width: DEFAULT_BORDER, color: 0xffffff });
+        ringContext = new GraphicsContext()
+            .circle(0, 0, r - DEFAULT_BORDER / 2)
+            .stroke({ width: DEFAULT_BORDER, color: 0xffffff });
     }
     return ringContext;
 }
@@ -46,7 +48,7 @@ export class CursorRipples extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
     }
 
     /** A ripple at (x, y) logical px; `unit` is logical px per playfield unit × the cursor's scale. */
@@ -65,7 +67,7 @@ export class CursorRipples extends Container {
             base = 1;
             own = DEFAULT_ALPHA;
         }
-        view.blendMode = 'add';
+        view.blendMode = "add";
         view.position.set(x, y);
         this.addChild(view);
         const r: Ripple = { view, base, unit, own, age: 0 };

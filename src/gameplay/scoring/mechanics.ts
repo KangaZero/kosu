@@ -1,4 +1,4 @@
-import { difficultyRange } from '../../core/math';
+import { difficultyRange } from "../../core/math";
 
 /**
  * Which client's gameplay mechanics to reproduce. Scoring is ScoreV1 in
@@ -17,12 +17,12 @@ import { difficultyRange } from '../../core/math';
  *    half-spin spinner counting, OsuLegacyHealthProcessor, stable's ranks.
  * Both use the same spinner speed requirement (spinnerClearRpm) and cap.
  */
-export type GameplayMechanics = 'lazer' | 'stable';
+export type GameplayMechanics = "lazer" | "stable";
 
-export const GAMEPLAY_MECHANICS: readonly GameplayMechanics[] = ['lazer', 'stable'];
+export const GAMEPLAY_MECHANICS: readonly GameplayMechanics[] = ["lazer", "stable"];
 
 /** wosu! is modelled on lazer, so its mechanics are the default. */
-export const DEFAULT_MECHANICS: GameplayMechanics = 'lazer';
+export const DEFAULT_MECHANICS: GameplayMechanics = "lazer";
 
 /** osu!'s fixed miss window: early clicks within it miss (lazer OsuHitWindows.MISS_WINDOW). */
 export const MISS_WINDOW = 400;
@@ -70,7 +70,7 @@ export const MAX_SPIN_RPM = (MAX_SPIN_RAD_PER_MS * 60000) / (Math.PI * 2);
 export function lazerSpinnerSpins(
     od: number,
     durationMs: number,
-    clearRpm = difficultyRange(od, 90, 150, 225),
+    clearRpm = difficultyRange(od, 90, 150, 225)
 ): { spinsRequired: number; maxBonusSpins: number } {
     const minRps = clearRpm / 60;
     const maxRps = difficultyRange(od, 250, 380, 430) / 60;
@@ -89,7 +89,11 @@ export function lazerSpinnerSpins(
  * from, see lazer's OsuLegacyScoreSimulator). `clearRpm` replaces that
  * speed (wosu! plays with spinnerClearRpm): half spins = seconds × RPM / 30.
  */
-export function stableSpinnerHalfSpins(od: number, durationMs: number, clearRpm = difficultyRange(od, 90, 150, 225)): number {
+export function stableSpinnerHalfSpins(
+    od: number,
+    durationMs: number,
+    clearRpm = difficultyRange(od, 90, 150, 225)
+): number {
     return Math.trunc((durationMs / 1000) * (clearRpm / 30));
 }
 
@@ -98,9 +102,9 @@ export function stableSpinnerHalfSpins(od: number, durationMs: number, clearRpm 
  * `halfSpins` half rotations, is that half spin a bonus spin, a normal
  * spin (every full rotation after the first half), or nothing?
  */
-export function stableHalfSpinAward(halfSpins: number, halfSpinsRequired: number): 'bonus' | 'spin' | null {
+export function stableHalfSpinAward(halfSpins: number, halfSpinsRequired: number): "bonus" | "spin" | null {
     const beforeBonus = halfSpinsRequired + 3;
-    if (halfSpins > beforeBonus && (halfSpins - beforeBonus) % 2 === 0) return 'bonus';
-    if (halfSpins > 1 && halfSpins % 2 === 0) return 'spin';
+    if (halfSpins > beforeBonus && (halfSpins - beforeBonus) % 2 === 0) return "bonus";
+    if (halfSpins > 1 && halfSpins % 2 === 0) return "spin";
     return null;
 }

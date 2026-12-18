@@ -1,4 +1,4 @@
-import { Container, Particle, ParticleContainer, Rectangle, type Texture } from 'pixi.js';
+import { Container, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
 
 /** Number of bars to jump each update. */
 const INDEX_CHANGE = 5;
@@ -63,14 +63,18 @@ export class LogoVisualiser extends Container {
     private sampleRate = 44100;
     kiai = false;
 
-    constructor(texture: Texture, private readonly source: VisualiserSource, bins = 1024) {
+    constructor(
+        texture: Texture,
+        private readonly source: VisualiserSource,
+        bins = 1024
+    ) {
         super();
         this.fft = new Uint8Array(bins);
         this.fftDb = new Float32Array(bins);
         this.particles = new ParticleContainer({
             dynamicProperties: { vertex: true, position: false, rotation: false, uvs: false, color: false },
         });
-        this.particles.blendMode = 'add';
+        this.particles.blendMode = "add";
         this.addChild(this.particles);
         for (let r = 0; r < ROUNDS; r++) {
             for (let i = 0; i < BARS; i++) {
@@ -79,7 +83,7 @@ export class LogoVisualiser extends Container {
                 this.particles.addParticle(p);
             }
         }
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.setRadius(100);
     }
 
@@ -123,7 +127,11 @@ export class LogoVisualiser extends Container {
             const hi = Math.max(lo + 1, Math.floor(((k + 1) * LAZER_BIN_HZ) / analyserBinHz));
             let db = -Infinity;
             for (let b = lo; b < hi && b < n; b++) {
-                const v = useDb ? this.fftDb[b] : this.fft[b] === 0 ? -Infinity : BYTE_MIN_DB + (this.fft[b] / 255) * (BYTE_MAX_DB - BYTE_MIN_DB);
+                const v = useDb
+                    ? this.fftDb[b]
+                    : this.fft[b] === 0
+                      ? -Infinity
+                      : BYTE_MIN_DB + (this.fft[b] / 255) * (BYTE_MAX_DB - BYTE_MIN_DB);
                 if (v > db) db = v;
             }
             this.targets[k] = db === -Infinity ? 0 : gain * Math.pow(10, db / 20);

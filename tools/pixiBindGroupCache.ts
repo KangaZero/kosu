@@ -1,6 +1,6 @@
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath, URL } from "node:url";
 
-const replacement = fileURLToPath(new URL('../src/graphics/textureBatchBindGroup.ts', import.meta.url));
+const replacement = fileURLToPath(new URL("../src/graphics/textureBatchBindGroup.ts", import.meta.url));
 
 /**
  * Swaps pixi.js's internal `getTextureBatchBindGroup` module (a WebGPU bind
@@ -11,8 +11,8 @@ const replacement = fileURLToPath(new URL('../src/graphics/textureBatchBindGroup
  * Being plain config, it survives `npm ci` (no postinstall patching).
  */
 export const pixiBindGroupCache = {
-    name: 'wosu:pixi-bind-group-cache',
-    enforce: 'pre' as const,
+    name: "wosu:pixi-bind-group-cache",
+    enforce: "pre" as const,
     resolveId(source: string, importer: string | undefined): string | null {
         if (!importer || !/getTextureBatchBindGroup\.mjs$/.test(source)) return null;
         return /[\\/]node_modules[\\/]pixi\.js[\\/]/.test(importer) ? replacement : null;

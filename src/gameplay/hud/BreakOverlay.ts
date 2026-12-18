@@ -1,9 +1,9 @@
-import { BitmapText, Container, Graphics, type Text } from 'pixi.js';
-import type { BreakPeriod } from '../../beatmap/types';
-import { Easing } from '../../core/easing';
-import { label } from '../../ui/text';
-import { Colors, Fonts, gradeColor, gradeLabel } from '../../ui/theme';
-import type { Grade } from '../../storage/ScoreStore';
+import { BitmapText, Container, Graphics, type Text } from "pixi.js";
+import type { BreakPeriod } from "../../beatmap/types";
+import { Easing } from "../../core/easing";
+import { label } from "../../ui/text";
+import { Colors, Fonts, gradeColor, gradeLabel } from "../../ui/theme";
+import type { Grade } from "../../storage/ScoreStore";
 
 /** Breaks shorter than this show nothing (stable's 650 ms threshold). */
 const MIN_BREAK = 650;
@@ -22,19 +22,19 @@ export class BreakOverlay extends Container {
     private readonly gradeCaption: Text;
     private w = 800;
     private shownSecond = -1;
-    private shownGrade = '';
+    private shownGrade = "";
     /** "Break overlay" setting; break detection keeps working without it. */
     enabled = true;
 
     constructor(private readonly breaks: readonly BreakPeriod[]) {
         super();
-        this.eventMode = 'none';
-        this.counter = new BitmapText({ text: '', style: { fontFamily: Fonts.venera, fontSize: 48 } });
+        this.eventMode = "none";
+        this.counter = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 48 } });
         this.counter.anchor.set(0.5);
-        this.accCaption = label('accuracy', { size: 14, weight: '600', color: Colors.grayC });
-        this.gradeCaption = label('rank', { size: 14, weight: '600', color: Colors.grayC });
-        this.accText = label('', { size: 22, weight: '700' });
-        this.gradeText = label('', { size: 22, weight: '800' });
+        this.accCaption = label("accuracy", { size: 14, weight: "600", color: Colors.grayC });
+        this.gradeCaption = label("rank", { size: 14, weight: "600", color: Colors.grayC });
+        this.accText = label("", { size: 22, weight: "700" });
+        this.gradeText = label("", { size: 22, weight: "800" });
         for (const t of [this.accCaption, this.gradeCaption, this.accText, this.gradeText]) t.anchor.set(0.5, 0);
         this.addChild(this.bar, this.counter, this.accCaption, this.gradeCaption, this.accText, this.gradeText);
         this.visible = false;
@@ -69,8 +69,11 @@ export class BreakOverlay extends Container {
         this.visible = this.alpha > 0.001;
         const remaining = b.endTime - time;
         const frac = Math.max(0, remaining / (b.endTime - b.startTime));
-        const half = (this.w * 0.35) * Easing.OutQuad(frac);
-        this.bar.clear().roundRect(-half, -3, half * 2, 6, 3).fill({ color: 0xffffff, alpha: 0.85 });
+        const half = this.w * 0.35 * Easing.OutQuad(frac);
+        this.bar
+            .clear()
+            .roundRect(-half, -3, half * 2, 6, 3)
+            .fill({ color: 0xffffff, alpha: 0.85 });
         const second = Math.ceil(remaining / 1000);
         if (second !== this.shownSecond) {
             this.shownSecond = second;

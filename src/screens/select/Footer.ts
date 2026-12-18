@@ -1,12 +1,12 @@
-import { Graphics, Sprite, type Text, type Texture } from 'pixi.js';
-import { tween } from '../../core/Tweener';
-import { scoreMultiplier, sortedMods, type ModSet } from '../../gameplay/mods';
-import { ModIconRow, modCategoryColor } from '../../overlays/mods/ModIcon';
-import { menuSkin } from '../../skin/MenuSkin';
-import { BackButton } from '../../ui/Button';
-import { label } from '../../ui/text';
-import { Colors, Metrics } from '../../ui/theme';
-import { UIComponent } from '../../ui/UIComponent';
+import { Graphics, Sprite, type Text, type Texture } from "pixi.js";
+import { tween } from "../../core/Tweener";
+import { scoreMultiplier, sortedMods, type ModSet } from "../../gameplay/mods";
+import { ModIconRow, modCategoryColor } from "../../overlays/mods/ModIcon";
+import { menuSkin } from "../../skin/MenuSkin";
+import { BackButton } from "../../ui/Button";
+import { label } from "../../ui/text";
+import { Colors, Metrics } from "../../ui/theme";
+import { UIComponent } from "../../ui/UIComponent";
 
 export const FOOTER_HEIGHT = Metrics.footerHeight;
 const BUTTON_WIDTH = 140;
@@ -22,18 +22,22 @@ export class FooterButton extends UIComponent {
     protected readonly glow: Sprite;
     protected readonly text: Text;
 
-    constructor(caption: string, protected readonly color: number, glowTexture: Texture) {
+    constructor(
+        caption: string,
+        protected readonly color: number,
+        glowTexture: Texture
+    ) {
         super();
         this.wash.alpha = 0;
         this.glow = new Sprite(glowTexture);
         this.glow.tint = color;
         this.glow.alpha = 0;
-        this.text = label(caption, { size: 17, weight: '600' });
+        this.text = label(caption, { size: 17, weight: "600" });
         this.text.anchor.set(0.5);
         this.light.alpha = 0.6;
         this.addChild(this.wash, this.glow, this.light, this.text);
         // What they open (mods, options, random) has its own sound.
-        this.makeInteractive({ sounds: 'button', selectSample: null });
+        this.makeInteractive({ sounds: "button", selectSample: null });
         this.resize(BUTTON_WIDTH, FOOTER_HEIGHT);
     }
 
@@ -64,7 +68,7 @@ export class FooterButton extends UIComponent {
 
     protected override onClick(): void {
         this.wash.alpha = 0.3;
-        tween(this.wash, { alpha: this.hovered ? 0.1 : 0 }, { duration: 500, ease: 'OutQuint' });
+        tween(this.wash, { alpha: this.hovered ? 0.1 : 0 }, { duration: 500, ease: "OutQuint" });
     }
 
     /** Light the button while its popup is open. */
@@ -83,14 +87,16 @@ export class FooterModsButton extends FooterButton {
     onWidthChange: (() => void) | null = null;
 
     constructor(glowTexture: Texture) {
-        super('mods', Colors.yellow, glowTexture);
-        this.multiplier = label('', { size: 14, weight: '700', color: 0xffffff });
+        super("mods", Colors.yellow, glowTexture);
+        this.multiplier = label("", { size: 14, weight: "700", color: 0xffffff });
         this.multiplier.anchor.set(0, 0.5);
         this.addChild(this.icons, this.multiplier);
         // The menu skin's mod icons (selection-mod-*) follow skin changes.
-        this.disposer.add(menuSkin.bind(() => {
-            if (this.mods) this.setMods(this.mods);
-        }));
+        this.disposer.add(
+            menuSkin.bind(() => {
+                if (this.mods) this.setMods(this.mods);
+            })
+        );
     }
 
     setMods(mods: ModSet): void {
@@ -101,7 +107,8 @@ export class FooterModsButton extends FooterButton {
         this.multiplier.visible = list.length > 0;
         this.icons.visible = list.length > 0;
         this.multiplier.text = `${m.toFixed(2)}x`;
-        this.multiplier.tint = m > 1.0001 ? modCategoryColor('increase') : m < 0.9999 ? modCategoryColor('reduction') : 0xffffff;
+        this.multiplier.tint =
+            m > 1.0001 ? modCategoryColor("increase") : m < 0.9999 ? modCategoryColor("reduction") : 0xffffff;
         const content = list.length ? this.text.width + 12 + this.icons.rowWidth + 10 + this.multiplier.width + 32 : 0;
         const w = Math.max(BUTTON_WIDTH, Math.ceil(content));
         if (w !== this._w) {
@@ -141,18 +148,22 @@ export class SongSelectFooter extends UIComponent {
     constructor(glowTexture: Texture) {
         super();
         this.mods = new FooterModsButton(glowTexture);
-        this.random = new FooterButton('random', Colors.green, glowTexture);
-        this.options = new FooterButton('options', Colors.blue, glowTexture);
+        this.random = new FooterButton("random", Colors.green, glowTexture);
+        this.options = new FooterButton("options", Colors.blue, glowTexture);
         this.buttons = [this.mods, this.random, this.options];
         this.mods.onWidthChange = () => this.relayout();
         this.addChild(this.bg, ...this.buttons, this.back);
-        this.eventMode = 'static';
+        this.eventMode = "static";
         this.resize(800, FOOTER_HEIGHT);
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0.6 })
-            .rect(0, 0, w, 1).fill({ color: 0xffffff, alpha: 0.08 });
+        this.bg
+            .clear()
+            .rect(0, 0, w, h)
+            .fill({ color: 0x000000, alpha: 0.6 })
+            .rect(0, 0, w, 1)
+            .fill({ color: 0xffffff, alpha: 0.08 });
         this.back.position.set(0, 0);
         let x = 150;
         for (const b of this.buttons) {

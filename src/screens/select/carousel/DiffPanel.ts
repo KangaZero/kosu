@@ -1,17 +1,17 @@
-import { FillGradient, Graphics, type Text } from 'pixi.js';
-import type { Game } from '../../../app/Game';
-import type { DifficultySummary } from '../../../beatmap/types';
-import { lerpColor, scaleColor } from '../../../core/math';
-import { label, fitText } from '../../../ui/text';
-import { Colors, starColor, starTextColor } from '../../../ui/theme';
-import { Triangles } from '../../../ui/Triangles';
-import { UIComponent } from '../../../ui/UIComponent';
-import type { LegacySkin } from '../../../skin/LegacySkin';
-import type { Grade } from '../../../storage/ScoreStore';
-import type { FilterEntry } from '../filter';
-import { scoreKeyFor } from '../Leaderboard';
-import { drawStarRow, formatStars } from '../visuals';
-import { RANK_BADGE_W, RankBadge } from './RankBadge';
+import { FillGradient, Graphics, type Text } from "pixi.js";
+import type { Game } from "../../../app/Game";
+import type { DifficultySummary } from "../../../beatmap/types";
+import { lerpColor, scaleColor } from "../../../core/math";
+import { label, fitText } from "../../../ui/text";
+import { Colors, starColor, starTextColor } from "../../../ui/theme";
+import { Triangles } from "../../../ui/Triangles";
+import { UIComponent } from "../../../ui/UIComponent";
+import type { LegacySkin } from "../../../skin/LegacySkin";
+import type { Grade } from "../../../storage/ScoreStore";
+import type { FilterEntry } from "../filter";
+import { scoreKeyFor } from "../Leaderboard";
+import { drawStarRow, formatStars } from "../visuals";
+import { RANK_BADGE_W, RankBadge } from "./RankBadge";
 
 export const DIFF_HEIGHT = 56;
 const RADIUS = 8;
@@ -20,15 +20,15 @@ const RADIUS = 8;
 let washGradient: FillGradient | null = null;
 function starWash(): FillGradient {
     washGradient ??= new FillGradient({
-        type: 'linear',
+        type: "linear",
         start: { x: 0, y: 0 },
         end: { x: 1, y: 0 },
         colorStops: [
-            { offset: 0, color: 'rgba(255,255,255,0.55)' },
-            { offset: 0.6, color: 'rgba(255,255,255,0.12)' },
-            { offset: 1, color: 'rgba(255,255,255,0)' },
+            { offset: 0, color: "rgba(255,255,255,0.55)" },
+            { offset: 0.6, color: "rgba(255,255,255,0.12)" },
+            { offset: 1, color: "rgba(255,255,255,0)" },
         ],
-        textureSpace: 'local',
+        textureSpace: "local",
     });
     return washGradient;
 }
@@ -55,7 +55,7 @@ export class DiffPanel extends UIComponent {
     private readonly rank = new RankBadge();
     private triangles: Triangles | null = null;
     /** Local scores key (beatmapKeyOf) of the assigned difficulty. */
-    scoreKey = '';
+    scoreKey = "";
     /** Shown rating: mod-adjusted when known, else the base one. */
     private stars: number | null = null;
     private starsPending = false;
@@ -68,15 +68,25 @@ export class DiffPanel extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.version = label('', { size: 16, weight: '700' });
-        this.mapper = label('', { size: 12, weight: '500', color: Colors.grayB });
+        this.version = label("", { size: 16, weight: "700" });
+        this.mapper = label("", { size: 12, weight: "500", color: Colors.grayB });
         // White + tint: label styles are shared, so never mutate style.fill.
-        this.starText = label('', { size: 12, weight: '800', color: 0xffffff });
+        this.starText = label("", { size: 12, weight: "800", color: 0xffffff });
         this.starText.anchor.set(0.5);
         this.hoverWash.alpha = 0;
-        this.addChild(this.bg, this.wash, this.hoverWash, this.decor, this.border, this.version, this.mapper, this.starText, this.rank);
+        this.addChild(
+            this.bg,
+            this.wash,
+            this.hoverWash,
+            this.decor,
+            this.border,
+            this.version,
+            this.mapper,
+            this.starText,
+            this.rank
+        );
         // osu!stable skins: menuclick when hovering beatmaps (instead of click-short).
-        this.makeInteractive({ skinSounds: { hover: ['menuclick'] } });
+        this.makeInteractive({ skinSounds: { hover: ["menuclick"] } });
         this.resize(460, DIFF_HEIGHT);
     }
 
@@ -98,7 +108,8 @@ export class DiffPanel extends UIComponent {
     sync(stars: number | null, pending: boolean, grade: Grade | null): void {
         const g = this.game;
         const skin = g.settings.skinInMenus.value ? g.skins.current.value : null;
-        if (stars === this.stars && pending === this.starsPending && grade === this.grade && skin === this.gradeSkin) return;
+        if (stars === this.stars && pending === this.starsPending && grade === this.grade && skin === this.gradeSkin)
+            return;
         this.gradeSkin = skin;
         const recolour = starColor(stars) !== starColor(this.stars);
         this.stars = stars;
@@ -138,7 +149,11 @@ export class DiffPanel extends UIComponent {
         g.circle(28, h / 2, 4).fill(color);
         fitText(this.version, this._w - 220, d.version);
         this.version.position.set(54, 8);
-        fitText(this.mapper, Math.max(20, this._w - 120 - this.version.width - 54), `mapped by ${this.entry?.set.creator ?? ''}`);
+        fitText(
+            this.mapper,
+            Math.max(20, this._w - 120 - this.version.width - 54),
+            `mapped by ${this.entry?.set.creator ?? ""}`
+        );
         this.mapper.position.set(54 + this.version.width + 8, 11);
         // Best local grade, then the star pill + ten-star row on the second line.
         this.rank.setGrade(this.grade, this.gradeSkin);
@@ -162,19 +177,24 @@ export class DiffPanel extends UIComponent {
         const p = Math.round(this.selectProgress * 20) / 20;
         if (p === this.drawnSelect) return;
         this.drawnSelect = p;
-        const w = this._w, h = this._h;
+        const w = this._w,
+            h = this._h;
         const color = starColor(this.stars);
-        this.bg.clear().roundRect(0, 0, w, h, RADIUS)
+        this.bg
+            .clear()
+            .roundRect(0, 0, w, h, RADIUS)
             .fill(lerpColor(0x30303e, scaleColor(color, 0.6), p));
         this.bg.alpha = 0.78 + 0.17 * p;
         this.wash.clear().roundRect(0, 0, w, h, RADIUS).fill(starWash());
         this.wash.tint = color;
         this.wash.alpha = 1 - 0.5 * p;
-        this.border.clear().roundRect(1, 1, w - 2, h - 2, RADIUS)
+        this.border
+            .clear()
+            .roundRect(1, 1, w - 2, h - 2, RADIUS)
             .stroke({ width: 1 + 1.5 * p, color: p > 0.5 ? 0xffffff : color, alpha: 0.25 + 0.75 * p });
         if (p > 0.05) {
             if (!this.triangles) {
-                this.triangles = new Triangles(this.game.skin.tex('triangle'), {
+                this.triangles = new Triangles(this.game.skin.tex("triangle"), {
                     colorLight: scaleColor(color, 0.65),
                     colorDark: scaleColor(color, 0.4),
                     maskRadius: RADIUS,

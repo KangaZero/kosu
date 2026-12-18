@@ -57,14 +57,14 @@ export function canCalibrate(current: number, suggestion: OffsetSuggestion | nul
 /** "12.3 ms late" / "4.0 ms early" / "on time". */
 export function describeAverage(average: number): string {
     const v = Math.abs(average);
-    if (v < 0.05) return 'right on time';
-    return `${v.toFixed(1)} ms ${average > 0 ? 'late' : 'early'}`;
+    if (v < 0.05) return "right on time";
+    return `${v.toFixed(1)} ms ${average > 0 ? "late" : "early"}`;
 }
 
 /** "+3.5 ms" / "0 ms" / "-2.0 ms". */
 export function formatBeatmapOffset(v: number): string {
-    if (Math.abs(v) < 0.05) return '0 ms';
-    return `${v > 0 ? '+' : ''}${v.toFixed(1)} ms`;
+    if (Math.abs(v) < 0.05) return "0 ms";
+    return `${v > 0 ? "+" : ""}${v.toFixed(1)} ms`;
 }
 
 /**
@@ -92,5 +92,5 @@ export function errorHistogram(errors: readonly number[], range: number, bins: n
         out[i]++;
     }
     const max = Math.max(...out);
-    return max > 0 ? out.map(v => v / max) : out;
+    return max > 0 ? out.map((v) => v / max) : out;
 }

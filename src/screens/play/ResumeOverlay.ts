@@ -1,6 +1,6 @@
-import { Container, Graphics, type Text } from 'pixi.js';
-import { label } from '../../ui/text';
-import { Colors } from '../../ui/theme';
+import { Container, Graphics, type Text } from "pixi.js";
+import { label } from "../../ui/text";
+import { Colors } from "../../ui/theme";
 
 /**
  * lazer's OsuResumeOverlay: after "continue", gameplay waits until the
@@ -20,8 +20,8 @@ export class ResumeOverlay extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
-        this.text = label('Click the orange cursor to resume', { size: 22, weight: '600', shadow: true });
+        this.eventMode = "none";
+        this.text = label("Click the orange cursor to resume", { size: 22, weight: "600", shadow: true });
         this.text.anchor.set(0.5);
         this.addChild(this.ring, this.text);
         this.visible = false;
@@ -52,9 +52,12 @@ export class ResumeOverlay extends Container {
         const over = this.hits(cursorX, cursorY);
         const pulse = 1 + 0.08 * Math.sin(this.clock / 150);
         const r = this.radius * (over ? 1.15 : pulse);
-        this.ring.clear()
-            .circle(this.targetX, this.targetY, r).fill({ color: Colors.orange, alpha: over ? 0.55 : 0.35 })
-            .circle(this.targetX, this.targetY, r).stroke({ width: 4, color: Colors.orange });
+        this.ring
+            .clear()
+            .circle(this.targetX, this.targetY, r)
+            .fill({ color: Colors.orange, alpha: over ? 0.55 : 0.35 })
+            .circle(this.targetX, this.targetY, r)
+            .stroke({ width: 4, color: Colors.orange });
         this.text.position.set(viewW / 2, viewH * 0.25);
     }
 }

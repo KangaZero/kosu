@@ -1,7 +1,7 @@
-import { Container } from 'pixi.js';
-import { Easing, type EasingFn } from '../../core/easing';
-import type { SkinChain } from '../../skin/SkinChain';
-import { LegacyFont, LegacySpriteText } from './SpriteText';
+import { Container } from "pixi.js";
+import { Easing, type EasingFn } from "../../core/easing";
+import type { SkinChain } from "../../skin/SkinChain";
+import { LegacyFont, LegacySpriteText } from "./SpriteText";
 
 /**
  * lazer's RollingCounter: every new value starts a transform from the
@@ -13,7 +13,11 @@ class Rolling {
     private to: number;
     private elapsed = 0;
 
-    constructor(initial: number, private readonly duration: number, private readonly easing: EasingFn) {
+    constructor(
+        initial: number,
+        private readonly duration: number,
+        private readonly easing: EasingFn
+    ) {
         this.shown = this.from = this.to = initial;
     }
 
@@ -49,11 +53,11 @@ export class ScoreCounter extends Container {
 
     constructor(chain: SkinChain) {
         super();
-        this.eventMode = 'none';
-        this.text = new LegacySpriteText(new LegacyFont(chain, 'score'), { fixedWidth: true, alignRight: true });
+        this.eventMode = "none";
+        this.text = new LegacySpriteText(new LegacyFont(chain, "score"), { fixedWidth: true, alignRight: true });
         this.text.scale.set(0.96);
         this.addChild(this.text);
-        this.text.text = '00000000';
+        this.text.text = "00000000";
     }
 
     /** Height in lazer units (the accuracy goes 9 units below it). */
@@ -64,7 +68,7 @@ export class ScoreCounter extends Container {
     /** Its box in lazer units (origin top-right). */
     get box(): { x: number; y: number; w: number; h: number } {
         const s = this.text.scale.x;
-        const m = this.text.measure('00000000');
+        const m = this.text.measure("00000000");
         return { x: -m.width * s, y: 0, w: m.width * s, h: m.height * s };
     }
 
@@ -73,7 +77,7 @@ export class ScoreCounter extends Container {
     }
 
     update(dt: number): void {
-        this.text.text = String(Math.round(this.roll.step(dt))).padStart(8, '0');
+        this.text.text = String(Math.round(this.roll.step(dt))).padStart(8, "0");
     }
 }
 
@@ -87,8 +91,8 @@ export class AccuracyCounter extends Container {
 
     constructor(chain: SkinChain) {
         super();
-        this.eventMode = 'none';
-        this.text = new LegacySpriteText(new LegacyFont(chain, 'score'), { fixedWidth: true, alignRight: true });
+        this.eventMode = "none";
+        this.text = new LegacySpriteText(new LegacyFont(chain, "score"), { fixedWidth: true, alignRight: true });
         this.text.scale.set(0.6 * 0.96);
         this.addChild(this.text);
         this.text.text = formatAccuracy(1);
@@ -121,7 +125,12 @@ const ROLLING_DURATION = 20;
 const FONT_HEIGHT_RATIO = 0.625;
 const VERTICAL_OFFSET = 9;
 
-interface Fade { from: number; to: number; start: number; duration: number }
+interface Fade {
+    from: number;
+    to: number;
+    start: number;
+    duration: number;
+}
 
 /**
  * lazer's LegacyDefaultComboCounter (stable's combo counter), bottom-left
@@ -149,14 +158,14 @@ export class ComboCounter extends Container {
 
     constructor(chain: SkinChain) {
         super();
-        const font = new LegacyFont(chain, 'combo');
+        const font = new LegacyFont(chain, "combo");
         this.main = new LegacySpriteText(font);
         this.pop = new LegacySpriteText(font);
-        this.pop.blendMode = 'add';
+        this.pop.blendMode = "add";
         this.pop.alpha = 0;
         this.main.alpha = 0;
         this.addChild(this.pop, this.main);
-        this.main.text = this.pop.text = '0x';
+        this.main.text = this.pop.text = "0x";
         // lazer's updateLayout: both scale about a point 0.625 of the way down the text (+9);
         // the pop-out's origin is 3 units further right, so it grows a little to the left.
         const h = this.main.textHeight;
@@ -174,7 +183,7 @@ export class ComboCounter extends Container {
     /** Its box in lazer units, sized for a 3-digit combo (origin bottom-left). */
     get box(): { x: number; y: number; w: number; h: number } {
         const h = this.main.textHeight;
-        return { x: 0, y: -h, w: this.main.measure('000x').width, h };
+        return { x: 0, y: -h, w: this.main.measure("000x").width, h };
     }
 
     set(combo: number): void {
@@ -227,7 +236,12 @@ export class ComboCounter extends Container {
     private onCountRolling(current: number, next: number): void {
         this.popOutId++;
         if (current === 0 && next === 0) this.fadeMain(0, FADE_OUT);
-        this.roll = { from: current, to: next, start: this.clock, duration: Math.abs(current - next) * ROLLING_DURATION };
+        this.roll = {
+            from: current,
+            to: next,
+            start: this.clock,
+            duration: Math.abs(current - next) * ROLLING_DURATION,
+        };
     }
 
     private onCountChange(next: number): void {
@@ -284,7 +298,9 @@ export class ComboCounter extends Container {
         // Small pop: 1 → 1.1 (In) → 1 (Out) over 100 ms.
         const s = now - this.smallPopAt;
         const half = SMALL_POP_OUT / 2;
-        this.main.scale.set(s < half ? 1 + 0.1 * Easing.In(s / half) : s < SMALL_POP_OUT ? 1.1 - 0.1 * Easing.Out((s - half) / half) : 1);
+        this.main.scale.set(
+            s < half ? 1 + 0.1 * Easing.In(s / half) : s < SMALL_POP_OUT ? 1.1 - 0.1 * Easing.Out((s - half) / half) : 1
+        );
         // Big pop-out: 1.56 → 1 and 0.6 → 0 alpha over 300 ms (linear).
         const b = Math.min(1, (now - this.bigPopAt) / BIG_POP_OUT);
         this.pop.scale.set(1.56 + (1 - 1.56) * b);

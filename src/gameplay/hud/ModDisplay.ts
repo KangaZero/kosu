@@ -1,10 +1,10 @@
-import { Container, Sprite } from 'pixi.js';
-import { ModIcon } from '../../overlays/mods/ModIcon';
-import type { SkinTexture } from '../../skin/LegacySkin';
-import type { SkinChain } from '../../skin/SkinChain';
-import { modIconElement } from '../../skin/modIcons';
-import { extendedModInfo, modSettingsOf, sortedMods, type ModAcronym, type ModSet } from '../mods';
-import type { Rect } from './layout/HudLayout';
+import { Container, Sprite } from "pixi.js";
+import { ModIcon } from "../../overlays/mods/ModIcon";
+import type { SkinTexture } from "../../skin/LegacySkin";
+import type { SkinChain } from "../../skin/SkinChain";
+import { modIconElement } from "../../skin/modIcons";
+import { extendedModInfo, modSettingsOf, sortedMods, type ModAcronym, type ModSet } from "../mods";
+import type { Rect } from "./layout/HudLayout";
 
 /** wosu!'s badges: pill height in HUD units (about lazer's ModIcon at ModDisplay.MOD_ICON_SCALE). */
 const BADGE_HEIGHT = 24;
@@ -14,7 +14,7 @@ const BADGE_GAP = 5;
 const SKIN_ICON_SCALE = 0.6;
 const SKIN_ICON_GAP = 2;
 /** What the skin editor shows when no mods are selected, so the component can be found and placed. */
-const PREVIEW_MODS: readonly ModAcronym[] = ['HD', 'HR'];
+const PREVIEW_MODS: readonly ModAcronym[] = ["HD", "HR"];
 
 /**
  * The first osu! skin in the chain with this mod's selection-mod image
@@ -58,7 +58,7 @@ export class ModDisplay extends Container {
 
     constructor(chain: SkinChain, mods: ModSet, editor = false) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.addChild(this.row);
         let list = sortedMods(mods);
         if (!list.length && editor) {
@@ -73,16 +73,19 @@ export class ModDisplay extends Container {
                 const s = new Sprite(t.texture);
                 const k = t.scale * SKIN_ICON_SCALE;
                 s.scale.set(k);
-                s.eventMode = 'none';
+                s.eventMode = "none";
                 views.push({ view: s, w: t.texture.width * k, h: t.texture.height * k });
             } else {
                 const icon = new ModIcon(m, BADGE_HEIGHT, extendedModInfo(m, settings));
                 views.push({ view: icon, w: icon.iconWidth, h: BADGE_HEIGHT });
             }
         }
-        const skinned = views.some(v => v.view instanceof Sprite);
-        const { xs, width } = rowLayout(views.map(v => v.w), skinned ? SKIN_ICON_GAP : BADGE_GAP);
-        const h = Math.max(BADGE_HEIGHT, ...views.map(v => v.h));
+        const skinned = views.some((v) => v.view instanceof Sprite);
+        const { xs, width } = rowLayout(
+            views.map((v) => v.w),
+            skinned ? SKIN_ICON_GAP : BADGE_GAP
+        );
+        const h = Math.max(BADGE_HEIGHT, ...views.map((v) => v.h));
         views.forEach((v, i) => {
             // Right-aligned row, each icon centred on the row's height.
             v.view.position.set(xs[i] - width, (h - v.h) / 2);

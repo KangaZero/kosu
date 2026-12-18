@@ -9,7 +9,7 @@
  * routed into one of the two buses, so the volume settings apply
  * uniformly and the menu visualiser sees exactly the music.
  */
-import { setParam } from './base';
+import { setParam } from "./base";
 
 export interface AudioLevels {
     bass: number;
@@ -62,12 +62,12 @@ export class AudioEngine {
     constructor(options: { context?: AudioContext } = {}) {
         this.Ctor = contextConstructor();
         if (options.context) this.graph = this.build(options.context);
-        else if (!this.Ctor) throw new Error('Web Audio is not supported in this browser');
+        else if (!this.Ctor) throw new Error("Web Audio is not supported in this browser");
     }
 
     /** Create the context and mixing graph now (idempotent). */
     start(): void {
-        if (!this.graph) this.graph = this.build(new this.Ctor!({ latencyHint: 'interactive' }));
+        if (!this.graph) this.graph = this.build(new this.Ctor!({ latencyHint: "interactive" }));
     }
 
     /** The context exists (it is created lazily; see the constructor). */
@@ -80,13 +80,25 @@ export class AudioEngine {
         return this.graph!;
     }
 
-    get context(): AudioContext { return this.g.context; }
-    get master(): GainNode { return this.g.master; }
-    get musicBus(): GainNode { return this.g.musicBus; }
+    get context(): AudioContext {
+        return this.g.context;
+    }
+    get master(): GainNode {
+        return this.g.master;
+    }
+    get musicBus(): GainNode {
+        return this.g.musicBus;
+    }
     /** Music volume, after the visualiser tap. */
-    get musicVolume(): GainNode { return this.g.musicVolume; }
-    get effectsBus(): GainNode { return this.g.effectsBus; }
-    get analyser(): AnalyserNode { return this.g.analyser; }
+    get musicVolume(): GainNode {
+        return this.g.musicVolume;
+    }
+    get effectsBus(): GainNode {
+        return this.g.effectsBus;
+    }
+    get analyser(): AnalyserNode {
+        return this.g.analyser;
+    }
 
     private build(ctx: AudioContext): Graph {
         const master = ctx.createGain();
@@ -107,7 +119,12 @@ export class AudioEngine {
         const hzPerBin = (ctx.sampleRate || 44100) / (analyser.fftSize || 2048);
         const bin = (hz: number): number => Math.max(0, Math.min(bins - 1, Math.round(hz / hzPerBin)));
         const graph: Graph = {
-            context: ctx, master, musicBus, musicVolume, effectsBus, analyser,
+            context: ctx,
+            master,
+            musicBus,
+            musicVolume,
+            effectsBus,
+            analyser,
             freqData: new Uint8Array(bins),
             bands: {
                 bass: [bin(20), Math.max(bin(20) + 1, bin(250))],
@@ -121,13 +138,13 @@ export class AudioEngine {
         setParam(musicVolume.gain, this.volumes.music, now);
         setParam(effectsBus.gain, this.volumes.effects, now);
 
-        this.wasUnlocked = ctx.state === 'running';
+        this.wasUnlocked = ctx.state === "running";
         this.installVisibilityResume(ctx);
         return graph;
     }
 
     get unlocked(): boolean {
-        return this.wasUnlocked && this.graph?.context.state === 'running';
+        return this.wasUnlocked && this.graph?.context.state === "running";
     }
 
     /** Context time in ms. */
@@ -172,17 +189,19 @@ export class AudioEngine {
      */
     unlock(): Promise<void> {
         if (this.unlockPromise) return this.unlockPromise;
-        if (this.context.state === 'running') {
+        if (this.context.state === "running") {
             this.wasUnlocked = true;
             this.unlockPromise = Promise.resolve();
             return this.unlockPromise;
         }
-        this.unlockPromise = new Promise<void>(resolve => {
-            const target = globalThis as unknown as EventTarget & { addEventListener?: EventTarget['addEventListener'] };
-            const events = ['pointerdown', 'keydown', 'touchend', 'mousedown'];
+        this.unlockPromise = new Promise<void>((resolve) => {
+            const target = globalThis as unknown as EventTarget & {
+                addEventListener?: EventTarget["addEventListener"];
+            };
+            const events = ["pointerdown", "keydown", "touchend", "mousedown"];
             let done = false;
             const cleanup = (): void => {
-                if (typeof target.removeEventListener !== 'function') return;
+                if (typeof target.removeEventListener !== "function") return;
                 for (const e of events) target.removeEventListener(e, attempt, true);
             };
             const attempt = (): void => {
@@ -194,15 +213,20 @@ export class AudioEngine {
                 } catch {
                     p = undefined;
                 }
-                Promise.resolve(p).then(() => {
-                    if (done || this.context.state !== 'running') return;
-                    done = true;
-                    this.wasUnlocked = true;
-                    cleanup();
-                    resolve();
-                }, () => { /* not in a gesture yet; listeners stay armed */ });
+                Promise.resolve(p).then(
+                    () => {
+                        if (done || this.context.state !== "running") return;
+                        done = true;
+                        this.wasUnlocked = true;
+                        cleanup();
+                        resolve();
+                    },
+                    () => {
+                        /* not in a gesture yet; listeners stay armed */
+                    }
+                );
             };
-            if (typeof target.addEventListener === 'function') {
+            if (typeof target.addEventListener === "function") {
                 for (const e of events) target.addEventListener(e, attempt, { capture: true, passive: true });
             }
             attempt();
@@ -245,15 +269,23 @@ export class AudioEngine {
         this.removeVisibilityListener = null;
         const g = this.graph;
         if (!g) return;
-        try { g.master.disconnect(); } catch { /* already gone */ }
-        try { void g.context.close(); } catch { /* ignore */ }
+        try {
+            g.master.disconnect();
+        } catch {
+            /* already gone */
+        }
+        try {
+            void g.context.close();
+        } catch {
+            /* ignore */
+        }
     }
 
     /** iOS only unlocks output after something is started inside the gesture. */
     private primeOutput(): void {
         try {
             const ctx = this.context;
-            if (typeof ctx.createBuffer !== 'function') return;
+            if (typeof ctx.createBuffer !== "function") return;
             const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
             const src = ctx.createBufferSource();
             src.buffer = buf;
@@ -270,15 +302,19 @@ export class AudioEngine {
      */
     private installVisibilityResume(ctx: AudioContext): void {
         const doc = (globalThis as { document?: Document }).document;
-        if (!doc || typeof doc.addEventListener !== 'function') return;
+        if (!doc || typeof doc.addEventListener !== "function") return;
         const onVisible = (): void => {
             if (doc.hidden || !this.wasUnlocked) return;
             const state = ctx.state as string;
-            if (state === 'suspended' || state === 'interrupted') {
-                try { void ctx.resume(); } catch { /* ignore */ }
+            if (state === "suspended" || state === "interrupted") {
+                try {
+                    void ctx.resume();
+                } catch {
+                    /* ignore */
+                }
             }
         };
-        doc.addEventListener('visibilitychange', onVisible);
-        this.removeVisibilityListener = () => doc.removeEventListener('visibilitychange', onVisible);
+        doc.addEventListener("visibilitychange", onVisible);
+        this.removeVisibilityListener = () => doc.removeEventListener("visibilitychange", onVisible);
     }
 }

@@ -2,23 +2,45 @@
  * Minimal Web Audio stand-ins for node tests. Only what the audio modules
  * touch is implemented; values are recorded so tests can assert on them.
  */
-import { AudioEngine } from '../../src/audio/AudioEngine';
+import { AudioEngine } from "../../src/audio/AudioEngine";
 
 export class ParamStub {
     value: number;
-    constructor(v = 0) { this.value = v; }
-    setTargetAtTime(v: number): this { this.value = v; return this; }
-    setValueAtTime(v: number): this { this.value = v; return this; }
-    linearRampToValueAtTime(v: number): this { this.value = v; return this; }
-    exponentialRampToValueAtTime(v: number): this { this.value = v; return this; }
-    cancelScheduledValues(): this { return this; }
+    constructor(v = 0) {
+        this.value = v;
+    }
+    setTargetAtTime(v: number): this {
+        this.value = v;
+        return this;
+    }
+    setValueAtTime(v: number): this {
+        this.value = v;
+        return this;
+    }
+    linearRampToValueAtTime(v: number): this {
+        this.value = v;
+        return this;
+    }
+    exponentialRampToValueAtTime(v: number): this {
+        this.value = v;
+        return this;
+    }
+    cancelScheduledValues(): this {
+        return this;
+    }
 }
 
 export class NodeStub {
     connections: unknown[] = [];
     disconnected = 0;
-    connect(target: unknown): unknown { this.connections.push(target); return target; }
-    disconnect(): void { this.disconnected++; this.connections = []; }
+    connect(target: unknown): unknown {
+        this.connections.push(target);
+        return target;
+    }
+    disconnect(): void {
+        this.disconnected++;
+        this.connections = [];
+    }
 }
 
 export class SourceStub extends NodeStub {
@@ -29,8 +51,12 @@ export class SourceStub extends NodeStub {
     onended: (() => void) | null = null;
     started: { when?: number; offset?: number } | null = null;
     stopped = false;
-    start(when?: number, offset?: number): void { this.started = { when, offset }; }
-    stop(): void { this.stopped = true; }
+    start(when?: number, offset?: number): void {
+        this.started = { when, offset };
+    }
+    stop(): void {
+        this.stopped = true;
+    }
 }
 
 export interface BufferStub {
@@ -56,7 +82,7 @@ export interface ContextStubOptions {
 export function makeContext(opts: ContextStubOptions = {}) {
     const sources: SourceStub[] = [];
     const ctx = {
-        state: opts.state ?? 'running',
+        state: opts.state ?? "running",
         currentTime: opts.currentTime ?? 0,
         sampleRate: 48000,
         outputLatency: opts.outputLatency,
@@ -68,9 +94,19 @@ export function makeContext(opts: ContextStubOptions = {}) {
         audioWorklet: undefined as unknown,
         sources,
         decodeOk: opts.decodeOk ?? (() => true),
-        resume() { this.resumed++; this.state = 'running'; return Promise.resolve(); },
-        close() { return Promise.resolve(); },
-        createGain() { const n = new NodeStub() as NodeStub & { gain: ParamStub }; n.gain = new ParamStub(1); return n; },
+        resume() {
+            this.resumed++;
+            this.state = "running";
+            return Promise.resolve();
+        },
+        close() {
+            return Promise.resolve();
+        },
+        createGain() {
+            const n = new NodeStub() as NodeStub & { gain: ParamStub };
+            n.gain = new ParamStub(1);
+            return n;
+        },
         createAnalyser() {
             const n = new NodeStub() as NodeStub & Record<string, unknown>;
             n.fftSize = 2048;
@@ -80,21 +116,47 @@ export function makeContext(opts: ContextStubOptions = {}) {
             n.getByteFrequencyData = (out: Uint8Array) => out.set((n.data as Uint8Array).subarray(0, out.length));
             return n;
         },
-        createStereoPanner() { const n = new NodeStub() as NodeStub & { pan: ParamStub }; n.pan = new ParamStub(0); return n; },
-        createBufferSource() { const s = new SourceStub(); sources.push(s); return s; },
+        createStereoPanner() {
+            const n = new NodeStub() as NodeStub & { pan: ParamStub };
+            n.pan = new ParamStub(0);
+            return n;
+        },
+        createBufferSource() {
+            const s = new SourceStub();
+            sources.push(s);
+            return s;
+        },
         createBuffer(channels: number, length: number, sampleRate: number): BufferStub {
             const data = Array.from({ length: channels }, () => new Float32Array(length));
-            return { duration: length / sampleRate, numberOfChannels: channels, length, sampleRate, getChannelData: c => data[c] };
+            return {
+                duration: length / sampleRate,
+                numberOfChannels: channels,
+                length,
+                sampleRate,
+                getChannelData: (c) => data[c],
+            };
         },
-        createMediaElementSource() { return new NodeStub(); },
+        createMediaElementSource() {
+            return new NodeStub();
+        },
         decodeAudioData(data: ArrayBuffer, ok: (b: BufferStub) => void, err: (e: Error) => void) {
             const okDecode = this.decodeOk(data);
             const channels = this.numberOfChannels;
             const duration = this.duration;
             setTimeout(() => {
-                if (!okDecode) { err(new Error('decode failed')); return; }
+                if (!okDecode) {
+                    err(new Error("decode failed"));
+                    return;
+                }
                 const chans = Array.from({ length: channels }, () => new Float32Array(8));
-                ok({ duration, numberOfChannels: channels, length: 8, sampleRate: 48000, tag: String(data.byteLength), getChannelData: c => chans[c] });
+                ok({
+                    duration,
+                    numberOfChannels: channels,
+                    length: 8,
+                    sampleRate: 48000,
+                    tag: String(data.byteLength),
+                    getChannelData: (c) => chans[c],
+                });
             }, 0);
         },
     };
@@ -109,4 +171,4 @@ export function makeEngine(opts: ContextStubOptions = {}): { engine: AudioEngine
     return { engine, ctx };
 }
 
-export const tick = (ms = 0): Promise<void> => new Promise(r => setTimeout(r, ms));
+export const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));

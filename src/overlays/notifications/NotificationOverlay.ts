@@ -1,20 +1,20 @@
-import { Container, Graphics, Rectangle, Sprite, type BitmapText, type Text } from 'pixi.js';
-import type { Game } from '../../app/Game';
-import { Overlay } from '../../app/Overlay';
-import { tween } from '../../core/Tweener';
-import { icon } from '../../ui/icons';
-import { onPointerDownOutside } from '../../ui/outsideClick';
-import { ScrollContainer } from '../../ui/ScrollContainer';
-import { counterText, label } from '../../ui/text';
-import { ColorProvider, Colors } from '../../ui/theme';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { NotificationItem } from './NotificationItem';
-import type { Notification } from './Notifications';
+import { Container, Graphics, Rectangle, Sprite, type BitmapText, type Text } from "pixi.js";
+import type { Game } from "../../app/Game";
+import { Overlay } from "../../app/Overlay";
+import { tween } from "../../core/Tweener";
+import { icon } from "../../ui/icons";
+import { onPointerDownOutside } from "../../ui/outsideClick";
+import { ScrollContainer } from "../../ui/ScrollContainer";
+import { counterText, label } from "../../ui/text";
+import { ColorProvider, Colors } from "../../ui/theme";
+import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { NotificationItem } from "./NotificationItem";
+import type { Notification } from "./Notifications";
 
 const WIDTH = 320;
 const PAD = 10;
 const ITEM_GAP = 6;
-const colors = new ColorProvider('purple');
+const colors = new ColorProvider("purple");
 
 /** Small text action at the right of a section header ("clear all"). */
 class TextAction extends UIComponent {
@@ -22,12 +22,12 @@ class TextAction extends UIComponent {
 
     constructor(caption: string) {
         super();
-        this.text = label(caption, { size: 12, weight: '700' });
+        this.text = label(caption, { size: 12, weight: "700" });
         this.text.tint = colors.light3;
         this.addChild(this.text);
         this.makeInteractive();
         this.resize(this.text.width + 8, 22);
-        this.cursor = 'pointer';
+        this.cursor = "pointer";
     }
 
     protected override onResize(w: number, h: number): void {
@@ -47,8 +47,8 @@ class SectionHeader extends Container {
 
     constructor(title: string, actionText: string) {
         super();
-        this.title = label(title.toUpperCase(), { size: 13, weight: '800', letterSpacing: 1 });
-        this.count = counterText('0', { size: 13, color: Colors.yellow });
+        this.title = label(title.toUpperCase(), { size: 13, weight: "800", letterSpacing: 1 });
+        this.count = counterText("0", { size: 13, color: Colors.yellow });
         this.action = new TextAction(actionText);
         this.addChild(this.title, this.count, this.action);
     }
@@ -77,8 +77,8 @@ export class NotificationOverlay extends Overlay {
     private readonly bg = new Graphics();
     private readonly edge: Sprite;
     private readonly scroll = new ScrollContainer();
-    private readonly runningHeader = new SectionHeader('running tasks', 'cancel all');
-    private readonly doneHeader = new SectionHeader('notifications', 'clear all');
+    private readonly runningHeader = new SectionHeader("running tasks", "cancel all");
+    private readonly doneHeader = new SectionHeader("notifications", "clear all");
     private readonly empty = new Container();
     private readonly items = new Map<Notification, NotificationItem>();
     private layoutQueued = true;
@@ -86,15 +86,15 @@ export class NotificationOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.edge = new Sprite(game.skin.tex('fadeRight'));
+        this.edge = new Sprite(game.skin.tex("fadeRight"));
         this.edge.tint = 0x000000;
         this.edge.alpha = 0.35;
         this.panel.addChild(this.edge, this.bg, this.scroll);
-        this.panel.eventMode = 'static';
+        this.panel.eventMode = "static";
         this.addChild(this.panel);
 
-        const bell = icon('bell', 30, colors.light4);
-        const caption = label('no notifications', { size: 14, weight: '600', color: colors.light4 });
+        const bell = icon("bell", 30, colors.light4);
+        const caption = label("no notifications", { size: 14, weight: "600", color: colors.light4 });
         bell.position.set(WIDTH / 2, 0);
         caption.anchor.set(0.5, 0);
         caption.position.set(WIDTH / 2, 28);
@@ -105,10 +105,10 @@ export class NotificationOverlay extends Overlay {
 
         const m = game.notifications;
         for (const n of m.list) this.add(n);
-        m.posted.add(n => this.add(n));
-        m.removed.add(n => this.remove(n));
+        m.posted.add((n) => this.add(n));
+        m.removed.add((n) => this.remove(n));
 
-        this.state.bind(open => {
+        this.state.bind((open) => {
             m.panelOpen.value = open;
             this.outsideOff?.();
             this.outsideOff = null;
@@ -118,7 +118,7 @@ export class NotificationOverlay extends Overlay {
             this.outsideOff = onPointerDownOutside(
                 game.app.canvas,
                 () => [this.panel, game.toolbar.notificationButton],
-                () => this.hide(),
+                () => this.hide()
             );
         });
     }
@@ -146,8 +146,8 @@ export class NotificationOverlay extends Overlay {
 
     private layoutList(): void {
         const list = this.game.notifications.list;
-        const running = list.filter(n => this.items.get(n)?.running);
-        const done = list.filter(n => this.items.has(n) && !this.items.get(n)!.running);
+        const running = list.filter((n) => this.items.get(n)?.running);
+        const done = list.filter((n) => this.items.has(n) && !this.items.get(n)!.running);
         let y = 12;
         const section = (header: SectionHeader, entries: Notification[]) => {
             header.visible = entries.length > 0;
@@ -175,18 +175,19 @@ export class NotificationOverlay extends Overlay {
             this.layoutQueued = false;
             this.layoutList();
         }
-        for (const item of this.items.values()) if (item.y + item.h >= this.scroll.scrollY && item.y <= this.scroll.scrollY + this.scroll.h) item.tick(dt);
+        for (const item of this.items.values())
+            if (item.y + item.h >= this.scroll.scrollY && item.y <= this.scroll.scrollY + this.scroll.h) item.tick(dt);
     }
 
     protected popIn(): void {
         this.relayout();
         this.layoutList();
         this.panel.pivot.x = -WIDTH - 20;
-        tween(this.panel, { pivotX: 0 }, { duration: 600, ease: 'OutQuint' });
+        tween(this.panel, { pivotX: 0 }, { duration: 600, ease: "OutQuint" });
     }
 
     protected async popOut(): Promise<void> {
-        await tween(this.panel, { pivotX: -WIDTH - 20 }, { duration: 400, ease: 'OutQuint' }).finished;
+        await tween(this.panel, { pivotX: -WIDTH - 20 }, { duration: 400, ease: "OutQuint" }).finished;
     }
 
     protected layout(w: number, h: number): void {

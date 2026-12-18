@@ -13,23 +13,23 @@ export interface BundledSet {
 }
 
 export const ALWAYS_BUNDLED: readonly BundledSet[] = [
-    { sid: 1841885, artist: 'cYsmix', title: 'triangles' },
-    { sid: 1011011, artist: 'nekodex', title: 'new beginnings' },
+    { sid: 1841885, artist: "cYsmix", title: "triangles" },
+    { sid: 1011011, artist: "nekodex", title: "new beginnings" },
 ];
 
 const POOL: readonly BundledSet[] = [
-    { sid: 2412232, artist: 'Will Stetson', title: 'Of Our Time' },
-    { sid: 2412331, artist: 'takehirotei', title: 'Haiboku no Altra Vita' },
-    { sid: 2412244, artist: 'Kry.exe', title: 'Rift Walker' },
-    { sid: 1971987, artist: 'James Landino', title: "Aresene's Bazaar" },
-    { sid: 2412328, artist: 'Akiri', title: 'Vespera Stella' },
-    { sid: 2412292, artist: 'ArXe', title: 'Locus Amoenus (feat. Megurine Luka)' },
-    { sid: 2412260, artist: 'Koto Spirit', title: 'Locus of Hexagram' },
-    { sid: 1388906, artist: 'Raphlesia & BilliumMoto', title: 'My Love' },
-    { sid: 456054, artist: 'IAHN', title: 'Candy Luv (Short Ver.)' },
-    { sid: 241526, artist: 'Soleily', title: 'Renatus' },
-    { sid: 151878, artist: 'Chasers', title: 'Lost' },
-    { sid: 123593, artist: 'Rostik', title: 'Liquid (Paul Rosenthal Remix)' },
+    { sid: 2412232, artist: "Will Stetson", title: "Of Our Time" },
+    { sid: 2412331, artist: "takehirotei", title: "Haiboku no Altra Vita" },
+    { sid: 2412244, artist: "Kry.exe", title: "Rift Walker" },
+    { sid: 1971987, artist: "James Landino", title: "Aresene's Bazaar" },
+    { sid: 2412328, artist: "Akiri", title: "Vespera Stella" },
+    { sid: 2412292, artist: "ArXe", title: "Locus Amoenus (feat. Megurine Luka)" },
+    { sid: 2412260, artist: "Koto Spirit", title: "Locus of Hexagram" },
+    { sid: 1388906, artist: "Raphlesia & BilliumMoto", title: "My Love" },
+    { sid: 456054, artist: "IAHN", title: "Candy Luv (Short Ver.)" },
+    { sid: 241526, artist: "Soleily", title: "Renatus" },
+    { sid: 151878, artist: "Chasers", title: "Lost" },
+    { sid: 123593, artist: "Rostik", title: "Liquid (Paul Rosenthal Remix)" },
 ];
 
 /** How many sets a first launch downloads (the always-included ones counted). */

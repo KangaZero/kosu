@@ -1,34 +1,34 @@
 {
-  "compilerOptions": {
-    "allowImportingTsExtensions": true,
-    "allowJs": false,
-    "esModuleInterop": true,
-    "exactOptionalPropertyTypes": true,
-    // Vite never runs tsc: it transpiles each file on its own (isolatedModules),
-    // so tsc is only the type checker and a .tsbuildinfo cache buys no build
-    // speed. Off on purpose: TS7 trusted a stale cache and missed errors in
-    // files depending on a changed type (local false greens CI never saw).
-    "incremental": false,
-    "isolatedModules": true,
-    "lib": ["dom", "dom.iterable", "esnext"],
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "noEmit": true,
-    "noFallthroughCasesInSwitch": true,
-    "noImplicitOverride": true,
-    "noUncheckedIndexedAccess": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "paths": {
-      "@/*": ["./src/*"]
+    "compilerOptions": {
+        "allowImportingTsExtensions": true,
+        "allowJs": false,
+        "esModuleInterop": true,
+        "exactOptionalPropertyTypes": true,
+        // Vite never runs tsc: it transpiles each file on its own (isolatedModules),
+        // so tsc is only the type checker and a .tsbuildinfo cache buys no build
+        // speed. Off on purpose: TS7 trusted a stale cache and missed errors in
+        // files depending on a changed type (local false greens CI never saw).
+        "incremental": false,
+        "isolatedModules": true,
+        "lib": ["dom", "dom.iterable", "esnext"],
+        "module": "esnext",
+        "moduleResolution": "bundler",
+        "noEmit": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitOverride": true,
+        "noUncheckedIndexedAccess": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        },
+        "resolveJsonModule": true,
+        "skipLibCheck": true,
+        "strict": true,
+        "target": "ES2022",
+        "types": ["vite/client"],
+        "useDefineForClassFields": true,
+        "verbatimModuleSyntax": true
     },
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "target": "ES2022",
-    "types": ["vite/client"],
-    "useDefineForClassFields": true,
-    "verbatimModuleSyntax": true
-  },
-  "include": ["**/*.ts", "src", "tests", "vite.config.ts"]
+    "include": ["**/*.ts", "src", "tests", "vite.config.ts"]
 }

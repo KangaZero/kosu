@@ -1,7 +1,7 @@
-import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from 'pixi.js';
-import { lerpColor, mulberry32 } from '../core/math';
-import { UIComponent } from './UIComponent';
-import { drawRoundedRect } from './Box';
+import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
+import { lerpColor, mulberry32 } from "../core/math";
+import { UIComponent } from "./UIComponent";
+import { drawRoundedRect } from "./Box";
 
 export interface TrianglesOptions {
     colorLight: number;
@@ -38,7 +38,10 @@ export class Triangles extends UIComponent {
     private readonly content = new Container();
     paused = false;
 
-    constructor(private readonly texture: Texture, private opts: TrianglesOptions) {
+    constructor(
+        private readonly texture: Texture,
+        private opts: TrianglesOptions
+    ) {
         super();
         this.rand = mulberry32(opts.seed ?? 1337);
         this.particles = new ParticleContainer({
@@ -51,8 +54,8 @@ export class Triangles extends UIComponent {
             this.addChild(this.maskG);
             this.content.mask = this.maskG;
         }
-        this.eventMode = 'none';
-        this.onFrame(dt => this.update(dt));
+        this.eventMode = "none";
+        this.onFrame((dt) => this.update(dt));
         this.alpha = opts.alpha ?? 1;
     }
 
@@ -69,7 +72,7 @@ export class Triangles extends UIComponent {
             drawRoundedRect(this.maskG, 0, 0, w, h, this.opts.maskRadius ?? 0).fill(0xffffff);
         }
         const density = this.opts.density ?? 1;
-        const target = Math.max(4, Math.min(200, Math.round((w * h) / 10000 * density * 0.8)));
+        const target = Math.max(4, Math.min(200, Math.round(((w * h) / 10000) * density * 0.8)));
         while (this.tris.length < target) this.spawn(true);
         while (this.tris.length > target) {
             const t = this.tris.pop()!;

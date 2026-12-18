@@ -1,11 +1,11 @@
-import type { Container } from 'pixi.js';
+import type { Container } from "pixi.js";
 
 /**
  * Services that leaf UI components need without threading them through
  * every constructor: popup layer (dropdowns must escape scroll masks),
  * tooltips, sounds and the text-entry bridge. Installed once at boot.
  */
-export type UISampleSet = 'default' | 'button' | 'toolbar' | 'tab' | 'submit' | 'sidebar' | 'menu';
+export type UISampleSet = "default" | "button" | "toolbar" | "tab" | "submit" | "sidebar" | "menu";
 
 export interface UISoundsLike {
     /** `skin`: osu!stable sounds the menu skin may replace the set's sample with. */
@@ -72,7 +72,7 @@ export function installUIContext(s: UIContextServices): void {
 }
 
 export function ui(): UIContextServices {
-    if (!services) throw new Error('UI context not installed');
+    if (!services) throw new Error("UI context not installed");
     return services;
 }
 

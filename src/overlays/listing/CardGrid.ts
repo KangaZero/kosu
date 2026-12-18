@@ -1,6 +1,6 @@
-import { Container } from 'pixi.js';
-import type { OnlineSet } from '../../online/providers';
-import { BeatmapCard, CARD_H, type CardContext } from './BeatmapCard';
+import { Container } from "pixi.js";
+import type { OnlineSet } from "../../online/providers";
+import { BeatmapCard, CARD_H, type CardContext } from "./BeatmapCard";
 
 const GAP = 10;
 const MIN_CARD_W = 380;
@@ -25,7 +25,7 @@ export class CardGrid {
     private last = -1;
 
     constructor(private readonly ctx: CardContext) {
-        this.layer.eventMode = 'passive';
+        this.layer.eventMode = "passive";
     }
 
     get top(): number {
@@ -74,7 +74,8 @@ export class CardGrid {
     update(scrollY: number, viewH: number): void {
         const rowH = CARD_H + GAP;
         const rows = Math.ceil(this.items.length / this.cols);
-        const y0 = scrollY - this.top, y1 = y0 + viewH;
+        const y0 = scrollY - this.top,
+            y1 = y0 + viewH;
         const firstRow = Math.max(0, Math.floor(y0 / rowH) - OVERSCAN_ROWS);
         const lastRow = Math.min(rows - 1, Math.floor(y1 / rowH) + OVERSCAN_ROWS);
         const first = firstRow * this.cols;
@@ -93,7 +94,8 @@ export class CardGrid {
             const set = this.items[i];
             const card = this.pool.pop() ?? this.create();
             card.resize(this.cardW, CARD_H);
-            const col = i % this.cols, row = Math.floor(i / this.cols);
+            const col = i % this.cols,
+                row = Math.floor(i / this.cols);
             card.position.set(this.left + col * (this.cardW + GAP), row * rowH);
             const fresh = !this.shown.has(set.sid);
             this.shown.add(set.sid);

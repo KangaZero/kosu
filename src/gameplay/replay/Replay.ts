@@ -1,7 +1,7 @@
-import { deflateSync, inflateSync } from 'fflate';
-import type { GameplayButton } from '../input/GameplayInput';
-import type { ModAcronym, ModSettingsMap } from '../mods';
-import type { GameplayMechanics } from '../scoring/mechanics';
+import { deflateSync, inflateSync } from "fflate";
+import type { GameplayButton } from "../input/GameplayInput";
+import type { ModAcronym, ModSettingsMap } from "../mods";
+import type { GameplayMechanics } from "../scoring/mechanics";
 
 /**
  * Score replays (lazer's Replay / LegacyReplayFrame). A replay is the
@@ -13,14 +13,14 @@ import type { GameplayMechanics } from '../scoring/mechanics';
 
 /** Bits of a frame's `buttons`. */
 export const BUTTON_BITS: Readonly<Record<GameplayButton, number>> = { K1: 1, K2: 2, M1: 4, M2: 8 };
-const BUTTON_ORDER: readonly GameplayButton[] = ['K1', 'K2', 'M1', 'M2'];
+const BUTTON_ORDER: readonly GameplayButton[] = ["K1", "K2", "M1", "M2"];
 /** A frame's `buttons` bit for the smoke key (lazer's ReplayButtonState.Smoke); never judged. */
 export const SMOKE_BIT = 16;
 /** The bits of a frame's `buttons` that judge (all but smoke). */
 export const PRESS_BITS = 15;
 
 export interface ReplayFrame {
-    kind: 'frame';
+    kind: "frame";
     time: number;
     x: number;
     y: number;
@@ -29,7 +29,7 @@ export interface ReplayFrame {
 }
 
 export interface ReplayPress {
-    kind: 'press';
+    kind: "press";
     time: number;
     x: number;
     y: number;
@@ -38,7 +38,7 @@ export interface ReplayPress {
 
 /** Gameplay resumed after a pause (spinners forget their last angle). */
 export interface ReplayResume {
-    kind: 'resume';
+    kind: "resume";
     time: number;
 }
 
@@ -115,18 +115,19 @@ class ByteReader {
     constructor(private readonly buf: Uint8Array) {}
 
     byte(): number {
-        if (this.pos >= this.buf.length) throw new Error('replay data is truncated');
+        if (this.pos >= this.buf.length) throw new Error("replay data is truncated");
         return this.buf[this.pos++];
     }
 
     varint(): number {
-        let n = 0, mul = 1;
+        let n = 0,
+            mul = 1;
         for (;;) {
             const b = this.byte();
             n += (b & 0x7f) * mul;
             if (b < 0x80) return n;
             mul *= 0x80;
-            if (mul > 2 ** 49) throw new Error('replay data is corrupt');
+            if (mul > 2 ** 49) throw new Error("replay data is corrupt");
         }
     }
 
@@ -140,18 +141,21 @@ export function encodeReplay(events: readonly ReplayEvent[]): Uint8Array {
     const w = new ByteWriter();
     w.byte(FORMAT_VERSION);
     w.varint(events.length);
-    let t = 0, x = 0, y = 0;
+    let t = 0,
+        x = 0,
+        y = 0;
     for (const e of events) {
         const et = Math.round(e.time * UNITS);
-        if (e.kind === 'resume') {
+        if (e.kind === "resume") {
             w.byte(KIND_RESUME);
             w.zigzag(et - t);
             t = et;
             continue;
         }
-        const extra = e.kind === 'frame' ? e.buttons & (PRESS_BITS | SMOKE_BIT) : BUTTON_ORDER.indexOf(e.button);
-        w.byte((e.kind === 'frame' ? KIND_FRAME : KIND_PRESS) | (extra << 2));
-        const ex = Math.round(e.x * UNITS), ey = Math.round(e.y * UNITS);
+        const extra = e.kind === "frame" ? e.buttons & (PRESS_BITS | SMOKE_BIT) : BUTTON_ORDER.indexOf(e.button);
+        w.byte((e.kind === "frame" ? KIND_FRAME : KIND_PRESS) | (extra << 2));
+        const ex = Math.round(e.x * UNITS),
+            ey = Math.round(e.y * UNITS);
         w.zigzag(et - t);
         w.zigzag(ex - x);
         w.zigzag(ey - y);
@@ -168,23 +172,32 @@ export function decodeReplay(data: Uint8Array): ReplayEvent[] {
     if (version !== FORMAT_VERSION) throw new Error(`unsupported replay format ${version}`);
     const count = r.varint();
     const events: ReplayEvent[] = [];
-    let t = 0, x = 0, y = 0;
+    let t = 0,
+        x = 0,
+        y = 0;
     for (let i = 0; i < count; i++) {
         const tag = r.byte();
-        const kind = tag & 3, extra = tag >> 2;
+        const kind = tag & 3,
+            extra = tag >> 2;
         t += r.zigzag();
         if (kind === KIND_RESUME) {
-            events.push({ kind: 'resume', time: t / UNITS });
+            events.push({ kind: "resume", time: t / UNITS });
             continue;
         }
         x += r.zigzag();
         y += r.zigzag();
         if (kind === KIND_FRAME) {
-            events.push({ kind: 'frame', time: t / UNITS, x: x / UNITS, y: y / UNITS, buttons: extra & (PRESS_BITS | SMOKE_BIT) });
+            events.push({
+                kind: "frame",
+                time: t / UNITS,
+                x: x / UNITS,
+                y: y / UNITS,
+                buttons: extra & (PRESS_BITS | SMOKE_BIT),
+            });
         } else if (kind === KIND_PRESS && extra < BUTTON_ORDER.length) {
-            events.push({ kind: 'press', time: t / UNITS, x: x / UNITS, y: y / UNITS, button: BUTTON_ORDER[extra] });
+            events.push({ kind: "press", time: t / UNITS, x: x / UNITS, y: y / UNITS, button: BUTTON_ORDER[extra] });
         } else {
-            throw new Error('replay data is corrupt');
+            throw new Error("replay data is corrupt");
         }
     }
     return events;

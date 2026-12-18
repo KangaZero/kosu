@@ -13,7 +13,7 @@
  * import happens exactly once even if consumers initialize at different
  * times or a previous run was interrupted.
  */
-import { openExistingDatabase, readAllEntries, type KeyValueStore } from './idb';
+import { openExistingDatabase, readAllEntries, type KeyValueStore } from "./idb";
 
 export interface LegacyHistoryEntry {
     sid?: number | string;
@@ -51,7 +51,7 @@ export interface LegacyData {
  */
 export function normalizeLikedList(val: unknown): (number | string)[] {
     if (!val) return [];
-    if (val instanceof Set) return Array.from(val).filter(x => x || x === 0) as (number | string)[];
+    if (val instanceof Set) return Array.from(val).filter((x) => x || x === 0) as (number | string)[];
     if (Array.isArray(val)) {
         const seen = new Set<string>();
         const out: (number | string)[] = [];
@@ -65,13 +65,13 @@ export function normalizeLikedList(val: unknown): (number | string)[] {
         }
         return out;
     }
-    if (typeof val === 'object') {
+    if (typeof val === "object") {
         // A JSON-serialized Set became {} (unrecoverable); an array that
         // went through a lossy path may look like {"0": a, "1": b}.
         try {
             const keys = Object.keys(val as object);
-            if (keys.length && keys.every(k => String(parseInt(k, 10)) === k)) {
-                return normalizeLikedList(keys.map(k => (val as Record<string, unknown>)[k]));
+            if (keys.length && keys.every((k) => String(parseInt(k, 10)) === k)) {
+                return normalizeLikedList(keys.map((k) => (val as Record<string, unknown>)[k]));
             }
         } catch {
             /* ignore */
@@ -85,7 +85,7 @@ export function normalizeLikedList(val: unknown): (number | string)[] {
 export function normalizeSidList(val: unknown): (number | string)[] {
     if (!val) return [];
     if (val instanceof Set) return Array.from(val) as (number | string)[];
-    if (Array.isArray(val)) return val.filter(x => x || x === 0) as (number | string)[];
+    if (Array.isArray(val)) return val.filter((x) => x || x === 0) as (number | string)[];
     return [];
 }
 
@@ -94,7 +94,7 @@ export function toSetIds(list: readonly unknown[]): number[] {
     const out: number[] = [];
     const seen = new Set<number>();
     for (const v of list) {
-        const n = typeof v === 'number' ? v : Number(String(v).trim());
+        const n = typeof v === "number" ? v : Number(String(v).trim());
         if (!Number.isInteger(n) || n <= 0 || seen.has(n)) continue;
         seen.add(n);
         out.push(n);
@@ -106,9 +106,9 @@ export function toSetIds(list: readonly unknown[]): number[] {
 // localforage value decoding
 // ---------------------------------------------------------------------------
 
-const LF_PREFIX = 'localforage/';
-const LFSC = '__lfsc__:';
-const LF_BLOB = 'blob~~local_forage_type~';
+const LF_PREFIX = "localforage/";
+const LFSC = "__lfsc__:";
+const LF_BLOB = "blob~~local_forage_type~";
 
 function base64ToBytes(b64: string): Uint8Array {
     const bin = atob(b64);
@@ -123,11 +123,11 @@ function base64ToBytes(b64: string): Uint8Array {
  * serializes binary as "__lfsc__:<type>~~local_forage_type~<mime>~<base64>".
  */
 function decodeLegacyValue(v: unknown): unknown {
-    if (v && typeof v === 'object' && (v as { __local_forage_encoded_blob?: unknown }).__local_forage_encoded_blob) {
+    if (v && typeof v === "object" && (v as { __local_forage_encoded_blob?: unknown }).__local_forage_encoded_blob) {
         const enc = v as { data?: string; type?: string };
         try {
             // localforage's _encodeBlob: btoa(binary string of the blob).
-            return new Blob([base64ToBytes(enc.data ?? '') as BlobPart], { type: enc.type ?? '' });
+            return new Blob([base64ToBytes(enc.data ?? "") as BlobPart], { type: enc.type ?? "" });
         } catch {
             return null;
         }
@@ -140,8 +140,8 @@ function decodeLocalStorageValue(raw: string): unknown {
         const body = raw.slice(LFSC.length);
         if (body.startsWith(LF_BLOB)) {
             const rest = body.slice(LF_BLOB.length);
-            const sep = rest.indexOf('~');
-            const mime = sep === -1 ? '' : rest.slice(0, sep);
+            const sep = rest.indexOf("~");
+            const mime = sep === -1 ? "" : rest.slice(0, sep);
             const b64 = sep === -1 ? rest : rest.slice(sep + 1);
             try {
                 return new Blob([base64ToBytes(b64) as BlobPart], { type: mime });
@@ -186,14 +186,14 @@ async function readLegacyUncached(): Promise<LegacyData> {
     // 1) localforage's IndexedDB driver (the common case).
     let lfdb: IDBDatabase | null = null;
     try {
-        lfdb = await openExistingDatabase('localforage');
+        lfdb = await openExistingDatabase("localforage");
         if (lfdb) {
-            const entries = await readAllEntries(lfdb, 'keyvaluepairs');
+            const entries = await readAllEntries(lfdb, "keyvaluepairs");
             for (const [k, v] of entries) values.set(k, decodeLegacyValue(v));
         }
     } catch (e) {
         ok = false;
-        console.warn('[legacy] reading old IndexedDB failed', e);
+        console.warn("[legacy] reading old IndexedDB failed", e);
     } finally {
         try {
             lfdb?.close();
@@ -215,24 +215,24 @@ async function readLegacyUncached(): Promise<LegacyData> {
                 if (raw !== null) values.set(name, decodeLocalStorageValue(raw));
             }
         } catch (e) {
-            console.warn('[legacy] reading old localStorage failed', e);
+            console.warn("[legacy] reading old localStorage failed", e);
         }
     }
 
     if (!values.size) return { ...EMPTY, ok };
 
-    const history = values.get('playhistory1000');
-    const fileList = values.get('beatmapfilelist');
+    const history = values.get("playhistory1000");
+    const fileList = values.get("beatmapfilelist");
     const beatmapFileNames = Array.isArray(fileList)
-        ? [...new Set(fileList.filter((n): n is string => typeof n === 'string' && n.length > 0))]
+        ? [...new Set(fileList.filter((n): n is string => typeof n === "string" && n.length > 0))]
         : [];
 
     return {
         ok,
-        liked: normalizeLikedList(values.get('likedsidset')),
-        knownVideos: normalizeSidList(values.get('videosidset')),
+        liked: normalizeLikedList(values.get("likedsidset")),
+        knownVideos: normalizeSidList(values.get("videosidset")),
         history: Array.isArray(history)
-            ? history.filter((h): h is LegacyHistoryEntry => !!h && typeof h === 'object')
+            ? history.filter((h): h is LegacyHistoryEntry => !!h && typeof h === "object")
             : [],
         beatmapFileNames,
         readBeatmapFile: async (name: string) => {
@@ -247,7 +247,7 @@ let cached: Promise<LegacyData> | null = null;
 /** Read everything the old site stored (memoized, never rejects). */
 export function readLegacyData(): Promise<LegacyData> {
     cached ??= readLegacyUncached().catch((e) => {
-        console.warn('[legacy] migration read failed', e);
+        console.warn("[legacy] migration read failed", e);
         return { ...EMPTY, ok: false };
     });
     return cached;
@@ -258,10 +258,12 @@ export function readLegacySettings(): Record<string, unknown> | null {
     const ls = getLocalStorage();
     if (!ls) return null;
     try {
-        const raw = ls.getItem('osugamesettings');
+        const raw = ls.getItem("osugamesettings");
         if (!raw) return null;
         const parsed: unknown = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : null;
     } catch {
         return null;
     }
@@ -278,7 +280,7 @@ export async function migrateOnce(
     kv: KeyValueStore<string, unknown>,
     flag: string,
     apply: (data: LegacyData) => Promise<void> | void,
-    source: LegacySource = readLegacyData,
+    source: LegacySource = readLegacyData
 ): Promise<boolean> {
     const key = `legacy:${flag}`;
     try {

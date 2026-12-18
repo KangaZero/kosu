@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { AUDIO_CLOCK_VERSION, migrateAudioOffset, migrateAudioOffsetSetting, OLD_DECODER_LAG_MS } from '../../src/audio/offsetMigration';
-import { decoderDelayFromOnset, findOnset } from '../../src/audio/decoderDelay';
+import { describe, expect, it } from "vitest";
+import {
+    AUDIO_CLOCK_VERSION,
+    migrateAudioOffset,
+    migrateAudioOffsetSetting,
+    OLD_DECODER_LAG_MS,
+} from "../../src/audio/offsetMigration";
+import { decoderDelayFromOnset, findOnset } from "../../src/audio/decoderDelay";
 
-describe('audio offset migration', () => {
-    it('keeps the effective timing: old offset + output latency + the old decoder lag', () => {
+describe("audio offset migration", () => {
+    it("keeps the effective timing: old offset + output latency + the old decoder lag", () => {
         expect(OLD_DECODER_LAG_MS).toBe(19);
         // the reported -50..-70 ms land near 0 on a ~30-50 ms output
         expect(migrateAudioOffset(-50, 29.3)).toBe(-2);
@@ -14,7 +19,7 @@ describe('audio offset migration', () => {
         expect(migrateAudioOffset(290, 40)).toBe(300);
     });
 
-    it('runs once per settings', () => {
+    it("runs once per settings", () => {
         const s = { audioOffset: { value: -60 }, audioClockVersion: { value: 0 } };
         expect(migrateAudioOffsetSetting(s, 25)).toEqual({ from: -60, to: -16 });
         expect(s.audioClockVersion.value).toBe(AUDIO_CLOCK_VERSION);
@@ -26,8 +31,8 @@ describe('audio offset migration', () => {
     });
 });
 
-describe('MP3 decoder delay probe', () => {
-    it('finds the click onset', () => {
+describe("MP3 decoder delay probe", () => {
+    it("finds the click onset", () => {
         const d = new Float32Array(100);
         d[40] = 0.1;
         d[41] = 0.9;
@@ -35,7 +40,7 @@ describe('MP3 decoder delay probe', () => {
         expect(findOnset(new Float32Array(10))).toBe(-1);
     });
 
-    it('turns the measured onset into a decoder delay (Chrome measures 3311 at 44.1 kHz)', () => {
+    it("turns the measured onset into a decoder delay (Chrome measures 3311 at 44.1 kHz)", () => {
         expect(decoderDelayFromOnset(3311, 44100)).toBe(529);
         // resampled to a 48 kHz context: 3604
         expect(decoderDelayFromOnset(3604, 48000)).toBe(529);

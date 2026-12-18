@@ -1,7 +1,7 @@
-import { Container, type BitmapText, type Text } from 'pixi.js';
-import { Easing } from '../../core/easing';
-import { counterText, fitText, label } from '../../ui/text';
-import { Colors, starColor } from '../../ui/theme';
+import { Container, type BitmapText, type Text } from "pixi.js";
+import { Easing } from "../../core/easing";
+import { counterText, fitText, label } from "../../ui/text";
+import { Colors, starColor } from "../../ui/theme";
 
 /** A box in a component's own units. */
 export interface UnitBox {
@@ -36,20 +36,25 @@ export class BeatmapInfoDisplay extends Container {
 
     constructor(info: BeatmapInfo) {
         super();
-        this.eventMode = 'none';
-        const title = label('', { size: 22, weight: '700', shadow: true });
+        this.eventMode = "none";
+        const title = label("", { size: 22, weight: "700", shadow: true });
         fitText(title, INFO_WIDTH, `${info.artist} - ${info.title}`);
-        const diff = label('', { size: 16, weight: '600', color: Colors.grayD, shadow: true });
+        const diff = label("", { size: 16, weight: "600", color: Colors.grayD, shadow: true });
         fitText(diff, INFO_WIDTH, `[${info.version}] mapped by ${info.creator}`);
         diff.y = 27;
         const parts: string[] = [];
         if (info.stars !== null) parts.push(`★ ${info.stars.toFixed(2)}`);
-        if (info.mods.length) parts.push(`+${info.mods.join('')}`);
-        const stats = label(parts.join('   ') || 'No mods', { size: 16, weight: '700', color: info.stars !== null ? starColor(info.stars) : Colors.grayC, shadow: true });
+        if (info.mods.length) parts.push(`+${info.mods.join("")}`);
+        const stats = label(parts.join("   ") || "No mods", {
+            size: 16,
+            weight: "700",
+            color: info.stars !== null ? starColor(info.stars) : Colors.grayC,
+            shadow: true,
+        });
         stats.y = 49;
         this.texts = [title, diff, stats];
         this.addChild(...this.texts);
-        const w = Math.max(...this.texts.map(t => t.width));
+        const w = Math.max(...this.texts.map((t) => t.width));
         this.measured = { x: 0, y: 0, w: Math.max(40, w), h: stats.y + stats.height };
     }
 
@@ -71,7 +76,7 @@ abstract class SuffixCounter extends Container {
 
     constructor(suffixText: string, sample: string, suffixColor: number) {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         this.value = counterText(sample, { size: 30 });
         this.suffix = counterText(suffixText, { size: 16, color: suffixColor });
         this.value.anchor.set(0, 1);
@@ -79,7 +84,7 @@ abstract class SuffixCounter extends Container {
         this.value.y = this.suffix.y = 30;
         this.addChild(this.value, this.suffix);
         this.setText(sample);
-        this.setText('0');
+        this.setText("0");
     }
 
     protected setText(t: string): void {
@@ -103,7 +108,7 @@ export class UnstableRateCounter extends SuffixCounter {
     private shown = NaN;
 
     constructor() {
-        super('UR', '000.00', Colors.blueLight);
+        super("UR", "000.00", Colors.blueLight);
         this.alpha = 0.5;
     }
 
@@ -128,7 +133,7 @@ export class PerformancePointsCounter extends SuffixCounter {
     private shown = -1;
 
     constructor() {
-        super('pp', '0000', Colors.pinkLight);
+        super("pp", "0000", Colors.pinkLight);
     }
 
     set(pp: number): void {
@@ -151,10 +156,10 @@ export class PerformancePointsCounter extends SuffixCounter {
 
 const ROW_H = 24;
 const JUDGEMENTS = [
-    { name: '300', color: Colors.great },
-    { name: '100', color: Colors.ok },
-    { name: '50', color: Colors.meh },
-    { name: 'Miss', color: Colors.miss },
+    { name: "300", color: Colors.great },
+    { name: "100", color: Colors.ok },
+    { name: "50", color: Colors.meh },
+    { name: "Miss", color: Colors.miss },
 ] as const;
 
 /** lazer's JudgementCounterDisplay: one row per result (300 / 100 / 50 / miss). Origin top-left. */
@@ -164,10 +169,10 @@ export class JudgementCounter extends Container {
 
     constructor() {
         super();
-        this.eventMode = 'none';
+        this.eventMode = "none";
         JUDGEMENTS.forEach((j, i) => {
             const name = counterText(j.name, { size: 18, color: j.color });
-            const count = counterText('0', { size: 18 });
+            const count = counterText("0", { size: 18 });
             name.y = count.y = i * ROW_H;
             count.x = 52;
             this.counts.push(count);

@@ -90,7 +90,7 @@ export const Colors = {
 } as const;
 
 /** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */
-export type ColorScheme = 'red' | 'pink' | 'orange' | 'lime' | 'green' | 'purple' | 'blue' | 'plum' | 'aquamarine';
+export type ColorScheme = "red" | "pink" | "orange" | "lime" | "green" | "purple" | "blue" | "plum" | "aquamarine";
 
 const SCHEME_HUE: Record<ColorScheme, number> = {
     red: 0,
@@ -112,36 +112,76 @@ export class ColorProvider {
     private c(s: number, l: number): number {
         return hsl(this.hue, s, l);
     }
-    get highlight1() { return this.c(1, 0.7); }
-    get content1() { return this.c(0.4, 1); }
-    get content2() { return this.c(0.4, 0.9); }
-    get light1() { return this.c(0.4, 0.8); }
-    get light2() { return this.c(0.4, 0.75); }
-    get light3() { return this.c(0.4, 0.7); }
-    get light4() { return this.c(0.4, 0.5); }
-    get dark1() { return this.c(0.2, 0.35); }
-    get dark2() { return this.c(0.2, 0.3); }
-    get dark3() { return this.c(0.2, 0.25); }
-    get dark4() { return this.c(0.2, 0.2); }
-    get dark5() { return this.c(0.2, 0.15); }
-    get dark6() { return this.c(0.2, 0.1); }
-    get foreground1() { return this.c(0.1, 0.6); }
-    get background1() { return this.c(0.1, 0.4); }
-    get background2() { return this.c(0.1, 0.3); }
-    get background3() { return this.c(0.1, 0.25); }
-    get background4() { return this.c(0.1, 0.2); }
-    get background5() { return this.c(0.1, 0.15); }
-    get background6() { return this.c(0.1, 0.1); }
+    get highlight1() {
+        return this.c(1, 0.7);
+    }
+    get content1() {
+        return this.c(0.4, 1);
+    }
+    get content2() {
+        return this.c(0.4, 0.9);
+    }
+    get light1() {
+        return this.c(0.4, 0.8);
+    }
+    get light2() {
+        return this.c(0.4, 0.75);
+    }
+    get light3() {
+        return this.c(0.4, 0.7);
+    }
+    get light4() {
+        return this.c(0.4, 0.5);
+    }
+    get dark1() {
+        return this.c(0.2, 0.35);
+    }
+    get dark2() {
+        return this.c(0.2, 0.3);
+    }
+    get dark3() {
+        return this.c(0.2, 0.25);
+    }
+    get dark4() {
+        return this.c(0.2, 0.2);
+    }
+    get dark5() {
+        return this.c(0.2, 0.15);
+    }
+    get dark6() {
+        return this.c(0.2, 0.1);
+    }
+    get foreground1() {
+        return this.c(0.1, 0.6);
+    }
+    get background1() {
+        return this.c(0.1, 0.4);
+    }
+    get background2() {
+        return this.c(0.1, 0.3);
+    }
+    get background3() {
+        return this.c(0.1, 0.25);
+    }
+    get background4() {
+        return this.c(0.1, 0.2);
+    }
+    get background5() {
+        return this.c(0.1, 0.15);
+    }
+    get background6() {
+        return this.c(0.1, 0.1);
+    }
 }
 
 export const Fonts = {
     /** UI font (variable weight 100–900). */
-    ui: 'Exo 2',
+    ui: "Exo 2",
     /** Font Awesome 6 Free solid, subset to the Icons table (tools/iconFont.ts). */
-    iconSolid: 'FA6 Solid',
+    iconSolid: "FA6 Solid",
     /** Bitmap font names installed at boot (see fonts.ts). */
-    numeric: 'Exo2Numeric',
-    venera: 'Venera',
+    numeric: "Exo2Numeric",
+    venera: "Venera",
 } as const;
 
 export const Metrics = {
@@ -195,34 +235,55 @@ export function starTextColor(stars: number | null): number {
 /** Ranked-status pill colours (osu! web). */
 export function statusInfo(approved: number): { label: string; color: number; text: number } {
     switch (approved) {
-        case 4: return { label: 'LOVED', color: 0xff66ab, text: 0x000000 };
-        case 3: return { label: 'QUALIFIED', color: 0x66ccff, text: 0x000000 };
-        case 2: return { label: 'APPROVED', color: 0xb3ff66, text: 0x000000 };
-        case 1: return { label: 'RANKED', color: 0xb3ff66, text: 0x000000 };
-        case 0: return { label: 'PENDING', color: 0xffd966, text: 0x000000 };
-        case -1: return { label: 'WIP', color: 0xff9966, text: 0x000000 };
-        case -2: return { label: 'GRAVEYARD', color: 0x000000, text: 0x888888 };
-        default: return { label: 'UNKNOWN', color: 0x444444, text: 0xcccccc };
+        case 4:
+            return { label: "LOVED", color: 0xff66ab, text: 0x000000 };
+        case 3:
+            return { label: "QUALIFIED", color: 0x66ccff, text: 0x000000 };
+        case 2:
+            return { label: "APPROVED", color: 0xb3ff66, text: 0x000000 };
+        case 1:
+            return { label: "RANKED", color: 0xb3ff66, text: 0x000000 };
+        case 0:
+            return { label: "PENDING", color: 0xffd966, text: 0x000000 };
+        case -1:
+            return { label: "WIP", color: 0xff9966, text: 0x000000 };
+        case -2:
+            return { label: "GRAVEYARD", color: 0x000000, text: 0x888888 };
+        default:
+            return { label: "UNKNOWN", color: 0x444444, text: 0xcccccc };
     }
 }
 
 /** Grade colours (lazer). */
 export function gradeColor(grade: string): number {
     switch (grade) {
-        case 'XH': case 'SH': return 0xe0e0e0;
-        case 'X': case 'S': return 0xffcc22;
-        case 'A': return 0x88da20;
-        case 'B': return 0x66ccff;
-        case 'C': return 0xff8e5d;
-        case 'D': return 0xff5a5a;
-        default: return 0xed1121;
+        case "XH":
+        case "SH":
+            return 0xe0e0e0;
+        case "X":
+        case "S":
+            return 0xffcc22;
+        case "A":
+            return 0x88da20;
+        case "B":
+            return 0x66ccff;
+        case "C":
+            return 0xff8e5d;
+        case "D":
+            return 0xff5a5a;
+        default:
+            return 0xed1121;
     }
 }
 
 export function gradeLabel(grade: string): string {
     switch (grade) {
-        case 'XH': case 'X': return 'SS';
-        case 'SH': return 'S';
-        default: return grade;
+        case "XH":
+        case "X":
+            return "SS";
+        case "SH":
+            return "S";
+        default:
+            return grade;
     }
 }

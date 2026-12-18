@@ -1,4 +1,4 @@
-import { Easing, type EasingFn, type EasingName } from './easing';
+import { Easing, type EasingFn, type EasingName } from "./easing";
 
 /**
  * Property tween engine for UI animation (osu-framework "transforms").
@@ -28,21 +28,50 @@ type Accessor = { get(target: any): number; set(target: any, v: number): void };
 
 const ACCESSORS: Record<string, Accessor> = {
     scale: {
-        get: t => t.scale.x,
+        get: (t) => t.scale.x,
         set: (t, v) => t.scale.set(v, v),
     },
-    scaleX: { get: t => t.scale.x, set: (t, v) => { t.scale.x = v; } },
-    scaleY: { get: t => t.scale.y, set: (t, v) => { t.scale.y = v; } },
-    pivotX: { get: t => t.pivot.x, set: (t, v) => { t.pivot.x = v; } },
-    pivotY: { get: t => t.pivot.y, set: (t, v) => { t.pivot.y = v; } },
-    skewX: { get: t => t.skew.x, set: (t, v) => { t.skew.x = v; } },
+    scaleX: {
+        get: (t) => t.scale.x,
+        set: (t, v) => {
+            t.scale.x = v;
+        },
+    },
+    scaleY: {
+        get: (t) => t.scale.y,
+        set: (t, v) => {
+            t.scale.y = v;
+        },
+    },
+    pivotX: {
+        get: (t) => t.pivot.x,
+        set: (t, v) => {
+            t.pivot.x = v;
+        },
+    },
+    pivotY: {
+        get: (t) => t.pivot.y,
+        set: (t, v) => {
+            t.pivot.y = v;
+        },
+    },
+    skewX: {
+        get: (t) => t.skew.x,
+        set: (t, v) => {
+            t.skew.x = v;
+        },
+    },
 };
 
 function accessorFor(prop: string): Accessor {
-    return ACCESSORS[prop] ?? {
-        get: t => t[prop] as number,
-        set: (t, v) => { t[prop] = v; },
-    };
+    return (
+        ACCESSORS[prop] ?? {
+            get: (t) => t[prop] as number,
+            set: (t, v) => {
+                t[prop] = v;
+            },
+        }
+    );
 }
 
 interface Track {
@@ -68,24 +97,24 @@ export class Tween {
     constructor(
         target: object,
         private readonly props: Record<string, number>,
-        private readonly opts: TweenOptions,
+        private readonly opts: TweenOptions
     ) {
         this.target = target;
         this.duration = Math.max(0, opts.duration ?? 0);
         this.delay = Math.max(0, opts.delay ?? 0);
-        const e = opts.ease ?? 'OutQuint';
-        this.ease = typeof e === 'function' ? e : Easing[e];
-        this.tracks = Object.keys(props).map(prop => ({ prop, acc: accessorFor(prop), from: 0, to: props[prop] }));
-        this.finished = new Promise(r => (this.resolve = r));
+        const e = opts.ease ?? "OutQuint";
+        this.ease = typeof e === "function" ? e : Easing[e];
+        this.tracks = Object.keys(props).map((prop) => ({ prop, acc: accessorFor(prop), from: 0, to: props[prop] }));
+        this.finished = new Promise((r) => (this.resolve = r));
     }
 
     hasProp(prop: string): boolean {
-        return this.tracks.some(t => t.prop === prop);
+        return this.tracks.some((t) => t.prop === prop);
     }
 
     /** Drop one property (another tween took it over). Returns true if empty. */
     dropProp(prop: string): boolean {
-        const i = this.tracks.findIndex(t => t.prop === prop);
+        const i = this.tracks.findIndex((t) => t.prop === prop);
         if (i !== -1) this.tracks.splice(i, 1);
         return this.tracks.length === 0;
     }
@@ -192,7 +221,7 @@ export class Tweener {
     isTweening(target: object, prop?: string): boolean {
         const list = this.byTarget.get(target);
         if (!list) return false;
-        return list.some(tw => !tw.done && !tw.cancelled && (!prop || tw.hasProp(prop)));
+        return list.some((tw) => !tw.done && !tw.cancelled && (!prop || tw.hasProp(prop)));
     }
 
     update(dt: number): void {
@@ -209,7 +238,7 @@ export class Tweener {
                 finished = tw.step(dt);
             } catch (e) {
                 // One broken animation must not take the whole frame loop down.
-                console.error('[tween] callback failed; tween dropped', e);
+                console.error("[tween] callback failed; tween dropped", e);
                 tw.cancel();
                 finished = true;
             }

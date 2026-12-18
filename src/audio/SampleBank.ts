@@ -5,43 +5,55 @@
  * Note: osu! never pitch-shifts hitsounds for rate mods (DT/NC/HT/DC);
  * the `rate` option exists for special effects only.
  */
-import type { AudioEngine } from './AudioEngine';
-import { rampParam, resolveAssetUrl, setParam } from './base';
-import { SILENT_SOUND, playOneShot, type SoundHandle } from './SoundHandle';
+import type { AudioEngine } from "./AudioEngine";
+import { rampParam, resolveAssetUrl, setParam } from "./base";
+import { SILENT_SOUND, playOneShot, type SoundHandle } from "./SoundHandle";
 
-export type SampleSetName = 'normal' | 'soft' | 'drum';
+export type SampleSetName = "normal" | "soft" | "drum";
 export type HitsoundName =
-    | 'hitnormal' | 'hitwhistle' | 'hitfinish' | 'hitclap'
-    | 'slidertick' | 'sliderslide' | 'sliderwhistle'
-    | 'spinnerspin' | 'spinnerbonus';
-export type SampleName = `${SampleSetName}-${HitsoundName}` | 'combobreak';
+    | "hitnormal"
+    | "hitwhistle"
+    | "hitfinish"
+    | "hitclap"
+    | "slidertick"
+    | "sliderslide"
+    | "sliderwhistle"
+    | "spinnerspin"
+    | "spinnerbonus";
+export type SampleName = `${SampleSetName}-${HitsoundName}` | "combobreak";
 
-const SETS: readonly SampleSetName[] = ['normal', 'soft', 'drum'];
+const SETS: readonly SampleSetName[] = ["normal", "soft", "drum"];
 const OGG_AND_WAV: readonly HitsoundName[] = [
-    'hitnormal', 'hitwhistle', 'hitfinish', 'hitclap', 'slidertick', 'sliderslide', 'sliderwhistle',
+    "hitnormal",
+    "hitwhistle",
+    "hitfinish",
+    "hitclap",
+    "slidertick",
+    "sliderslide",
+    "sliderwhistle",
 ];
 /** Only shipped as .wav in the default skin (public/assets/skins/default). */
-const WAV_ONLY: readonly HitsoundName[] = ['spinnerspin', 'spinnerbonus'];
+const WAV_ONLY: readonly HitsoundName[] = ["spinnerspin", "spinnerbonus"];
 
 interface SampleSpec {
     name: SampleName;
-    extensions: readonly ('ogg' | 'wav')[];
+    extensions: readonly ("ogg" | "wav")[];
 }
 
 /** Every sample the bank tries to load, with the formats that exist on disk. */
 export function sampleManifest(): SampleSpec[] {
     const out: SampleSpec[] = [];
     for (const set of SETS) {
-        for (const h of OGG_AND_WAV) out.push({ name: `${set}-${h}`, extensions: ['ogg', 'wav'] });
-        for (const h of WAV_ONLY) out.push({ name: `${set}-${h}`, extensions: ['wav'] });
+        for (const h of OGG_AND_WAV) out.push({ name: `${set}-${h}`, extensions: ["ogg", "wav"] });
+        for (const h of WAV_ONLY) out.push({ name: `${set}-${h}`, extensions: ["wav"] });
     }
-    out.push({ name: 'combobreak', extensions: ['ogg', 'wav'] });
+    out.push({ name: "combobreak", extensions: ["ogg", "wav"] });
     return out;
 }
 
 /** Map a beatmap sample set index (1 normal, 2 soft, 3 drum) to a name. */
 export function sampleSetName(set: number): SampleSetName {
-    return set === 2 ? 'soft' : set === 3 ? 'drum' : 'normal';
+    return set === 2 ? "soft" : set === 3 ? "drum" : "normal";
 }
 
 export interface PlayOptions {
@@ -72,7 +84,7 @@ function canPlayOgg(): boolean {
     try {
         const g = globalThis as unknown as { Audio?: new () => HTMLAudioElement };
         if (!g.Audio) return true; // non-browser: just try
-        return new g.Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
+        return new g.Audio().canPlayType('audio/ogg; codecs="vorbis"') !== "";
     } catch {
         return true;
     }
@@ -101,10 +113,10 @@ export class SampleBank {
     }
 
     /** Load every sample (missing ones are skipped). Idempotent. */
-    load(baseUrl: string = resolveAssetUrl('assets/skins/default/')): Promise<void> {
+    load(baseUrl: string = resolveAssetUrl("assets/skins/default/")): Promise<void> {
         if (!this.loading) {
-            const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
-            this.loading = Promise.all(sampleManifest().map(spec => this.loadOne(base, spec))).then(() => undefined);
+            const base = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
+            this.loading = Promise.all(sampleManifest().map((spec) => this.loadOne(base, spec))).then(() => undefined);
         }
         return this.loading;
     }
@@ -128,8 +140,17 @@ export class SampleBank {
             const out = this.panned(gain, opts.pan);
             out.connect(this.engine.effectsBus);
             const release = (): void => {
-                try { out.disconnect(); } catch { /* ignore */ }
-                if (out !== gain) try { gain.disconnect(); } catch { /* ignore */ }
+                try {
+                    out.disconnect();
+                } catch {
+                    /* ignore */
+                }
+                if (out !== gain)
+                    try {
+                        gain.disconnect();
+                    } catch {
+                        /* ignore */
+                    }
             };
             src.onended = release;
             const when = opts.when !== undefined && Number.isFinite(opts.when) ? Math.max(0, opts.when) : 0;
@@ -137,12 +158,17 @@ export class SampleBank {
             return {
                 cancel: () => {
                     if (!(ctx.currentTime < when)) return;
-                    try { src.onended = null; src.stop(); } catch { /* ignore */ }
+                    try {
+                        src.onended = null;
+                        src.stop();
+                    } catch {
+                        /* ignore */
+                    }
                     release();
                 },
             };
         } catch (e) {
-            console.warn('sample playback failed', e);
+            console.warn("sample playback failed", e);
             return null;
         }
     }
@@ -182,7 +208,18 @@ export class SampleBank {
     /** Loop any decoded buffer; null gives a silent handle. */
     startLoopBuffer(buffer: AudioBuffer | null, volume: number, opts: PlayOptions = {}): LoopHandle {
         const ctx = this.engine.context;
-        if (!buffer) return { setVolume() { /* no sample */ }, setRate() { /* no sample */ }, stop() { /* no sample */ } };
+        if (!buffer)
+            return {
+                setVolume() {
+                    /* no sample */
+                },
+                setRate() {
+                    /* no sample */
+                },
+                stop() {
+                    /* no sample */
+                },
+            };
         const src = ctx.createBufferSource();
         src.buffer = buffer;
         src.loop = true;
@@ -208,17 +245,34 @@ export class SampleBank {
                 if (stopped) return;
                 stopped = true;
                 const disconnect = () => {
-                    try { out.disconnect(); } catch { /* ignore */ }
-                    if (out !== gain) try { gain.disconnect(); } catch { /* ignore */ }
+                    try {
+                        out.disconnect();
+                    } catch {
+                        /* ignore */
+                    }
+                    if (out !== gain)
+                        try {
+                            gain.disconnect();
+                        } catch {
+                            /* ignore */
+                        }
                 };
                 if (fadeMs > 0) {
                     const now = ctx.currentTime;
                     rampParam(gain.gain, 0, now, fadeMs / 1000);
                     src.onended = disconnect;
-                    try { src.stop(now + fadeMs / 1000); } catch { disconnect(); }
+                    try {
+                        src.stop(now + fadeMs / 1000);
+                    } catch {
+                        disconnect();
+                    }
                     return;
                 }
-                try { src.stop(); } catch { /* ignore */ }
+                try {
+                    src.stop();
+                } catch {
+                    /* ignore */
+                }
                 disconnect();
             },
         };
@@ -227,7 +281,7 @@ export class SampleBank {
     private panned(node: AudioNode, pan: number | undefined): AudioNode {
         if (!pan) return node;
         const ctx = this.engine.context;
-        if (typeof ctx.createStereoPanner !== 'function') return node;
+        if (typeof ctx.createStereoPanner !== "function") return node;
         const p = ctx.createStereoPanner();
         p.pan.value = Math.max(-1, Math.min(1, pan));
         node.connect(p);
@@ -235,9 +289,10 @@ export class SampleBank {
     }
 
     private async loadOne(base: string, spec: SampleSpec): Promise<void> {
-        const exts = this.preferWav && spec.extensions.includes('wav')
-            ? (['wav', ...spec.extensions.filter(e => e !== 'wav')] as const)
-            : spec.extensions;
+        const exts =
+            this.preferWav && spec.extensions.includes("wav")
+                ? (["wav", ...spec.extensions.filter((e) => e !== "wav")] as const)
+                : spec.extensions;
         for (const ext of exts) {
             try {
                 const res = await this.fetcher(`${base}${spec.name}.${ext}`);
@@ -249,7 +304,7 @@ export class SampleBank {
             } catch {
                 // Decode failure on .ogg means this browser lacks Vorbis:
                 // prefer .wav for the remaining samples.
-                if (ext === 'ogg') this.preferWav = true;
+                if (ext === "ogg") this.preferWav = true;
             }
         }
     }
@@ -258,11 +313,21 @@ export class SampleBank {
 function decode(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
     return new Promise<AudioBuffer>((resolve, reject) => {
         let settled = false;
-        const ok = (b: AudioBuffer): void => { if (!settled) { settled = true; resolve(b); } };
-        const fail = (e?: unknown): void => { if (!settled) { settled = true; reject(e ?? new Error('decode failed')); } };
+        const ok = (b: AudioBuffer): void => {
+            if (!settled) {
+                settled = true;
+                resolve(b);
+            }
+        };
+        const fail = (e?: unknown): void => {
+            if (!settled) {
+                settled = true;
+                reject(e ?? new Error("decode failed"));
+            }
+        };
         try {
             const p = ctx.decodeAudioData(data, ok, fail) as Promise<AudioBuffer> | undefined;
-            if (p && typeof p.then === 'function') p.then(ok, fail);
+            if (p && typeof p.then === "function") p.then(ok, fail);
         } catch (e) {
             fail(e);
         }

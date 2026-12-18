@@ -6,9 +6,9 @@
  * demand before that), so the first visit downloads and runs less before
  * the first screen. One chunk on purpose: the host bills every request.
  */
-export { SettingsOverlay } from '../overlays/settings/SettingsOverlay';
-export { BeatmapListingOverlay } from '../overlays/BeatmapListingOverlay';
-export { ProfileOverlay } from '../overlays/profile/ProfileOverlay';
-export { SongSelectScreen } from '../screens/select/SongSelectScreen';
-export { PlayerLoaderScreen } from '../screens/play/PlayerLoaderScreen';
-export { SkinEditorScreen } from '../screens/edit/SkinEditorScreen';
+export { SettingsOverlay } from "../overlays/settings/SettingsOverlay";
+export { BeatmapListingOverlay } from "../overlays/BeatmapListingOverlay";
+export { ProfileOverlay } from "../overlays/profile/ProfileOverlay";
+export { SongSelectScreen } from "../screens/select/SongSelectScreen";
+export { PlayerLoaderScreen } from "../screens/play/PlayerLoaderScreen";
+export { SkinEditorScreen } from "../screens/edit/SkinEditorScreen";

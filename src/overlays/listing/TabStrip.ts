@@ -1,14 +1,14 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import { Signal } from '../../core/Signal';
-import { tween } from '../../core/Tweener';
-import { label } from '../../ui/text';
-import { UIComponent, tweenTint } from '../../ui/UIComponent';
-import { gesture, uiSounds } from '../../ui/UIContext';
-import type { Choice } from './ListingPager';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import { Signal } from "../../core/Signal";
+import { tween } from "../../core/Tweener";
+import { label } from "../../ui/text";
+import { UIComponent, tweenTint } from "../../ui/UIComponent";
+import { gesture, uiSounds } from "../../ui/UIContext";
+import type { Choice } from "./ListingPager";
 
 export interface TabStripStyle {
     size: number;
-    weight: '500' | '600' | '700';
+    weight: "500" | "600" | "700";
     /** Horizontal space between items. */
     gap: number;
     rowHeight: number;
@@ -41,7 +41,11 @@ export class TabStrip<T> extends UIComponent {
     private _value: T;
     private barReady = false;
 
-    constructor(choices: Choice<T>[], value: T, private readonly style: TabStripStyle) {
+    constructor(
+        choices: Choice<T>[],
+        value: T,
+        private readonly style: TabStripStyle
+    ) {
         super();
         this._value = value;
         this.addChild(this.bar);
@@ -67,19 +71,19 @@ export class TabStrip<T> extends UIComponent {
             const text = label(choice.label, { size: this.style.size, weight: this.style.weight });
             text.tint = this.style.idle;
             hit.addChild(text);
-            hit.eventMode = 'static';
-            hit.cursor = 'pointer';
+            hit.eventMode = "static";
+            hit.cursor = "pointer";
             const item: Item<T> = { choice, hit, text, x: 0, y: 0, w: text.width };
-            hit.on('pointerover', () => {
+            hit.on("pointerover", () => {
                 this.hovered_ = item;
                 uiSounds()?.hover();
                 this.paint(item);
             });
-            hit.on('pointerout', () => {
+            hit.on("pointerout", () => {
                 if (this.hovered_ === item) this.hovered_ = null;
                 this.paint(item);
             });
-            hit.on('pointertap', () => this.pick(item));
+            hit.on("pointertap", () => this.pick(item));
             this.addChild(hit);
             this.items.push(item);
         }
@@ -89,7 +93,8 @@ export class TabStrip<T> extends UIComponent {
 
     /** Height needed to fit every item at `width` (wrapping). */
     measure(width: number): number {
-        let x = 0, rows = 1;
+        let x = 0,
+            rows = 1;
         for (const it of this.items) {
             if (x > 0 && x + it.w > width) {
                 rows++;
@@ -102,7 +107,7 @@ export class TabStrip<T> extends UIComponent {
 
     private pick(item: Item<T>): void {
         if (gesture.suppressClicks || Object.is(item.choice.value, this._value)) return;
-        uiSounds()?.click('tab');
+        uiSounds()?.click("tab");
         this._value = item.choice.value;
         this.refresh(true);
         this.changed.emit(this._value);
@@ -116,7 +121,8 @@ export class TabStrip<T> extends UIComponent {
 
     protected override onResize(w: number): void {
         const s = this.style;
-        let x = 0, y = 0;
+        let x = 0,
+            y = 0;
         for (const it of this.items) {
             if (x > 0 && x + it.w > w) {
                 x = 0;
@@ -135,7 +141,7 @@ export class TabStrip<T> extends UIComponent {
     private refresh(animate: boolean): void {
         for (const it of this.items) this.paint(it);
         const bar = this.style.bar;
-        const sel = this.items.find(it => Object.is(it.choice.value, this._value));
+        const sel = this.items.find((it) => Object.is(it.choice.value, this._value));
         if (!bar) return;
         if (!sel) {
             tween(this.bar, { alpha: 0 }, { duration: 200 });
@@ -151,6 +157,6 @@ export class TabStrip<T> extends UIComponent {
             return;
         }
         this.bar.y = y;
-        tween(this.bar, { x: sel.x, scaleX: sel.w, alpha: 1 }, { duration: 500, ease: 'OutQuint' });
+        tween(this.bar, { x: sel.x, scaleX: sel.w, alpha: 1 }, { duration: 500, ease: "OutQuint" });
     }
 }

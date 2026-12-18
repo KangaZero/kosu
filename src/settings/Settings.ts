@@ -1,35 +1,35 @@
-import { Bindable, BindableNumber } from '../core/Bindable';
-import type { RendererPreference } from '../app/App';
-import { isModAcronym, sanitizeMods, sortedMods, type ModAcronym } from '../gameplay/mods';
-import type { ProviderId } from '../online/providers';
-import { DEFAULT_MECHANICS, type GameplayMechanics } from '../gameplay/scoring/mechanics';
-import { SENSITIVITY_MAX, SENSITIVITY_MIN } from '../input/RelativePointer';
-import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from '../skin/wosu/options';
+import { Bindable, BindableNumber } from "../core/Bindable";
+import type { RendererPreference } from "../app/App";
+import { isModAcronym, sanitizeMods, sortedMods, type ModAcronym } from "../gameplay/mods";
+import type { ProviderId } from "../online/providers";
+import { DEFAULT_MECHANICS, type GameplayMechanics } from "../gameplay/scoring/mechanics";
+import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "../input/RelativePointer";
+import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "../skin/wosu/options";
 
-export type SongSort = 'title' | 'artist' | 'creator' | 'difficulty' | 'length' | 'bpm' | 'dateAdded' | 'lastPlayed';
+export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
 /** lazer's HUDVisibilityMode. */
-export type HudVisibility = 'always' | 'hideDuringGameplay' | 'never';
+export type HudVisibility = "always" | "hideDuringGameplay" | "never";
 /** lazer: one counter per action (keyboard + mouse combined); stable: K1 K2 M1 M2. */
-export type KeyOverlayStyle = 'lazer' | 'stable';
+export type KeyOverlayStyle = "lazer" | "stable";
 /**
  * lazer's OsuConfineMouseMode. A browser can only confine through pointer
  * lock: the game then draws the cursor and steers its menus itself.
  */
-export type ConfineMouseMode = 'never' | 'duringGameplay' | 'always';
+export type ConfineMouseMode = "never" | "duringGameplay" | "always";
 /** lazer's BackgroundSource for the main menu (no storyboards in wosu!'s menus). */
-export type MenuBackgroundSource = 'skin' | 'beatmap';
+export type MenuBackgroundSource = "skin" | "beatmap";
 
 /** String settings restricted to a fixed set of values. */
 const ENUM_VALUES: Record<string, readonly string[]> = {
-    hudVisibility: ['always', 'hideDuringGameplay', 'never'],
-    keyOverlayStyle: ['lazer', 'stable'],
-    gameplayMechanics: ['lazer', 'stable'],
-    confineMouse: ['never', 'duringGameplay', 'always'],
-    menuBackgroundSource: ['skin', 'beatmap'],
+    hudVisibility: ["always", "hideDuringGameplay", "never"],
+    keyOverlayStyle: ["lazer", "stable"],
+    gameplayMechanics: ["lazer", "stable"],
+    confineMouse: ["never", "duringGameplay", "always"],
+    menuBackgroundSource: ["skin", "beatmap"],
 };
 
-const STORAGE_KEY = 'webosu.settings.v2';
-const LEGACY_KEY = 'osugamesettings';
+const STORAGE_KEY = "webosu.settings.v2";
+const LEGACY_KEY = "osugamesettings";
 
 /**
  * Every user preference as a Bindable. UI controls bind to these and game
@@ -38,7 +38,7 @@ const LEGACY_KEY = 'osugamesettings';
  */
 export class GameSettings {
     // Graphics
-    readonly renderer = new Bindable<RendererPreference>('auto');
+    readonly renderer = new Bindable<RendererPreference>("auto");
     readonly resolutionScale = new BindableNumber(1, 0.5, 1, 0.05);
     readonly uiScale = new BindableNumber(1, 0.8, 1.6, 0.05);
     /** 0 = VSync, > 0 a fixed fps, < 0 a mode (2× / 4× / 8× refresh, unlimited); see app/frameLimit. */
@@ -69,7 +69,7 @@ export class GameSettings {
     readonly gameplayMechanics = new Bindable<GameplayMechanics>(DEFAULT_MECHANICS);
 
     // HUD (lazer's HUD settings, plus per-element toggles)
-    readonly hudVisibility = new Bindable<HudVisibility>('always');
+    readonly hudVisibility = new Bindable<HudVisibility>("always");
     readonly hudScale = new BindableNumber(1, 0.5, 1.6, 0.05);
     readonly hudScore = new Bindable(true);
     readonly hudAccuracy = new Bindable(true);
@@ -79,7 +79,7 @@ export class GameSettings {
     readonly hudBreakOverlay = new Bindable(true);
     readonly hitErrorMeter = new Bindable(true);
     readonly keyOverlay = new Bindable(true);
-    readonly keyOverlayStyle = new Bindable<KeyOverlayStyle>('lazer');
+    readonly keyOverlayStyle = new Bindable<KeyOverlayStyle>("lazer");
     readonly progressBar = new Bindable(true);
     readonly progressGraph = new Bindable(false);
     /** lazer's OsuSetting.GameplayLeaderboard ("Always show gameplay leaderboard"; Tab in game). */
@@ -110,10 +110,10 @@ export class GameSettings {
     readonly beatmapHitsounds = new Bindable(true);
 
     // Input
-    readonly keyLeft = new Bindable('KeyZ');
-    readonly keyRight = new Bindable('KeyX');
+    readonly keyLeft = new Bindable("KeyZ");
+    readonly keyRight = new Bindable("KeyX");
     /** lazer's OsuAction.Smoke: hold to draw cursor smoke. */
-    readonly keySmoke = new Bindable('KeyC');
+    readonly keySmoke = new Bindable("KeyC");
     readonly mouseButtons = new Bindable(true);
     readonly wheelVolumeInGameplay = new Bindable(true);
     /** lazer's "High precision mouse": pointer lock with raw (unaccelerated) movement, menus included. */
@@ -123,13 +123,13 @@ export class GameSettings {
     readonly rawInput = new Bindable(true);
     readonly cursorSensitivity = new BindableNumber(1, SENSITIVITY_MIN, SENSITIVITY_MAX, 0.01);
     /** lazer's "Confine mouse cursor to window" (pointer lock while playing, or always). */
-    readonly confineMouse = new Bindable<ConfineMouseMode>('never');
+    readonly confineMouse = new Bindable<ConfineMouseMode>("never");
     /** Changed global action bindings only (`{ action: ["Ctrl+KeyO", …] }`; see input/bindings resolveBindings). */
     readonly keyBindings = new Bindable<Readonly<Record<string, readonly string[]>>>({});
 
     // Skin / cursor (defaults and ranges are lazer's)
     /** Selected imported skin's id ('' = wosu!'s default skin); lazer's OsuSetting.Skin. */
-    readonly skin = new Bindable<string>('');
+    readonly skin = new Bindable<string>("");
     readonly menuCursorSize = new BindableNumber(1, 0.5, 2, 0.01);
     /** Gameplay cursor size (lazer's GameplayCursorSize). */
     readonly cursorSize = new BindableNumber(1, 0.1, 2, 0.01);
@@ -149,21 +149,21 @@ export class GameSettings {
     /** osu!stable-style: the selected skin's cursor, sounds, menu background, glow and mod icons in menus too. */
     readonly skinInMenus = new Bindable(true);
     /** lazer's MenuBackgroundSource (wosu! defaults to the playing beatmap's background). */
-    readonly menuBackgroundSource = new Bindable<MenuBackgroundSource>('beatmap');
+    readonly menuBackgroundSource = new Bindable<MenuBackgroundSource>("beatmap");
     /** How wosu!'s own (generated) skin looks: Settings → Skin → wosu! skin. */
     readonly wosuSkin = new Bindable<Readonly<WosuSkinOptions>>(DEFAULT_WOSU_SKIN);
 
     // Online
-    readonly browseProvider = new Bindable<ProviderId>('sayobot');
-    readonly downloadProvider = new Bindable<ProviderId>('mino');
+    readonly browseProvider = new Bindable<ProviderId>("sayobot");
+    readonly downloadProvider = new Bindable<ProviderId>("mino");
 
     // Session state worth remembering
     readonly selectedMods = new Bindable<readonly ModAcronym[]>([]);
     /** Customised settings of the selected mods (sanitized by Game when applied). */
     readonly modSettings = new Bindable<Readonly<Record<string, unknown>>>({});
-    readonly playerName = new Bindable('Guest');
-    readonly songSort = new Bindable<SongSort>('title');
-    readonly lastBeatmap = new Bindable<string>('');
+    readonly playerName = new Bindable("Guest");
+    readonly songSort = new Bindable<SongSort>("title");
+    readonly lastBeatmap = new Bindable<string>("");
     /** First-launch beatmaps were downloaded (lazer's bundled beatmaps). */
     readonly bundledBeatmapsFetched = new Bindable(false);
     /** Always-included first-launch maps already offered (set ids). */
@@ -176,7 +176,7 @@ export class GameSettings {
 
     constructor() {
         for (const [key, value] of Object.entries(this)) {
-            if (value instanceof Bindable && key !== 'restartRequired') {
+            if (value instanceof Bindable && key !== "restartRequired") {
                 this.registry.set(key, value as Bindable<unknown>);
                 value.changed.add(() => this.queueSave());
             }
@@ -191,7 +191,7 @@ export class GameSettings {
                 this.apply(JSON.parse(raw) as Record<string, unknown>);
                 return;
             } catch (e) {
-                console.warn('settings: corrupt saved settings, using defaults', e);
+                console.warn("settings: corrupt saved settings, using defaults", e);
             }
         }
         const legacy = storageGet(LEGACY_KEY);
@@ -200,7 +200,7 @@ export class GameSettings {
                 this.apply(migrateLegacySettings(JSON.parse(legacy) as Record<string, unknown>));
                 this.saveNow();
             } catch (e) {
-                console.warn('settings: legacy migration failed', e);
+                console.warn("settings: legacy migration failed", e);
             }
         }
     }
@@ -208,17 +208,18 @@ export class GameSettings {
     /** Apply a plain object of values; unknown keys and bad types are ignored. */
     apply(values: Record<string, unknown>): void {
         // "Show HUD" became lazer's HUD visibility mode.
-        if (values.showHud === false && values.hudVisibility === undefined) values = { ...values, hudVisibility: 'never' };
+        if (values.showHud === false && values.hudVisibility === undefined)
+            values = { ...values, hudVisibility: "never" };
         for (const [key, v] of Object.entries(values)) {
             const b = this.registry.get(key);
             if (!b || v === undefined || v === null) continue;
             const def = b.defaultValue;
             if (ENUM_VALUES[key] && !ENUM_VALUES[key].includes(v as string)) continue;
-            if (key === 'wosuSkin') {
+            if (key === "wosuSkin") {
                 b.value = sanitizeWosuSkin(v);
-            } else if (key === 'selectedMods') {
+            } else if (key === "selectedMods") {
                 if (Array.isArray(v)) b.value = sortedMods(sanitizeMods(v.filter(isModAcronym)));
-            } else if (typeof def === 'number') {
+            } else if (typeof def === "number") {
                 const n = Number(v);
                 if (Number.isFinite(n)) b.value = n;
             } else if (typeof v === typeof def) {
@@ -235,7 +236,16 @@ export class GameSettings {
 
     resetAll(): void {
         for (const [k, b] of this.registry) {
-            if (k === 'selectedMods' || k === 'modSettings' || k === 'lastBeatmap' || k === 'playerName' || k === 'bundledBeatmapsFetched' || k === 'bundledSeen' || k === 'audioClockVersion') continue;
+            if (
+                k === "selectedMods" ||
+                k === "modSettings" ||
+                k === "lastBeatmap" ||
+                k === "playerName" ||
+                k === "bundledBeatmapsFetched" ||
+                k === "bundledSeen" ||
+                k === "audioClockVersion"
+            )
+                continue;
             b.setDefault();
         }
     }
@@ -261,43 +271,58 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
         const n = parseFloat(String(s[k]));
         return Number.isFinite(n) ? n : undefined;
     };
-    const bool = (k: string): boolean | undefined => (typeof s[k] === 'boolean' ? (s[k] as boolean) : undefined);
+    const bool = (k: string): boolean | undefined => (typeof s[k] === "boolean" ? (s[k] as boolean) : undefined);
     const out: Record<string, unknown> = {};
     const pct = (k: string, dst: string) => {
         const n = num(k);
         if (n !== undefined) out[dst] = Math.min(1, Math.max(0, n / 100));
     };
-    pct('dim', 'backgroundDim');
-    const blur = num('blur');
+    pct("dim", "backgroundDim");
+    const blur = num("blur");
     if (blur !== undefined) out.backgroundBlur = Math.min(1, Math.max(0, blur / 8));
-    const cs = num('cursorsize');
+    const cs = num("cursorsize");
     if (cs !== undefined) out.cursorSize = cs;
-    pct('mastervolume', 'masterVolume');
-    pct('musicvolume', 'musicVolume');
-    pct('effectvolume', 'effectsVolume');
-    const off = num('audiooffset');
+    pct("mastervolume", "masterVolume");
+    pct("musicvolume", "musicVolume");
+    pct("effectvolume", "effectsVolume");
+    const off = num("audiooffset");
     if (off !== undefined) out.audioOffset = off;
     const map: [string, string][] = [
-        ['showhwmouse', 'hardwareCursor'], ['snakein', 'snakingIn'], ['snakeout', 'snakingOut'],
-        ['cursortrail', 'cursorTrail'], ['cursorpulse', 'cursorExpand'], ['autofullscreen', 'fullscreenOnPlay'],
-        ['backgroundVideo', 'backgroundVideo'], ['hideNumbers', 'hideNumbers'], ['hideGreat', 'hideGreat'],
-        ['hideFollowPoints', 'hideFollowPoints'], ['beatmapHitsound', 'beatmapHitsounds'],
+        ["showhwmouse", "hardwareCursor"],
+        ["snakein", "snakingIn"],
+        ["snakeout", "snakingOut"],
+        ["cursortrail", "cursorTrail"],
+        ["cursorpulse", "cursorExpand"],
+        ["autofullscreen", "fullscreenOnPlay"],
+        ["backgroundVideo", "backgroundVideo"],
+        ["hideNumbers", "hideNumbers"],
+        ["hideGreat", "hideGreat"],
+        ["hideFollowPoints", "hideFollowPoints"],
+        ["beatmapHitsound", "beatmapHitsounds"],
     ];
     for (const [from, to] of map) {
         const b = bool(from);
         if (b !== undefined) out[to] = b;
     }
-    if (bool('disableButton') !== undefined) out.mouseButtons = !s.disableButton;
-    if (bool('disableWheel') !== undefined) out.wheelVolumeInGameplay = !s.disableWheel;
-    const k1 = keyCodeToCode(num('K1keycode'));
-    const k2 = keyCodeToCode(num('K2keycode'));
+    if (bool("disableButton") !== undefined) out.mouseButtons = !s.disableButton;
+    if (bool("disableWheel") !== undefined) out.wheelVolumeInGameplay = !s.disableWheel;
+    const k1 = keyCodeToCode(num("K1keycode"));
+    const k2 = keyCodeToCode(num("K2keycode"));
     if (k1) out.keyLeft = k1;
     if (k2) out.keyRight = k2;
-    if (typeof s.apiBrowsing === 'string') out.browseProvider = s.apiBrowsing;
-    if (typeof s.apiDownload === 'string') out.downloadProvider = s.apiDownload;
+    if (typeof s.apiBrowsing === "string") out.browseProvider = s.apiBrowsing;
+    if (typeof s.apiDownload === "string") out.downloadProvider = s.apiDownload;
     const legacyMods: [string, ModAcronym][] = [
-        ['easy', 'EZ'], ['halftime', 'HT'], ['daycore', 'DC'], ['hardrock', 'HR'], ['doubletime', 'DT'],
-        ['nightcore', 'NC'], ['hidden', 'HD'], ['relax', 'RX'], ['autopilot', 'AP'], ['autoplay', 'AT'],
+        ["easy", "EZ"],
+        ["halftime", "HT"],
+        ["daycore", "DC"],
+        ["hardrock", "HR"],
+        ["doubletime", "DT"],
+        ["nightcore", "NC"],
+        ["hidden", "HD"],
+        ["relax", "RX"],
+        ["autopilot", "AP"],
+        ["autoplay", "AT"],
     ];
     out.selectedMods = sortedMods(sanitizeMods(legacyMods.filter(([k]) => s[k] === true).map(([, m]) => m)));
     return out;
@@ -306,14 +331,31 @@ export function migrateLegacySettings(s: Record<string, unknown>): Record<string
 /** Legacy keyCode → KeyboardEvent.code for the keys people bind. */
 export function keyCodeToCode(keyCode: number | undefined): string | null {
     if (keyCode === undefined) return null;
-    if (keyCode >= 65 && keyCode <= 90) return 'Key' + String.fromCharCode(keyCode);
-    if (keyCode >= 48 && keyCode <= 57) return 'Digit' + String.fromCharCode(keyCode);
-    if (keyCode >= 96 && keyCode <= 105) return 'Numpad' + (keyCode - 96);
+    if (keyCode >= 65 && keyCode <= 90) return "Key" + String.fromCharCode(keyCode);
+    if (keyCode >= 48 && keyCode <= 57) return "Digit" + String.fromCharCode(keyCode);
+    if (keyCode >= 96 && keyCode <= 105) return "Numpad" + (keyCode - 96);
     const special: Record<number, string> = {
-        32: 'Space', 16: 'ShiftLeft', 17: 'ControlLeft', 18: 'AltLeft', 13: 'Enter', 9: 'Tab',
-        186: 'Semicolon', 188: 'Comma', 190: 'Period', 191: 'Slash', 219: 'BracketLeft', 221: 'BracketRight',
-        222: 'Quote', 220: 'Backslash', 192: 'Backquote', 189: 'Minus', 187: 'Equal',
-        37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown',
+        32: "Space",
+        16: "ShiftLeft",
+        17: "ControlLeft",
+        18: "AltLeft",
+        13: "Enter",
+        9: "Tab",
+        186: "Semicolon",
+        188: "Comma",
+        190: "Period",
+        191: "Slash",
+        219: "BracketLeft",
+        221: "BracketRight",
+        222: "Quote",
+        220: "Backslash",
+        192: "Backquote",
+        189: "Minus",
+        187: "Equal",
+        37: "ArrowLeft",
+        38: "ArrowUp",
+        39: "ArrowRight",
+        40: "ArrowDown",
     };
     return special[keyCode] ?? null;
 }

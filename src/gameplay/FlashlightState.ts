@@ -1,4 +1,4 @@
-import type { FlashlightSettings } from './mods';
+import type { FlashlightSettings } from "./mods";
 
 /**
  * The Flashlight mod's logic, ported from lazer's ModFlashlight and

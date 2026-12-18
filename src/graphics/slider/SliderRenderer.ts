@@ -1,13 +1,36 @@
 import {
-    Buffer, BufferImageSource, BufferUsage, Container, Geometry, GlProgram, GpuProgram, Mesh, RenderTexture, Shader, Texture,
-    UniformGroup, type Renderer,
-} from 'pixi.js';
-import type { PathPoint } from '../../beatmap/types';
+    Buffer,
+    BufferImageSource,
+    BufferUsage,
+    Container,
+    Geometry,
+    GlProgram,
+    GpuProgram,
+    Mesh,
+    RenderTexture,
+    Shader,
+    Texture,
+    UniformGroup,
+    type Renderer,
+} from "pixi.js";
+import type { PathPoint } from "../../beatmap/types";
 import {
-    COMPOSITE_GLSL_FRAGMENT, COMPOSITE_GLSL_VERTEX, COMPOSITE_WGSL,
-    PREPASS_GLSL_FRAGMENT, PREPASS_GLSL_VERTEX, PREPASS_WGSL,
-} from './shaders';
-import { boundsOf, capsuleQuads, partialPoints, sliderLutData, type Bounds, type CapsuleQuads, type SliderProfile } from './sliderGeometry';
+    COMPOSITE_GLSL_FRAGMENT,
+    COMPOSITE_GLSL_VERTEX,
+    COMPOSITE_WGSL,
+    PREPASS_GLSL_FRAGMENT,
+    PREPASS_GLSL_VERTEX,
+    PREPASS_WGSL,
+} from "./shaders";
+import {
+    boundsOf,
+    capsuleQuads,
+    partialPoints,
+    sliderLutData,
+    type Bounds,
+    type CapsuleQuads,
+    type SliderProfile,
+} from "./sliderGeometry";
 
 /** Coverage textures never exceed this size (huge sliders on 4K screens). */
 const MAX_RT_DIM = 2048;
@@ -25,7 +48,13 @@ export class SliderResources {
     readonly lut: Texture;
     readonly rows: number;
 
-    constructor(readonly renderer: Renderer, colors: readonly number[], trackOverride: number | null, border: number | null, profile?: SliderProfile) {
+    constructor(
+        readonly renderer: Renderer,
+        colors: readonly number[],
+        trackOverride: number | null,
+        border: number | null,
+        profile?: SliderProfile
+    ) {
         const d = sliderLutData(colors, trackOverride, border, profile);
         this.rows = d.height;
         // The buffer is already premultiplied; declaring it avoids a second
@@ -33,8 +62,13 @@ export class SliderResources {
         // format is BGRA, which WebGPU takes literally (red/blue swapped).
         this.lut = new Texture({
             source: new BufferImageSource({
-                resource: d.data, width: d.width, height: d.height, alphaMode: 'premultiplied-alpha', format: 'rgba8unorm',
-                scaleMode: 'linear', addressMode: 'clamp-to-edge',
+                resource: d.data,
+                width: d.width,
+                height: d.height,
+                alphaMode: "premultiplied-alpha",
+                format: "rgba8unorm",
+                scaleMode: "linear",
+                addressMode: "clamp-to-edge",
             }),
         });
     }
@@ -42,24 +76,33 @@ export class SliderResources {
     static programs() {
         const S = SliderResources;
         S.glPrepass ??= new GlProgram({
-            name: 'slider-prepass', vertex: PREPASS_GLSL_VERTEX, fragment: PREPASS_GLSL_FRAGMENT,
-            preferredFragmentPrecision: 'highp',
+            name: "slider-prepass",
+            vertex: PREPASS_GLSL_VERTEX,
+            fragment: PREPASS_GLSL_FRAGMENT,
+            preferredFragmentPrecision: "highp",
         });
         S.gpuPrepass ??= new GpuProgram({
-            name: 'slider-prepass',
-            vertex: { source: PREPASS_WGSL, entryPoint: 'mainVertex' },
-            fragment: { source: PREPASS_WGSL, entryPoint: 'mainFragment' },
+            name: "slider-prepass",
+            vertex: { source: PREPASS_WGSL, entryPoint: "mainVertex" },
+            fragment: { source: PREPASS_WGSL, entryPoint: "mainFragment" },
         });
         S.glComposite ??= new GlProgram({
-            name: 'slider-composite', vertex: COMPOSITE_GLSL_VERTEX, fragment: COMPOSITE_GLSL_FRAGMENT,
-            preferredFragmentPrecision: 'highp',
+            name: "slider-composite",
+            vertex: COMPOSITE_GLSL_VERTEX,
+            fragment: COMPOSITE_GLSL_FRAGMENT,
+            preferredFragmentPrecision: "highp",
         });
         S.gpuComposite ??= new GpuProgram({
-            name: 'slider-composite',
-            vertex: { source: COMPOSITE_WGSL, entryPoint: 'mainVertex' },
-            fragment: { source: COMPOSITE_WGSL, entryPoint: 'mainFragment' },
+            name: "slider-composite",
+            vertex: { source: COMPOSITE_WGSL, entryPoint: "mainVertex" },
+            fragment: { source: COMPOSITE_WGSL, entryPoint: "mainFragment" },
         });
-        return { glPrepass: S.glPrepass, gpuPrepass: S.gpuPrepass, glComposite: S.glComposite, gpuComposite: S.gpuComposite };
+        return {
+            glPrepass: S.glPrepass,
+            gpuPrepass: S.gpuPrepass,
+            glComposite: S.glComposite,
+            gpuComposite: S.gpuComposite,
+        };
     }
 
     destroy(): void {
@@ -86,7 +129,7 @@ export class SliderBody extends Container {
     private rt: RenderTexture | null = null;
     private rtW = 0;
     private rtH = 0;
-    private geoKey = 'full';
+    private geoKey = "full";
     private dirty = true;
     private fromT = 0;
     private toT = 1;
@@ -95,7 +138,7 @@ export class SliderBody extends Container {
         private readonly res: SliderResources,
         private readonly points: readonly PathPoint[],
         private readonly radius: number,
-        private readonly colorIndex: number,
+        private readonly colorIndex: number
     ) {
         super();
         this.quadCap = Math.max(1, Math.max(2, points.length) - 1);
@@ -103,12 +146,15 @@ export class SliderBody extends Container {
         this.bounds = boundsOf(full.pos);
         // Snaking rewrites these every frame: WebGPU only accepts writes to
         // buffers created with COPY_DST.
-        const vertices = () => new Buffer({ data: new Float32Array(this.quadCap * 8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+        const vertices = () =>
+            new Buffer({ data: new Float32Array(this.quadCap * 8), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
         const g = new Geometry();
-        g.addAttribute('aPosition', { buffer: vertices(), format: 'float32x2' });
-        g.addAttribute('aSegA', { buffer: vertices(), format: 'float32x2' });
-        g.addAttribute('aSegB', { buffer: vertices(), format: 'float32x2' });
-        g.addIndex(new Buffer({ data: new Uint32Array(this.quadCap * 6), usage: BufferUsage.INDEX | BufferUsage.COPY_DST }));
+        g.addAttribute("aPosition", { buffer: vertices(), format: "float32x2" });
+        g.addAttribute("aSegA", { buffer: vertices(), format: "float32x2" });
+        g.addAttribute("aSegB", { buffer: vertices(), format: "float32x2" });
+        g.addIndex(
+            new Buffer({ data: new Uint32Array(this.quadCap * 6), usage: BufferUsage.INDEX | BufferUsage.COPY_DST })
+        );
         this.prepassGeom = g;
         this.upload(full);
         const p = SliderResources.programs();
@@ -116,13 +162,13 @@ export class SliderBody extends Container {
             glProgram: p.glPrepass,
             gpuProgram: p.gpuPrepass,
             resources: {
-                prepassUniforms: new UniformGroup({ uRadius: { value: radius, type: 'f32' } }),
+                prepassUniforms: new UniformGroup({ uRadius: { value: radius, type: "f32" } }),
             },
         });
         this.prepassShader = shader;
         this.prepassMesh = new Mesh({ geometry: g, shader });
         // MAX blending merges overlapping capsules into one coverage field.
-        this.prepassMesh.blendMode = 'max';
+        this.prepassMesh.blendMode = "max";
         this.prepassRoot.addChild(this.prepassMesh);
     }
 
@@ -141,9 +187,9 @@ export class SliderBody extends Container {
         const visible = this.toT > this.fromT + 1e-6;
         if (this.composite) this.composite.visible = visible;
         if (!visible) return;
-        const key = this.fromT <= 0 && this.toT >= 1 ? 'full' : `${this.fromT.toFixed(5)},${this.toT.toFixed(5)}`;
+        const key = this.fromT <= 0 && this.toT >= 1 ? "full" : `${this.fromT.toFixed(5)},${this.toT.toFixed(5)}`;
         if (key !== this.geoKey) {
-            const pts = key === 'full' ? this.points : partialPoints(this.points, this.fromT, this.toT);
+            const pts = key === "full" ? this.points : partialPoints(this.points, this.fromT, this.toT);
             const out = capsuleQuads(pts, this.radius);
             if (out.quads <= this.quadCap) {
                 this.upload(out);
@@ -153,16 +199,21 @@ export class SliderBody extends Container {
         }
         this.ensureTarget(pixelsPerUnit);
         if (this.dirty && this.rt) {
-            this.res.renderer.render({ container: this.prepassRoot, target: this.rt, clear: true, clearColor: [0, 0, 0, 0] });
+            this.res.renderer.render({
+                container: this.prepassRoot,
+                target: this.rt,
+                clear: true,
+                clearColor: [0, 0, 0, 0],
+            });
             this.dirty = false;
         }
     }
 
     private upload(q: CapsuleQuads): void {
         const g = this.prepassGeom;
-        const pos = g.getBuffer('aPosition');
-        const a = g.getBuffer('aSegA');
-        const b = g.getBuffer('aSegB');
+        const pos = g.getBuffer("aPosition");
+        const a = g.getBuffer("aSegA");
+        const b = g.getBuffer("aSegB");
         (pos.data as Float32Array).set(q.pos);
         (a.data as Float32Array).set(q.segA);
         (b.data as Float32Array).set(q.segB);
@@ -201,13 +252,16 @@ export class SliderBody extends Container {
         this.dropComposite();
         const b = this.bounds;
         const g = new Geometry();
-        g.addAttribute('aPosition', { buffer: new Float32Array([b.x0, b.y0, b.x1, b.y0, b.x0, b.y1, b.x1, b.y1]), format: 'float32x2' });
-        g.addAttribute('aUV', { buffer: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), format: 'float32x2' });
+        g.addAttribute("aPosition", {
+            buffer: new Float32Array([b.x0, b.y0, b.x1, b.y0, b.x0, b.y1, b.x1, b.y1]),
+            format: "float32x2",
+        });
+        g.addAttribute("aUV", { buffer: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), format: "float32x2" });
         // Texel centre of this slider's LUT row (linear filtering would
         // otherwise bleed half into the neighbouring combo colour). A vertex
         // attribute rather than a uniform: identical on WebGL and WebGPU.
         const row = (this.colorIndex + 0.5) / this.res.rows;
-        g.addAttribute('aRow', { buffer: new Float32Array([row, row, row, row]), format: 'float32' });
+        g.addAttribute("aRow", { buffer: new Float32Array([row, row, row, row]), format: "float32" });
         g.addIndex(new Uint32Array([0, 1, 2, 2, 1, 3]));
         const p = SliderResources.programs();
         const rt = this.rt!;

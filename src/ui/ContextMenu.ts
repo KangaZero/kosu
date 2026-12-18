@@ -1,17 +1,17 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
-import { delay, tween, tweener, type Tween } from '../core/Tweener';
-import { Dropdown } from './Dropdown';
-import { icon, Icons } from './icons';
-import { ScrollContainer } from './ScrollContainer';
-import { fitText, label } from './text';
-import { UIComponent } from './UIComponent';
-import { ui, uiSounds } from './UIContext';
+import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import { delay, tween, tweener, type Tween } from "../core/Tweener";
+import { Dropdown } from "./Dropdown";
+import { icon, Icons } from "./icons";
+import { ScrollContainer } from "./ScrollContainer";
+import { fitText, label } from "./text";
+import { UIComponent } from "./UIComponent";
+import { ui, uiSounds } from "./UIContext";
 
 /** lazer's MenuItemType: text colour of an item. */
-export type MenuItemType = 'standard' | 'highlighted' | 'destructive';
+export type MenuItemType = "standard" | "highlighted" | "destructive";
 
 /** lazer's TernaryState (true / false / indeterminate). */
-export type MenuItemState = boolean | 'indeterminate';
+export type MenuItemState = boolean | "indeterminate";
 
 export interface MenuAction {
     text: string;
@@ -31,7 +31,7 @@ export interface MenuAction {
 }
 
 /** lazer's OsuMenuItemSpacer. */
-export const MENU_SPACER = 'spacer' as const;
+export const MENU_SPACER = "spacer" as const;
 export type MenuEntry = MenuAction | typeof MENU_SPACER;
 
 // osu!lazer's OsuContextMenu / DrawableOsuMenuItem metrics and colours.
@@ -55,7 +55,7 @@ const HOVER_OPEN_DELAY = 100;
 const EDGE = 4;
 
 function textColor(type: MenuItemType | undefined): number {
-    return type === 'destructive' ? RED1 : type === 'highlighted' ? YELLOW : 0xffffff;
+    return type === "destructive" ? RED1 : type === "highlighted" ? YELLOW : 0xffffff;
 }
 
 /** lazer's TernaryStateToggleMenuItem: anything but true becomes true. */
@@ -73,25 +73,29 @@ class MenuRow extends UIComponent {
     /** Natural content width (bold text + decorations). */
     readonly naturalWidth: number;
 
-    constructor(readonly item: MenuAction, private readonly panel: MenuPanel, showCheck: boolean) {
+    constructor(
+        readonly item: MenuAction,
+        private readonly panel: MenuPanel,
+        showCheck: boolean
+    ) {
         super();
         const color = textColor(item.type);
-        this.normal = label(item.text, { size: TEXT_SIZE, weight: '500', color });
-        this.bold = label(item.text, { size: TEXT_SIZE, weight: '700', color });
+        this.normal = label(item.text, { size: TEXT_SIZE, weight: "500", color });
+        this.bold = label(item.text, { size: TEXT_SIZE, weight: "700", color });
         for (const t of [this.normal, this.bold]) t.anchor.set(0, 0.5);
         this.bold.alpha = 0;
         this.hl.alpha = 0;
         this.addChild(this.hl, this.normal, this.bold);
         if (showCheck) {
-            this.check = icon('check', 10, 0xffffff);
+            this.check = icon("check", 10, 0xffffff);
             this.addChild(this.check);
         }
         if (item.items) {
-            this.chevron = icon('chevronRight', 8, 0xffffff);
+            this.chevron = icon("chevronRight", 8, 0xffffff);
             this.addChild(this.chevron);
         }
         this.naturalWidth = this.textLeft + Math.min(MAX_TEXT, this.bold.width) + MARGIN_H + (this.chevron ? 28 : 0);
-        this.makeInteractive({ sounds: 'default', selectSample: item.items ? null : undefined });
+        this.makeInteractive({ sounds: "default", selectSample: item.items ? null : undefined });
         this.enabled = !item.disabled;
         this.alpha = item.disabled ? 0.2 : 1;
         this.syncState();
@@ -106,9 +110,9 @@ class MenuRow extends UIComponent {
         if (!c) return;
         const s = this.item.state;
         // lazer: check for true, a dot for indeterminate, nothing for false.
-        c.text = s === 'indeterminate' ? Icons.circle : Icons.check;
-        c.scale.set(s === 'indeterminate' ? 0.6 : 1);
-        c.visible = s === true || s === 'indeterminate';
+        c.text = s === "indeterminate" ? Icons.circle : Icons.check;
+        c.scale.set(s === "indeterminate" ? 0.6 : 1);
+        c.visible = s === true || s === "indeterminate";
     }
 
     protected override onResize(w: number, h: number): void {
@@ -150,7 +154,10 @@ class SpacerRow extends Container {
         this.addChild(this.line);
     }
     layout(w: number): void {
-        this.line.clear().rect(w * 0.05, SPACER_H / 2 - 1, w * 0.9, 2).fill(HOVER);
+        this.line
+            .clear()
+            .rect(w * 0.05, SPACER_H / 2 - 1, w * 0.9, 2)
+            .fill(HOVER);
     }
 }
 
@@ -166,12 +173,16 @@ class MenuPanel extends UIComponent {
     child: MenuPanel | null = null;
     private childRow: MenuRow | null = null;
 
-    constructor(private readonly root: ContextMenu, entries: MenuEntry[], readonly depth: number) {
+    constructor(
+        private readonly root: ContextMenu,
+        entries: MenuEntry[],
+        readonly depth: number
+    ) {
         super();
         this.addChild(this.shadow, this.bg, this.scroll);
-        this.eventMode = 'static';
+        this.eventMode = "static";
         // lazer's OsuMenu shows the checkbox column when any item is stateful.
-        const showCheck = entries.some(e => e !== MENU_SPACER && e.state !== undefined);
+        const showCheck = entries.some((e) => e !== MENU_SPACER && e.state !== undefined);
         let y = MARGIN_V;
         let w = MIN_WIDTH;
         for (const e of entries) {
@@ -211,14 +222,18 @@ class MenuPanel extends UIComponent {
     /** lazer's OsuMenu.AnimateOpen: fade in while the height grows. */
     animateOpen(): void {
         this.alpha = 0;
-        tween(this, { alpha: 1 }, { duration: FADE, ease: 'OutQuint' });
+        tween(this, { alpha: 1 }, { duration: FADE, ease: "OutQuint" });
         const proxy = { h: 0 };
-        tween(proxy, { h: this.fullH }, {
-            duration: 300,
-            ease: 'OutQuint',
-            owner: this,
-            onUpdate: () => this.setShownHeight(proxy.h),
-        });
+        tween(
+            proxy,
+            { h: this.fullH },
+            {
+                duration: 300,
+                ease: "OutQuint",
+                owner: this,
+                onUpdate: () => this.setShownHeight(proxy.h),
+            }
+        );
     }
 
     private setShownHeight(h: number): void {
@@ -227,7 +242,10 @@ class MenuPanel extends UIComponent {
         this.bg.clear().roundRect(0, 0, w, Math.max(1, h), RADIUS).fill(BG);
         this.shadow.clear();
         // lazer's EdgeEffect: a faint 4px black shadow.
-        for (let i = 1; i <= 2; i++) this.shadow.roundRect(-i * 2, -i * 2 + 1, w + i * 4, h + i * 4, RADIUS + i * 2).fill({ color: 0x000000, alpha: 0.06 });
+        for (let i = 1; i <= 2; i++)
+            this.shadow
+                .roundRect(-i * 2, -i * 2 + 1, w + i * 4, h + i * 4, RADIUS + i * 2)
+                .fill({ color: 0x000000, alpha: 0.06 });
         this.scroll.resize(w, Math.max(0, h));
         (this.hitArea as Rectangle).height = h;
     }
@@ -277,7 +295,7 @@ class MenuPanel extends UIComponent {
         if (this.childRow && !this.childRow.destroyed) this.childRow.open = false;
         this.child = null;
         this.childRow = null;
-        c.eventMode = 'none';
+        c.eventMode = "none";
         tween(c, { alpha: 0 }, { duration: 150 }).finished.then(() => c.destroy());
     }
 
@@ -314,14 +332,15 @@ export class ContextMenu extends UIComponent {
         const vp = ui().viewport();
         const lt = layer.toLocal({ x: 0, y: 0 });
         const rb = layer.toLocal({ x: vp.width, y: vp.height });
-        const w = menu.rootPanel.panelWidth, h = menu.rootPanel.fullHeight;
+        const w = menu.rootPanel.panelWidth,
+            h = menu.rootPanel.fullHeight;
         // Keep the whole menu on screen (osu-framework clamps it into its container).
         const x = Math.max(lt.x + EDGE, Math.min(p.x, rb.x - w - EDGE));
         const y = Math.max(lt.y + EDGE, Math.min(p.y, rb.y - h - EDGE));
         menu.position.set(x, y);
         if (Dropdown.popupHook) Dropdown.popupHook.open(menu, () => menu.close());
         else layer.addChild(menu);
-        uiSounds()?.play('UI/menu-open');
+        uiSounds()?.play("UI/menu-open");
         menu.rootPanel.animateOpen();
         return menu;
     }
@@ -337,7 +356,7 @@ export class ContextMenu extends UIComponent {
 
     private constructor(entries: MenuEntry[]) {
         super();
-        this.eventMode = 'passive';
+        this.eventMode = "passive";
         this.rootPanel = new MenuPanel(this, entries, 0);
         this.addChild(this.rootPanel);
     }
@@ -354,7 +373,7 @@ export class ContextMenu extends UIComponent {
         x = Math.max(lt.x + EDGE, x);
         const y = Math.max(lt.y + EDGE, Math.min(parent.y + rowY, rb.y - child.fullHeight - EDGE));
         child.position.set(x, y);
-        uiSounds()?.play('UI/menu-open', { volume: 0.5, throttle: 50 });
+        uiSounds()?.play("UI/menu-open", { volume: 0.5, throttle: 50 });
     }
 
     /** lazer's AnimateClose: short delay, then fade out. */
@@ -362,11 +381,13 @@ export class ContextMenu extends UIComponent {
         if (this.closed) return;
         this.closed = true;
         if (ContextMenu.current === this) ContextMenu.current = null;
-        this.eventMode = 'none';
+        this.eventMode = "none";
         if (Dropdown.popupHook) Dropdown.popupHook.close(this);
-        uiSounds()?.play('UI/menu-close');
+        uiSounds()?.play("UI/menu-close");
         tweener.kill(this);
-        tween(this, { alpha: 0 }, { duration: FADE, delay: CLOSE_DELAY, ease: 'OutQuint' }).finished.then(() => this.destroy());
+        tween(this, { alpha: 0 }, { duration: FADE, delay: CLOSE_DELAY, ease: "OutQuint" }).finished.then(() =>
+            this.destroy()
+        );
         this.onClosed?.();
     }
 
