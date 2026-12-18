@@ -3,6 +3,7 @@ import { arForPreempt, hitWindowsForOd, odForGreatWindow, preemptForAr } from "@
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { SongSort } from "@/settings/Settings";
 
 /**
@@ -55,6 +56,15 @@ const KEY_ALIASES: Record<string, NumericKey> = {
 };
 
 const TERM = /^([a-z]+)(<=|>=|!=|==|=|:|<|>)(.+)$/i;
+/** Capture group of `TERM` holding the value text. */
+const TERM_VALUE_GROUP = 3;
+
+/**
+ * `=`, `!=`, `<=` and `>=` tolerance: half a unit for keys shown as whole
+ * numbers (length, objects, BPM), half a tenth for the rest.
+ */
+const WHOLE_NUMBER_TOLERANCE = 0.5;
+const DECIMAL_TOLERANCE = 0.05;
 
 export function parseQuery(query: string): FilterCriteria {
     const terms: string[] = [];
@@ -64,7 +74,10 @@ export function parseQuery(query: string): FilterCriteria {
         const m = TERM.exec(raw);
         const key = m ? KEY_ALIASES[elementAt(m, 1)] : undefined;
         if (m && key) {
-            const value = key === "length" ? parseLength(elementAt(m, 3)) : parseFloat(elementAt(m, 3));
+            const value =
+                key === "length"
+                    ? parseLength(elementAt(m, TERM_VALUE_GROUP))
+                    : parseFloat(elementAt(m, TERM_VALUE_GROUP));
             if (Number.isFinite(value)) {
                 const op: Op = m[2] === "==" || m[2] === ":" ? "=" : (m[2] as Op);
                 numeric.push({ key, op, value });
@@ -100,7 +113,7 @@ function numericValue(d: DifficultySummary, key: NumericKey): number | null {
         case "bpm":
             return d.bpm;
         case "length":
-            return d.length / 1000;
+            return d.length / MILLISECONDS_PER_SECOND;
         case "objects":
             return d.circles + d.sliders + d.spinners;
     }
@@ -109,7 +122,7 @@ function numericValue(d: DifficultySummary, key: NumericKey): number | null {
 function compare(v: number, op: Op, target: number, key: NumericKey): boolean {
     // Equality on fractional values uses the displayed precision, like
     // lazer (stars=4 matches 4.0–4.09, ar=9 matches 9.0–9.09).
-    const eps = key === "length" || key === "objects" || key === "bpm" ? 0.5 : 0.05;
+    const eps = key === "length" || key === "objects" || key === "bpm" ? WHOLE_NUMBER_TOLERANCE : DECIMAL_TOLERANCE;
     switch (op) {
         case "=":
             return Math.abs(v - target) < eps;

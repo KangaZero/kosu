@@ -13,6 +13,7 @@ import { delay, type Tween, tween, tweener } from "@/core/Tweener";
 import { audioPitch, NO_MODS, playbackRate, preservesPitch } from "@/gameplay/mods";
 import { encodeOsr } from "@/gameplay/replay/osr";
 import { decodeReplay } from "@/gameplay/replay/Replay";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { ModSelectOverlay } from "@/overlays/mods/ModSelectOverlay";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
@@ -42,6 +43,58 @@ const NO_MATCH_COLLECTION = "Nothing in this collection matches. Add beatmaps fr
 
 /** Below this logical width the wedge stacks above the carousel. */
 const NARROW = 900;
+
+/** Narrow layout: wedge height as a fraction of the screen height, clamped (px). */
+const NARROW_WEDGE_HEIGHT_FRACTION = 0.2;
+const NARROW_MIN_WEDGE_HEIGHT = 150;
+const NARROW_MAX_WEDGE_HEIGHT = 200;
+/** Narrow layout: space right of the wedge, and the gap between the wedge and the filter control below it (px). */
+const NARROW_WEDGE_RIGHT_MARGIN = 20;
+const NARROW_WEDGE_FILTER_GAP = 8;
+/** Wide layout: wedge height as a fraction of the screen height, clamped (px). */
+const WIDE_WEDGE_HEIGHT_FRACTION = 0.3;
+const WIDE_MIN_WEDGE_HEIGHT = 180;
+const WIDE_MAX_WEDGE_HEIGHT = 245;
+/** Wide layout: space between the wedge's right edge and the middle of the screen (px). */
+const WIDE_WEDGE_RIGHT_MARGIN = 16;
+/** Wide layout: leaderboard's gap below the wedge, its left edge, and the height below which it hides (px). */
+const WEDGE_LEADERBOARD_GAP = 14;
+const LEADERBOARD_LEFT = 20;
+const MIN_LEADERBOARD_HEIGHT = 80;
+/** Logo (play button) diameter as a fraction of the screen height, clamped (px). */
+const LOGO_DIAMETER_FRACTION = 0.23;
+const MIN_LOGO_DIAMETER = 130;
+const MAX_LOGO_DIAMETER = 200;
+/** Logo position's distance from the screen's right and bottom edges, in logo diameters. */
+const LOGO_RIGHT_INSET = 0.34;
+const LOGO_BOTTOM_INSET = 0.16;
+/** Opacity (0–1) of the corner logo's spectrum, toned down from the main menu's. */
+const LOGO_VISUALISER_ALPHA = 0.5;
+/** Logo scale while hidden: where the enter transition starts and the exit transition ends. */
+const LOGO_HIDDEN_SCALE = 0.4;
+/** Carousel height kept between the filter control and the footer on short screens (px). */
+const MIN_CAROUSEL_VISIBLE_HEIGHT = 100;
+/**
+ * "No matching beatmaps": its top sits this far above the middle of the
+ * space under the filter control, but never closer to the filter than the
+ * minimum; the body text's top below the title's (px).
+ */
+const NO_MATCHES_RISE = 40;
+const NO_MATCHES_MIN_TOP = 40;
+const NO_MATCHES_BODY_TOP = 36;
+/** Transitions: how far the wedge and carousel areas slide off, as a fraction of the screen width. */
+const SLIDE_DISTANCE_FRACTION = 0.35;
+/** Background blur and dim (0–1) behind song select. */
+const BACKGROUND_BLUR = 0.32;
+const BACKGROUND_DIM = 0.28;
+/** How long the background takes to reach that blur and dim on entering, and on resuming after gameplay (ms). */
+const ENTER_BACKGROUND_DURATION = 800;
+const RESUME_BACKGROUND_DURATION = 600;
+/** Fade-out length when another screen is pushed on top, and when leaving song select (ms). */
+const SUSPEND_DURATION = 300;
+const EXIT_DURATION = 350;
+/** Without a preview point, the preview restarts this far (0–1) into the track. */
+const PREVIEW_FALLBACK_POSITION = 0.4;
 
 /**
  * The selection object song select last published to `game.selection`;
@@ -121,7 +174,7 @@ export class SongSelectScreen extends Screen {
         );
         this.logo.onClickLogo = () => this.playSelected();
         // The corner logo keeps its beat but the spectrum is toned down.
-        this.logo.visualiser.alpha = 0.5;
+        this.logo.visualiser.alpha = LOGO_VISUALISER_ALPHA;
         this.logoSlot.addChild(this.logo);
         this.logoSlot.eventMode = "passive";
 
@@ -182,9 +235,9 @@ export class SongSelectScreen extends Screen {
         const title = label("No matching beatmaps", { size: 22, weight: "700" });
         const body = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: Colors.grayA });
         this.noMatchesBody = body;
-        title.anchor.set(0.5, 0);
-        body.anchor.set(0.5, 0);
-        body.y = 36;
+        title.anchor.set(ANCHOR_CENTRE, 0);
+        body.anchor.set(ANCHOR_CENTRE, 0);
+        body.y = NO_MATCHES_BODY_TOP;
         this.noMatches.addChild(title, body);
         this.noMatches.visible = false;
     }
@@ -658,24 +711,32 @@ export class SongSelectScreen extends Screen {
         const bottom = h - FOOTER_HEIGHT;
         if (w < NARROW) {
             // Phones in portrait: wedge on top, carousel below, no leaderboard.
-            const wedgeH = clamp(Math.round(h * 0.2), 150, 200);
+            const wedgeH = clamp(
+                Math.round(h * NARROW_WEDGE_HEIGHT_FRACTION),
+                NARROW_MIN_WEDGE_HEIGHT,
+                NARROW_MAX_WEDGE_HEIGHT
+            );
             this.wedge.position.set(0, top);
-            this.wedge.resize(w - 20 - wedgeH * SHEAR, wedgeH);
+            this.wedge.resize(w - NARROW_WEDGE_RIGHT_MARGIN - wedgeH * SHEAR, wedgeH);
             this.leaderboard.visible = false;
             this.filter.setFullWidth(true);
-            this.layoutRight(0, top + wedgeH + 8, w, bottom);
+            this.layoutRight(0, top + wedgeH + NARROW_WEDGE_FILTER_GAP, w, bottom);
         } else {
-            const leftW = Math.round(w * 0.5);
-            const wedgeH = clamp(Math.round(h * 0.3), 180, 245);
+            const leftW = Math.round(w / 2);
+            const wedgeH = clamp(
+                Math.round(h * WIDE_WEDGE_HEIGHT_FRACTION),
+                WIDE_MIN_WEDGE_HEIGHT,
+                WIDE_MAX_WEDGE_HEIGHT
+            );
             // Both top wedges hang from the toolbar; the wedge's right edge
             // and the filter's left edge are parallel (same SHEAR), a
             // constant gutter apart.
             this.wedge.position.set(0, top);
-            this.wedge.resize(leftW - 16 - wedgeH * SHEAR, wedgeH);
+            this.wedge.resize(leftW - WIDE_WEDGE_RIGHT_MARGIN - wedgeH * SHEAR, wedgeH);
             this.filter.setFullWidth(false);
-            const lbTop = top + wedgeH + 14;
-            this.leaderboard.visible = bottom - 10 - lbTop > 80;
-            this.leaderboard.position.set(20, lbTop);
+            const lbTop = top + wedgeH + WEDGE_LEADERBOARD_GAP;
+            this.leaderboard.visible = bottom - 10 - lbTop > MIN_LEADERBOARD_HEIGHT;
+            this.leaderboard.position.set(LEADERBOARD_LEFT, lbTop);
             this.leaderboard.resize(leftW - 60, bottom - 10 - lbTop);
             this.layoutRight(leftW - 10, top, w, bottom);
         }
@@ -683,9 +744,9 @@ export class SongSelectScreen extends Screen {
         this.empty.resize(w, bottom - top);
         this.footer.position.set(0, bottom);
         this.footer.resize(w, FOOTER_HEIGHT);
-        const d = clamp(Math.round(h * 0.23), 130, 200);
+        const d = clamp(Math.round(h * LOGO_DIAMETER_FRACTION), MIN_LOGO_DIAMETER, MAX_LOGO_DIAMETER);
         this.logo.setDiameter(d);
-        this.logoSlot.position.set(Math.round(w - d * 0.34), Math.round(h - d * 0.16));
+        this.logoSlot.position.set(Math.round(w - d * LOGO_RIGHT_INSET), Math.round(h - d * LOGO_BOTTOM_INSET));
         this.modSelect.resize(w, h);
         this.options.resize(w, h);
         this.manageCollections.resize(w, h);
@@ -698,9 +759,15 @@ export class SongSelectScreen extends Screen {
         this.filter.resize(w - x, FILTER_HEIGHT);
         this.carousel.position.set(x, y);
         this.carousel.setInsets(FILTER_HEIGHT, FOOTER_HEIGHT);
-        this.carousel.resize(w - x, Math.max(FILTER_HEIGHT + FOOTER_HEIGHT + 100, bottom + FOOTER_HEIGHT - y));
+        this.carousel.resize(
+            w - x,
+            Math.max(FILTER_HEIGHT + FOOTER_HEIGHT + MIN_CAROUSEL_VISIBLE_HEIGHT, bottom + FOOTER_HEIGHT - y)
+        );
         const cy = y + FILTER_HEIGHT;
-        this.noMatches.position.set(x + (w - x) / 2, cy + Math.max(40, (bottom - cy) / 2 - 40));
+        this.noMatches.position.set(
+            x + (w - x) / 2,
+            cy + Math.max(NO_MATCHES_MIN_TOP, (bottom - cy) / 2 - NO_MATCHES_RISE)
+        );
     }
 
     // ------------------------------------------------------------------
@@ -716,13 +783,13 @@ export class SongSelectScreen extends Screen {
         this.alpha = 1;
         const w = this._w;
         const ease = { duration: 800, ease: "OutQuint" as const };
-        this.leftArea.x = -w * 0.35;
-        this.rightArea.x = w * 0.35;
+        this.leftArea.x = -w * SLIDE_DISTANCE_FRACTION;
+        this.rightArea.x = w * SLIDE_DISTANCE_FRACTION;
         tween(this.leftArea, { x: 0 }, ease);
         tween(this.rightArea, { x: 0 }, ease);
         this.footerSlot.y = FOOTER_HEIGHT;
         tween(this.footerSlot, { y: 0 }, { duration: 500, ease: "OutQuint" });
-        this.logoSlot.scale.set(0.4);
+        this.logoSlot.scale.set(LOGO_HIDDEN_SCALE);
         this.logoSlot.alpha = 0;
         tween(this.logoSlot, { scale: 1, alpha: 1 }, { duration: 700, ease: "OutQuint" });
         this.empty.scale.set(1);
@@ -731,10 +798,10 @@ export class SongSelectScreen extends Screen {
     private animateOut(duration: number): Tween {
         const w = this._w;
         const ease = { duration, ease: "OutQuint" as const };
-        tween(this.leftArea, { x: -w * 0.35 }, ease);
-        tween(this.rightArea, { x: w * 0.35 }, ease);
+        tween(this.leftArea, { x: -w * SLIDE_DISTANCE_FRACTION }, ease);
+        tween(this.rightArea, { x: w * SLIDE_DISTANCE_FRACTION }, ease);
         tween(this.footerSlot, { y: FOOTER_HEIGHT }, ease);
-        tween(this.logoSlot, { scale: 0.4 }, ease);
+        tween(this.logoSlot, { scale: LOGO_HIDDEN_SCALE }, ease);
         return tween(this, { alpha: 0 }, { duration, ease: "OutQuad" });
     }
 
@@ -750,8 +817,8 @@ export class SongSelectScreen extends Screen {
 
     override onEntering(): void {
         const bg = this.game.background;
-        bg.setBlur(0.32, 800);
-        bg.setDim(0.28, 800);
+        bg.setBlur(BACKGROUND_BLUR, ENTER_BACKGROUND_DURATION);
+        bg.setDim(BACKGROUND_DIM, ENTER_BACKGROUND_DURATION);
         this.current = this.restoreTarget();
         this.refilter();
         this.game.music.loopFromPreview = !this.libraryEmpty;
@@ -771,8 +838,8 @@ export class SongSelectScreen extends Screen {
         this.eventMode = "passive";
         // Gameplay hands the track back at rate 1; re-apply on the next frame.
         this.rateTrack = null;
-        this.game.background.setBlur(0.32, 600);
-        this.game.background.setDim(0.28, 600);
+        this.game.background.setBlur(BACKGROUND_BLUR, RESUME_BACKGROUND_DURATION);
+        this.game.background.setDim(BACKGROUND_DIM, RESUME_BACKGROUND_DURATION);
         if (this.filterDirty) this.refilter();
         const sel = this.game.selection.value;
         if (sel && sel !== this.current) this.onExternalSelection(sel);
@@ -794,7 +861,7 @@ export class SongSelectScreen extends Screen {
         this.appliedSetKey = set.key;
         if (loaded && !music.isPlaying) {
             void music.playSet(set);
-            music.seek(set.previewTime > 0 ? set.previewTime : music.duration * 0.4);
+            music.seek(set.previewTime > 0 ? set.previewTime : music.duration * PREVIEW_FALLBACK_POSITION);
         } else {
             void music.playSet(set, { fromPreview: true });
         }
@@ -804,7 +871,7 @@ export class SongSelectScreen extends Screen {
     override onSuspending(): void {
         this.closePopups();
         this.eventMode = "none";
-        this.animateOut(300).finished.then(() => {
+        this.animateOut(SUSPEND_DURATION).finished.then(() => {
             if (!this.isCurrent && !this.destroyed) this.visible = false;
         });
     }
@@ -815,8 +882,8 @@ export class SongSelectScreen extends Screen {
         this.pending = null;
         this.game.music.loopFromPreview = false;
         this.resetMusicRate();
-        this.animateOut(350);
-        return 350;
+        this.animateOut(EXIT_DURATION);
+        return EXIT_DURATION;
     }
 
     private goBack(): void {

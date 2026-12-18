@@ -5,13 +5,44 @@ import type { HUDState } from "@/gameplay/hud/HUDOverlay";
 import type { LiveScoreStats } from "@/gameplay/hud/livePerformance";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import { lazerGrade } from "@/gameplay/scoring/grades";
-import { resultForError } from "@/gameplay/scoring/ScoreProcessor";
+import { RESULT_VALUE, resultForError } from "@/gameplay/scoring/ScoreProcessor";
 
 const PREVIEW_SEED = 7;
 /** The simulated player's timing: errors centre on this (ms, slightly early)… */
 const PREVIEW_MEAN_ERROR_MS = -2;
 /** …with this standard deviation (ms). */
 const PREVIEW_ERROR_SPREAD_MS = 14;
+/** The loop starts this long before the first object (ms); the HUD's intro starts there too. */
+export const PREVIEW_LEAD_IN_MS = 1500;
+/** The loop runs on this long after the last object (ms) before it restarts. */
+const PREVIEW_TAIL_MS = 1500;
+/** The shortest span the loop treats a beatmap as lasting, first object to last (ms). */
+const MIN_PLAY_SPAN_MS = 1000;
+/** The first frame starts this fraction (0–1) of the way into the map… */
+const OPENING_SKIP_FRACTION = 0.3;
+/** …but never more than this far in (ms). */
+const OPENING_SKIP_MAX_MS = 15000;
+/** Box–Muller's lowest uniform sample, so its logarithm stays finite. */
+const MIN_UNIFORM_SAMPLE = 1e-9;
+/** Chance (0–1) that the simulated player misses a circle or slider. */
+const MISS_CHANCE = 0.015;
+/** Health (0–1) never drops below this, so the preview never fails. */
+const MIN_HEALTH = 0.05;
+/** Health (0–1) lost on a miss. */
+const MISS_HEALTH_LOSS = 0.12;
+/** Health (0–1) gained on a great, and on an ok or meh. */
+const GREAT_HEALTH_GAIN = 0.06;
+const HIT_HEALTH_GAIN = 0.02;
+/** Health (0–1) drained per millisecond of play. */
+const HEALTH_DRAIN_PER_MS = 0.00002;
+/** Each combo step past the first adds 1/this of a judgement's value to its score. */
+const COMBO_SCORE_DIVISOR = 25;
+/** Score for each slider part (ticks, repeats, tail) after the head. */
+const SLIDER_PART_SCORE = 30;
+/** A key stays down for the object's length plus this (ms)… */
+const KEY_HOLD_EXTRA_MS = 60;
+/** …but no longer than this (ms). */
+const KEY_HOLD_MAX_MS = 90;
 
 export interface SimEvents {
     /** Hit errors of objects hit this step (the error meters). */
@@ -58,12 +89,15 @@ export class PreviewSimulation {
     private button: GameplayButton = "K1";
 
     constructor(private readonly beatmap: PlayableBeatmap) {
-        this.start = beatmap.startTime - 1500;
-        this.end = Math.max(beatmap.endTime, beatmap.startTime + 1000) + 1500;
+        this.start = beatmap.startTime - PREVIEW_LEAD_IN_MS;
+        this.end = Math.max(beatmap.endTime, beatmap.startTime + MIN_PLAY_SPAN_MS) + PREVIEW_TAIL_MS;
         // Start a little into the map, so the first frame already has something to show.
         this.time = this.start;
         this.reset();
-        this.advance(Math.min(15000, (beatmap.endTime - beatmap.startTime) * 0.3) + 1500);
+        this.advance(
+            Math.min(OPENING_SKIP_MAX_MS, (beatmap.endTime - beatmap.startTime) * OPENING_SKIP_FRACTION) +
+                PREVIEW_LEAD_IN_MS
+        );
     }
 
     private reset(): void {
@@ -92,7 +126,7 @@ export class PreviewSimulation {
 
     /** Standard normal sample (Box–Muller). */
     private gaussian(): number {
-        const u = Math.max(1e-9, this.random());
+        const u = Math.max(MIN_UNIFORM_SAMPLE, this.random());
         return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * this.random());
     }
 
@@ -110,7 +144,7 @@ export class PreviewSimulation {
         while (this.next < objs.length && elementAt(objs, this.next).time <= this.time) {
             const h = elementAt(objs, this.next++);
             // A steady player, judged by the map's windows; a few misses.
-            const miss = h.kind !== "spinner" && this.random() < 0.015;
+            const miss = h.kind !== "spinner" && this.random() < MISS_CHANCE;
             const mehWindow = d.hitWindows.meh;
             const error = clamp(
                 PREVIEW_MEAN_ERROR_MS + this.gaussian() * PREVIEW_ERROR_SPREAD_MS,
@@ -123,7 +157,7 @@ export class PreviewSimulation {
             if (result === "miss") {
                 s.miss++;
                 this.combo = 0;
-                this.hp = Math.max(0.05, this.hp - 0.12);
+                this.hp = Math.max(MIN_HEALTH, this.hp - MISS_HEALTH_LOSS);
             } else {
                 if (h.kind !== "spinner") {
                     this.errors.push(error);
@@ -135,9 +169,10 @@ export class PreviewSimulation {
                 const parts = h.kind === "slider" ? h.events.length : 1;
                 this.combo += parts;
                 this.maxCombo = Math.max(this.maxCombo, this.combo);
-                const value = result === "great" ? 300 : result === "ok" ? 100 : 50;
-                this.score += value * (1 + Math.max(0, this.combo - 1) / 25) + (parts - 1) * 30;
-                this.hp = Math.min(1, this.hp + (result === "great" ? 0.06 : 0.02));
+                const value = RESULT_VALUE[result];
+                this.score +=
+                    value * (1 + Math.max(0, this.combo - 1) / COMBO_SCORE_DIVISOR) + (parts - 1) * SLIDER_PART_SCORE;
+                this.hp = Math.min(1, this.hp + (result === "great" ? GREAT_HEALTH_GAIN : HIT_HEALTH_GAIN));
                 ev.judgements++;
             }
             if (h.kind === "slider") {
@@ -148,13 +183,16 @@ export class PreviewSimulation {
                 this.button = this.button === "K1" ? "K2" : "K1";
                 this.counts[this.button]++;
                 this.down[this.button] = true;
-                this.releaseAt = this.time + Math.min(90, h.endTime - h.time + 60);
+                this.releaseAt = this.time + Math.min(KEY_HOLD_MAX_MS, h.endTime - h.time + KEY_HOLD_EXTRA_MS);
             }
         }
         if (this.time >= this.releaseAt) this.down.K1 = this.down.K2 = false;
-        this.hp = Math.max(0.05, this.hp - dt * 0.00002);
+        this.hp = Math.max(MIN_HEALTH, this.hp - dt * HEALTH_DRAIN_PER_MS);
         const judged = s.great + s.ok + s.meh + s.miss;
-        s.accuracy = judged ? (300 * s.great + 100 * s.ok + 50 * s.meh) / (300 * judged) : 1;
+        s.accuracy = judged
+            ? (RESULT_VALUE.great * s.great + RESULT_VALUE.ok * s.ok + RESULT_VALUE.meh * s.meh) /
+              (RESULT_VALUE.great * judged)
+            : 1;
         s.maxCombo = this.maxCombo;
         return ev;
     }

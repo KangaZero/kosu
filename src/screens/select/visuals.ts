@@ -1,5 +1,6 @@
 import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
 import { clamp01 } from "@/core/math";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 
 /**
  * Small rendering helpers shared by song select panels: cover-fit texture
@@ -60,6 +61,17 @@ export function shadeGradient(fromAlpha: number, toAlpha: number, vertical = fal
     });
 }
 
+/** Star row: distance between star centres, in multiples of the full star radius. */
+const STAR_SPACING = 2.2;
+/** Star row: an unlit star's radius and the extra radius a fully lit one gains, as fractions of the full radius. */
+const UNLIT_STAR_SCALE = 0.45;
+const LIT_STAR_SCALE_GAIN = 0.55;
+/** Star row: points per star, and the inner (notch) radius as a fraction of the outer radius. */
+const STAR_POINTS = 5;
+const STAR_INNER_RADIUS_RATIO = 0.45;
+/** Star row: opacity (0–1) of a star with no rating left to fill it. */
+const UNLIT_STAR_ALPHA = 0.2;
+
 /**
  * lazer's StarCounter: ten stars, partial stars scaled down, unlit ones
  * faint. Drawn into `g` starting at (x, y centre).
@@ -72,11 +84,14 @@ export function drawStarRow(
     size: number,
     color: number
 ): number {
-    const step = size * 2.2;
+    const step = size * STAR_SPACING;
     for (let i = 0; i < 10; i++) {
         const v = stars === null ? 0 : clamp01(stars - i);
-        const r = size * (0.45 + 0.55 * v);
-        g.star(x + i * step + size, y, 5, r, r * 0.45).fill({ color, alpha: v > 0 ? 1 : 0.2 });
+        const r = size * (UNLIT_STAR_SCALE + LIT_STAR_SCALE_GAIN * v);
+        g.star(x + i * step + size, y, STAR_POINTS, r, r * STAR_INNER_RADIUS_RATIO).fill({
+            color,
+            alpha: v > 0 ? 1 : UNLIT_STAR_ALPHA,
+        });
     }
     return step * 10;
 }
@@ -86,7 +101,7 @@ export function formatStars(stars: number | null): string {
 }
 
 export function formatLength(ms: number): string {
-    const s = Math.max(0, Math.round(ms / 1000));
+    const s = Math.max(0, Math.round(ms / MILLISECONDS_PER_SECOND));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 

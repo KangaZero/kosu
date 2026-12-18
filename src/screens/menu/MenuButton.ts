@@ -4,8 +4,10 @@ import type { UISampleName } from "@/audio/UISounds";
 import { lerpColor } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { type Tween, tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { type IconName, icon } from "@/ui/icons";
 import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ButtonSystem.BUTTON_WIDTH is 140; a little wider so the bar breathes. */
@@ -17,7 +19,48 @@ export const MENU_WEDGE = 20;
 
 const HOVER_SCALE = 1.2;
 const BOUNCE_COMPRESSION = 0.9;
-const BOUNCE_ROTATION = (8 * Math.PI) / 180;
+/** Icon tilt on each beat bounce, in degrees; π radians is a half turn of 180°. */
+const BOUNCE_ROTATION_DEGREES = 8;
+const DEGREES_PER_HALF_TURN = 180;
+const BOUNCE_ROTATION = (BOUNCE_ROTATION_DEGREES * Math.PI) / DEGREES_PER_HALF_TURN;
+/** Icon glyph size (px). */
+const ICON_SIZE = 32;
+/** Icon centre sits this far (px) above the button's vertical centre. */
+const ICON_RAISE = 6;
+/** Caption's bottom-centre anchor: x offset from the content centre, and distance above the button's bottom (px). */
+const CAPTION_OFFSET_X = -3;
+const CAPTION_BOTTOM_PADDING = 7;
+/** Below this width scale the button ignores the pointer (it is still growing or shrinking). */
+const MIN_CLICKABLE_WIDTH_SCALE = 0.8;
+/** The slab is sheared around this fraction of its height (its vertical centre). */
+const SHEAR_PIVOT = 0.5;
+/** Contracting: alpha fade-out (ms), slower when entering a mode (ContractStyle 1). */
+const CONTRACT_FADE_DURATION = 500;
+const CONTRACT_SLOW_FADE_DURATION = 800;
+/** Expanding: the slot widens over this many ms and fades in over a sixth of it. */
+const EXPAND_DURATION = 500;
+const EXPAND_FADE_IN_DIVISOR = 6;
+/** Exploding (the menu moved past this button's level): alpha fade-out (ms). */
+const EXPLODE_FADE_DURATION = 150;
+/** Content fades in as the width scale grows from 0.5 over the next 0.3. */
+const CONTENT_FADE_START = 0.5;
+const CONTENT_FADE_RANGE = 0.3;
+/** Width change (px) too small to be worth redrawing the slab for. */
+const REDRAW_THRESHOLD = 0.01;
+/** Sideways spread (px) of the three stacked shadow layers, outermost first. */
+const SHADOW_OUTER_SPREAD = 8;
+const SHADOW_MIDDLE_SPREAD = 5;
+const SHADOW_INNER_SPREAD = 2;
+/** Top highlight: its height as a fraction of the button's, and how far toward white (0–1) it is mixed. */
+const HIGHLIGHT_HEIGHT = 0.06;
+const HIGHLIGHT_LIGHTEN = 0.3;
+/** Shear offset left at the highlight's bottom edge, as a fraction of the top edge's (the strip follows the slant). */
+const HIGHLIGHT_EDGE_SHEAR = 1 - 2 * HIGHLIGHT_HEIGHT;
+/** Icon tilt duration (ms) on hover when there is no beat to time it to. */
+const UNTIMED_TILT_DURATION = 300;
+/** Flash alpha while pressed, and at the moment of a click. */
+const PRESSED_FLASH_ALPHA = 0.1;
+const CLICK_FLASH_ALPHA = 0.9;
 
 export type MenuButtonState = "contracted" | "expanded" | "exploded";
 
@@ -71,9 +114,9 @@ export class MenuButton extends UIComponent {
         super();
         this.hotkeys = hotkeys;
         this.baseWidth = MENU_BUTTON_WIDTH + (pad.left ?? 0) + (pad.right ?? 0);
-        this.glyph = icon(iconName, 32, 0xffffff);
+        this.glyph = icon(iconName, ICON_SIZE, Colors.white);
         this.caption = label(text, { size: 16, weight: "600", shadow: true });
-        this.caption.anchor.set(0.5, 1);
+        this.caption.anchor.set(ANCHOR_CENTRE, 1);
         this.flash.alpha = 0;
         this.flash.blendMode = "add";
         this.iconHolder.addChild(this.glyph);
@@ -90,10 +133,10 @@ export class MenuButton extends UIComponent {
         this.visible = false;
         this.hitArea = {
             contains: (x: number, y: number) => {
-                if (this._state !== "expanded" || this.widthScale < 0.8) return false;
+                if (this._state !== "expanded" || this.widthScale < MIN_CLICKABLE_WIDTH_SCALE) return false;
                 const h = MENU_BUTTON_HEIGHT;
                 if (y < 0 || y > h) return false;
-                const off = MENU_WEDGE * (0.5 - y / h);
+                const off = MENU_WEDGE * (SHEAR_PIVOT - y / h);
                 return x >= off && x <= this.slotWidth + off;
             },
         };
@@ -123,16 +166,16 @@ export class MenuButton extends UIComponent {
             case "contracted":
                 if (opts.contractSlow) tween(this, { widthScale: 0 }, { duration: 400, ease: "InSine", delay });
                 else tween(this, { widthScale: 0 }, { duration: 500, ease: "OutExpo", delay });
-                this.fadeOutTo(opts.contractSlow ? 800 : 500, delay);
+                this.fadeOutTo(opts.contractSlow ? CONTRACT_SLOW_FADE_DURATION : CONTRACT_FADE_DURATION, delay);
                 break;
             case "expanded":
                 this.visible = true;
-                tween(this, { widthScale: 1 }, { duration: 500, ease: "OutExpo", delay });
-                tween(this, { alpha: 1 }, { duration: 500 / 6, ease: "None", delay });
+                tween(this, { widthScale: 1 }, { duration: EXPAND_DURATION, ease: "OutExpo", delay });
+                tween(this, { alpha: 1 }, { duration: EXPAND_DURATION / EXPAND_FADE_IN_DIVISOR, ease: "None", delay });
                 break;
             case "exploded":
                 tween(this, { widthScale: 2 }, { duration: 200, ease: "OutExpo", delay });
-                this.fadeOutTo(150, delay);
+                this.fadeOutTo(EXPLODE_FADE_DURATION, delay);
                 break;
         }
     }
@@ -156,8 +199,8 @@ export class MenuButton extends UIComponent {
     /** Redraw for the current animated width. Called by the menu's layout pass. */
     sync(): void {
         const w = this.slotWidth;
-        this.content.alpha = clamp01((this.widthScale - 0.5) / 0.3);
-        if (Math.abs(w - this.drawnWidth) < 0.01) return;
+        this.content.alpha = clamp01((this.widthScale - CONTENT_FADE_START) / CONTENT_FADE_RANGE);
+        if (Math.abs(w - this.drawnWidth) < REDRAW_THRESHOLD) return;
         this.drawnWidth = w;
         this.draw(w);
     }
@@ -173,22 +216,31 @@ export class MenuButton extends UIComponent {
         // lazer's EdgeEffect shadow (black 0.2, radius 8), as stacked soft layers.
         // Spread sideways only: the band is exactly button height, so a shadow
         // above or below it would show as dark tabs over the background.
-        for (const d of [8, 5, 2]) {
+        for (const spread of [SHADOW_OUTER_SPREAD, SHADOW_MIDDLE_SPREAD, SHADOW_INNER_SPREAD]) {
             this.shadow
-                .poly([half - d, 0, w + half + d, 0, w - half + d, h, -half - d, h])
+                .poly([half - spread, 0, w + half + spread, 0, w - half + spread, h, -half - spread, h])
                 .fill({ color: 0x000000, alpha: 0.07 });
         }
         this.slab.poly(pts).fill(this.color);
         // Faint top highlight.
         this.slab
-            .poly([half, 0, w + half, 0, w + half * 0.88, h * 0.06, half * 0.88, h * 0.06])
-            .fill({ color: lerpColor(this.color, 0xffffff, 0.3), alpha: 0.6 });
-        this.flash.poly(pts).fill(0xffffff);
+            .poly([
+                half,
+                0,
+                w + half,
+                0,
+                w + half * HIGHLIGHT_EDGE_SHEAR,
+                h * HIGHLIGHT_HEIGHT,
+                half * HIGHLIGHT_EDGE_SHEAR,
+                h * HIGHLIGHT_HEIGHT,
+            ])
+            .fill({ color: lerpColor(this.color, Colors.white, HIGHLIGHT_LIGHTEN), alpha: 0.6 });
+        this.flash.poly(pts).fill(Colors.white);
         const padL = this.pad.left ?? 0,
             padR = this.pad.right ?? 0;
         this.content.position.set(padL + (w - padL - padR) / 2, 0);
-        this.iconHolder.position.set(0, h / 2 - 6);
-        this.caption.position.set(-3, h - 7);
+        this.iconHolder.position.set(0, h / 2 - ICON_RAISE);
+        this.caption.position.set(CAPTION_OFFSET_X, h - CAPTION_BOTTOM_PADDING);
     }
 
     // ------------------------------------------------------------------
@@ -197,7 +249,7 @@ export class MenuButton extends UIComponent {
         if (hovered) {
             if (this._state !== "expanded") return;
             const b = this.beatSource?.();
-            const untilBeat = b && b.beatLength > 0 ? (1 - b.phase) * b.beatLength : 300;
+            const untilBeat = b && b.beatLength > 0 ? (1 - b.phase) * b.beatLength : UNTIMED_TILT_DURATION;
             this.stopGlyph();
             tween(
                 this.glyph,
@@ -219,11 +271,11 @@ export class MenuButton extends UIComponent {
     }
 
     protected override onPressChange(pressed: boolean, _e?: FederatedPointerEvent): void {
-        tween(this.flash, { alpha: pressed ? 0.1 : 0 }, { duration: 1000, ease: "OutQuint" });
+        tween(this.flash, { alpha: pressed ? PRESSED_FLASH_ALPHA : 0 }, { duration: 1000, ease: "OutQuint" });
     }
 
     protected override onClick(): void {
-        this.flash.alpha = 0.9;
+        this.flash.alpha = CLICK_FLASH_ALPHA;
         tween(this.flash, { alpha: 0 }, { duration: 800, ease: "OutExpo" });
     }
 

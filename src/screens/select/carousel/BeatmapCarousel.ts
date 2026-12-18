@@ -33,6 +33,26 @@ const SET_SLIDE = 24;
 const CLICK_DRAG_DISTANCE = 10;
 /** Touch hold that opens a panel's context menu (osu-framework's touch long-press → right click). */
 const LONG_PRESS_MS = 500;
+/** Mouse-wheel scroll step, in set strides. */
+const WHEEL_STEP_SETS = 1.5;
+/** Random picks remembered for rewind. */
+const RANDOM_HISTORY_LIMIT = 50;
+/** Page up/down scrolls this fraction of the visible height. */
+const PAGE_SCROLL_FRACTION = 0.8;
+/** lazer's offsetX: radius of the circle panels ride, in half-heights of the visible area. */
+const CURVE_RADIUS = 3;
+/** Expansion progress (0–1) this close to its target snaps to it. */
+const EXPANSION_SETTLE_EPSILON = 0.001;
+/** Expansion progress (0–1) above which a set's difficulties are laid out. */
+const EXPANSION_VISIBLE_THRESHOLD = 0.005;
+/** Set panels extend at least this far past the carousel's right edge, px. */
+const SET_OVERHANG = 80;
+/** Difficulty panels: indent from their set panel's x, and narrowed by the same amount, px. */
+const DIFF_INDENT = 40;
+/** How much further left the selected difficulty steps, on top of its set's SET_SLIDE, px. */
+const SELECTED_DIFF_SLIDE = 20;
+/** Difficulty panel alpha per unit of expansion progress (fully opaque before the expansion finishes). */
+const DIFF_ALPHA_PER_EXPANSION = 1.2;
 
 /** What a context menu was requested for: a set header (diff null) or one difficulty. */
 export interface CarouselMenuTarget {
@@ -93,7 +113,7 @@ export class BeatmapCarousel extends UIComponent {
         super();
         this.addChild(this.scroll);
         this.scroll.content.addChild(this.diffLayer, this.setLayer);
-        this.scroll.wheelStep = SET_STRIDE * 1.5;
+        this.scroll.wheelStep = SET_STRIDE * WHEEL_STEP_SETS;
         this.scroll.on("wheel", () => (this.follow = false));
         this.scroll.on("rightdown", this.onRightDown, this);
         this.scroll.on("pointerdown", this.onTouchDown, this);
@@ -276,7 +296,7 @@ export class BeatmapCarousel extends UIComponent {
             d = this.selectedDiff;
         if (cur && d) {
             this.history.push({ key: cur.set.key, file: d.file });
-            if (this.history.length > 50) this.history.shift();
+            if (this.history.length > RANDOM_HISTORY_LIMIT) this.history.shift();
         }
         let idx = Math.floor(Math.random() * n);
         if (n > 1 && idx === this.selIndex) idx = (idx + 1 + Math.floor(Math.random() * (n - 1))) % n;
@@ -291,7 +311,7 @@ export class BeatmapCarousel extends UIComponent {
     /** Scroll a viewport up/down without changing the selection. */
     scrollPage(dir: -1 | 1): void {
         this.follow = false;
-        this.scroll.scrollTo(this.scroll.scrollY + dir * this.visibleHeight * 0.8);
+        this.scroll.scrollTo(this.scroll.scrollY + dir * this.visibleHeight * PAGE_SCROLL_FRACTION);
     }
 
     /**
@@ -439,14 +459,14 @@ export class BeatmapCarousel extends UIComponent {
         // lazer's offsetX: panels ride a circle of radius 3 half-heights.
         const half = this.visibleHeight / 2 || 1;
         const d = (screenCenterY - this.centerY) / half;
-        return BASE_X + (3 - Math.sqrt(Math.max(0, 9 - d * d))) * half;
+        return BASE_X + (CURVE_RADIUS - Math.sqrt(Math.max(0, CURVE_RADIUS * CURVE_RADIUS - d * d))) * half;
     }
 
     update(dt: number): void {
         // Expansion animation (lazer slides difficulties out of the header).
         let animating = false;
         for (const x of this.expansions) {
-            if (Math.abs(x.p - x.target) > 0.001) {
+            if (Math.abs(x.p - x.target) > EXPANSION_SETTLE_EPSILON) {
                 x.p = damp(x.p, x.target, EXPAND_RATE, dt);
                 animating = true;
             } else {
@@ -471,8 +491,8 @@ export class BeatmapCarousel extends UIComponent {
         const scrollY = this.scroll.scrollY;
         const top = scrollY - this.padTop - OVERSCAN;
         const bottom = scrollY - this.padTop + this._h + OVERSCAN;
-        const setW = this._w - BASE_X + 80;
-        const diffW = setW - 40;
+        const setW = this._w - BASE_X + SET_OVERHANG;
+        const diffW = setW - DIFF_INDENT;
         const nextSets = this.nextSets;
         const nextDiffs = this.nextDiffs;
         nextSets.clear();
@@ -497,7 +517,7 @@ export class BeatmapCarousel extends UIComponent {
             panel.y = contentY;
             panel.x = this.curveX(screenY + SET_HEIGHT / 2) - SET_SLIDE * panel.selectProgress;
 
-            if (exp && exp.p > 0.005) {
+            if (exp && exp.p > EXPANSION_VISIBLE_THRESHOLD) {
                 for (let j = 0; j < entry.diffs.length; j++) {
                     const dy = y + (SET_HEIGHT + SPACING + j * DIFF_STRIDE) * exp.p;
                     if (dy + DIFF_HEIGHT < top || dy > bottom) continue;
@@ -518,10 +538,10 @@ export class BeatmapCarousel extends UIComponent {
                     // steps out a little further.
                     dp.x =
                         this.curveX(dContentY - scrollY + DIFF_HEIGHT / 2) +
-                        40 -
+                        DIFF_INDENT -
                         SET_SLIDE * panel.selectProgress -
-                        20 * dp.selectProgress;
-                    dp.alpha = Math.min(1, exp.p * 1.2);
+                        SELECTED_DIFF_SLIDE * dp.selectProgress;
+                    dp.alpha = Math.min(1, exp.p * DIFF_ALPHA_PER_EXPANSION);
                 }
             }
         }

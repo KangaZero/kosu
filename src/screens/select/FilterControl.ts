@@ -4,6 +4,7 @@ import { Bindable } from "@/core/Bindable";
 import { formatNumber } from "@/core/format";
 import { type Labelled, labelledValues } from "@/core/labelled";
 import { clamp } from "@/core/math";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { EDGE_HIDE, WEDGE_RADIUS } from "@/screens/select/visuals";
 import { SONG_SORTS, type SongSort } from "@/settings/Settings";
 import { collections } from "@/storage/Collections";
@@ -14,6 +15,33 @@ import { Colors, SHEAR } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const FILTER_HEIGHT = 96;
+/** Width until song select's first layout gives the real one (px). */
+const INITIAL_WIDTH = 600;
+/** Left padding in the full-width (narrow screen) layout and in the top-right corner layout (px). */
+const FULL_WIDTH_LEFT_PADDING = 16;
+const CORNER_LEFT_PADDING = 24;
+/** Search box top and height (px). */
+const SEARCH_TOP = 12;
+const SEARCH_HEIGHT = 40;
+/** Gap between the search box and the dropdown row below it (px). */
+const CONTROLS_ROW_GAP = 10;
+/** Height of the sort and collection dropdowns (px). */
+const DROPDOWN_HEIGHT = 26;
+/** Sort dropdown width: this fraction of the control's width, clamped (px). */
+const SORT_WIDTH_FRACTION = 0.27;
+const MIN_SORT_WIDTH = 110;
+const MAX_SORT_WIDTH = 180;
+/** Collection dropdown width limits (px). */
+const MIN_COLLECTION_WIDTH = 80;
+const MAX_COLLECTION_WIDTH = 220;
+/**
+ * Room the beatmap count keeps right of the collection dropdown (px): at
+ * least this wide, plus a gap. Below the threshold width the dropdown
+ * takes the room and the count hides.
+ */
+const MIN_COUNT_WIDTH = 90;
+const COUNT_GAP = 12;
+const COUNT_HIDE_THRESHOLD = 100;
 
 /** lazer's ManageCollectionsFilterMenuItem: never selected, opens the dialog. */
 const MANAGE_ITEM = "\u0000manage";
@@ -98,13 +126,13 @@ export class FilterControl extends UIComponent {
         );
         this.disposer.add(store.changed.add(() => this.collection.setItems(this.collectionItems())));
         this.sortCaption = label("sort by", { size: 13, weight: "700", color: Colors.blueLight });
-        this.sortCaption.anchor.set(0, 0.5);
+        this.sortCaption.anchor.set(0, ANCHOR_CENTRE);
         this.count = label("", { size: 13, weight: "600", color: Colors.grayC });
-        this.count.anchor.set(1, 0.5);
+        this.count.anchor.set(1, ANCHOR_CENTRE);
         this.addChild(this.bg, this.search, this.sortCaption, this.sort, this.collection, this.count);
         // Clicks on the backdrop shouldn't fall through to the carousel.
         this.eventMode = "static";
-        this.resize(600, FILTER_HEIGHT);
+        this.resize(INITIAL_WIDTH, FILTER_HEIGHT);
     }
 
     /** Narrow screens: span the full width under the wedge instead of hanging from the top-right corner. */
@@ -151,22 +179,25 @@ export class FilterControl extends UIComponent {
         }
         g.fill({ color: 0x000000, alpha: 0.6 });
         this.hitArea = { contains: (x: number, y: number) => y >= 0 && y <= h && x >= skew * (1 - y / h) && x <= w };
-        const left = this.fullWidth ? 16 : 24;
+        const left = this.fullWidth ? FULL_WIDTH_LEFT_PADDING : CORNER_LEFT_PADDING;
         const right = 20;
-        this.search.position.set(left, 12);
-        this.search.resize(w - left - right, 40);
-        const rowY = 12 + 40 + 10 + 13;
+        this.search.position.set(left, SEARCH_TOP);
+        this.search.resize(w - left - right, SEARCH_HEIGHT);
+        const rowY = SEARCH_TOP + SEARCH_HEIGHT + CONTROLS_ROW_GAP + DROPDOWN_HEIGHT / 2;
         this.sortCaption.position.set(left + 2, rowY);
-        this.sort.position.set(left + this.sortCaption.width + 10, rowY - 13);
-        this.sort.resize(clamp(w * 0.27, 110, 180), 26);
+        this.sort.position.set(left + this.sortCaption.width + 10, rowY - DROPDOWN_HEIGHT / 2);
+        this.sort.resize(clamp(w * SORT_WIDTH_FRACTION, MIN_SORT_WIDTH, MAX_SORT_WIDTH), DROPDOWN_HEIGHT);
         // Collection dropdown fills what the count leaves (lazer puts it beside sort/group).
         const colX = this.sort.x + this.sort.w + 10;
-        let colW = Math.min(220, w - right - Math.max(90, this.count.width) - 12 - colX);
+        let colW = Math.min(
+            MAX_COLLECTION_WIDTH,
+            w - right - Math.max(MIN_COUNT_WIDTH, this.count.width) - COUNT_GAP - colX
+        );
         // Narrow: the filter matters more than the count.
-        this.count.visible = colW >= 100;
-        if (!this.count.visible) colW = Math.min(220, w - right - colX);
-        this.collection.position.set(colX, rowY - 13);
-        this.collection.resize(Math.max(80, colW), 26);
+        this.count.visible = colW >= COUNT_HIDE_THRESHOLD;
+        if (!this.count.visible) colW = Math.min(MAX_COLLECTION_WIDTH, w - right - colX);
+        this.collection.position.set(colX, rowY - DROPDOWN_HEIGHT / 2);
+        this.collection.resize(Math.max(MIN_COLLECTION_WIDTH, colW), DROPDOWN_HEIGHT);
         this.count.position.set(w - right, rowY);
     }
 }

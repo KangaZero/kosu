@@ -14,8 +14,11 @@ export const CACHE_ROOT = join(tmpdir(), "wosu-bench");
 const READY_MARKER = ".bench-ready";
 /** Install and build output goes here, not to the terminal. */
 const SETUP_LOG = "bench-setup.log";
+const BYTES_PER_KIBIBYTE = 1024;
+const BYTES_PER_MEBIBYTE = BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE;
 /** `git archive` of a whole checkout (≈45 MB, mostly audio) is read into memory in one piece. */
-const ARCHIVE_BUFFER_BYTES = 512 * 1024 * 1024;
+const ARCHIVE_BUFFER_MEBIBYTES = 512;
+const ARCHIVE_BUFFER_BYTES = ARCHIVE_BUFFER_MEBIBYTES * BYTES_PER_MEBIBYTE;
 
 type PackageManager = "pnpm" | "npm";
 

@@ -14,6 +14,8 @@ import { type ModSet, modsKey, NO_MODS, playbackRate, withSettings } from "@/gam
 const RATING_MODS = ["EZ", "HR", "DA", "HT", "DC", "DT", "NC"] as const;
 const cache = new Map<string, Promise<number | null>>();
 const CACHE_LIMIT = 200;
+/** Adjusted ratings round to hundredths (the two decimals song select shows): multiply, round, divide by this. */
+const STAR_ROUNDING_SCALE = 100;
 
 /** The subset of `mods` that affects difficulty (with a rate mod's custom speed and DA's values), or null when none does. */
 export function ratingMods(mods: ModSet): ModSet | null {
@@ -43,7 +45,7 @@ export function modAdjustedStars(
                 const base = calculateDifficulty(buildPlayableBeatmap(data, NO_MODS)).stars;
                 const modded = calculateDifficulty(buildPlayableBeatmap(data, relevant), playbackRate(relevant)).stars;
                 if (!(base > 0)) return diff.stars;
-                return Math.round((diff.stars as number) * (modded / base) * 100) / 100;
+                return Math.round((diff.stars as number) * (modded / base) * STAR_ROUNDING_SCALE) / STAR_ROUNDING_SCALE;
             })
             .catch(() => diff.stars);
         cache.set(key, hit);
