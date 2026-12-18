@@ -1,6 +1,7 @@
 import { type Zippable, zipSync } from "fflate";
 import type { Game } from "@/app/Game";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { downloadBlob } from "@/core/download";
 import { formatMultiplier } from "@/core/format";
 import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
@@ -79,14 +80,10 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>): Subs
             const zip: Zippable = {};
             for (const [name, bytes] of Object.entries(files))
                 zip[name] = [bytes, { level: name.endsWith(".png") ? 0 : 6 }];
-            const url = URL.createObjectURL(
-                new Blob([zipSync(zip) as Uint8Array<ArrayBuffer>], { type: "application/x-osu-skin" })
+            downloadBlob(
+                new Blob([zipSync(zip) as Uint8Array<ArrayBuffer>], { type: "application/x-osu-skin" }),
+                `wosu! (${matchPreset(opts.value) ?? "custom"}).osk`
             );
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `wosu! (${matchPreset(opts.value) ?? "custom"}).osk`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10_000);
             game.notifications.success("Exported the wosu! skin. Its images and skin.ini work in osu! too.");
         } catch (e) {
             console.warn("wosu! skin export failed", e);

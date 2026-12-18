@@ -1,5 +1,7 @@
 import { OszArchive } from "@/beatmap/archive";
 import { Bindable } from "@/core/Bindable";
+import { downloadBlob } from "@/core/download";
+import { LatestRequest } from "@/core/LatestRequest";
 import { Signal } from "@/core/Signal";
 import type { NotificationManager } from "@/overlays/notifications/Notifications";
 import { LegacySkin } from "@/skin/LegacySkin";
@@ -77,12 +79,14 @@ export class SkinManager {
     readonly defaultChanged = new Signal<[]>();
 
     private host: SkinHost | null = null;
-    private loadToken = 0;
+    /** The selected skin's load; a newer selection supersedes it. */
+    private readonly selectRequest = new LatestRequest();
     private readonly generator = new WosuSkinGenerator();
     /** Options the default skin is drawn with (set by attach from settings). */
     private defaultOptions: WosuSkinOptions = DEFAULT_WOSU_SKIN;
     private regenerateTimer: ReturnType<typeof setTimeout> | null = null;
-    private generation = 0;
+    /** The default skin's redraw; a newer option change supersedes it. */
+    private readonly regenerateRequest = new LatestRequest();
     /** Skins no longer selected, waiting until nothing draws them. */
     private readonly retired = new Set<LegacySkin>();
     private flushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -142,7 +146,7 @@ export class SkinManager {
     private async regenerate(): Promise<void> {
         // Before the first load it simply loads with the new options.
         if (!this.defaultSkin) return;
-        const token = ++this.generation;
+        const signal = this.regenerateRequest.start();
         let skin: LegacySkin;
         try {
             skin = await this.readDefault(this.defaultOptions);
@@ -150,7 +154,7 @@ export class SkinManager {
             console.warn("[skins] redrawing the default skin failed", e);
             return;
         }
-        if (token !== this.generation) {
+        if (signal.aborted) {
             skin.destroy();
             return;
         }
@@ -227,7 +231,7 @@ export class SkinManager {
     private async select(id: string, force = false): Promise<void> {
         const host = this.host;
         if (!host) return;
-        const token = ++this.loadToken;
+        const signal = this.selectRequest.start();
         if (!id) {
             this.loading.value = false;
             this.setCurrent(null, null);
@@ -253,18 +257,18 @@ export class SkinManager {
             if (!blob) throw new Error("its files are missing");
             const archive = await OszArchive.open(blob);
             const skin = await LegacySkin.load(archive, host.audio.context);
-            if (token !== this.loadToken) {
+            if (signal.aborted) {
                 skin.destroy();
                 return;
             }
             this.setCurrent(skin, info);
         } catch (e) {
-            if (token !== this.loadToken) return;
+            if (signal.aborted) return;
             console.warn(`[skins] loading "${info.name}" failed`, e);
             host.notifications.error(`Couldn't load the skin "${info.name}", so the default skin is used instead.`);
             host.settings.skin.value = "";
         } finally {
-            if (token === this.loadToken) this.loading.value = false;
+            if (!signal.aborted) this.loading.value = false;
         }
     }
 
@@ -387,12 +391,7 @@ export class SkinManager {
         const info = this.store.get(id);
         const blob = info ? await this.store.blob(id) : null;
         if (!info || !blob) throw new Error("The skin files are missing");
-        const url = URL.createObjectURL(new Blob([blob], { type: "application/x-osu-skin" }));
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = exportFilename(info);
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        downloadBlob(new Blob([blob], { type: "application/x-osu-skin" }), exportFilename(info));
     }
 
     /** Delete a stored skin; the selected one switches to the default first (as lazer does). */

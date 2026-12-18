@@ -4,6 +4,7 @@ import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import type { ReadonlyBindable } from "@/core/Bindable";
 import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
+import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { sanitizeMods } from "@/gameplay/mods";
@@ -184,7 +185,7 @@ export class LocalLeaderboard extends UIComponent {
     private readonly emptyBody: Text;
     private readonly spinner = new LoadingSpinner(14);
     private key: string | null = null;
-    private token = 0;
+    private readonly scoresRequest = new LatestRequest();
     private records: ScoreRecord[] = [];
     /** Watch a score's replay (song select checks it's still current). */
     onWatchReplay: ((r: ScoreRecord) => void) | null = null;
@@ -245,7 +246,7 @@ export class LocalLeaderboard extends UIComponent {
 
     /** Reload the current difficulty's scores (after gameplay, deletions). */
     refresh(): void {
-        const token = ++this.token;
+        const signal = this.scoresRequest.start();
         const key = this.key;
         if (!key) {
             this.show([]);
@@ -255,12 +256,12 @@ export class LocalLeaderboard extends UIComponent {
         this.game.scores
             .forBeatmap(key)
             .then((list) => {
-                if (token !== this.token || this.destroyed) return;
+                if (signal.aborted || this.destroyed) return;
                 this.spinner.visible = false;
                 this.show(list);
             })
             .catch(() => {
-                if (token === this.token && !this.destroyed) this.show([]);
+                if (!signal.aborted && !this.destroyed) this.show([]);
             });
     }
 

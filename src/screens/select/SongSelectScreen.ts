@@ -5,6 +5,7 @@ import { Screen } from "@/app/Screen";
 import type { MusicTrack } from "@/audio/MusicTrack";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { downloadBlob, safeFilename } from "@/core/download";
 import { formatAccuracy } from "@/core/format";
 import { clamp } from "@/core/math";
 import { md5Hex } from "@/core/md5";
@@ -494,17 +495,8 @@ export class SongSelectScreen extends Screen {
             const d = new Date(r.date);
             const pad = (n: number) => String(n).padStart(2, "0");
             const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
-            const name =
-                `${r.player || DEFAULT_PLAYER_NAME} - ${sel.set.artist} - ${sel.set.title} [${sel.diff.version}] (${stamp}).osr`.replace(
-                    /[\\/:*?"<>|]/g,
-                    "_"
-                );
-            const url = URL.createObjectURL(new Blob([osr], { type: "application/octet-stream" }));
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = name;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+            const stem = `${r.player || DEFAULT_PLAYER_NAME} - ${sel.set.artist} - ${sel.set.title} [${sel.diff.version}] (${stamp})`;
+            downloadBlob(new Blob([osr], { type: "application/octet-stream" }), `${safeFilename(stem, "replay")}.osr`);
         } catch (e) {
             console.warn("replay export failed", e);
             this.game.notifications.error(`Couldn't export the replay: ${e instanceof Error ? e.message : String(e)}`);

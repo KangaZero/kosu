@@ -8,14 +8,14 @@ import {
     type Text,
     type Texture,
 } from "pixi.js";
+import { type ArtKey, artKey, cachedBeatmapArt, onlineArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
 import type { NowPlaying } from "@/app/MusicController";
 import { Overlay } from "@/app/Overlay";
 import { formatTime } from "@/core/format";
+import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
-import { textureFromBlob } from "@/graphics/textures";
-import { coverUrl } from "@/online/providers";
 import { IconButton } from "@/ui/Button";
 import { fillCover } from "@/ui/coverFill";
 import { onPointerDownOutside } from "@/ui/outsideClick";
@@ -151,9 +151,8 @@ export class NowPlayingOverlay extends Overlay {
     private readonly bar = new SeekBar();
     private texture: Texture | null = null;
     /** Decoded by us (library backgrounds) and so ours to destroy. */
-    private ownsTexture = false;
-    private bgKey: string | null = null;
-    private bgSeq = 0;
+    private backgroundKey: ArtKey | null = null;
+    private readonly backgroundRequest = new LatestRequest();
     private shownPlaying: boolean | null = null;
     private lastElapsed = -1;
     private lastTotal = -1;
@@ -224,37 +223,29 @@ export class NowPlayingOverlay extends Overlay {
         if (this.isOpen) this.loadBackground(n);
     }
 
-    private loadBackground(n: NowPlaying | null): void {
-        const key = !n ? null : n.kind === "library" ? `set:${n.set.key}` : `online:${n.sid}`;
-        if (key === this.bgKey) return;
-        this.bgKey = key;
-        const seq = ++this.bgSeq;
-        const load = async (): Promise<{ tex: Texture | null; owned: boolean }> => {
-            if (!n) return { tex: null, owned: false };
-            if (n.kind === "online") return { tex: await this.game.covers.get(coverUrl(n.sid)), owned: false };
-            const blob = await this.game.library.getBackground(n.set.key);
-            if (blob) return { tex: await textureFromBlob(blob, 800), owned: true };
-            const sid = n.set.onlineSetId;
-            return { tex: sid ? await this.game.covers.get(coverUrl(sid)) : null, owned: false };
-        };
-        load()
-            .then(({ tex, owned }) => {
-                if (seq !== this.bgSeq || this.destroyed) {
-                    if (owned) tex?.destroy(true);
-                    return;
-                }
-                this.setTexture(tex, owned);
-            })
-            .catch(() => {
-                if (seq === this.bgSeq) this.setTexture(null, false);
-            });
+    private loadBackground(nowPlaying: NowPlaying | null): void {
+        const source = !nowPlaying ? null : nowPlaying.kind === "library" ? nowPlaying.set : onlineArt(nowPlaying.sid);
+        const key = source ? artKey(source) : null;
+        if (key === this.backgroundKey) return;
+        this.backgroundKey = key;
+        const signal = this.backgroundRequest.start();
+        if (!source) {
+            this.setTexture(null);
+            return;
+        }
+        // The shared cached texture: the info wedge shows the same one.
+        cachedBeatmapArt(this.game, source, "panel").then(
+            (texture) => {
+                if (!signal.aborted && !this.destroyed) this.setTexture(texture);
+            },
+            () => {
+                if (!signal.aborted && !this.destroyed) this.setTexture(null);
+            }
+        );
     }
 
-    private setTexture(tex: Texture | null, owned: boolean): void {
-        const old = this.texture;
-        if (old && this.ownsTexture && old !== tex) old.destroy(true);
-        this.texture = tex;
-        this.ownsTexture = owned;
+    private setTexture(texture: Texture | null): void {
+        this.texture = texture;
         this.drawBackground();
         this.bg.alpha = 0.4;
         tween(this.bg, { alpha: 1 }, { duration: 400 });

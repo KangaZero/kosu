@@ -1,5 +1,7 @@
 import { BlurFilter, Container, Graphics, type Renderer, Sprite, Texture } from "pixi.js";
+import type { ArtKey } from "@/app/beatmapArt";
 import type { Screen } from "@/app/Screen";
+import { LatestRequest } from "@/core/LatestRequest";
 import { clamp, clamp01, damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
@@ -8,6 +10,9 @@ import { elementAt } from "@/core/typeHelpers";
 const BLUR_LEVELS = [0, 0.25, 0.5, 0.75, 1];
 /** Blurred copies are rendered at this width: blur hides the detail anyway. */
 const BLUR_WIDTH = 720;
+
+/** What a background shows: the default (a skin's or wosu!'s own), or a beatmap's art. */
+export type BackgroundKey = ArtKey | "default" | `default:${string}`;
 
 class BackgroundLayer extends Container {
     readonly sharp: Sprite;
@@ -18,7 +23,7 @@ class BackgroundLayer extends Container {
     private coverScale = 1;
 
     constructor(
-        readonly key: string,
+        readonly key: BackgroundKey,
         readonly texture: Texture,
         private readonly owned: boolean,
         private readonly renderer: Renderer
@@ -124,9 +129,10 @@ export class BackgroundManager {
     parallaxAmount = 0.02;
     /** Screens that switched parallax off (gameplay: lazer's Player uses no parallax). */
     private readonly parallaxBlockers = new Set<Screen>();
-    private requestSeq = 0;
+    /** The background being loaded; a newer request or a direct texture supersedes it. */
+    private readonly loadRequest = new LatestRequest();
     /** Names the default texture, so a different one (a skin's menu-background) crossfades in. */
-    defaultKey: () => string = () => "default";
+    defaultKey: () => BackgroundKey = () => "default";
 
     constructor(
         private readonly renderer: Renderer,
@@ -136,7 +142,7 @@ export class BackgroundManager {
         this.root.eventMode = "none";
     }
 
-    get currentKey(): string | null {
+    get currentKey(): BackgroundKey | null {
         return this.layers[this.layers.length - 1]?.key ?? null;
     }
 
@@ -158,16 +164,16 @@ export class BackgroundManager {
      * Load and show a texture identified by `key`; repeated requests for
      * the current key are ignored, stale async loads are dropped.
      */
-    async setFrom(key: string, load: () => Promise<Texture | null>): Promise<void> {
+    async setFrom(key: BackgroundKey, load: (signal: AbortSignal) => Promise<Texture | null>): Promise<void> {
         if (this.currentKey === key) return;
-        const seq = ++this.requestSeq;
+        const signal = this.loadRequest.start();
         let tex: Texture | null = null;
         try {
-            tex = await load();
+            tex = await load(signal);
         } catch (e) {
-            console.warn("background load failed", e);
+            if (!signal.aborted) console.warn("background load failed", e);
         }
-        if (seq !== this.requestSeq) {
+        if (signal.aborted) {
             tex?.destroy(true);
             return;
         }
@@ -178,12 +184,12 @@ export class BackgroundManager {
         this.setTexture(key, tex, true);
     }
 
-    setTexture(key: string, texture: Texture, owned: boolean): void {
+    setTexture(key: BackgroundKey, texture: Texture, owned: boolean): void {
         if (this.currentKey === key) {
             if (owned) texture.destroy(true);
             return;
         }
-        this.requestSeq++;
+        this.loadRequest.cancel();
         const layer = new BackgroundLayer(key, texture, owned, this.renderer);
         layer.alpha = 0;
         this.layers.push(layer);

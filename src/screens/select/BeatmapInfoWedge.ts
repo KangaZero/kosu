@@ -1,7 +1,9 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
+import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { LatestRequest } from "@/core/LatestRequest";
 import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
@@ -14,7 +16,6 @@ import {
     formatBpm,
     formatLength,
     formatStars,
-    setBackground,
     shadeGradient,
     WEDGE_RADIUS,
     wedgeShade,
@@ -55,7 +56,7 @@ export class BeatmapInfoWedge extends UIComponent {
     private diff: DifficultySummary | null = null;
     private mods: ModSet = new Set();
     private texture: Texture | null = null;
-    private token = 0;
+    private readonly backgroundRequest = new LatestRequest();
     /** Mod-adjusted rating (null = show the difficulty's own). */
     private shownStars: number | null = null;
     private starsKey = "";
@@ -98,10 +99,10 @@ export class BeatmapInfoWedge extends UIComponent {
         this.diff = diff;
         if (setChanged) {
             this.texture = null;
-            const token = ++this.token;
+            const signal = this.backgroundRequest.start();
             if (set) {
-                setBackground(this.game, set).then((tex) => {
-                    if (token !== this.token || this.destroyed) return;
+                cachedBeatmapArt(this.game, set, "panel").then((tex) => {
+                    if (signal.aborted || this.destroyed) return;
                     this.texture = tex;
                     this.drawShape();
                 });

@@ -5,6 +5,7 @@ import { buildControlPointTimeline, DEFAULT_BEAT_LENGTH } from "@/beatmap/contro
 import type { BeatmapLibrary, LibrarySet } from "@/beatmap/Library";
 import type { ControlPointTimeline } from "@/beatmap/types";
 import { Bindable } from "@/core/Bindable";
+import { LatestRequest } from "@/core/LatestRequest";
 import { Signal } from "@/core/Signal";
 import { lastIndexAtOrBefore } from "@/core/search";
 import { elementAt } from "@/core/typeHelpers";
@@ -40,7 +41,8 @@ export class MusicController {
     private timeline: ControlPointTimeline | null = null;
     private history: string[] = [];
     private historyPos = -1;
-    private loadSeq = 0;
+    /** The song being loaded; a newer load, a pause or lending the track supersedes it. */
+    private readonly trackRequest = new LatestRequest();
     private lent = false;
     /** In song select the selected song loops from its preview point. */
     loopFromPreview = false;
@@ -71,7 +73,7 @@ export class MusicController {
             if (this.enabled) {
                 void this.next();
             } else {
-                ++this.loadSeq;
+                this.trackRequest.cancel();
                 this.stopTrack(300);
                 this.timeline = null;
                 this.setNow(null);
@@ -117,7 +119,7 @@ export class MusicController {
             this.playingState.value = true;
             return;
         }
-        const seq = ++this.loadSeq;
+        const signal = this.trackRequest.start();
         this.preview.stop(300);
         this.pushHistory(set.key);
         this.setNow({ kind: "library", set, title: set.title, artist: set.artist });
@@ -126,15 +128,15 @@ export class MusicController {
             const file = archive.findAudio(set.audioFile);
             if (!file) throw new Error("no audio file");
             const bytes = await archive.readBytes(file);
-            if (seq !== this.loadSeq) return;
+            if (signal.aborted) return;
             const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
             const track = await MusicTrack.decode(this.engine, buf, file);
-            if (seq !== this.loadSeq) {
+            if (signal.aborted) {
                 track.dispose();
                 return;
             }
             this.replaceTrack(track, set.key);
-            this.loadTimeline(set, seq);
+            this.loadTimeline(set, signal);
             const start = opts.fromPreview
                 ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * 0.4)
                 : 0;
@@ -142,13 +144,13 @@ export class MusicController {
             this.playingState.value = true;
         } catch (e) {
             console.warn("music: failed to play set", set.key, e);
-            if (seq === this.loadSeq) this.playingState.value = false;
+            if (!signal.aborted) this.playingState.value = false;
         }
     }
 
     /** Play an online preview clip (beatmap listing, empty-library menu). */
     async playOnline(set: Pick<OnlineSet, "sid" | "title" | "artist">): Promise<void> {
-        const seq = ++this.loadSeq;
+        const signal = this.trackRequest.start();
         this.stopTrack(300);
         this.timeline = null;
         this.setNow({ kind: "online", sid: set.sid, title: set.title, artist: set.artist, cover: coverUrl(set.sid) });
@@ -157,7 +159,7 @@ export class MusicController {
             this.playingState.value = true;
         } catch {
             // Superseded (a newer request owns the state) or blocked.
-            if (seq === this.loadSeq) this.playingState.value = false;
+            if (!signal.aborted) this.playingState.value = false;
         }
     }
 
@@ -224,7 +226,7 @@ export class MusicController {
 
     /** Pause, and drop any song still loading so it can't start later (gameplay is taking over). */
     pause(): void {
-        ++this.loadSeq;
+        this.trackRequest.cancel();
         if (this.track && !this.lent && this.track.isPlaying) this.track.pause();
         this.preview.stop(200);
         this.playingState.value = false;
@@ -236,7 +238,7 @@ export class MusicController {
      */
     lend(setKey: string): MusicTrack | null {
         // A song still loading (quick re-selection) must not start over gameplay.
-        ++this.loadSeq;
+        this.trackRequest.cancel();
         if (!this.track || this.trackSetKey !== setKey) return null;
         this.lent = true;
         this.track.ended.clear();
@@ -268,13 +270,13 @@ export class MusicController {
         return { beatLength, phase: (since - idx * beatLength) / beatLength, beatIndex: idx, kiai: cp.kiai };
     }
 
-    private loadTimeline(set: LibrarySet, seq: number): void {
+    private loadTimeline(set: LibrarySet, signal: AbortSignal): void {
         const diff = set.difficulties[set.difficulties.length - 1];
         if (!diff) return;
         this.library
             .loadBeatmap(set.key, diff.file)
             .then((data) => {
-                if (seq !== this.loadSeq) return;
+                if (signal.aborted) return;
                 this.timeline = buildControlPointTimeline(data.timingPoints, data.general.sampleSet);
             })
             .catch(() => (this.timeline = null));
