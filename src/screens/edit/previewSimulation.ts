@@ -1,12 +1,17 @@
 import type { PlayableBeatmap } from "@/beatmap/types";
-import { mulberry32 } from "@/core/math";
+import { clamp, mulberry32 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import type { HUDState } from "@/gameplay/hud/HUDOverlay";
 import type { LiveScoreStats } from "@/gameplay/hud/livePerformance";
 import type { GameplayButton } from "@/gameplay/input/GameplayInput";
 import { lazerGrade } from "@/gameplay/scoring/grades";
+import { resultForError } from "@/gameplay/scoring/ScoreProcessor";
 
 const PREVIEW_SEED = 7;
+/** The simulated player's timing: errors centre on this (ms, slightly early)… */
+const PREVIEW_MEAN_ERROR_MS = -2;
+/** …with this standard deviation (ms). */
+const PREVIEW_ERROR_SPREAD_MS = 14;
 
 export interface SimEvents {
     /** Hit errors of objects hit this step (the error meters). */
@@ -104,28 +109,25 @@ export class PreviewSimulation {
         const s = this.stats;
         while (this.next < objs.length && elementAt(objs, this.next).time <= this.time) {
             const h = elementAt(objs, this.next++);
-            // A steady player: errors around -2 ms (σ 14 ms), judged by the map's windows; a few misses.
+            // A steady player, judged by the map's windows; a few misses.
             const miss = h.kind !== "spinner" && this.random() < 0.015;
-            const e = Math.max(-d.window50, Math.min(d.window50, -2 + this.gaussian() * 14));
-            const abs = Math.abs(e);
-            const result =
-                h.kind === "spinner"
-                    ? "great"
-                    : miss
-                      ? "miss"
-                      : abs <= d.window300
-                        ? "great"
-                        : abs <= d.window100
-                          ? "ok"
-                          : "meh";
+            const mehWindow = d.hitWindows.meh;
+            const error = clamp(
+                PREVIEW_MEAN_ERROR_MS + this.gaussian() * PREVIEW_ERROR_SPREAD_MS,
+                -mehWindow,
+                mehWindow
+            );
+            // Clamped to the meh window, so the timing always earns a judgement.
+            const timedResult = resultForError(error, d.hitWindows) ?? "meh";
+            const result = h.kind === "spinner" ? "great" : miss ? "miss" : timedResult;
             if (result === "miss") {
                 s.miss++;
                 this.combo = 0;
                 this.hp = Math.max(0.05, this.hp - 0.12);
             } else {
                 if (h.kind !== "spinner") {
-                    this.errors.push(e);
-                    ev.hits.push(e);
+                    this.errors.push(error);
+                    ev.hits.push(error);
                 }
                 if (result === "great") s.great++;
                 else if (result === "ok") s.ok++;

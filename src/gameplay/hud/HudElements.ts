@@ -295,7 +295,7 @@ class ModDisplayElement extends HudElement<ModDisplay> {
 /** Build a component of `type` for a HUD. */
 export function createHudElement(id: string, type: HudComponentType, env: HudEnv): HudElement {
     const { chain, beatmap, settings, opts } = env;
-    const d = beatmap.difficulty;
+    const hitWindows = beatmap.difficulty.hitWindows;
     switch (type) {
         case "score":
             return new ScoreElement(id, type, new ScoreCounter(chain), env);
@@ -315,18 +315,13 @@ export function createHudElement(id: string, type: HudComponentType, env: HudEnv
                 env
             );
         case "hitErrorMeter": {
-            const m = new HitErrorMeter(d.window300, d.window100, d.window50);
-            // Drawn in its own units (220 across the 50 window); the layout scales it.
-            m.layout(220, 1);
-            return new HitErrorElement(id, type, m, env);
+            const meter = new HitErrorMeter(hitWindows);
+            // Drawn in its own units (220 across the meh window); the layout scales it.
+            meter.layout(220, 1);
+            return new HitErrorElement(id, type, meter, env);
         }
         case "legacyHitErrorMeter":
-            return new LegacyHitErrorElement(
-                id,
-                type,
-                new LegacyBarHitErrorMeter(d.window300, d.window100, d.window50),
-                env
-            );
+            return new LegacyHitErrorElement(id, type, new LegacyBarHitErrorMeter(hitWindows), env);
         case "keyCounter": {
             const style = settings.keyOverlayStyle.value;
             return new KeyElement(

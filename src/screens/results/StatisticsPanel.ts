@@ -4,7 +4,9 @@ import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import { formatNumber, formatOffsetMs, formatTime } from "@/core/format";
 import { clamp01 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
+import { hitErrorColour } from "@/gameplay/hud/hitErrorColour";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
+import { TIMED_HIT_RESULTS } from "@/gameplay/scoring/ScoreProcessor";
 import { easeOutQuint, errorStats, formatSigned, hitWindowsFor, timingHistogram } from "@/screens/results/resultsMath";
 import { PANEL_H } from "@/screens/results/ScorePanel";
 import { fitText, label } from "@/ui/text";
@@ -49,7 +51,7 @@ export class StatisticsPanel extends UIComponent {
         super();
         const r = result;
         this.windows = hitWindowsFor(selection.diff.od ?? 5, r.mods, r.modSettings);
-        const hist = timingHistogram(r.hitErrors, this.windows.w50);
+        const hist = timingHistogram(r.hitErrors, this.windows.meh);
         this.counts = hist.counts;
         this.binWidth = hist.binWidth;
         this.range = hist.range;
@@ -146,28 +148,17 @@ export class StatisticsPanel extends UIComponent {
 
     private legend(y: number): Container {
         const c = new Container();
-        const items: [string, number, number][] = [
-            ["great", Colors.great, this.windows.w300],
-            ["ok", Colors.ok, this.windows.w100],
-            ["meh", Colors.meh, this.windows.w50],
-        ];
         let x = PAD;
-        for (const [name, color, w] of items) {
-            const dot = new Graphics().roundRect(x, 4, 10, 10, 3).fill(color);
-            const t = label(`${name} ±${Math.round(w)}ms`, { size: 11, weight: "600", color: Colors.grayB });
+        for (const judgement of TIMED_HIT_RESULTS) {
+            const dot = new Graphics().roundRect(x, 4, 10, 10, 3).fill(Colors[judgement]);
+            const window = Math.round(this.windows[judgement]);
+            const t = label(`${judgement} ±${window}ms`, { size: 11, weight: "600", color: Colors.grayB });
             t.position.set(x + 15, 1);
             c.addChild(dot, t);
             x += 15 + t.width + 16;
         }
         c.position.set(0, y);
         return c;
-    }
-
-    private barColor(center: number): number {
-        const a = Math.abs(center);
-        if (a <= this.windows.w300) return Colors.great;
-        if (a <= this.windows.w100) return Colors.ok;
-        return Colors.meh;
     }
 
     /** Draw bars at `k` (0..1) of their final height. */
@@ -186,13 +177,13 @@ export class StatisticsPanel extends UIComponent {
             if (c === 0) {
                 // lazer draws empty bins as faint dots so the scale stays readable.
                 g.roundRect(x, baseY - 3, bw, 3, Math.min(1.5, bw / 2)).fill({
-                    color: this.barColor(center),
+                    color: hitErrorColour(center, this.windows),
                     alpha: 0.18,
                 });
                 continue;
             }
             const h = Math.max(3, (c / max) * (HIST_H - 4) * k);
-            g.roundRect(x, baseY - h, bw, h, Math.min(3, bw / 2)).fill(this.barColor(center));
+            g.roundRect(x, baseY - h, bw, h, Math.min(3, bw / 2)).fill(hitErrorColour(center, this.windows));
         }
     }
 

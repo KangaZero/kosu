@@ -51,23 +51,23 @@ export function fadeInForPreempt(preempt: number): number {
     return BASE_FADE_IN * Math.min(1, preempt / PREEMPT_MIN);
 }
 
-/** Hit windows (half-widths in ms) for each judgement. */
+/** Hit windows: the largest timing error (ms, early or late) that still earns each judgement. */
 export interface HitWindows {
-    w300: number;
-    w100: number;
-    w50: number;
+    readonly great: number;
+    readonly ok: number;
+    readonly meh: number;
 }
 
 /** Stable's hit windows for an OD. */
 export function hitWindowsForOd(overallDifficulty: number): HitWindows {
     return {
-        w300: GREAT_WINDOW_AT_OD_ZERO - GREAT_WINDOW_PER_OD * overallDifficulty,
-        w100: OK_WINDOW_AT_OD_ZERO - OK_WINDOW_PER_OD * overallDifficulty,
-        w50: MEH_WINDOW_AT_OD_ZERO - MEH_WINDOW_PER_OD * overallDifficulty,
+        great: GREAT_WINDOW_AT_OD_ZERO - GREAT_WINDOW_PER_OD * overallDifficulty,
+        ok: OK_WINDOW_AT_OD_ZERO - OK_WINDOW_PER_OD * overallDifficulty,
+        meh: MEH_WINDOW_AT_OD_ZERO - MEH_WINDOW_PER_OD * overallDifficulty,
     };
 }
 
-/** The OD whose 300 window is `greatWindow` ms (the inverse of hitWindowsForOd's w300). */
+/** The OD whose great window is `greatWindow` ms (the inverse of hitWindowsForOd's `great`). */
 export function odForGreatWindow(greatWindow: number): number {
     return (GREAT_WINDOW_AT_OD_ZERO - greatWindow) / GREAT_WINDOW_PER_OD;
 }

@@ -261,7 +261,7 @@ describe("Difficulty Adjust", () => {
         const d = buildPlayableBeatmap(data, mods).difficulty;
         expect([d.cs, d.ar, d.od, d.hp]).toEqual([2, 11, 11, 6]);
         expect(d.preempt).toBeCloseTo(300);
-        expect(d.window300).toBeCloseTo(14);
+        expect(d.hitWindows.great).toBeCloseTo(14);
         const rating = ratingMods(toggleMod(mods, "HD"));
         expect(rating && [...rating]).toEqual(["DA"]);
         expect(rating && difficultyOverrides(rating)).toEqual({ ar: 11, od: 11, cs: 2 });

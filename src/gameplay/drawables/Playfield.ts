@@ -145,7 +145,7 @@ export class Playfield extends Container {
                     ? ev.time
                     : hit && state.kind === "slider"
                       ? state.headAt
-                      : ev.time + o.rules.windows.w50;
+                      : ev.time + o.rules.hitWindows.meh;
             this.judgements.addNested(hit, ev.x, ev.y, time, ev.kind === "tick");
         });
     }

@@ -1,9 +1,17 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
+import { clamp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
+import { hitErrorColour } from "@/gameplay/hud/hitErrorColour";
+import { TIMED_HIT_RESULTS } from "@/gameplay/scoring/ScoreProcessor";
 import { Colors } from "@/ui/theme";
 
 const POOL = 40;
 const TICK_LIFE = 3000;
+/** Band opacity per judgement. */
+const BAND_ALPHA = { great: 1, ok: 0.9, meh: 0.8 } as const;
+/** How far the average arrow moves toward each new hit (exponential moving average weight). */
+const AVERAGE_WEIGHT = 0.15;
 
 interface Tick {
     sprite: Sprite;
@@ -11,7 +19,7 @@ interface Tick {
 }
 
 /**
- * Horizontal hit error meter (bottom centre, stable style): the 50/100/300
+ * Horizontal hit error meter (bottom centre, stable style): the meh/ok/great
  * windows as coloured bands, one tick per hit at its offset (early left,
  * late right) fading over a few seconds, and an arrow tracking the
  * running average.
@@ -26,11 +34,7 @@ export class HitErrorMeter extends Container {
     private pxPerMs = 1;
     private clock = 0;
 
-    constructor(
-        private readonly w300: number,
-        private readonly w100: number,
-        private readonly w50: number
-    ) {
+    constructor(private readonly windows: HitWindows) {
         super();
         this.eventMode = "none";
         this.addChild(this.bands);
@@ -49,22 +53,20 @@ export class HitErrorMeter extends Container {
         return { x: -110, y: -17, w: 220, h: 26 };
     }
 
-    /** `width` spans the 50 window; origin is the meter's centre. */
+    /** `width` spans the meh window; origin is the meter's centre. */
     layout(width: number, unit: number): void {
-        this.pxPerMs = width / 2 / this.w50;
-        const g = this.bands;
-        const h = 4 * unit;
-        g.clear();
-        g.rect(-this.w50 * this.pxPerMs, -h / 2, this.w50 * 2 * this.pxPerMs, h).fill({
-            color: Colors.meh,
-            alpha: 0.8,
-        });
-        g.rect(-this.w100 * this.pxPerMs, -h / 2, this.w100 * 2 * this.pxPerMs, h).fill({
-            color: Colors.ok,
-            alpha: 0.9,
-        });
-        g.rect(-this.w300 * this.pxPerMs, -h / 2, this.w300 * 2 * this.pxPerMs, h).fill({ color: Colors.great });
-        g.rect(-1 * unit, -9 * unit, 2 * unit, 18 * unit).fill(0xffffff);
+        this.pxPerMs = width / 2 / this.windows.meh;
+        const bands = this.bands;
+        const bandHeight = 4 * unit;
+        bands.clear();
+        // Widest first, so the narrower windows draw on top.
+        for (const judgement of TIMED_HIT_RESULTS.toReversed()) {
+            const halfWidth = this.windows[judgement] * this.pxPerMs;
+            bands
+                .rect(-halfWidth, -bandHeight / 2, halfWidth * 2, bandHeight)
+                .fill({ color: Colors[judgement], alpha: BAND_ALPHA[judgement] });
+        }
+        bands.rect(-1 * unit, -9 * unit, 2 * unit, 18 * unit).fill(0xffffff);
         for (const t of this.ticks) t.sprite.setSize(2 * unit, 16 * unit);
         this.arrow
             .clear()
@@ -75,13 +77,14 @@ export class HitErrorMeter extends Container {
     add(error: number): void {
         const tick = elementAt(this.ticks, this.next);
         this.next = (this.next + 1) % POOL;
-        const e = Math.max(-this.w50, Math.min(this.w50, error));
-        const abs = Math.abs(error);
-        tick.sprite.tint = abs <= this.w300 ? Colors.great : abs <= this.w100 ? Colors.ok : Colors.meh;
-        tick.sprite.x = e * this.pxPerMs;
+        const clampedError = clamp(error, -this.windows.meh, this.windows.meh);
+        tick.sprite.tint = hitErrorColour(error, this.windows);
+        tick.sprite.x = clampedError * this.pxPerMs;
         tick.at = this.clock;
         tick.sprite.visible = true;
-        this.average = this.hasAverage ? this.average * 0.85 + e * 0.15 : e;
+        this.average = this.hasAverage
+            ? this.average * (1 - AVERAGE_WEIGHT) + clampedError * AVERAGE_WEIGHT
+            : clampedError;
         this.hasAverage = true;
     }
 

@@ -446,7 +446,7 @@ export class DrawableSlider extends Container implements Drawable {
     private updateHead(time: number, s: SliderState): void {
         const ctx = this.ctx,
             h = this.h;
-        const w50 = ctx.rules.windows.w50;
+        const mehWindow = ctx.rules.hitWindows.meh;
         if (s.headHit === null) {
             // Unhit heads ride along with the ball, like stable.
             const p = time > h.time ? sliderBallPosition(h, time) : { x: h.x, y: h.y };
@@ -464,7 +464,7 @@ export class DrawableSlider extends Container implements Drawable {
             else if (!hitAnimationShown(time, s.headAt, ctx.instafadeCircles)) this.head.visible = false;
             else this.head.showHit(time - s.headAt, time);
         } else {
-            this.head.showMiss(time - (h.time + w50), this.headAlpha);
+            this.head.showMiss(time - (h.time + mehWindow), this.headAlpha);
         }
     }
 

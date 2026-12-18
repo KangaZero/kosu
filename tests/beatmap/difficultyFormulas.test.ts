@@ -39,12 +39,12 @@ describe("approach rate", () => {
 
 describe("overall difficulty", () => {
     it("gives stable's hit windows", () => {
-        expect(hitWindowsForOd(0)).toEqual({ w300: 80, w100: 140, w50: 200 });
-        expect(hitWindowsForOd(10)).toEqual({ w300: 20, w100: 60, w50: 100 });
+        expect(hitWindowsForOd(0)).toEqual({ great: 80, ok: 140, meh: 200 });
+        expect(hitWindowsForOd(10)).toEqual({ great: 20, ok: 60, meh: 100 });
     });
 
     it("inverts the 300 window back to the OD", () => {
-        expect(odForGreatWindow(hitWindowsForOd(8).w300)).toBe(8);
+        expect(odForGreatWindow(hitWindowsForOd(8).great)).toBe(8);
     });
 });
 

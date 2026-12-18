@@ -41,7 +41,7 @@ export function errorStats(errors: readonly number[]): ErrorStats {
 
 /**
  * Histogram of hit errors centred on 0: an odd number of bins so the
- * middle bin is exactly "on time". Range covers the 50 window (or the
+ * middle bin is exactly "on time". Range covers the meh window (or the
  * largest error when it exceeds that).
  */
 export function timingHistogram(
