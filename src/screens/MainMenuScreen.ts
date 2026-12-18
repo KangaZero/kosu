@@ -290,9 +290,10 @@ export class MainMenuScreen extends Screen {
                 () => {
                     if (this.state !== "initial" && this.state !== "exit") return;
                     // Exiting runs its own shrink-and-fade on the scale.
-                    const to: Record<string, number> = { x: this._w / 2, y: this._h / 2 };
-                    if (this.state !== "exit") to.scale = 1;
-                    tween(this.logo, to, { duration: 800, ease: "OutExpo" });
+                    const centre = { x: this._w / 2, y: this._h / 2 };
+                    const motion = { duration: 800, ease: "OutExpo" } as const;
+                    if (this.state === "exit") tween(this.logo, centre, motion);
+                    else tween(this.logo, { ...centre, scale: 1 }, motion);
                 },
                 this.logo
             );

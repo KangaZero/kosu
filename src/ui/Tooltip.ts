@@ -2,6 +2,7 @@ import { Container, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { label } from "@/ui/text";
+import type { UIComponent } from "@/ui/UIComponent";
 import type { TooltipHost } from "@/ui/UIContext";
 
 /**
@@ -11,7 +12,7 @@ import type { TooltipHost } from "@/ui/UIContext";
 export class TooltipLayer extends Container implements TooltipHost {
     private readonly bg = new Box({ color: 0x111111, alpha: 0.92, radius: 5 });
     private readonly text: Text;
-    private owner: object | null = null;
+    private owner: UIComponent | null = null;
     private showAt = 0;
     private clock = 0;
     private shown = false;
@@ -28,7 +29,7 @@ export class TooltipLayer extends Container implements TooltipHost {
         this.eventMode = "none";
     }
 
-    show(content: string, owner: object): void {
+    show(content: string, owner: UIComponent): void {
         this.text.text = content;
         this.bg.resize(this.text.width + 16, this.text.height + 10);
         this.text.position.set(8, 5);
@@ -37,7 +38,7 @@ export class TooltipLayer extends Container implements TooltipHost {
         this.visible = true;
     }
 
-    hide(owner: object): void {
+    hide(owner: UIComponent): void {
         if (this.owner !== owner) return;
         this.owner = null;
         this.shown = false;

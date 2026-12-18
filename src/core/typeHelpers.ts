@@ -14,11 +14,20 @@ export const allOf =
         values;
 
 /** A plain JSON object: not null, not an array. */
-export function isRecord(v: unknown): v is Record<string, unknown> {
-    return typeof v === "object" && v !== null && !Array.isArray(v);
+export function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Keys of `T` whose values are string-literal unions (not plain `string`). */
 export type LiteralKeys<T> = {
     [K in keyof T]-?: T[K] extends string ? (string extends T[K] ? never : K) : never;
 }[keyof T];
+
+/**
+ * `Object.keys` that keeps the key type. Only for records whose keys are the
+ * literal keys their type names (like tween props written inline); a value
+ * with extra runtime keys would list those too.
+ */
+export function typedKeys<Key extends string>(record: Readonly<Record<Key, unknown>>): Key[] {
+    return Object.keys(record) as Key[];
+}

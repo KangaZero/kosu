@@ -13,6 +13,7 @@
  * import happens exactly once even if consumers initialize at different
  * times or a previous run was interrupted.
  */
+import { isRecord } from "@/core/typeHelpers";
 import { type KeyValueStore, openExistingDatabase, readAllEntries } from "@/storage/idb";
 
 /** One old `playhistory1000` row. Unvalidated: the usual shapes are listed, but every reader coerces (ScoreStore.migrateHistoryEntry). */
@@ -66,13 +67,13 @@ export function normalizeLikedList(val: unknown): (number | string)[] {
         }
         return out;
     }
-    if (typeof val === "object") {
+    if (isRecord(val)) {
         // A JSON-serialized Set became {} (unrecoverable); an array that
         // went through a lossy path may look like {"0": a, "1": b}.
         try {
-            const keys = Object.keys(val as object);
-            if (keys.length && keys.every((k) => String(parseInt(k, 10)) === k)) {
-                return normalizeLikedList(keys.map((k) => (val as Record<string, unknown>)[k]));
+            const keys = Object.keys(val);
+            if (keys.length && keys.every((key) => String(parseInt(key, 10)) === key)) {
+                return normalizeLikedList(keys.map((key) => val[key]));
             }
         } catch {
             /* ignore */

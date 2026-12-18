@@ -1,5 +1,6 @@
 import type { Container } from "pixi.js";
 import type { UISampleName } from "@/audio/UISounds";
+import type { UIComponent } from "@/ui/UIComponent";
 
 /**
  * Services that leaf UI components need without threading them through
@@ -30,8 +31,8 @@ export interface UISoundsLike {
 }
 
 export interface TooltipHost {
-    show(text: string, owner: object): void;
-    hide(owner: object): void;
+    show(text: string, owner: UIComponent): void;
+    hide(owner: UIComponent): void;
 }
 
 export interface TextInputHost {

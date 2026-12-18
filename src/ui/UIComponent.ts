@@ -231,13 +231,14 @@ export class UIComponent extends Container {
     }
 }
 
+/** What tweenTint animates: a display object's tint. */
+interface TintTarget {
+    tint: number;
+    destroyed?: boolean;
+}
+
 /** Animate a display object's tint between colours (channel-wise lerp). */
-export function tweenTint(
-    target: { tint: number; destroyed?: boolean },
-    to: number,
-    duration: number,
-    opts: TweenOptions = {}
-): Tween {
+export function tweenTint(target: TintTarget, to: number, duration: number, opts: TweenOptions = {}): Tween {
     const from = Number(target.tint) & 0xffffff;
     const proxy = tintProxies.get(target) ?? { t: 0 };
     tintProxies.set(target, proxy);
@@ -256,4 +257,4 @@ export function tweenTint(
     );
 }
 
-const tintProxies = new WeakMap<object, { t: number }>();
+const tintProxies = new WeakMap<TintTarget, { t: number }>();
