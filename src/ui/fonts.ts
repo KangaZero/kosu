@@ -13,6 +13,8 @@ import { Fonts } from "@/ui/theme";
  * the main menu on, so it loads after the intro shows (loadMenuFonts).
  */
 const BASE = import.meta.env.BASE_URL;
+/** Highest resolution the bitmap font atlases render at, whatever the screen's pixel ratio. */
+const MAX_BITMAP_FONT_RESOLUTION = 3;
 
 async function loadFace(family: string, url: string, descriptors: FontFaceDescriptors): Promise<void> {
     try {
@@ -64,7 +66,7 @@ let counterFonts: { font: BitmapFont; style: TextStyle }[] = [];
  * cheap; warmBitmapFonts draws the rest before gameplay needs them.
  */
 export function installBitmapFonts(resolution: number): void {
-    const res = clamp(resolution, 1, 3);
+    const res = clamp(resolution, 1, MAX_BITMAP_FONT_RESOLUTION);
     // Pixi needs at least one character up front.
     const common = { chars: [" "], resolution: res, padding: 4 };
     counterFonts = (

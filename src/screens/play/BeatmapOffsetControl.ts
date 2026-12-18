@@ -26,6 +26,28 @@ const GRAPH_H = 34;
 const GRAPH_RANGE = 60;
 const GRAPH_BINS = 31;
 const BUTTON_H = 30;
+/** The "Previous play" block's vertical rhythm (px): gap above it, the heading row, and the gap under the graph. */
+const REFERENCE_TOP_GAP = 10;
+const HEADING_ROW_HEIGHT = 18;
+const GRAPH_BOTTOM_GAP = 8;
+/** The verdict text: never squeezed below this width, and kept this far from the heading (px). */
+const VERDICT_MIN_WIDTH = 40;
+const VERDICT_GAP = 8;
+/** A mean error this large (ms, either way) tints the verdict as a warning. */
+const VERDICT_WARNING_ERROR = 5;
+/** The graph's backing corner radius (px). */
+const GRAPH_CORNER_RADIUS = 4;
+/** The histogram bars stay this far inside the graph's top and bottom (px). */
+const BAR_INSET = 3;
+/** Bars nearer the centre than these fractions of the half-width are greats, then oks; the rest mehs. */
+const GREAT_ZONE_END = 0.35;
+const OK_ZONE_END = 0.7;
+/** The centre line's width and its inset from the graph's top and bottom (px). */
+const CENTRE_LINE_WIDTH = 1;
+const CENTRE_LINE_INSET = 2;
+/** The mean marker triangle: half its width, and its tip below the graph's top (px). */
+const MEAN_MARKER_HALF_WIDTH = 4;
+const MEAN_MARKER_TIP = 5;
 
 /**
  * lazer's BeatmapOffsetControl (player loader → audio settings): this
@@ -91,7 +113,8 @@ export class BeatmapOffsetControl extends UIComponent {
         const show = !!suggestion;
         this.heading.visible = this.verdict.visible = this.graph.visible = this.calibrate.visible = show;
         if (suggestion) this.verdict.text = describeAverage(suggestion.average);
-        this.verdict.tint = suggestion && Math.abs(suggestion.average) >= 5 ? Colors.yellow : 0xffffff;
+        this.verdict.tint =
+            suggestion && Math.abs(suggestion.average) >= VERDICT_WARNING_ERROR ? Colors.yellow : Colors.white;
         this.updateButton();
         const h = this.preferredHeight;
         if (h !== this._h) this.resize(this._w, h);
@@ -113,7 +136,10 @@ export class BeatmapOffsetControl extends UIComponent {
     }
 
     get preferredHeight(): number {
-        return SLIDER_H + (this.suggestion ? 10 + 18 + GRAPH_H + 8 + BUTTON_H : 0);
+        return (
+            SLIDER_H +
+            (this.suggestion ? REFERENCE_TOP_GAP + HEADING_ROW_HEIGHT + GRAPH_H + GRAPH_BOTTOM_GAP + BUTTON_H : 0)
+        );
     }
 
     protected override onResize(): void {
@@ -123,13 +149,13 @@ export class BeatmapOffsetControl extends UIComponent {
     private layout(): void {
         const w = this._w;
         this.slider.resize(w, SLIDER_H);
-        let y = SLIDER_H + 10;
+        let y = SLIDER_H + REFERENCE_TOP_GAP;
         this.heading.position.set(0, y);
-        fitText(this.verdict, Math.max(40, w - this.heading.width - 8), this.verdict.text);
+        fitText(this.verdict, Math.max(VERDICT_MIN_WIDTH, w - this.heading.width - VERDICT_GAP), this.verdict.text);
         this.verdict.position.set(w, y);
-        y += 18;
+        y += HEADING_ROW_HEIGHT;
         this.drawGraph(w, y);
-        y += GRAPH_H + 8;
+        y += GRAPH_H + GRAPH_BOTTOM_GAP;
         this.calibrate.resize(w, BUTTON_H);
         this.calibrate.position.set(0, y);
     }
@@ -142,17 +168,27 @@ export class BeatmapOffsetControl extends UIComponent {
         const real = this.errors.map((e) => e / this.rate);
         const bins = errorHistogram(real, GRAPH_RANGE, GRAPH_BINS);
         const bw = w / GRAPH_BINS;
-        g.roundRect(0, y, w, GRAPH_H, 4).fill({ color: 0x000000, alpha: 0.25 });
+        g.roundRect(0, y, w, GRAPH_H, GRAPH_CORNER_RADIUS).fill({ color: 0x000000, alpha: 0.25 });
         bins.forEach((v, i) => {
             if (v <= 0) return;
-            const bh = Math.max(2, v * (GRAPH_H - 6));
+            const bh = Math.max(2, v * (GRAPH_H - BAR_INSET * 2));
             const centre = Math.abs(i - (GRAPH_BINS - 1) / 2) / ((GRAPH_BINS - 1) / 2);
             // Greats in the middle, then goods/mehs outwards (lazer's judgement colours).
-            const color = centre < 0.35 ? 0x66ccff : centre < 0.7 ? 0x88b300 : 0xffcc22;
-            g.roundRect(i * bw + 1, y + GRAPH_H - 3 - bh, Math.max(1, bw - 2), bh, 1).fill({ color, alpha: 0.9 });
+            const color = centre < GREAT_ZONE_END ? Colors.great : centre < OK_ZONE_END ? Colors.ok : Colors.meh;
+            g.roundRect(i * bw + 1, y + GRAPH_H - BAR_INSET - bh, Math.max(1, bw - 2), bh, 1).fill({
+                color,
+                alpha: 0.9,
+            });
         });
-        g.rect(w / 2 - 0.5, y + 2, 1, GRAPH_H - 4).fill({ color: 0xffffff, alpha: 0.5 });
+        g.rect(
+            w / 2 - CENTRE_LINE_WIDTH / 2,
+            y + CENTRE_LINE_INSET,
+            CENTRE_LINE_WIDTH,
+            GRAPH_H - CENTRE_LINE_INSET * 2
+        ).fill({ color: 0xffffff, alpha: 0.5 });
         const mx = w / 2 + clamp(this.suggestion.average / GRAPH_RANGE, -1, 1) * (w / 2);
-        g.poly([mx - 4, y - 1, mx + 4, y - 1, mx, y + 5]).fill(Colors.yellow);
+        g.poly([mx - MEAN_MARKER_HALF_WIDTH, y - 1, mx + MEAN_MARKER_HALF_WIDTH, y - 1, mx, y + MEAN_MARKER_TIP]).fill(
+            Colors.yellow
+        );
     }
 }

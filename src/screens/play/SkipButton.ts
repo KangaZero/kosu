@@ -2,10 +2,12 @@ import { Container, Graphics, Sprite, type Text } from "pixi.js";
 import { clamp01, damp } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const BUTTON_WIDTH = 220;
@@ -13,6 +15,37 @@ const BUTTON_HEIGHT = 64;
 /** Unskinned button's gap from the bottom-right corner. */
 const FALLBACK_RIGHT_MARGIN = 24;
 const FALLBACK_BOTTOM_MARGIN = 130;
+/** The unskinned button's chevrons: how many, their size and spacing (px). */
+const CHEVRON_COUNT = 3;
+const CHEVRON_SIZE = 16;
+const CHEVRON_SPACING = 13;
+/** The caption starts this far left of the button's centre; the chevrons this far right of it (px). */
+const CAPTION_OFFSET = 50;
+const CHEVRONS_OFFSET = 22;
+/** Caption and chevrons sit this far above the vertical centre (px). */
+const CONTENT_LIFT = 2;
+/** Half-life of the show / hide fade (ms). */
+const FADE_HALF_LIFE = 80;
+/** Below this opacity (0–1) the button stops drawing. */
+const MIN_VISIBLE_ALPHA = 0.01;
+/** Skinned: the additive hover copy's opacity (0–1) while hovered, and its fade half-life (ms). */
+const HOVER_GLOW_ALPHA = 0.3;
+const HOVER_GLOW_HALF_LIFE = 60;
+/** One chevron ripple takes this long (ms); each chevron trails the previous by this fraction of it. */
+const RIPPLE_PERIOD = 600;
+const RIPPLE_STAGGER = 0.2;
+/** Chevron opacity (0–1) at rest while hovered and not, plus the ripple's peak addition. */
+const CHEVRON_HOVER_ALPHA = 0.6;
+const CHEVRON_IDLE_ALPHA = 0.35;
+const CHEVRON_RIPPLE_ALPHA = 0.4;
+/** The countdown bar: inset from the left and right edges, height, and its top above the bottom edge (px). */
+const BAR_MARGIN = 10;
+const BAR_HEIGHT = 3;
+const BAR_BOTTOM_OFFSET = 7;
+/** The countdown bar's width snaps to this many steps per pixel (redraws only on a visible change). */
+const BAR_STEPS_PER_PIXEL = 4;
+/** The unskinned button's content scale while hovered. */
+const HOVER_SCALE = 1.05;
 
 /** A skin's play-skip (play-skip-N frames) and how fast they animate. */
 export interface SkinSkip {
@@ -71,7 +104,7 @@ export class SkipButton extends UIComponent {
     constructor(skin: SkinSkip | null) {
         super();
         this.caption = label("Skip", { size: 22, weight: "700" });
-        this.caption.anchor.set(0, 0.5);
+        this.caption.anchor.set(0, ANCHOR_CENTRE);
         if (skin?.frames.length) {
             const first = elementAt(skin.frames, 0);
             const sprite = new Sprite(first.texture);
@@ -83,8 +116,8 @@ export class SkipButton extends UIComponent {
             this.addChild(sprite, hover);
         } else {
             this.content.addChild(this.caption);
-            for (let i = 0; i < 3; i++) {
-                const c = icon("chevronRight", 16, 0xffffff);
+            for (let i = 0; i < CHEVRON_COUNT; i++) {
+                const c = icon("chevronRight", CHEVRON_SIZE, Colors.white);
                 this.chevrons.push(c);
                 this.content.addChild(c);
             }
@@ -127,46 +160,49 @@ export class SkipButton extends UIComponent {
             .fill({ color: 0x000000, alpha: 0.5 })
             .roundRect(0, 0, w, h, 10)
             .stroke({ width: 2, color: 0xffffff, alpha: 0.25 });
-        this.caption.position.set(w / 2 - 50, h / 2 - 2);
+        this.caption.position.set(w / 2 - CAPTION_OFFSET, h / 2 - CONTENT_LIFT);
         this.chevrons.forEach((c, i) => {
-            c.position.set(w / 2 + 22 + i * 13, h / 2 - 2);
+            c.position.set(w / 2 + CHEVRONS_OFFSET + i * CHEVRON_SPACING, h / 2 - CONTENT_LIFT);
         });
     }
 
     update(dt: number): void {
         this.clock += dt;
-        this.shownAlpha = damp(this.shownAlpha, this.available ? 1 : 0, 80, dt);
+        this.shownAlpha = damp(this.shownAlpha, this.available ? 1 : 0, FADE_HALF_LIFE, dt);
         this.alpha = this.shownAlpha;
-        this.visible = this.shownAlpha > 0.01;
+        this.visible = this.shownAlpha > MIN_VISIBLE_ALPHA;
         this.eventMode = this.available ? "static" : "none";
         if (this.skinned) {
             const { skip, sprite, hover } = this.skinned;
             const frameIndex = Math.floor(this.clock / skip.frameDuration) % skip.frames.length;
             sprite.texture = hover.texture = elementAt(skip.frames, frameIndex).texture;
-            this.hoverGlow = damp(this.hoverGlow, this.hovered ? 0.3 : 0, 60, dt);
+            this.hoverGlow = damp(this.hoverGlow, this.hovered ? HOVER_GLOW_ALPHA : 0, HOVER_GLOW_HALF_LIFE, dt);
             hover.alpha = this.hoverGlow;
             return;
         }
         // Chevrons ripple left to right; brighter while hovered.
         this.chevrons.forEach((c, i) => {
-            const phase = (this.clock / 600 - i * 0.2) % 1;
-            c.alpha = (this.hovered ? 0.6 : 0.35) + 0.4 * Math.max(0, Math.sin(phase * Math.PI));
+            const phase = (this.clock / RIPPLE_PERIOD - i * RIPPLE_STAGGER) % 1;
+            c.alpha =
+                (this.hovered ? CHEVRON_HOVER_ALPHA : CHEVRON_IDLE_ALPHA) +
+                CHEVRON_RIPPLE_ALPHA * Math.max(0, Math.sin(phase * Math.PI));
         });
         if (!this.visible) return;
         const w = this._w,
             h = this._h;
         // Redraw the countdown bar only when its width moves by a visible amount (each rebuild allocates geometry).
-        const barW = Math.round((w - 20) * clamp01(this.remaining) * 4) / 4;
+        const barW =
+            Math.round((w - BAR_MARGIN * 2) * clamp01(this.remaining) * BAR_STEPS_PER_PIXEL) / BAR_STEPS_PER_PIXEL;
         if (barW === this.drawnBarW && h === this.drawnBarH) return;
         this.drawnBarW = barW;
         this.drawnBarH = h;
         this.bar
             .clear()
-            .roundRect(10, h - 7, barW, 3, 1.5)
+            .roundRect(BAR_MARGIN, h - BAR_BOTTOM_OFFSET, barW, BAR_HEIGHT, BAR_HEIGHT / 2)
             .fill({ color: 0xffffff, alpha: 0.7 });
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.skinned) this.content.scale.set(hovered ? 1.05 : 1);
+        if (!this.skinned) this.content.scale.set(hovered ? HOVER_SCALE : 1);
     }
 }

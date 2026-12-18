@@ -3,11 +3,13 @@ import { damp } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import type { GameplayMenuContent, MenuElement } from "@/screens/play/GameplayMenu";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { SkinChain } from "@/skin/SkinChain";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -17,6 +19,17 @@ const TEXTURE: Record<MenuElement, string> = { continue: "pause-continue", retry
 const TRANSITION_DURATION = 200;
 /** Gameplay is dimmed under the skin's overlay. */
 const DIM = 0.5;
+/** The blue tint on play-warningarrow when it stands in for arrow-pause. */
+const WARNING_ARROW_TINT = 0x3399ff;
+/** The arrows bob by this much (768-high units), their sine advancing one radian per this many milliseconds. */
+const ARROW_BOB_AMPLITUDE = 6;
+const ARROW_BOB_MILLISECONDS_PER_RADIAN = 150;
+/** Gap between the selected button's edge and the near edge of each arrow (768-high units). */
+const ARROW_GAP = 12;
+/** A button's selection glow: fade half-life (ms), growth (fraction of its size) and peak glow opacity (0–1). */
+const SELECT_HALF_LIFE = 50;
+const SELECTED_GROWTH = 0.05;
+const SELECTED_GLOW_ALPHA = 0.25;
 
 /** Plays the first of `names` the skins have; false when none has any. */
 export type SkinSamplePlayer = (names: readonly string[]) => boolean;
@@ -64,9 +77,9 @@ export class LegacyGameplayMenu extends UIComponent {
         if (arrowTexture) {
             const make = () => {
                 const a = new Sprite(arrowTexture.texture);
-                a.anchor.set(0.5);
+                a.anchor.set(ANCHOR_CENTRE);
                 // play-warningarrow is tinted blue on the pause screen; arrow-pause is drawn as is.
-                if (!pauseArrow) a.tint = 0x3399ff;
+                if (!pauseArrow) a.tint = WARNING_ARROW_TINT;
                 a.visible = false;
                 return a;
             };
@@ -132,11 +145,11 @@ export class LegacyGameplayMenu extends UIComponent {
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
-        this.dim.clear().rect(0, 0, w, h).fill(0x000000);
+        this.dim.clear().rect(0, 0, w, h).fill(Colors.black);
         const u = scaleToReferenceHeight(h);
         const o = this.overlayTex;
         if (o) {
-            this.overlay.anchor.set(0.5);
+            this.overlay.anchor.set(ANCHOR_CENTRE);
             this.overlay.position.set(w / 2, h / 2);
             if (this.stretchOverlay) this.overlay.setSize(w, h);
             else this.overlay.scale.set(u * o.scale);
@@ -172,8 +185,8 @@ export class LegacyGameplayMenu extends UIComponent {
         const u = scaleToReferenceHeight(this._h);
         const s = u * this.arrowTex.scale;
         const aw = this.arrowTex.texture.width * s;
-        const bob = Math.sin(this.clock / 150) * 6 * u;
-        const reach = sel.halfWidth + aw / 2 + 12 * u + bob;
+        const bob = Math.sin(this.clock / ARROW_BOB_MILLISECONDS_PER_RADIAN) * ARROW_BOB_AMPLITUDE * u;
+        const reach = sel.halfWidth + aw / 2 + ARROW_GAP * u + bob;
         const [l, r] = this.arrows;
         l.scale.set(s);
         r.scale.set(-s, s);
@@ -224,7 +237,7 @@ class LegacyMenuButton extends UIComponent {
         super();
         this.sprite = new Sprite(tex.texture);
         this.glow = new Sprite(tex.texture);
-        for (const s of [this.sprite, this.glow]) s.anchor.set(0.5);
+        for (const s of [this.sprite, this.glow]) s.anchor.set(ANCHOR_CENTRE);
         this.glow.blendMode = "add";
         this.glow.alpha = 0;
         this.addChild(this.sprite, this.glow);
@@ -247,9 +260,9 @@ class LegacyMenuButton extends UIComponent {
     }
 
     update(dt: number): void {
-        this.lit = damp(this.lit, this.selected ? 1 : 0, 50, dt);
-        this.scale.set(1 + 0.05 * this.lit);
-        this.glow.alpha = 0.25 * this.lit;
+        this.lit = damp(this.lit, this.selected ? 1 : 0, SELECT_HALF_LIFE, dt);
+        this.scale.set(1 + SELECTED_GROWTH * this.lit);
+        this.glow.alpha = SELECTED_GLOW_ALPHA * this.lit;
     }
 
     protected override onHoverChange(hovered: boolean): void {

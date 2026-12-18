@@ -6,6 +6,9 @@ import { icon } from "@/ui/icons";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
+/** Default corner radius when neither `circle` nor `radius` is given, as a fraction of the shorter side. */
+const DEFAULT_RADIUS_FRACTION = 0.2;
+
 /**
  * lazer's UpdateableAvatar: the player's picture in a rounded square (or
  * circle), or the default avatar (a grey tile with the user glyph). Bound
@@ -24,7 +27,7 @@ export class Avatar extends UIComponent {
     ) {
         super();
         this.baseSize = size;
-        this.glyph = icon("user", Math.round(size * 0.5), Colors.grayC);
+        this.glyph = icon("user", Math.round(size / 2), Colors.grayC);
         this.addChild(this.g, this.glyph);
         this.eventMode = "none";
         if (source && "changed" in source) this.disposer.add(source.bind((t) => this.setTexture(t), true));
@@ -38,11 +41,13 @@ export class Avatar extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        const r = this.opts.circle ? Math.min(w, h) / 2 : (this.opts.radius ?? Math.round(Math.min(w, h) * 0.2));
+        const radius = this.opts.circle
+            ? Math.min(w, h) / 2
+            : (this.opts.radius ?? Math.round(Math.min(w, h) * DEFAULT_RADIUS_FRACTION));
         const g = this.g.clear();
         const tex = this.texture;
-        if (tex) fillCover(g, tex, 0, 0, w, h, r);
-        else drawRoundedRect(g, 0, 0, w, h, r).fill(Colors.gray4);
+        if (tex) fillCover(g, tex, 0, 0, w, h, radius);
+        else drawRoundedRect(g, 0, 0, w, h, radius).fill(Colors.gray4);
         this.glyph.visible = !tex;
         // Icon styles are shared: scale the glyph rather than restyle it.
         this.glyph.scale.set(Math.min(w, h) / this.baseSize);

@@ -7,9 +7,17 @@ import type { Grade } from "@/storage/ScoreStore";
 
 /** Pure helpers for the results screen (kept separate so they're testable). */
 
+/** The exponent of a quintic ease. */
+const QUINT_EXPONENT = 5;
+/** ms: the timing histogram's range is rounded up to a multiple of this. */
+const HISTOGRAM_RANGE_STEP = 5;
+/** The rank-band gap's angle, and a full turn, in degrees. */
+const GRADE_GAP_DEGREES = 2;
+const DEGREES_PER_TURN = 360;
+
 /** Strong ease-out (lazer's accuracy circle uses OutPow10). */
 export const easeOutPow = (t: number, p: number): number => 1 - (1 - clamp01(t)) ** p;
-export const easeOutQuint = (t: number): number => 1 - (1 - clamp01(t)) ** 5;
+export const easeOutQuint = (t: number): number => 1 - (1 - clamp01(t)) ** QUINT_EXPONENT;
 
 /** Stable hit windows for the difficulty's OD after EZ/HR or Difficulty Adjust (`settings`). */
 export function hitWindowsFor(
@@ -53,7 +61,7 @@ export function timingHistogram(
     const finiteErrors = errors.filter(Number.isFinite);
     let r = Math.max(1, range);
     for (const e of finiteErrors) if (Math.abs(e) > r) r = Math.abs(e);
-    r = Math.ceil(r / 5) * 5;
+    r = Math.ceil(r / HISTOGRAM_RANGE_STEP) * HISTOGRAM_RANGE_STEP;
     const binWidth = (2 * r) / bins;
     const counts = new Array<number>(bins).fill(0);
     for (const e of finiteErrors) {
@@ -79,7 +87,7 @@ export function formatSigned(ms: number, digits = 1): string {
 /** SS is drawn as a 1% region so it stays visible (lazer's VIRTUAL_SS_PERCENTAGE). */
 export const VIRTUAL_SS = 0.01;
 /** Gap, in accuracy units, between the coloured rank bands (2°). */
-export const GRADE_SPACING = 2 / 360;
+export const GRADE_SPACING = GRADE_GAP_DEGREES / DEGREES_PER_TURN;
 
 /** The rank band (in gauge units) a grade letter belongs to. */
 export function gradeBand(grade: Grade): [number, number] {

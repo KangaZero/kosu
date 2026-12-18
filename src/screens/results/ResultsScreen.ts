@@ -22,6 +22,47 @@ import { Colors } from "@/ui/theme";
 const GAP = 24;
 const MAX_SCALE = 1.3;
 const BUTTON_GAP = 10;
+/** The panels never scale below this. */
+const MIN_SCALE = 0.3;
+/** px kept beside the panel group, both sides together. */
+const HORIZONTAL_MARGIN = 32;
+/** Normal layout (px): the gap under the toolbar, and the space under the panels kept for the button row. */
+const NORMAL_TOP_MARGIN = 16;
+const NORMAL_BOTTOM_RESERVE = 76;
+/** px from the window's bottom edge to the top of the button row. */
+const BUTTON_ROW_BOTTOM = 60;
+/**
+ * Compact layout (px): the gap under the toolbar, the bottom margin, the
+ * clearance right of the back button, and the gap between the panels and
+ * the button column.
+ */
+const COMPACT_TOP_MARGIN = 8;
+const COMPACT_BOTTOM_MARGIN = 12;
+const BACK_BUTTON_CLEARANCE = 8;
+const BUTTON_COLUMN_GAP = 16;
+/** Only windows shorter than this (px) try the compact layout, and only when it makes the panels this much larger. */
+const COMPACT_MAX_HEIGHT = 700;
+const COMPACT_MIN_GAIN = 1.08;
+/** px between the stable screen's stand-in buttons and the right edge. */
+const LEGACY_BUTTONS_RIGHT_MARGIN = 16;
+
+/** Applause: ms after the rank lands, and its volume (0–1). */
+const APPLAUSE_DELAY = 200;
+const APPLAUSE_VOLUME = 0.8;
+/** Background on entry: blur and dim (0–1; stable's screen is unblurred), over BACKGROUND_TRANSITION ms. */
+const BACKGROUND_BLUR = 0.5;
+const BACKGROUND_DIM = 0.6;
+const LEGACY_BACKGROUND_DIM = 0.5;
+const BACKGROUND_TRANSITION = 800;
+/** ms the screen fades in and out. */
+const FADE_IN_DURATION = 300;
+const FADE_OUT_DURATION = 250;
+/** ms the clock keeps running past the end of the reveal sequence. */
+const CLOCK_RUN_ON = 1000;
+/** Reveals (ms): the panels fade in while rising PANEL_RISE_DISTANCE design px; the buttons fade in after the grade. */
+const PANEL_FADE_DURATION = 500;
+const PANEL_RISE_DISTANCE = 40;
+const BUTTONS_FADE_DURATION = 400;
 
 export interface ResultsOptions {
     /** The score's replay: offers "Watch replay" (lazer's ReplayDownloadButton). */
@@ -215,20 +256,27 @@ export class ResultsScreen extends Screen {
         // shrinks them a lot, so the buttons stack in a column on the right
         // (clear of the back button) and the panels use the full height.
         const colW = buttons.reduce((n, b) => Math.max(n, b.w), 0);
-        const normalTop = toolbar + 16;
-        const normalScale = Math.max(0.3, Math.min(MAX_SCALE, (h - normalTop - 76) / PANEL_H, (w - 32) / groupW));
-        const compactTop = toolbar + 8;
-        const left = back.w + 8;
-        const compactScale = Math.max(
-            0.3,
-            Math.min(MAX_SCALE, (h - compactTop - 12) / PANEL_H, (w - left - colW - 32) / groupW)
+        const normalTop = toolbar + NORMAL_TOP_MARGIN;
+        const normalScale = Math.max(
+            MIN_SCALE,
+            Math.min(MAX_SCALE, (h - normalTop - NORMAL_BOTTOM_RESERVE) / PANEL_H, (w - HORIZONTAL_MARGIN) / groupW)
         );
-        const compact = h < 700 && compactScale > normalScale * 1.08;
+        const compactTop = toolbar + COMPACT_TOP_MARGIN;
+        const left = back.w + BACK_BUTTON_CLEARANCE;
+        const compactScale = Math.max(
+            MIN_SCALE,
+            Math.min(
+                MAX_SCALE,
+                (h - compactTop - COMPACT_BOTTOM_MARGIN) / PANEL_H,
+                (w - left - colW - HORIZONTAL_MARGIN) / groupW
+            )
+        );
+        const compact = h < COMPACT_MAX_HEIGHT && compactScale > normalScale * COMPACT_MIN_GAIN;
         let x0: number;
         if (compact) {
             this.top = compactTop;
             this.panelScale = compactScale;
-            const used = groupW * compactScale + 16 + colW;
+            const used = groupW * compactScale + BUTTON_COLUMN_GAP + colW;
             x0 = Math.max(left, Math.round((w - used) / 2));
             let y = 0;
             for (const b of buttons) {
@@ -237,7 +285,7 @@ export class ResultsScreen extends Screen {
             }
             const stackH = Math.max(0, y - BUTTON_GAP);
             this.buttons.position.set(
-                Math.round(x0 + groupW * compactScale + 16),
+                Math.round(x0 + groupW * compactScale + BUTTON_COLUMN_GAP),
                 Math.round(this.top + (PANEL_H * compactScale - stackH) / 2)
             );
         } else {
@@ -249,7 +297,7 @@ export class ResultsScreen extends Screen {
                 b.position.set(x, 0);
                 x += b.w + BUTTON_GAP;
             }
-            this.buttons.position.set(Math.round((w - rowW) / 2), h - 60);
+            this.buttons.position.set(Math.round((w - rowW) / 2), h - BUTTON_ROW_BOTTOM);
         }
         const s = this.panelScale;
         this.panelWrap.scale.set(s);
@@ -271,7 +319,7 @@ export class ResultsScreen extends Screen {
             b.position.set(x, 0);
             x += b.w + BUTTON_GAP;
         }
-        this.buttons.position.set(Math.round(w - x + BUTTON_GAP - 16), h - 60);
+        this.buttons.position.set(Math.round(w - x + BUTTON_GAP - LEGACY_BUTTONS_RIGHT_MARGIN), h - BUTTON_ROW_BOTTOM);
         this.backButton.position.set(0, h - this.backButton.h);
         this.applyTime();
     }
@@ -295,9 +343,10 @@ export class ResultsScreen extends Screen {
         if (own !== undefined) {
             if (own && grade !== "F")
                 delay(
-                    200,
+                    APPLAUSE_DELAY,
                     () => {
-                        if (!this.quiet && !this.destroyed) this.applause = this.game.samples.playStoppable(own, 0.8);
+                        if (!this.quiet && !this.destroyed)
+                            this.applause = this.game.samples.playStoppable(own, APPLAUSE_VOLUME);
                     },
                     this
                 );
@@ -305,9 +354,10 @@ export class ResultsScreen extends Screen {
         }
         if (applause)
             delay(
-                200,
+                APPLAUSE_DELAY,
                 () => {
-                    if (!this.quiet && !this.destroyed) this.applause = s.playStoppable(applause, { volume: 0.8 });
+                    if (!this.quiet && !this.destroyed)
+                        this.applause = s.playStoppable(applause, { volume: APPLAUSE_VOLUME });
                 },
                 this
             );
@@ -323,11 +373,11 @@ export class ResultsScreen extends Screen {
     override onEntering(): void {
         const bg = this.game.background;
         // stable's ranking screen shows the beatmap's background unblurred.
-        bg.setBlur(this.legacy ? 0 : 0.5, 800);
-        bg.setDim(this.legacy ? 0.5 : 0.6, 800);
+        bg.setBlur(this.legacy ? 0 : BACKGROUND_BLUR, BACKGROUND_TRANSITION);
+        bg.setDim(this.legacy ? LEGACY_BACKGROUND_DIM : BACKGROUND_DIM, BACKGROUND_TRANSITION);
         this.game.music.loopFromPreview = false;
         this.alpha = 0;
-        this.fadeIn(300);
+        this.fadeIn(FADE_IN_DURATION);
         this.clock = 0;
         this.game.uiSounds.play("Results/swoosh-up", { volume: 0.6 });
         this.applyTime();
@@ -335,8 +385,8 @@ export class ResultsScreen extends Screen {
 
     override onExiting(): number {
         this.silence();
-        this.fadeOut(250);
-        return 250;
+        this.fadeOut(FADE_OUT_DURATION);
+        return FADE_OUT_DURATION;
     }
 
     override onSuspending(next: Screen): void {
@@ -350,7 +400,7 @@ export class ResultsScreen extends Screen {
     }
 
     override update(dt: number): void {
-        if (this.clock < this.endTime + 1000) {
+        if (this.clock < this.endTime + CLOCK_RUN_ON) {
             this.clock += dt;
             this.applyTime();
         }
@@ -360,16 +410,16 @@ export class ResultsScreen extends Screen {
         const t = this.clock;
         if (this.legacy) {
             this.legacy.applyTime(t);
-            this.buttons.alpha = clamp01((t - LEGACY_T_GRADE) / 400);
+            this.buttons.alpha = clamp01((t - LEGACY_T_GRADE) / BUTTONS_FADE_DURATION);
             return;
         }
         if (!this.panel || !this.stats) return;
         this.panel.applyTime(t);
         this.stats.applyTime(t);
-        const a = clamp01(t / 500);
+        const a = clamp01(t / PANEL_FADE_DURATION);
         this.panelWrap.alpha = a;
-        this.panelWrap.y = this.top + (1 - easeOutQuint(a)) * 40 * this.panelScale;
-        this.buttons.alpha = clamp01((t - T_RANK) / 400);
+        this.panelWrap.y = this.top + (1 - easeOutQuint(a)) * PANEL_RISE_DISTANCE * this.panelScale;
+        this.buttons.alpha = clamp01((t - T_RANK) / BUTTONS_FADE_DURATION);
     }
 
     /** Jump every animation to its final state. */

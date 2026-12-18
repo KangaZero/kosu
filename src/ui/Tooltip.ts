@@ -5,6 +5,19 @@ import { label } from "@/ui/text";
 import type { UIComponent } from "@/ui/UIComponent";
 import type { TooltipHost } from "@/ui/UIContext";
 
+/** Space between the tooltip's edges and its text, px. */
+const HORIZONTAL_PADDING = 8;
+const VERTICAL_PADDING = 5;
+/** Hover time before the tooltip appears (none when moving between owners while shown), ms. */
+const SHOW_DELAY = 400;
+/** Tooltip's top-left offset from the pointer, px. */
+const POINTER_OFFSET_X = 14;
+const POINTER_OFFSET_Y = 22;
+/** Space kept between the tooltip and the viewport's right and bottom edges, px. */
+const VIEWPORT_MARGIN = 4;
+/** Gap between the pointer and the tooltip when it flips above the pointer, px. */
+const ABOVE_POINTER_GAP = 10;
+
 /**
  * Single shared tooltip (lazer's TooltipContainer): appears after a short
  * hover delay, follows the pointer and stays inside the viewport.
@@ -31,9 +44,9 @@ export class TooltipLayer extends Container implements TooltipHost {
 
     show(content: string, owner: UIComponent): void {
         this.text.text = content;
-        this.bg.resize(this.text.width + 16, this.text.height + 10);
-        this.text.position.set(8, 5);
-        if (this.owner !== owner) this.showAt = this.clock + (this.shown ? 0 : 400);
+        this.bg.resize(this.text.width + HORIZONTAL_PADDING * 2, this.text.height + VERTICAL_PADDING * 2);
+        this.text.position.set(HORIZONTAL_PADDING, VERTICAL_PADDING);
+        if (this.owner !== owner) this.showAt = this.clock + (this.shown ? 0 : SHOW_DELAY);
         this.owner = owner;
         this.visible = true;
     }
@@ -65,10 +78,10 @@ export class TooltipLayer extends Container implements TooltipHost {
         const vp = this.viewport();
         const w = this.bg.w,
             h = this.bg.h;
-        let x = p.x + 14,
-            y = p.y + 22;
-        if (x + w > vp.width - 4) x = vp.width - w - 4;
-        if (y + h > vp.height - 4) y = p.y - h - 10;
+        let x = p.x + POINTER_OFFSET_X,
+            y = p.y + POINTER_OFFSET_Y;
+        if (x + w > vp.width - VIEWPORT_MARGIN) x = vp.width - w - VIEWPORT_MARGIN;
+        if (y + h > vp.height - VIEWPORT_MARGIN) y = p.y - h - ABOVE_POINTER_GAP;
         this.position.set(Math.round(x), Math.round(y));
     }
 }

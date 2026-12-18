@@ -11,7 +11,9 @@ const FLASH_FADE_MS = 1000;
 const FLASH_COLOR = 0xff0000;
 /** The gameplay card ends at this scale, tilted by one degree. */
 const END_SCALE = 0.85;
-const END_ROTATION = Math.PI / 180;
+/** Degrees in a half turn (π radians), to express the one-degree tilt in radians. */
+const DEGREES_PER_HALF_TURN = 180;
+const END_ROTATION = Math.PI / DEGREES_PER_HALF_TURN;
 /** Everything greys from white down to this channel value. */
 const END_GREY = 128;
 const WHITE_CHANNEL = 255;
