@@ -4,12 +4,13 @@ import { Bindable } from "@/core/Bindable";
 import { formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { shortcutTooltip } from "@/input/bindings";
 import { Avatar } from "@/ui/Avatar";
 import { type IconName, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { counterText, fitText, label } from "@/ui/text";
 import { Colors, Metrics } from "@/ui/theme";
-import { UIComponent } from "@/ui/UIComponent";
+import { type TooltipText, UIComponent } from "@/ui/UIComponent";
 
 /** One toolbar slot: icon (+ optional caption), hover wash, active bar. */
 class ToolbarButton extends UIComponent {
@@ -18,7 +19,12 @@ class ToolbarButton extends UIComponent {
     protected readonly glyph: Text;
     protected readonly caption: Text | null;
 
-    constructor(iconName: IconName, tooltip: string, captionText: string | null = null, active?: Bindable<boolean>) {
+    constructor(
+        iconName: IconName,
+        tooltip: TooltipText,
+        captionText: string | null = null,
+        active?: Bindable<boolean>
+    ) {
         super();
         this.hoverBg.alpha = 0;
         this.activeBar.alpha = 0;
@@ -69,7 +75,12 @@ class NotificationButton extends ToolbarButton {
     private readonly count: BitmapText;
 
     constructor(game: Game) {
-        super("bell", "notifications (Ctrl+N)", null, game.notificationOverlay.state);
+        super(
+            "bell",
+            shortcutTooltip(game.input, "notifications", "toggleNotifications"),
+            null,
+            game.notificationOverlay.state
+        );
         this.count = counterText("", { size: 10 });
         this.count.anchor.set(0.5);
         this.addChild(this.badge, this.count);
@@ -217,16 +228,31 @@ export class Toolbar extends UIComponent {
         this.addChild(this.shadow, this.bg, this.left, this.right);
         this.eventMode = "passive";
 
-        const settings = new ToolbarButton("gear", "settings (Ctrl+O)", null, game.settingsOverlay.state);
+        const settings = new ToolbarButton(
+            "gear",
+            shortcutTooltip(game.input, "settings", "toggleSettings"),
+            null,
+            game.settingsOverlay.state
+        );
         settings.onActivate = () => game.settingsOverlay.toggle();
         const home = new ToolbarButton("home", "home");
         home.onActivate = () => game.goHome();
         const mode = new RulesetButton();
         this.leftButtons.push(settings, home, mode);
 
-        const listing = new ToolbarButton("download", "beatmap listing (Ctrl+D)", null, game.listing.state);
+        const listing = new ToolbarButton(
+            "download",
+            shortcutTooltip(game.input, "beatmap listing", "toggleBeatmapListing"),
+            null,
+            game.listing.state
+        );
         listing.onActivate = () => game.listing.toggle();
-        const music = new ToolbarButton("music", "now playing (F6)", null, game.nowPlaying.state);
+        const music = new ToolbarButton(
+            "music",
+            shortcutTooltip(game.input, "now playing", "toggleNowPlaying"),
+            null,
+            game.nowPlaying.state
+        );
         music.onActivate = () => game.nowPlaying.toggle();
         const notifications = new NotificationButton(game);
         const user = new UserButton(game);

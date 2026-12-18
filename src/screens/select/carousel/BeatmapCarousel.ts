@@ -11,7 +11,7 @@ import { MAX_DOTS, SET_HEIGHT, SetPanel } from "@/screens/select/carousel/SetPan
 import type { FilterEntry } from "@/screens/select/filter";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { UIComponent } from "@/ui/UIComponent";
-import { gesture } from "@/ui/UIContext";
+import { uiContext } from "@/ui/UIContext";
 
 const SPACING = 6;
 const SET_STRIDE = SET_HEIGHT + SPACING;
@@ -337,7 +337,7 @@ export class BeatmapCarousel extends UIComponent {
         this.longPress?.cancel();
         const startX = e.global.x,
             startY = e.global.y;
-        let fired = false;
+        const pointerId = e.pointerId;
         const move = (ev: FederatedPointerEvent) => {
             if (Math.hypot(ev.global.x - startX, ev.global.y - startY) >= CLICK_DRAG_DISTANCE) cancel();
         };
@@ -350,8 +350,6 @@ export class BeatmapCarousel extends UIComponent {
             cancel();
             this.scroll.off("pointerup", up);
             this.scroll.off("pointerupoutside", up);
-            // The lift that ends a long-press must not also select the panel.
-            if (fired) setTimeout(() => (gesture.suppressClicks = false), 0);
         };
         this.scroll.on("globalpointermove", move);
         this.scroll.on("pointerup", up);
@@ -361,8 +359,8 @@ export class BeatmapCarousel extends UIComponent {
             () => {
                 this.longPress = null;
                 if (this.scroll.isDragging) return;
-                fired = true;
-                gesture.suppressClicks = true;
+                // The lift that ends a long-press must not also select the panel.
+                uiContext().tapGuard.claim(pointerId);
                 this.menuRequested.emit(target, startX, startY);
             },
             this

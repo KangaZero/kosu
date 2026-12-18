@@ -8,7 +8,7 @@ import { type IconName, icon } from "@/ui/icons";
 import { label, textStyle } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
-import { type TextSink, ui, uiSounds } from "@/ui/UIContext";
+import { type TextSink, uiContext, uiSounds } from "@/ui/UIContext";
 
 export interface TextBoxOptions {
     placeholder?: string | undefined;
@@ -103,13 +103,13 @@ export class TextBox extends UIComponent implements TextSink {
         this._value = v;
         this.caretPos = this.anchor = v.length;
         this.render();
-        if (this.focusedState) ui().textInput.sync(v, this.caretPos, this.anchor);
+        if (this.focusedState) uiContext().textInput.sync(v, this.caretPos, this.anchor);
         if (emit) this.changed.emit(v);
     }
 
     focus(): void {
         if (this.focusedState) return;
-        this.release = ui().textInput.focus(this);
+        this.release = uiContext().textInput.focus(this);
         this.focusedState = true;
         this.blinkClock = 0;
         this.bg.setBorder({ width: 2, color: this.opts.accent ?? Colors.yellow, alpha: 1 });
@@ -265,7 +265,7 @@ export class TextBox extends UIComponent implements TextSink {
         const wasFocused = this.focusedState;
         this.focus();
         // The press must not hand native focus to the canvas (see TextInputProxy).
-        ui().textInput.holdFocus();
+        uiContext().textInput.holdFocus();
         const idx = this.indexAt(local.x);
         const now = performance.now();
         this.clickCount =
@@ -327,7 +327,7 @@ export class TextBox extends UIComponent implements TextSink {
         const len = this._value.length;
         this.anchor = clamp(anchor, 0, len);
         this.caretPos = clamp(caret, 0, len);
-        if (this.focusedState) ui().textInput.sync(this._value, this.caretPos, this.anchor);
+        if (this.focusedState) uiContext().textInput.sync(this._value, this.caretPos, this.anchor);
         this.blinkClock = 0;
         this.render();
     }

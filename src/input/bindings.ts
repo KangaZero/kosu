@@ -367,3 +367,13 @@ export function bindingLabel(binding: string): string {
 export function actionLabel(bindings: Bindings, action: Action): string {
     return bindings[action].map(bindingLabel).join(" / ") || "unbound";
 }
+
+/** Whatever holds the current bindings (the InputManager). */
+export interface BindingsSource {
+    readonly bindings: Bindings;
+}
+
+/** Tooltip text "caption (keys)", built when it shows so it follows rebinds. */
+export function shortcutTooltip(source: BindingsSource, caption: string, action: Action): () => string {
+    return () => `${caption} (${actionLabel(source.bindings, action)})`;
+}

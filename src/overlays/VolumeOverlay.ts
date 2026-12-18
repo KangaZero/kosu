@@ -4,6 +4,7 @@ import type { BindableNumber } from "@/core/Bindable";
 import { lerpColor, scaleColor } from "@/core/color";
 import { damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { shortcutTooltip } from "@/input/bindings";
 import { IconButton } from "@/ui/Button";
 import { counterText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
@@ -146,7 +147,7 @@ export class VolumeOverlay extends UIComponent {
         this.musicMeter = new VolumeMeter("MUSIC", 125, Colors.blueDarker, s.musicVolume);
         this.meters = [this.effectsMeter, this.masterMeter, this.musicMeter];
         this.mute = new IconButton("volumeHigh", { size: 40, iconSize: 16, circle: true });
-        this.mute.tooltip = "toggle mute (Ctrl+F4)";
+        this.mute.tooltip = shortcutTooltip(game.input, "toggle mute", "toggleMute");
         this.mute.onActivate = () => this.toggleMute();
         this.muteBg.circle(20, 20, 20).fill({ color: 0x000000, alpha: 0.75 });
         this.mute.addChildAt(this.muteBg, 0);

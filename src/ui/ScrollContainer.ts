@@ -3,7 +3,7 @@ import { clamp, damp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
 import { UIComponent } from "@/ui/UIComponent";
-import { gesture } from "@/ui/UIContext";
+import { uiContext } from "@/ui/UIContext";
 
 const DRAG_THRESHOLD = 6;
 
@@ -35,6 +35,8 @@ export class ScrollContainer extends UIComponent {
     private velocity = 0;
     private dragging = false;
     private dragArmed = false;
+    /** The pointer whose press may become a drag. */
+    private dragPointer = 0;
     private dragStartY = 0;
     private dragStartScroll = 0;
     private lastMoveY = 0;
@@ -139,6 +141,7 @@ export class ScrollContainer extends UIComponent {
     private onDown(e: FederatedPointerEvent): void {
         if (e.button > 0) return;
         this.dragArmed = true;
+        this.dragPointer = e.pointerId;
         this.dragging = false;
         this.dragStartY = e.global.y;
         this.dragStartScroll = this.current;
@@ -158,7 +161,8 @@ export class ScrollContainer extends UIComponent {
         if (!this.dragging) {
             if (Math.abs(dy) < DRAG_THRESHOLD) return;
             this.dragging = true;
-            gesture.suppressClicks = true;
+            // The tap that ends this drag is not a click.
+            uiContext().tapGuard.claim(this.dragPointer);
         }
         const now = performance.now();
         const dt = Math.max(1, now - this.lastMoveTime);
@@ -184,8 +188,6 @@ export class ScrollContainer extends UIComponent {
             this.dragging = false;
             // Stale velocity (finger rested before lifting) shouldn't fling.
             if (performance.now() - this.lastMoveTime > 80) this.velocity = 0;
-            // Let the tap that ends this drag be ignored, then re-enable.
-            setTimeout(() => (gesture.suppressClicks = false), 0);
         }
     }
 

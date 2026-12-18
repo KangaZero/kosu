@@ -6,6 +6,7 @@ import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
+import { uiContext } from "@/ui/UIContext";
 
 /**
  * Settings row for one key binding (lazer KeyBindingRow): click, then
@@ -17,8 +18,6 @@ export class KeyBindButton extends UIComponent {
     private readonly keyText: Text;
     private listening = false;
     private release: (() => void) | null = null;
-    /** Installed by the game: captures the next key at top priority. */
-    static capture: ((fn: (e: KeyboardEvent) => boolean) => () => void) | null = null;
 
     constructor(
         captionText: string,
@@ -54,12 +53,11 @@ export class KeyBindButton extends UIComponent {
             this.stop();
             return;
         }
-        if (!KeyBindButton.capture) return;
         this.listening = true;
         this.keyBox.setBorder({ width: 2, color: Colors.yellow });
         this.refresh();
-        this.release = KeyBindButton.capture((e) => {
-            if (e.code !== "Escape") this.bindable.value = e.code;
+        this.release = uiContext().keys.capture((event) => {
+            if (event.code !== "Escape") this.bindable.value = event.code;
             this.stop();
             return true;
         });

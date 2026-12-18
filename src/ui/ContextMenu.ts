@@ -1,11 +1,10 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import { delay, type Tween, tween, tweener } from "@/core/Tweener";
-import { Dropdown } from "@/ui/Dropdown";
 import { Icons, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
 import { UIComponent } from "@/ui/UIComponent";
-import { ui, uiSounds } from "@/ui/UIContext";
+import { uiContext, uiSounds } from "@/ui/UIContext";
 
 /** lazer's MenuItemType: text colour of an item. */
 export type MenuItemType = "standard" | "highlighted" | "destructive";
@@ -327,9 +326,9 @@ export class ContextMenu extends UIComponent {
         if (!entries.length) return null;
         const menu = new ContextMenu(entries);
         ContextMenu.current = menu;
-        const layer = ui().popupLayer;
+        const layer = uiContext().popupLayer;
         const p = layer.toLocal({ x: globalX, y: globalY });
-        const vp = ui().viewport();
+        const vp = uiContext().viewport();
         const lt = layer.toLocal({ x: 0, y: 0 });
         const rb = layer.toLocal({ x: vp.width, y: vp.height });
         const w = menu.rootPanel.panelWidth,
@@ -338,8 +337,7 @@ export class ContextMenu extends UIComponent {
         const x = Math.max(lt.x + EDGE, Math.min(p.x, rb.x - w - EDGE));
         const y = Math.max(lt.y + EDGE, Math.min(p.y, rb.y - h - EDGE));
         menu.position.set(x, y);
-        if (Dropdown.popupHook) Dropdown.popupHook.open(menu, () => menu.close());
-        else layer.addChild(menu);
+        uiContext().popups.open(menu, () => menu.close());
         uiSounds()?.play("UI/menu-open");
         menu.rootPanel.animateOpen();
         return menu;
@@ -365,7 +363,7 @@ export class ContextMenu extends UIComponent {
     placeSubmenu(parent: MenuPanel, child: MenuPanel, rowY: number): void {
         this.addChild(child);
         // Pixi's global space is the logical viewport.
-        const vp = ui().viewport();
+        const vp = uiContext().viewport();
         const lt = this.toLocal({ x: 0, y: 0 });
         const rb = this.toLocal({ x: vp.width, y: vp.height });
         let x = parent.x + parent.panelWidth;
@@ -382,7 +380,7 @@ export class ContextMenu extends UIComponent {
         this.closed = true;
         if (ContextMenu.current === this) ContextMenu.current = null;
         this.eventMode = "none";
-        if (Dropdown.popupHook) Dropdown.popupHook.close(this);
+        uiContext().popups.close(this);
         uiSounds()?.play("UI/menu-close");
         tweener.kill(this);
         tween(this, { alpha: 0 }, { duration: FADE, delay: CLOSE_DELAY, ease: "OutQuint" }).finished.then(() =>

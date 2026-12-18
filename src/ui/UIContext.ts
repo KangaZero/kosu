@@ -1,11 +1,13 @@
 import type { Container, FederatedPointerEvent } from "pixi.js";
 import type { UISampleName, UISampleSet } from "@/audio/UISounds";
+import type { TapGuard } from "@/ui/TapGuard";
 import type { UIComponent } from "@/ui/UIComponent";
 
 /**
  * Services that leaf UI components need without threading them through
  * every constructor: popup layer (dropdowns must escape scroll masks),
- * tooltips, sounds and the text-entry bridge. Installed once at boot.
+ * tooltips, sounds, key routing, the drag guard and the text-entry bridge.
+ * Installed once at boot.
  */
 
 export interface UISoundsLike {
@@ -58,8 +60,28 @@ export interface TextSink {
     readonly multiline?: boolean;
 }
 
+/** Handles a raw key press; returns true when it used the key. */
+export type KeyConsumer = (event: KeyboardEvent) => boolean;
+
+export interface PopupHost {
+    /** Show `menu` in the popup layer over a click-away blocker; `close` runs on a click outside or Back. */
+    open(menu: UIComponent, close: () => void): void;
+    /** Remove the blocker `open` added (the menu fades itself out). */
+    close(menu: UIComponent): void;
+}
+
+export interface KeyRouter {
+    /** Keys for a control in focus (a hovered slider's arrows), ahead of screens and overlays; returns a release function. */
+    popup(consumer: KeyConsumer): () => void;
+    /** Every key, ahead of everything (waiting for a key to bind); returns a release function. */
+    capture(consumer: KeyConsumer): () => void;
+}
+
 export interface UIContextServices {
     popupLayer: Container;
+    popups: PopupHost;
+    keys: KeyRouter;
+    tapGuard: TapGuard;
     tooltips: TooltipHost;
     sounds: UISoundsLike | null;
     textInput: TextInputHost;
@@ -71,11 +93,11 @@ export interface UIContextServices {
 
 let services: UIContextServices | null = null;
 
-export function installUIContext(s: UIContextServices): void {
-    services = s;
+export function installUIContext(installed: UIContextServices): void {
+    services = installed;
 }
 
-export function ui(): UIContextServices {
+export function uiContext(): UIContextServices {
     if (!services) throw new Error("UI context not installed");
     return services;
 }
@@ -85,20 +107,12 @@ export function uiSounds(): UISoundsLike | null {
 }
 
 /**
- * Set while a scroll container is being dragged past its tap threshold,
- * so children don't treat the end of a drag as a click.
- */
-export const gesture = {
-    suppressClicks: false,
-};
-
-/**
  * A click on a plain display object, with UIComponent's rules: the primary
  * button only, and never the end of a scroll drag.
  */
 export function onTap(target: Container, handler: (event: FederatedPointerEvent) => void): void {
     target.on("pointertap", (event: FederatedPointerEvent) => {
-        if (event.button > 0 || gesture.suppressClicks) return;
+        if (event.button > 0 || uiContext().tapGuard.swallows(event)) return;
         handler(event);
     });
 }

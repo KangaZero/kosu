@@ -20,10 +20,10 @@ import {
 import { buttonRow, SettingsRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { Box } from "@/ui/Box";
-import { KeyBindButton } from "@/ui/KeyBindButton";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
+import { uiContext } from "@/ui/UIContext";
 
 const SEP = "\n";
 const SLOT_GAP = 6;
@@ -141,17 +141,22 @@ export class ActionBindControl extends UIComponent {
             return;
         }
         this.cancel();
-        if (!KeyBindButton.capture) return;
         this.active = slot;
         slot.setListening(true);
         this.layout();
-        this.release = KeyBindButton.capture((e) => {
-            if (isModifierCode(e.code)) return true; // wait for the key itself
-            if (e.code === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && this.action !== "back") {
+        this.release = uiContext().keys.capture((event) => {
+            if (isModifierCode(event.code)) return true; // wait for the key itself
+            if (
+                event.code === "Escape" &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                !event.shiftKey &&
+                this.action !== "back"
+            ) {
                 this.cancel();
                 return true;
             }
-            this.write(this.slots.indexOf(slot), bindingFromEvent(e));
+            this.write(this.slots.indexOf(slot), bindingFromEvent(event));
             this.cancel();
             return true;
         });
