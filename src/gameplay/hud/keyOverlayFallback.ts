@@ -12,20 +12,44 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 let key: SkinTexture | null = null;
 let background: SkinTexture | null = null;
 
+/** The key texture's size, px at @2x. */
+const KEY_TEXTURE_WIDTH = 86;
+const KEY_TEXTURE_HEIGHT = 92;
+/** The keycap's inset from the texture edge on every side, its corner radius and outline width, px. */
+const KEY_INSET = 3;
+const KEY_CORNER_RADIUS = 14;
+const KEY_OUTLINE_WIDTH = 3;
+/** The top sheen: side and top insets (px), height as a fraction of the space inside them, corner radius (px). */
+const SHEEN_SIDE_INSET = 9;
+const SHEEN_TOP_INSET = 8;
+const SHEEN_HEIGHT_FRACTION = 0.45;
+const SHEEN_CORNER_RADIUS = 9;
+/** The background strip's size, px at @2x, and the radius of its two rounded (screen-left) corners. */
+const BACKGROUND_TEXTURE_WIDTH = 386;
+const BACKGROUND_TEXTURE_HEIGHT = 110;
+const BACKGROUND_CORNER_RADIUS = 18;
+
 export function fallbackKeyTexture(): SkinTexture {
     key ??= {
-        texture: canvasTexture(86, 92, (g, w, h) => {
+        texture: canvasTexture(KEY_TEXTURE_WIDTH, KEY_TEXTURE_HEIGHT, (g, w, h) => {
             const grad = g.createLinearGradient(0, 0, 0, h);
             grad.addColorStop(0, "#ffffff");
             grad.addColorStop(1, "#d9d9e0");
-            rounded(g, 3, 3, w - 6, h - 6, 14);
+            rounded(g, KEY_INSET, KEY_INSET, w - 2 * KEY_INSET, h - 2 * KEY_INSET, KEY_CORNER_RADIUS);
             g.fillStyle = grad;
             g.fill();
-            g.lineWidth = 3;
+            g.lineWidth = KEY_OUTLINE_WIDTH;
             g.strokeStyle = "rgba(40, 40, 60, 0.45)";
             g.stroke();
             // A soft top sheen, like a keycap.
-            rounded(g, 9, 8, w - 18, (h - 16) * 0.45, 9);
+            rounded(
+                g,
+                SHEEN_SIDE_INSET,
+                SHEEN_TOP_INSET,
+                w - 2 * SHEEN_SIDE_INSET,
+                (h - 2 * SHEEN_TOP_INSET) * SHEEN_HEIGHT_FRACTION,
+                SHEEN_CORNER_RADIUS
+            );
             g.fillStyle = "rgba(255, 255, 255, 0.55)";
             g.fill();
         }),
@@ -37,14 +61,14 @@ export function fallbackKeyTexture(): SkinTexture {
 export function fallbackBackgroundTexture(): SkinTexture {
     // Drawn unrotated: x runs down the screen, y = 0 is the screen's right edge.
     background ??= {
-        texture: canvasTexture(386, 110, (g, w, h) => {
+        texture: canvasTexture(BACKGROUND_TEXTURE_WIDTH, BACKGROUND_TEXTURE_HEIGHT, (g, w, h) => {
             g.beginPath();
             g.moveTo(0, 0);
             g.lineTo(w, 0);
-            g.lineTo(w, h - 18);
-            g.quadraticCurveTo(w, h, w - 18, h);
-            g.lineTo(18, h);
-            g.quadraticCurveTo(0, h, 0, h - 18);
+            g.lineTo(w, h - BACKGROUND_CORNER_RADIUS);
+            g.quadraticCurveTo(w, h, w - BACKGROUND_CORNER_RADIUS, h);
+            g.lineTo(BACKGROUND_CORNER_RADIUS, h);
+            g.quadraticCurveTo(0, h, 0, h - BACKGROUND_CORNER_RADIUS);
             g.closePath();
             const grad = g.createLinearGradient(0, 0, 0, h);
             grad.addColorStop(0, "rgba(20, 20, 32, 0.55)");

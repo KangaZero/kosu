@@ -1,6 +1,7 @@
 import { clamp } from "@/core/math";
 import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { elementAt, isOneOf } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 /**
  * The HUD layout model (lazer's SerialisedDrawableInfo + the skin
  * editor's anchoring maths), free of Pixi so it can be tested.
@@ -46,6 +47,12 @@ const FACTORS: Record<Anchor, { x: number; y: number }> = {
     BottomRight: { x: 1, y: 1 },
 };
 
+/** The anchors form a square grid: this many per row and per column. */
+const ANCHOR_GRID_SIZE = 3;
+/** closestAnchor's tiers, as fractions of the area: before the first third the near anchor, past two thirds the far one. */
+const NEAR_TIER_END = 1 / ANCHOR_GRID_SIZE;
+const FAR_TIER_START = 2 / ANCHOR_GRID_SIZE;
+
 /** Where an anchor sits in a box, as fractions of its width and height. */
 export function anchorFactor(a: Anchor): { x: number; y: number } {
     return FACTORS[a];
@@ -54,7 +61,7 @@ export function anchorFactor(a: Anchor): { x: number; y: number } {
 export function anchorFromFactors(fx: number, fy: number): Anchor {
     const col = fx === 0 ? 0 : fx === 1 ? 2 : 1;
     const row = fy === 0 ? 0 : fy === 1 ? 2 : 1;
-    return elementAt(ANCHORS, row * 3 + col);
+    return elementAt(ANCHORS, row * ANCHOR_GRID_SIZE + col);
 }
 
 /** lazer's Anchor names, spaced ("Top left"). */
@@ -221,10 +228,23 @@ export interface Area {
 
 export const MIN_SCALE = 0.05;
 export const MAX_SCALE = 10;
+/** The smallest layout unit, px: keeps it positive so offsets can be divided by it. */
+const MIN_LAYOUT_UNIT = 1e-6;
+/** Degrees in a full turn and a half turn (rotations are stored in degrees). */
+const DEGREES_PER_TURN = 360;
+const DEGREES_PER_HALF_TURN = DEGREES_PER_TURN / 2;
+/** Cross products smaller than this treat the point as on the quad's edge line. */
+const COLLINEAR_EPSILON = 1e-9;
+/** Added to the snap threshold so a box exactly at the threshold still snaps, px. */
+const SNAP_EPSILON = 1e-9;
+/** How much lower (layout units) each extra copy of a component starts, so it doesn't hide the first. */
+const COPY_OFFSET = 40;
+/** Stored ids longer than this are cut. */
+const MAX_ID_LENGTH = 64;
 
 /** One layout unit in pixels: lazer's 1024×768 HUD unit fitted inside the area, times the HUD scale. */
 export function layoutUnit(areaW: number, h: number, hudScale = 1): number {
-    return Math.max(1e-6, scaleToReferenceScreen(areaW, h) * hudScale);
+    return Math.max(MIN_LAYOUT_UNIT, scaleToReferenceScreen(areaW, h) * hudScale);
 }
 
 export function anchorPoint(anchor: Anchor, area: Area): Point {
@@ -241,8 +261,8 @@ export function originPoint(box: Rect, origin: Anchor): Point {
 /** lazer's closest anchor: which third of the area a point is in, on each axis. */
 export function closestAnchor(p: Point, area: Area): Anchor {
     const tier = (v: number, size: number) => {
-        const r = size > 0 ? v / size : 0.5;
-        return r < 1 / 3 ? 0 : r > 2 / 3 ? 1 : 0.5;
+        const r = size > 0 ? v / size : ANCHOR_CENTRE;
+        return r < NEAR_TIER_END ? 0 : r > FAR_TIER_START ? 1 : ANCHOR_CENTRE;
     };
     return anchorFromFactors(tier(p.x, area.w), tier(p.y, area.h));
 }
@@ -264,7 +284,7 @@ export function resolvePlacement(el: HudElementLayout, area: Area, unit: number)
         x: a.x + el.x * unit,
         y: a.y + el.y * unit,
         scale: el.scale * unit,
-        rotation: (el.rotation * Math.PI) / 180,
+        rotation: (el.rotation * Math.PI) / DEGREES_PER_HALF_TURN,
     };
 }
 
@@ -320,7 +340,7 @@ export function quadContains(q: readonly Point[], p: Point): boolean {
         const a = elementAt(q, i),
             b = elementAt(q, (i + 1) % q.length);
         const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        if (Math.abs(cross) < 1e-9) continue;
+        if (Math.abs(cross) < COLLINEAR_EPSILON) continue;
         const s = Math.sign(cross);
         if (sign === 0) sign = s;
         else if (s !== sign) return false;
@@ -438,7 +458,7 @@ export interface Snap {
 export function snapBox(b: Rect, area: Area, threshold: number): Snap {
     const axis = (start: number, size: number, full: number): { d: number; line: number | null } => {
         let best: { d: number; line: number | null } = { d: 0, line: null };
-        let bestDist = threshold + 1e-9;
+        let bestDist = threshold + SNAP_EPSILON;
         for (const edge of [start, start + size / 2, start + size]) {
             for (const target of [0, full / 2, full]) {
                 const dist = Math.abs(target - edge);
@@ -495,7 +515,7 @@ export function newElement(
         origin: spot.anchor,
         fixedAnchor: false,
         x: spot.x,
-        y: spot.y + copies * 40 * (f.y === 1 ? -1 : 1),
+        y: spot.y + copies * COPY_OFFSET * (f.y === 1 ? -1 : 1),
         scale: 1,
         rotation: 0,
         visible: true,
@@ -539,8 +559,8 @@ function isAnchor(v: unknown): v is Anchor {
 
 /** Wrap degrees into (-180, 180]. */
 export function normaliseDegrees(d: number): number {
-    const r = ((d % 360) + 360) % 360;
-    return r > 180 ? r - 360 : r;
+    const r = ((d % DEGREES_PER_TURN) + DEGREES_PER_TURN) % DEGREES_PER_TURN;
+    return r > DEGREES_PER_HALF_TURN ? r - DEGREES_PER_TURN : r;
 }
 
 /**
@@ -567,7 +587,7 @@ export function parseLayout(raw: unknown): HudLayout | null {
         const e = item as Record<string, unknown>;
         if (!isComponentType(e.type)) continue;
         const anchor = isAnchor(e.anchor) ? e.anchor : "Centre";
-        let id = typeof e.id === "string" && e.id ? e.id.slice(0, 64) : e.type;
+        let id = typeof e.id === "string" && e.id ? e.id.slice(0, MAX_ID_LENGTH) : e.type;
         if (elements.some((x) => x.id === id)) id = newElementId(e.type, elements);
         elements.push({
             id,

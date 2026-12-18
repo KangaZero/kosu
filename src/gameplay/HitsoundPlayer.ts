@@ -3,11 +3,27 @@ import { sampleSetName } from "@/audio/SampleBank";
 import { PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import type { PlayableBeatmap, PlayableHitObject, PlayableSlider, SampleSet, SliderEvent } from "@/beatmap/types";
 import { HitSoundFlag } from "@/beatmap/types";
+import { PERCENT_PER_UNIT } from "@/core/units";
 import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
 import type { LegacySkin } from "@/skin/LegacySkin";
 
 /** Stereo spread by horizontal position (lazer's balance adjust). */
 const PAN_AMOUNT = 0.8;
+/** The playfield's horizontal centre as a fraction of its width: sounds there play centred. */
+const HORIZONTAL_CENTRE = 0.5;
+/**
+ * spinnerspin frequencies in Hz: the start, the rise per unit of spin
+ * progress, the cap, and the sample's nominal rate.
+ */
+const SPIN_BASE_FREQUENCY = 20_000;
+const SPIN_FREQUENCY_PER_PROGRESS = 40_000;
+const SPIN_MAX_FREQUENCY = 100_000;
+const SPIN_SAMPLE_FREQUENCY = 44_100;
+/** Loop volumes relative to the hit object's volume: slider slide/whistle, spinner spin. */
+const SLIDER_SLIDE_VOLUME = 0.6;
+const SPINNER_SPIN_VOLUME = 0.5;
+/** Volume of the combo break sound (0–1). */
+const COMBO_BREAK_VOLUME = 0.8;
 
 /**
  * osu!stable's spinnerspin frequency (AudioEngine, as lazer's
@@ -18,7 +34,10 @@ const PAN_AMOUNT = 0.8;
  */
 export function spinnerSpinRate(progress: number, modulate: boolean): number {
     if (!modulate) return 1;
-    return Math.min(100_000, 20_000 + Math.max(0, progress) * 40_000) / 44_100;
+    return (
+        Math.min(SPIN_MAX_FREQUENCY, SPIN_BASE_FREQUENCY + Math.max(0, progress) * SPIN_FREQUENCY_PER_PROGRESS) /
+        SPIN_SAMPLE_FREQUENCY
+    );
 }
 
 /**
@@ -133,7 +152,7 @@ export class HitsoundPlayer {
     }
 
     private pan(x: number): number {
-        return (x / PLAYFIELD_WIDTH - 0.5) * PAN_AMOUNT;
+        return (x / PLAYFIELD_WIDTH - HORIZONTAL_CENTRE) * PAN_AMOUNT;
     }
 
     private sets(
@@ -144,11 +163,11 @@ export class HitsoundPlayer {
         const cp = this.beatmap.controlPoints.at(time);
         const n = normal || cp.sampleSet || 1;
         const a = addition || n;
-        return { normal: n, addition: a, volume: cp.volume / 100 };
+        return { normal: n, addition: a, volume: cp.volume / PERCENT_PER_UNIT };
     }
 
     private volumeFor(h: PlayableHitObject, cpVolume: number): number {
-        return h.hitSample.volume > 0 ? h.hitSample.volume / 100 : cpVolume;
+        return h.hitSample.volume > 0 ? h.hitSample.volume / PERCENT_PER_UNIT : cpVolume;
     }
 
     /** Circle hit or spinner completion. */
@@ -222,7 +241,7 @@ export class HitsoundPlayer {
         }
         if (active) return;
         const s = this.sets(h.time, h.hitSample.normalSet, h.hitSample.additionSet);
-        const vol = this.volumeFor(h, s.volume) * 0.6;
+        const vol = this.volumeFor(h, s.volume) * SLIDER_SLIDE_VOLUME;
         const index = this.indexAt(h.time, h.hitSample.index);
         const loops = [this.loop(s.normal, "sliderslide", index, vol)];
         if (h.hitSound & HitSoundFlag.Whistle) loops.push(this.loop(s.addition, "sliderwhistle", index, vol));
@@ -247,7 +266,7 @@ export class HitsoundPlayer {
                 s.normal,
                 "spinnerspin",
                 this.indexAt(h.time, h.hitSample.index),
-                this.volumeFor(h, s.volume) * 0.5
+                this.volumeFor(h, s.volume) * SPINNER_SPIN_VOLUME
             );
             this.spinIndex = h.index;
         }
@@ -269,10 +288,10 @@ export class HitsoundPlayer {
         const map = this.useBeatmapSamples ? this.custom?.sample("combobreak") : undefined;
         const own = map !== undefined ? map : this.userSkin?.sample("combobreak");
         if (own !== undefined) {
-            if (own) this.samples.playBuffer(own, 0.8);
+            if (own) this.samples.playBuffer(own, COMBO_BREAK_VOLUME);
             return;
         }
-        this.samples.play("combobreak", 0.8);
+        this.samples.play("combobreak", COMBO_BREAK_VOLUME);
     }
 
     private stopSpin(): void {

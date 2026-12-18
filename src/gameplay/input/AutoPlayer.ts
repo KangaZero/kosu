@@ -15,6 +15,10 @@ export interface AutoPress {
 const SPIN_RADIUS = 50;
 const SPIN_SPEED = 0.04; // rad/ms ≈ 380 RPM
 const CENTER = { x: 256, y: 192 };
+/** The cursor ease's midpoint, of both its 0–1 progress and its 0–1 output. */
+const EASE_MIDPOINT = 0.5;
+/** Power on the remaining progress that skews the ease: quick start, gentle arrival. */
+const EASE_SKEW_POWER = 1.5;
 
 /**
  * Deterministic autoplay (lazer's OsuAutoGenerator, simplified): cursor
@@ -81,7 +85,7 @@ export class AutoPlayer {
         if (span <= 0) return { x: to.x, y: to.y, held: false };
         let t = clamp01((time - leaveAt) / span);
         // Ease like the original auto: quick start, gentle arrival.
-        t = 0.5 - Math.sin(((1 - t) ** 1.5 - 0.5) * Math.PI) / 2;
+        t = EASE_MIDPOINT - Math.sin(((1 - t) ** EASE_SKEW_POWER - EASE_MIDPOINT) * Math.PI) / 2;
         return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t, held: false };
     }
 }

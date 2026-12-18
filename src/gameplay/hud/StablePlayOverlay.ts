@@ -2,7 +2,8 @@ import { Container, Sprite, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
 import { REFERENCE_WIDTH, scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
-import { legacyVersion } from "@/gameplay/drawables/context";
+import { legacyVersion, NO_TINT } from "@/gameplay/drawables/context";
+import { LEGACY_ASPECT_HEIGHT, LEGACY_ASPECT_WIDTH } from "@/gameplay/hud/HUDOverlay";
 import {
     COUNTDOWN_ELEMENTS,
     type CountdownElement,
@@ -14,6 +15,7 @@ import {
     sectionTime,
     warningArrowsShown,
 } from "@/gameplay/legacyPlayEvents";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { label } from "@/ui/text";
@@ -29,6 +31,19 @@ const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; siz
 };
 /** A warning arrow at least this tall (in 768-high units) is a full-frame overlay: drawn once, centred. */
 const FULL_FRAME_ARROW = 384;
+/** Warning arrows drawn when the image isn't full-frame: two on each side. */
+const WARNING_ARROW_COUNT = 4;
+/** play-warningarrow's tint from skin.ini Version 2 (arrow-warning is never tinted). */
+const WARNING_ARROW_TINT = 0xff0000;
+/** wosu!'s own countdown text never gets smaller than this font size, px. */
+const MIN_OWN_COUNTDOWN_SIZE = 12;
+/** The left arrows' x inside the play area, as a fraction of its width (the right pair mirrors it). */
+const WARNING_ARROW_INSET = 0.16;
+/** The upper and lower arrows' y, as fractions of the screen height. */
+const WARNING_ARROW_UPPER_Y = 0.25;
+const WARNING_ARROW_LOWER_Y = 0.75;
+/** The section pass / fail is forgotten this long after it appears (ms), well after its flashes and fade end. */
+const SECTION_FORGET_AFTER = 2000;
 
 interface CountdownPiece {
     /** The skin's image, or wosu!'s own text. */
@@ -89,7 +104,7 @@ export class StablePlayOverlay extends Container {
                 if (tex) {
                     view = new Sprite(tex.texture);
                     // Version 1: count3 hangs off the left edge, count2 off the right.
-                    view.anchor.set(v1 && e === "count3" ? 0 : v1 && e === "count2" ? 1 : 0.5, 0.5);
+                    view.anchor.set(v1 && e === "count3" ? 0 : v1 && e === "count2" ? 1 : ANCHOR_CENTRE, ANCHOR_CENTRE);
                 } else {
                     const own = OWN_COUNTDOWN[e];
                     view = label(own.text, {
@@ -102,7 +117,7 @@ export class StablePlayOverlay extends Container {
                     });
                     // Its own style: the size follows the screen (shared label styles must not change).
                     view.style = view.style.clone();
-                    view.anchor.set(0.5);
+                    view.anchor.set(ANCHOR_CENTRE);
                 }
                 view.visible = false;
                 this.countdown.set(e, { view, tex });
@@ -111,7 +126,7 @@ export class StablePlayOverlay extends Container {
         }
         this.passTex = chain.texture("section-pass");
         this.failTex = chain.texture("section-fail");
-        this.section.anchor.set(0.5);
+        this.section.anchor.set(ANCHOR_CENTRE);
         this.section.visible = false;
         this.addChild(this.section);
         // arrow-warning (not tinted) overrides play-warningarrow (red from Version 2, white before).
@@ -119,10 +134,10 @@ export class StablePlayOverlay extends Container {
         this.arrowTex = warning ?? chain.texture("play-warningarrow");
         this.arrowFullFrame = !!this.arrowTex && this.arrowTex.texture.height * this.arrowTex.scale >= FULL_FRAME_ARROW;
         if (this.arrowTex) {
-            for (let i = 0; i < (this.arrowFullFrame ? 1 : 4); i++) {
+            for (let i = 0; i < (this.arrowFullFrame ? 1 : WARNING_ARROW_COUNT); i++) {
                 const a = new Sprite(this.arrowTex.texture);
-                a.anchor.set(0.5);
-                a.tint = warning || v1 ? 0xffffff : 0xff0000;
+                a.anchor.set(ANCHOR_CENTRE);
+                a.tint = warning || v1 ? NO_TINT : WARNING_ARROW_TINT;
                 this.arrows.push(a);
                 this.arrowLayer.addChild(a);
             }
@@ -141,7 +156,7 @@ export class StablePlayOverlay extends Container {
                 const x = !this.stacked ? w / 2 : e === "count3" ? side : e === "count2" ? w - side : w / 2;
                 p.view.position.set(x, h / 2);
             } else {
-                const size = Math.max(12, Math.round(h * OWN_COUNTDOWN[e].size));
+                const size = Math.max(MIN_OWN_COUNTDOWN_SIZE, Math.round(h * OWN_COUNTDOWN[e].size));
                 if ((p.view as Text).style.fontSize !== size) (p.view as Text).style.fontSize = size;
                 p.view.position.set(w / 2, h / 2);
             }
@@ -155,12 +170,15 @@ export class StablePlayOverlay extends Container {
                 arrow.position.set(w / 2, h / 2);
             } else {
                 // Two on each side of the (≤16:9) play area, the right pair mirrored to point inwards.
-                const area = Math.min(w, (h * 16) / 9);
-                const left = (w - area) / 2 + area * 0.16;
+                const area = Math.min(w, (h * LEGACY_ASPECT_WIDTH) / LEGACY_ASPECT_HEIGHT);
+                const left = (w - area) / 2 + area * WARNING_ARROW_INSET;
                 this.arrows.forEach((a, i) => {
                     const right = i >= 2;
                     a.scale.set(right ? -s : s, s);
-                    a.position.set(right ? w - left : left, h * (i % 2 === 0 ? 0.25 : 0.75));
+                    a.position.set(
+                        right ? w - left : left,
+                        h * (i % 2 === 0 ? WARNING_ARROW_UPPER_Y : WARNING_ARROW_LOWER_Y)
+                    );
                 });
             }
         }
@@ -210,7 +228,7 @@ export class StablePlayOverlay extends Container {
         const shown = this.sectionShown;
         const tex = shown ? (shown.passed ? this.passTex : this.failTex) : null;
         const alpha = shown && tex ? sectionAlpha(time - shown.time) : 0;
-        if (shown && time - shown.time > 2000) this.sectionShown = null;
+        if (shown && time - shown.time > SECTION_FORGET_AFTER) this.sectionShown = null;
         this.section.visible = alpha > 0;
         if (!tex || alpha <= 0) return;
         this.section.texture = tex.texture;

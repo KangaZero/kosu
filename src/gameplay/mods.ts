@@ -417,13 +417,16 @@ function coerceSetting(def: ModSettingDef, v: unknown, extended: boolean): ModSe
     return Math.min(range.max, Number(snapped.toFixed(decimals)));
 }
 
+/** Multiplier settings with a step finer than this show two decimals, others one. */
+const ONE_DECIMAL_PRECISION = 0.1;
+
 export function formatSetting(def: ModSettingDef, v: ModSettingValue): string {
     if (def.kind === "toggle") return v ? "On" : "Off";
     const n = Number(v);
     if (def.kind === "difficulty") return n.toFixed(1);
     switch (def.unit) {
         case "multiplier":
-            return formatMultiplier(n, def.precision < 0.1 ? 2 : 1);
+            return formatMultiplier(n, def.precision < ONE_DECIMAL_PRECISION ? 2 : 1);
         case "ms":
             return `${Math.round(n)} ms`;
         default:
@@ -614,6 +617,13 @@ export function modsString(mods: ModSet, separator = ""): string {
 // Effects
 // ----------------------------------------------------------------------
 
+/** Nudges a speed onto its own 0.1 step before flooring (1.3 is stored as 1.2999…). */
+const RATE_STEP_EPSILON = 1e-9;
+/** Above 1× the multiplier rises by the speed change over this (+0.02 per 0.1). */
+const SPEED_UP_MULTIPLIER_DIVISOR = 5;
+/** Below 1× the multiplier is this plus the (negative) speed change (HT 0.75x = 0.30). */
+const SLOW_DOWN_MULTIPLIER_BASE = 0.6;
+
 /**
  * lazer's OsuScoreMultiplierCalculatorV1.rateAdjustMultiplier (formerly
  * ModDoubleTime / ModHalfTime.ScoreMultiplier): +0.02 per 0.1 of speed
@@ -622,8 +632,8 @@ export function modsString(mods: ModSet, separator = ""): string {
  */
 export function rateAdjustMultiplier(speedChange: number): number {
     // The epsilon keeps 1.3 (stored as 1.2999…) on its own 0.1 step.
-    const value = Math.trunc(speedChange * 10 + 1e-9) / 10 - 1;
-    return speedChange >= 1 ? 1 + value / 5 : 0.6 + value;
+    const value = Math.trunc(speedChange * 10 + RATE_STEP_EPSILON) / 10 - 1;
+    return speedChange >= 1 ? 1 + value / SPEED_UP_MULTIPLIER_DIVISOR : SLOW_DOWN_MULTIPLIER_BASE + value;
 }
 
 /**
@@ -734,6 +744,13 @@ export function isAutomated(mods: ModSet): boolean {
     return AUTO.some((a) => mods.has(a));
 }
 
+/** Hard Rock's stat multipliers (CS, and AR / OD / HP) and the cap it never pushes a stat past. */
+const HARD_ROCK_CS_MULTIPLIER = 1.3;
+const HARD_ROCK_MULTIPLIER = 1.4;
+const HARD_ROCK_STAT_MAX = 10;
+/** Easy's multiplier on every stat. */
+const EASY_MULTIPLIER = 0.5;
+
 /**
  * The beatmap difficulty the mods play: Difficulty Adjust's overrides
  * (which may go past 10, or below 0 for AR, with extended limits) or the
@@ -751,15 +768,15 @@ export function adjustDifficulty(
         od = o.od ?? od;
         hp = o.hp ?? hp;
     } else if (mods.has("HR")) {
-        cs = Math.min(cs * 1.3, 10);
-        ar = Math.min(ar * 1.4, 10);
-        od = Math.min(od * 1.4, 10);
-        hp = Math.min(hp * 1.4, 10);
+        cs = Math.min(cs * HARD_ROCK_CS_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        ar = Math.min(ar * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        od = Math.min(od * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
+        hp = Math.min(hp * HARD_ROCK_MULTIPLIER, HARD_ROCK_STAT_MAX);
     } else if (mods.has("EZ")) {
-        cs *= 0.5;
-        ar *= 0.5;
-        od *= 0.5;
-        hp *= 0.5;
+        cs *= EASY_MULTIPLIER;
+        ar *= EASY_MULTIPLIER;
+        od *= EASY_MULTIPLIER;
+        hp *= EASY_MULTIPLIER;
     }
     return { cs, ar, od, hp };
 }

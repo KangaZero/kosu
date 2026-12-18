@@ -36,6 +36,26 @@ const FINAL_SCALE = 1;
 const ROTATION_DURATION = 500;
 const MAX_ROTATION = 0.25;
 
+/** Power of the OutQuint-like ^5 easing curves. */
+const QUINT_POWER = 5;
+/** Points are laid this fraction of the half width apart: numerator, denominator (7/8). */
+const POINT_SPACING_NUMERATOR = 7;
+const POINT_SPACING_DENOMINATOR = 8;
+/** Largest signed 32-bit integer: rotation seeds are drawn below it. */
+const MAX_SEED = 0x7fffffff;
+/**
+ * statelessSingle's hash constants: the seed's salt and multiplier, the
+ * index's offset and multiplier, and two mix multipliers.
+ */
+const HASH_SEED_SALT = 0x9e3779b9;
+const HASH_SEED_MULTIPLIER = 0x85ebca6b;
+const HASH_INDEX_OFFSET = 0x632be5ab;
+const HASH_INDEX_MULTIPLIER = 0xc2b2ae35;
+const HASH_FIRST_MIX_MULTIPLIER = 0x7feb352d;
+const HASH_SECOND_MIX_MULTIPLIER = 0x846ca68b;
+/** 2^24: the 24 hash bits left after `>>> 8`, divided by this, give [0, 1). */
+const HASH_BITS_RANGE = 0x1000000;
+
 /** A point's half extent is the texture's display size × this (SmokeSegment.width / height). */
 export const SMOKE_SIZE_FACTOR = 0.165;
 /** Half extent without a texture (lazer's white pixel fallback). */
@@ -63,17 +83,19 @@ export interface SmokeQuad {
     angle: number;
 }
 
-const outQuint = (f: number) => 1 - (1 - f) ** 5;
+const outQuint = (f: number) => 1 - (1 - f) ** QUINT_POWER;
 
 /** osu-framework's StatelessRNG.NextSingle: a uniform [0, 1) from (seed, index), without state. */
 export function statelessSingle(seed: number, index: number): number {
-    let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 0x632be5ab, 0xc2b2ae35);
+    let h =
+        Math.imul(seed ^ HASH_SEED_SALT, HASH_SEED_MULTIPLIER) ^
+        Math.imul(index + HASH_INDEX_OFFSET, HASH_INDEX_MULTIPLIER);
     h ^= h >>> 16;
-    h = Math.imul(h, 0x7feb352d);
+    h = Math.imul(h, HASH_FIRST_MIX_MULTIPLIER);
     h ^= h >>> 15;
-    h = Math.imul(h, 0x846ca68b);
+    h = Math.imul(h, HASH_SECOND_MIX_MULTIPLIER);
     h ^= h >>> 16;
-    return (h >>> 8) / 0x1000000;
+    return (h >>> 8) / HASH_BITS_RANGE;
 }
 
 export class SmokeSegment {
@@ -100,8 +122,8 @@ export class SmokeSegment {
         private readonly random: () => number
     ) {
         this.startTime = startTime;
-        this.rotationSeed = Math.floor(random() * 0x7fffffff);
-        this.pointInterval = (halfWidth * 7) / 8;
+        this.rotationSeed = Math.floor(random() * MAX_SEED);
+        this.pointInterval = (halfWidth * POINT_SPACING_NUMERATOR) / POINT_SPACING_DENOMINATOR;
         // StartDrawing: the first position always lays a point.
         this.totalDistance = this.pointInterval;
     }
@@ -182,7 +204,7 @@ export class SmokeSegment {
             let alpha = 1;
             const finalFade = finalFadeOutTime - p.time / FINAL_FADE_OUT_SPEED;
             if (finalFade > 0 && p.time >= firstAfterEnd) {
-                const f = clamp01(finalFade / FINAL_FADE_OUT_DURATION) ** 5;
+                const f = clamp01(finalFade / FINAL_FADE_OUT_DURATION) ** QUINT_POWER;
                 alpha = (1 - f) * RE_FADE_IN_ALPHA;
             } else {
                 const initialFade = initialFadeOutTime - p.time;

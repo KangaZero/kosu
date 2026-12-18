@@ -2,7 +2,7 @@ import { Container } from "pixi.js";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import { GameplayLeaderboard, LEADERBOARD_HEIGHT, LEADERBOARD_WIDTH } from "@/gameplay/hud/GameplayLeaderboard";
 import { HealthBar } from "@/gameplay/hud/HealthBar";
-import { HitErrorMeter } from "@/gameplay/hud/HitErrorMeter";
+import { HIT_ERROR_METER_WIDTH, HitErrorMeter } from "@/gameplay/hud/HitErrorMeter";
 import type { HUDOptions, HUDState } from "@/gameplay/hud/HUDOverlay";
 import {
     type BeatmapInfo,
@@ -25,6 +25,11 @@ import { NO_MODS } from "@/gameplay/mods";
 import type { GameSettings } from "@/settings/Settings";
 import type { SkinChain } from "@/skin/SkinChain";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
+
+/** The highest text resolution: at most this × its layout size. */
+const MAX_TEXT_RESOLUTION = 4;
+/** Without a gameplay clock start, the progress pie's intro starts this long before the first object, ms. */
+const DEFAULT_INTRO_LEAD_IN = 1500;
 
 /** What every HUD component may draw from. */
 export interface HudEnv {
@@ -244,7 +249,7 @@ class BeatmapInfoElement extends HudElement<BeatmapInfoDisplay> {
         return this.view.box;
     }
     override prepare(pixelScale: number): void {
-        this.view.setResolution(Math.min(4, pixelScale * dpr()));
+        this.view.setResolution(Math.min(MAX_TEXT_RESOLUTION, pixelScale * dpr()));
     }
 }
 
@@ -311,13 +316,17 @@ export function createHudElement(id: string, type: HudComponentType, env: HudEnv
             return new LegacySongProgressElement(
                 id,
                 type,
-                new LegacySongProgress(opts.introStart ?? beatmap.startTime - 1500, beatmap.startTime, beatmap.endTime),
+                new LegacySongProgress(
+                    opts.introStart ?? beatmap.startTime - DEFAULT_INTRO_LEAD_IN,
+                    beatmap.startTime,
+                    beatmap.endTime
+                ),
                 env
             );
         case "hitErrorMeter": {
             const meter = new HitErrorMeter(hitWindows);
-            // Drawn in its own units (220 across the meh window); the layout scales it.
-            meter.layout(220, 1);
+            // Drawn in its own units across the meh window; the layout scales it.
+            meter.layout(HIT_ERROR_METER_WIDTH, 1);
             return new HitErrorElement(id, type, meter, env);
         }
         case "legacyHitErrorMeter":

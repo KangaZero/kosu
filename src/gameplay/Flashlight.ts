@@ -1,10 +1,21 @@
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { CHANNEL_MAX } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { FLASHLIGHT_SMOOTHNESS, type FlashlightFrame, FlashlightState } from "@/gameplay/FlashlightState";
 import type { FlashlightSettings } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 
 /** Texture radius (px) of the hole's outer edge, where the field becomes opaque. */
 const TEX_OUTER = 255;
+/** Offset from a pixel's corner to its centre, in texture px. */
+const PIXEL_CENTRE = 0.5;
+/** ImageData stores RGBA: bytes per pixel, and the alpha byte's index within a pixel. */
+const BYTES_PER_PIXEL = 4;
+const ALPHA_BYTE = 3;
+/** The t² coefficient of the smoothstep polynomial 3t² − 2t³. */
+const SMOOTHSTEP_SQUARE_COEFFICIENT = 3;
+/** The flashlight's darkness: opaque black around the hole and in the slider dim layer. */
+const DARKNESS_COLOUR = 0x000000;
 
 let holeTexture: Texture | null = null;
 
@@ -25,9 +36,11 @@ function flashlightTexture(): Texture {
     const c = size / 2;
     for (let y = 0; y < size; y++) {
         for (let x = 0; x < size; x++) {
-            const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+            const d = Math.hypot(x + PIXEL_CENTRE - c, y + PIXEL_CENTRE - c);
             const t = clamp01((d - inner) / (TEX_OUTER - inner));
-            img.data[(y * size + x) * 4 + 3] = Math.round(t * t * (3 - 2 * t) * 255);
+            img.data[(y * size + x) * BYTES_PER_PIXEL + ALPHA_BYTE] = Math.round(
+                t * t * (SMOOTHSTEP_SQUARE_COEFFICIENT - 2 * t) * CHANNEL_MAX
+            );
         }
     }
     ctx.putImageData(img, 0, 0);
@@ -54,7 +67,7 @@ export class Flashlight extends Container {
         super();
         this.state = new FlashlightState(settings);
         this.hole = new Sprite(flashlightTexture());
-        this.hole.anchor.set(0.5);
+        this.hole.anchor.set(ANCHOR_CENTRE);
         this.dimLayer.alpha = 0;
         this.addChild(this.hole, this.fill, this.dimLayer);
         this.eventMode = "none";
@@ -63,7 +76,7 @@ export class Flashlight extends Container {
     resize(w: number, h: number): void {
         this.w = w;
         this.h = h;
-        this.dimLayer.clear().rect(0, 0, w, h).fill(0x000000);
+        this.dimLayer.clear().rect(0, 0, w, h).fill(DARKNESS_COLOUR);
     }
 
     /**
@@ -95,13 +108,13 @@ export class Flashlight extends Container {
         this.fill
             .clear()
             .rect(0, 0, w, Math.max(0, y0 + 1))
-            .fill(0x000000)
+            .fill(DARKNESS_COLOUR)
             .rect(0, y1 - 1, w, Math.max(0, h - y1 + 1))
-            .fill(0x000000)
+            .fill(DARKNESS_COLOUR)
             .rect(0, y0, Math.max(0, x0 + 1), y1 - y0)
-            .fill(0x000000)
+            .fill(DARKNESS_COLOUR)
             .rect(x1 - 1, y0, Math.max(0, w - x1 + 1), y1 - y0)
-            .fill(0x000000);
+            .fill(DARKNESS_COLOUR);
         // sh_Flashlight.h: mix(colour, opaque black, dim) = the hole's alpha a
         // composited under a black layer of alpha `dim`: a + dim × (1 − a).
         this.dimLayer.alpha = s.dim;

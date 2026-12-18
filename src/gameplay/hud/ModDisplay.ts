@@ -16,6 +16,8 @@ const SKIN_ICON_SCALE = 0.6;
 const SKIN_ICON_GAP = 2;
 /** What the skin editor shows when no mods are selected, so the component can be found and placed. */
 const PREVIEW_MODS: readonly ModAcronym[] = ["HD", "HR"];
+/** How faintly (0–1 alpha) the skin editor draws those preview mods. */
+const PREVIEW_ALPHA = 0.5;
 
 /**
  * The first osu! skin in the chain with this mod's selection-mod image
@@ -64,7 +66,7 @@ export class ModDisplay extends Container {
         let list = sortedMods(mods);
         if (!list.length && editor) {
             list = [...PREVIEW_MODS];
-            this.row.alpha = 0.5;
+            this.row.alpha = PREVIEW_ALPHA;
         }
         const settings = modSettingsOf(mods);
         const views: { view: Container; w: number; h: number }[] = [];

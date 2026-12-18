@@ -17,6 +17,8 @@ export const BEATMAP_OFFSET_MAX = 50;
 export const BEATMAP_OFFSET_PRECISION = 0.1;
 /** lazer only offers calibration after at least this many timed hits. */
 export const MIN_CALIBRATION_HITS = 10;
+/** Averages under this (ms) would show as 0.0 at one decimal, so they read as on time. */
+const ON_TIME_THRESHOLD_MS = 0.05;
 
 /** What a finished (or abandoned) play leaves behind for calibration. */
 export interface PlayTiming {
@@ -60,7 +62,7 @@ export function canCalibrate(current: number, suggestion: OffsetSuggestion | nul
 /** "12.3 ms late" / "4.0 ms early" / "on time". */
 export function describeAverage(average: number): string {
     const v = Math.abs(average);
-    if (v < 0.05) return "right on time";
+    if (v < ON_TIME_THRESHOLD_MS) return "right on time";
     return `${v.toFixed(1)} ms ${average > 0 ? "late" : "early"}`;
 }
 

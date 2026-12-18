@@ -6,17 +6,28 @@
  * the drawable is gameplay/hud/ComboBursts.
  */
 
+/** osu!'s two irregular combo milestones, in combo. */
+const FIRST_MILESTONE = 30;
+const SECOND_MILESTONE = 60;
+/** From this combo on, every multiple of REGULAR_MILESTONE_STEP is a milestone. */
+const REGULAR_MILESTONES_FROM = 100;
+const REGULAR_MILESTONE_STEP = 50;
+
 /** osu!'s combo milestones: 30x, 60x, 100x, then every multiple of 50. */
 export function isComboMilestone(combo: number): boolean {
-    return combo === 30 || combo === 60 || (combo >= 100 && combo % 50 === 0);
+    return (
+        combo === FIRST_MILESTONE ||
+        combo === SECOND_MILESTONE ||
+        (combo >= REGULAR_MILESTONES_FROM && combo % REGULAR_MILESTONE_STEP === 0)
+    );
 }
 
 /** Position of a milestone in the run: 30 → 0, 60 → 1, 100 → 2, 150 → 3… (-1 if not one). */
 export function milestoneOrdinal(combo: number): number {
     if (!isComboMilestone(combo)) return -1;
-    if (combo === 30) return 0;
-    if (combo === 60) return 1;
-    return 2 + (combo - 100) / 50;
+    if (combo === FIRST_MILESTONE) return 0;
+    if (combo === SECOND_MILESTONE) return 1;
+    return 2 + (combo - REGULAR_MILESTONES_FROM) / REGULAR_MILESTONE_STEP;
 }
 
 export type BurstSide = "left" | "right";

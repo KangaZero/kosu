@@ -13,6 +13,20 @@ import { BUTTON_BITS, type ReplayEvent, SMOKE_BIT } from "@/gameplay/replay/Repl
 
 /** A stable client version (yyyymmdd); lazer reads anything below its own 30000000 range as stable. */
 const OSR_VERSION = 20240411;
+/** Decimal places kept for a frame's cursor coordinates. */
+const FRAME_COORDINATE_DECIMALS = 4;
+/** Byte sizes of the .NET integers the format writes: short, int, long. */
+const SHORT_BYTES = 2;
+const INT_BYTES = 4;
+const LONG_BYTES = 8;
+/** The largest .NET ushort and int: shorts and the score saturate there. */
+const USHORT_MAX = 0xffff;
+const INT_MAX = 0x7fffffff;
+/** .NET BinaryWriter's marker for a non-empty string. */
+const STRING_PRESENT_MARKER = 0x0b;
+/** ms from .NET's epoch (0001-01-01) to JS's (1970-01-01), and .NET DateTime ticks (100 ns) per ms. */
+const DOTNET_EPOCH_OFFSET_MS = 62135596800000n;
+const TICKS_PER_MILLISECOND = 10000n;
 
 /** osu!stable's mod bits (lazer's LegacyMods). Daycore has none and exports as Half Time, like lazer. */
 const LEGACY_MODS: Record<ModAcronym, number> = {
@@ -74,7 +88,9 @@ export function legacyFrames(events: readonly ReplayEvent[]): string {
         const t = Math.round(f.time);
         // Lead-in before the song starts: nothing to judge, and readers skip negative deltas.
         if (t < 0) continue;
-        parts.push(`${t - last}|${+f.x.toFixed(4)}|${+f.y.toFixed(4)}|${f.z}`);
+        parts.push(
+            `${t - last}|${+f.x.toFixed(FRAME_COORDINATE_DECIMALS)}|${+f.y.toFixed(FRAME_COORDINATE_DECIMALS)}|${f.z}`
+        );
         last = t;
     }
     // The RNG seed frame stable writes last.
@@ -119,15 +135,15 @@ class OsrWriter {
     }
 
     short(v: number): void {
-        this.sized(2, (d) => d.setUint16(0, clamp(v, 0, 0xffff), true));
+        this.sized(SHORT_BYTES, (d) => d.setUint16(0, clamp(v, 0, USHORT_MAX), true));
     }
 
     int(v: number): void {
-        this.sized(4, (d) => d.setInt32(0, v, true));
+        this.sized(INT_BYTES, (d) => d.setInt32(0, v, true));
     }
 
     long(v: bigint): void {
-        this.sized(8, (d) => d.setBigInt64(0, v, true));
+        this.sized(LONG_BYTES, (d) => d.setBigInt64(0, v, true));
     }
 
     /** .NET BinaryWriter string as osu! writes it: 0x0b, ULEB128 length, UTF-8 (0x00 when empty). */
@@ -137,7 +153,7 @@ class OsrWriter {
             return;
         }
         const utf8 = new TextEncoder().encode(s);
-        this.byte(0x0b);
+        this.byte(STRING_PRESENT_MARKER);
         let n = utf8.length;
         do {
             let b = n & 0x7f;
@@ -166,7 +182,7 @@ class OsrWriter {
 
 /** .NET DateTime ticks (100 ns since 0001-01-01) for a JS time. */
 function dotNetTicks(ms: number): bigint {
-    return (BigInt(Math.round(ms)) + 62135596800000n) * 10000n;
+    return (BigInt(Math.round(ms)) + DOTNET_EPOCH_OFFSET_MS) * TICKS_PER_MILLISECOND;
 }
 
 export function encodeOsr(s: OsrScore): Uint8Array<ArrayBuffer> {
@@ -190,7 +206,7 @@ export function encodeOsr(s: OsrScore): Uint8Array<ArrayBuffer> {
     w.short(geki);
     w.short(katu);
     w.short(s.countMiss);
-    w.int(Math.min(2 ** 31 - 1, Math.round(s.score)));
+    w.int(Math.min(INT_MAX, Math.round(s.score)));
     w.short(s.maxCombo);
     w.byte(s.perfect ? 1 : 0);
     w.int(mods);

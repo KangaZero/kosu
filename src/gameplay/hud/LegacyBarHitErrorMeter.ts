@@ -5,17 +5,35 @@ import { clamp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { hitErrorColour } from "@/gameplay/hud/hitErrorColour";
 import { TIMED_HIT_RESULTS } from "@/gameplay/scoring/ScoreProcessor";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Colors } from "@/ui/theme";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR. */
 const MAGIC = 1.6;
 const BAR_HEIGHT = 3;
-const HEIGHT = BAR_HEIGHT * 4 * MAGIC;
+/** The strip is this many window-bar heights tall. */
+const HEIGHT_IN_BARS = 4;
+const HEIGHT = BAR_HEIGHT * HEIGHT_IN_BARS * MAGIC;
 const POOL = 50;
 /** Judgement lines appear at 0.4 alpha and fade out over 10 s. */
 const LINE_ALPHA = 0.4;
 const LINE_LIFE = 10000;
 const ARROW_DURATION = 800;
+/** The centre line's width (lazer units before the 1.6× magic scale) and colour. */
+const CENTRE_LINE_WIDTH = 1.5;
+const CENTRE_LINE_COLOUR = 0xffffff;
+/** A judgement line's width, lazer units. */
+const LINE_WIDTH = 3;
+/** The average arrow: width and height before its scale, the scale, and its colour. */
+const ARROW_WIDTH = 17;
+const ARROW_HEIGHT = 8;
+const ARROW_SCALE = 0.6;
+const ARROW_COLOUR = 0xffffff;
+/** Relative positions run from minus this (left edge) to this (right edge). */
+const MAX_RELATIVE_POSITION = 0.5;
+/** The arrow's running average: the share kept from the previous average and the share of each new hit. */
+const FLOATING_ERROR_DECAY = 0.8;
+const FLOATING_ERROR_WEIGHT = 0.2;
 
 interface Line {
     sprite: Sprite;
@@ -57,12 +75,14 @@ export class LegacyBarHitErrorMeter extends Container {
             const barWidth = windows[judgement] * MAGIC;
             bars.rect(-barWidth / 2, -HEIGHT / 2 - barHeight / 2, barWidth, barHeight).fill(Colors[judgement]);
         }
-        bars.rect(-0.75 * MAGIC, -HEIGHT, 1.5 * MAGIC, HEIGHT).fill(0xffffff);
+        bars.rect((-CENTRE_LINE_WIDTH / 2) * MAGIC, -HEIGHT, CENTRE_LINE_WIDTH * MAGIC, HEIGHT).fill(
+            CENTRE_LINE_COLOUR
+        );
         this.addChild(bars);
         for (let i = 0; i < POOL; i++) {
             const s = new Sprite(Texture.WHITE);
-            s.anchor.set(0.5);
-            s.setSize(3, HEIGHT);
+            s.anchor.set(ANCHOR_CENTRE);
+            s.setSize(LINE_WIDTH, HEIGHT);
             s.y = -HEIGHT / 2;
             s.blendMode = "add";
             s.visible = false;
@@ -70,9 +90,9 @@ export class LegacyBarHitErrorMeter extends Container {
             this.addChild(s);
         }
         // A downward triangle hanging from the top edge.
-        const aw = 17 * 0.6;
-        const ah = 8 * 0.6;
-        this.arrow.poly([-aw / 2, 0, aw / 2, 0, 0, ah]).fill(0xffffff);
+        const aw = ARROW_WIDTH * ARROW_SCALE;
+        const ah = ARROW_HEIGHT * ARROW_SCALE;
+        this.arrow.poly([-aw / 2, 0, aw / 2, 0, 0, ah]).fill(ARROW_COLOUR);
         this.arrow.y = -HEIGHT;
         this.addChild(this.arrow);
     }
@@ -84,7 +104,7 @@ export class LegacyBarHitErrorMeter extends Container {
 
     /** -0.5..0.5 across the meter (lazer's getRelativeJudgementPosition). */
     private relative(error: number): number {
-        return clamp(error / this.widestWindow / 2, -0.5, 0.5);
+        return clamp(error / this.widestWindow / 2, -MAX_RELATIVE_POSITION, MAX_RELATIVE_POSITION);
     }
 
     add(error: number): void {
@@ -96,7 +116,7 @@ export class LegacyBarHitErrorMeter extends Container {
         line.sprite.alpha = LINE_ALPHA;
         line.sprite.visible = true;
         line.at = this.clock;
-        this.floatingError = this.floatingError * 0.8 + rel * 0.2;
+        this.floatingError = this.floatingError * FLOATING_ERROR_DECAY + rel * FLOATING_ERROR_WEIGHT;
         this.arrowFrom = this.arrow.x / (this.halfWidth * 2);
         this.arrowTo = this.floatingError;
         this.arrowAt = this.clock;

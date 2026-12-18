@@ -1,4 +1,5 @@
 import { Container, Graphics } from "pixi.js";
+import { CHANNEL_MAX } from "@/core/color";
 import { clamp01 } from "@/core/math";
 
 export interface SongProgressState {
@@ -26,13 +27,20 @@ export function songProgressAt(time: number, introStart: number, firstHit: numbe
 
 /** The pie's size (lazer units): a 33-unit ring, the pie at 0.92 of it. */
 export const PIE_SIZE = 33;
-const PIE_RADIUS = (PIE_SIZE * 0.92) / 2;
+const PIE_FILL_FRACTION = 0.92;
+const PIE_RADIUS = (PIE_SIZE * PIE_FILL_FRACTION) / 2;
 const BORDER = 2;
 const DOT = 4;
+/** The ring and its centre dot. */
+const RING_COLOUR = 0xffffff;
 /** lazer's colours: white at 60% while playing, lime at 60% during the intro. */
 const PLAY_COLOUR = 0xffffff;
 const INTRO_COLOUR = 0xc7ff2f;
-const PIE_ALPHA = 153 / 255;
+/** The pie's alpha as an 8-bit channel value (60%). */
+const PIE_ALPHA_CHANNEL = 153;
+const PIE_ALPHA = PIE_ALPHA_CHANNEL / CHANNEL_MAX;
+/** A pie within this of a full turn (radians) is drawn as a full circle. */
+const FULL_TURN_EPSILON = 1e-6;
 /** Redraw once the pie's edge has moved this far (radians). */
 const REDRAW_STEP = 0.004;
 
@@ -58,9 +66,9 @@ export class LegacySongProgress extends Container {
         this.eventMode = "none";
         const ring = new Graphics()
             .circle(-PIE_SIZE / 2, 0, PIE_SIZE / 2 - BORDER / 2)
-            .stroke({ width: BORDER, color: 0xffffff })
+            .stroke({ width: BORDER, color: RING_COLOUR })
             .circle(-PIE_SIZE / 2, 0, DOT / 2)
-            .fill(0xffffff);
+            .fill(RING_COLOUR);
         this.addChild(this.pie, ring);
     }
 
@@ -81,7 +89,7 @@ export class LegacySongProgress extends Container {
         const cx = -PIE_SIZE / 2;
         const top = -Math.PI / 2;
         const colour = intro ? INTRO_COLOUR : PLAY_COLOUR;
-        if (angle >= Math.PI * 2 - 1e-6) {
+        if (angle >= Math.PI * 2 - FULL_TURN_EPSILON) {
             g.circle(cx, 0, PIE_RADIUS).fill({ color: colour, alpha: PIE_ALPHA });
             return;
         }

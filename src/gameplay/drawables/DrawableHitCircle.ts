@@ -7,14 +7,24 @@ import {
     comboColor,
     type DrawableContext,
     hitAnimationShown,
+    MISS_FADE,
 } from "@/gameplay/drawables/context";
 import type { CircleState } from "@/gameplay/GameplayRules";
+
+/** How long (ms) the note-lock shake lasts. */
+const SHAKE_DURATION = 120;
+/** The shake's sine phase over SHAKE_DURATION, in half turns (π radians each): 6 makes 3 full swings. */
+const SHAKE_PHASE_HALF_TURNS = 6;
+/** The shake's starting amplitude, in osu! px (it decays linearly to 0). */
+const SHAKE_AMPLITUDE = 8;
 
 /** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */
 export function shakeOffset(time: number, shakeAt: number): number {
     const dt = time - shakeAt;
-    if (dt < 0 || dt > 120) return 0;
-    return Math.sin((dt / 120) * Math.PI * 6) * 8 * (1 - dt / 120);
+    if (dt < 0 || dt > SHAKE_DURATION) return 0;
+    return (
+        Math.sin((dt / SHAKE_DURATION) * Math.PI * SHAKE_PHASE_HALF_TURNS) * SHAKE_AMPLITUDE * (1 - dt / SHAKE_DURATION)
+    );
 }
 
 export interface Drawable extends Container {
@@ -58,7 +68,7 @@ export class DrawableHitCircle extends Container implements Drawable {
         }
         const dt = time - s.judgedAt;
         this.approach.visible = false;
-        if (s.result === "miss") return this.piece.showMiss(dt, this.lastAlpha) || dt < 100;
+        if (s.result === "miss") return this.piece.showMiss(dt, this.lastAlpha) || dt < MISS_FADE;
         if (!hitAnimationShown(time, s.judgedAt, ctx.instafadeCircles)) {
             this.piece.visible = false;
             return false;

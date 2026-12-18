@@ -25,6 +25,17 @@ const MIN_BEAT_LENGTH = 50;
 const BARS_PER_SEGMENT = 4;
 /** Half-beats (Divisor). */
 const DIVISOR = 2;
+/** The meters (beats per bar) with a kick / clap / hat pattern: 3/4 and 4/4. */
+const TRIPLE_METER = 3;
+const QUADRUPLE_METER = 4;
+/** Half-beats before the pattern repeats: a whole 3/4 bar, two beats of 4/4. */
+const TRIPLE_PATTERN_LENGTH = 6;
+const QUADRUPLE_PATTERN_LENGTH = 4;
+/** The clap's half-beat within the pattern: the second half of beat 2 in 3/4, beat 2 in 4/4. */
+const TRIPLE_CLAP_STEP = 3;
+const QUADRUPLE_CLAP_STEP = 2;
+/** How close a tick rate must be to a multiple of 2 to play hats. */
+const TICK_RATE_TOLERANCE = 1e-6;
 
 export interface NightcoreBeat {
     /** Index of the red line in effect (among the uninherited points). */
@@ -67,16 +78,21 @@ export function nightcoreSamples(
     const segment = meter * DIVISOR * BARS_PER_SEGMENT;
     const inSegment = index % segment;
     if (inSegment === 0 && (index > 0 || !omitFirstBarLine)) out.push("nightcore-finish");
-    const step = meter === 3 ? inSegment % 6 : meter === 4 ? inSegment % 4 : -1;
+    const step =
+        meter === TRIPLE_METER
+            ? inSegment % TRIPLE_PATTERN_LENGTH
+            : meter === QUADRUPLE_METER
+              ? inSegment % QUADRUPLE_PATTERN_LENGTH
+              : -1;
     if (step < 0) return out;
     if (step === 0) out.push("nightcore-kick");
-    else if (step === (meter === 3 ? 3 : 2)) out.push("nightcore-clap");
+    else if (step === (meter === TRIPLE_METER ? TRIPLE_CLAP_STEP : QUADRUPLE_CLAP_STEP)) out.push("nightcore-clap");
     else if (playHats) out.push("nightcore-hat");
     return out;
 }
 
 /** stable / lazer: hats only for slider tick rates that are multiples of 2. */
-export const nightcorePlaysHats = (tickRate: number): boolean => Math.abs(tickRate % 2) < 1e-6;
+export const nightcorePlaysHats = (tickRate: number): boolean => Math.abs(tickRate % 2) < TICK_RATE_TOLERANCE;
 
 /**
  * lazer's BeatSyncedContainer.MISTIMED_ALLOWANCE (16 ms at lazer's

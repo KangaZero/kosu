@@ -1,6 +1,7 @@
 import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { ComboEndVariant } from "@/gameplay/scoring/comboEnd";
 import { lazerGrade, stableGrade } from "@/gameplay/scoring/grades";
 import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -36,6 +37,22 @@ const LAZER_TAIL_VALUE = 150;
 /** ScoreV1 for a slider tick, and for a head, repeat or tail. */
 const STABLE_TICK_SCORE = 10;
 const STABLE_SLIDER_PART_SCORE = 30;
+/** ScoreV1's combo bonus divisor: value × combo × difficulty × mods / this. */
+const COMBO_BONUS_DIVISOR = 25;
+/** ScoreV1 for a spinner spin, and for a bonus spin (stable's +1000 on top of the spin's 100). */
+const SPIN_SCORE = 100;
+const BONUS_SPIN_SCORE = 1100;
+/**
+ * Stable's difficulty points: objects per drain second × the density factor, capped at the
+ * density maximum, plus HP + CS + OD, ÷ the points divisor × the points scale.
+ */
+const DENSITY_FACTOR = 8;
+const DENSITY_MAX = 16;
+const DIFFICULTY_POINTS_DIVISOR = 38;
+const DIFFICULTY_POINTS_SCALE = 5;
+/** lazer's DrawableSpinner: progress past these earns an ok, a meh (a full spin earns a great). */
+const SPINNER_OK_PROGRESS = 0.9;
+const SPINNER_MEH_PROGRESS = 0.75;
 
 /**
  * osu!stable ScoreV1 rules:
@@ -102,7 +119,10 @@ export class ScoreProcessor {
         if (this.mechanics === "lazer") return this.accuracyMax > 0 ? this.accuracyBase / this.accuracyMax : 1;
         const n = this.judgedCount;
         if (n === 0) return 1;
-        return (300 * this.count300 + 100 * this.count100 + 50 * this.count50) / (300 * n);
+        return (
+            (RESULT_VALUE.great * this.count300 + RESULT_VALUE.ok * this.count100 + RESULT_VALUE.meh * this.count50) /
+            (RESULT_VALUE.great * n)
+        );
     }
 
     /**
@@ -116,7 +136,8 @@ export class ScoreProcessor {
         this.accuracyMax += RESULT_VALUE.great;
         this.score +=
             value +
-            (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) / 25;
+            (value * Math.max(comboBefore - 1, 0) * this.opts.difficultyMultiplier * this.opts.modMultiplier) /
+                COMBO_BONUS_DIVISOR;
         switch (result) {
             case "great":
                 this.count300++;
@@ -166,7 +187,7 @@ export class ScoreProcessor {
 
     /** One scoring spinner rotation (bonus once the spinner is cleared). */
     applySpin(bonus: boolean): void {
-        this.score += bonus ? 1100 : 100;
+        this.score += bonus ? BONUS_SPIN_SCORE : SPIN_SCORE;
         this.changed.emit();
     }
 
@@ -203,9 +224,9 @@ export function difficultyMultiplier(
     objectCount: number,
     drainMs: number
 ): number {
-    const drainSeconds = Math.max(1, drainMs / 1000);
-    const density = clamp((objectCount / drainSeconds) * 8, 0, 16);
-    return Math.round(((d.hp + d.cs + d.od + density) / 38) * 5);
+    const drainSeconds = Math.max(1, drainMs / MILLISECONDS_PER_SECOND);
+    const density = clamp((objectCount / drainSeconds) * DENSITY_FACTOR, 0, DENSITY_MAX);
+    return Math.round(((d.hp + d.cs + d.od + density) / DIFFICULTY_POINTS_DIVISOR) * DIFFICULTY_POINTS_SCALE);
 }
 
 /** Map a slider's fraction of hit parts to its final judgement (stable). */
@@ -220,8 +241,8 @@ export function sliderResult(hitParts: number, totalParts: number): HitResult {
 /** Spinner judgement from progress (rotations / required), lazer's DrawableSpinner thresholds. */
 export function spinnerResult(progress: number): HitResult {
     if (progress >= 1) return "great";
-    if (progress > 0.9) return "ok";
-    if (progress > 0.75) return "meh";
+    if (progress > SPINNER_OK_PROGRESS) return "ok";
+    if (progress > SPINNER_MEH_PROGRESS) return "meh";
     return "miss";
 }
 

@@ -2,12 +2,28 @@ import { BitmapText, Container, Graphics, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
 import { Easing } from "@/core/easing";
 import { formatAccuracy } from "@/core/format";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { MIN_BREAK } from "@/gameplay/legacyPlayEvents";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
 import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
 
 const FADE = 300;
+/** Horizontal distance of the accuracy (left) and rank (right) columns from the centre. */
+const STAT_COLUMN_OFFSET = 90;
+/** Top of the stat captions and of their values, below the bar. */
+const CAPTION_Y = 56;
+const VALUE_Y = 74;
+/** Below this alpha (0–1) the overlay is hidden. */
+const MIN_VISIBLE_ALPHA = 0.001;
+/** Half the bar's width at the break's start, as a fraction of the screen width. */
+const BAR_HALF_WIDTH_FRACTION = 0.35;
+/** The bar's height; its ends are fully rounded. */
+const BAR_HEIGHT = 6;
+const BAR_CORNER_RADIUS = BAR_HEIGHT / 2;
+/** The countdown's centre, above the bar. */
+const COUNTER_Y = -42;
 
 /**
  * lazer's break overlay: a countdown in the middle, a bar that shrinks
@@ -30,12 +46,13 @@ export class BreakOverlay extends Container {
         super();
         this.eventMode = "none";
         this.counter = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 48 } });
-        this.counter.anchor.set(0.5);
+        this.counter.anchor.set(ANCHOR_CENTRE);
         this.accCaption = label("accuracy", { size: 14, weight: "600", color: Colors.grayC });
         this.gradeCaption = label("rank", { size: 14, weight: "600", color: Colors.grayC });
         this.accText = label("", { size: 22, weight: "700" });
         this.gradeText = label("", { size: 22, weight: "800" });
-        for (const t of [this.accCaption, this.gradeCaption, this.accText, this.gradeText]) t.anchor.set(0.5, 0);
+        for (const t of [this.accCaption, this.gradeCaption, this.accText, this.gradeText])
+            t.anchor.set(ANCHOR_CENTRE, 0);
         this.addChild(this.bar, this.counter, this.accCaption, this.gradeCaption, this.accText, this.gradeText);
         this.visible = false;
     }
@@ -51,10 +68,10 @@ export class BreakOverlay extends Container {
 
     layout(width: number): void {
         this.w = width;
-        this.accCaption.position.set(-90, 56);
-        this.gradeCaption.position.set(90, 56);
-        this.accText.position.set(-90, 74);
-        this.gradeText.position.set(90, 74);
+        this.accCaption.position.set(-STAT_COLUMN_OFFSET, CAPTION_Y);
+        this.gradeCaption.position.set(STAT_COLUMN_OFFSET, CAPTION_Y);
+        this.accText.position.set(-STAT_COLUMN_OFFSET, VALUE_Y);
+        this.gradeText.position.set(STAT_COLUMN_OFFSET, VALUE_Y);
     }
 
     update(time: number, accuracy: number, grade: Grade): void {
@@ -66,20 +83,20 @@ export class BreakOverlay extends Container {
         const fadeIn = Math.min(1, (time - b.startTime) / FADE);
         const fadeOut = Math.min(1, (b.endTime - time) / FADE);
         this.alpha = Math.max(0, Math.min(fadeIn, fadeOut));
-        this.visible = this.alpha > 0.001;
+        this.visible = this.alpha > MIN_VISIBLE_ALPHA;
         const remaining = b.endTime - time;
         const frac = Math.max(0, remaining / (b.endTime - b.startTime));
-        const half = this.w * 0.35 * Easing.OutQuad(frac);
+        const half = this.w * BAR_HALF_WIDTH_FRACTION * Easing.OutQuad(frac);
         this.bar
             .clear()
-            .roundRect(-half, -3, half * 2, 6, 3)
+            .roundRect(-half, -BAR_HEIGHT / 2, half * 2, BAR_HEIGHT, BAR_CORNER_RADIUS)
             .fill({ color: 0xffffff, alpha: 0.85 });
-        const second = Math.ceil(remaining / 1000);
+        const second = Math.ceil(remaining / MILLISECONDS_PER_SECOND);
         if (second !== this.shownSecond) {
             this.shownSecond = second;
             this.counter.text = String(Math.max(0, second));
         }
-        this.counter.y = -42;
+        this.counter.y = COUNTER_Y;
         this.accText.text = formatAccuracy(accuracy);
         if (grade !== this.shownGrade) {
             this.shownGrade = grade;

@@ -4,11 +4,14 @@ import type { PlayableBeatmap } from "@/beatmap/types";
 import { elementAt } from "@/core/typeHelpers";
 import {
     cappedFrames,
+    DEGREES_PER_HALF_TURN,
     type DrawableContext,
     fromDefaultSkin,
     legacyScale,
+    MIN_VISIBLE_ALPHA,
     makeKiaiFlash,
     makeLegacyKiaiFlash,
+    NO_TINT,
     OBJECT_SIZE,
 } from "@/gameplay/drawables/context";
 import { type Drawable, DrawableHitCircle } from "@/gameplay/drawables/DrawableHitCircle";
@@ -20,6 +23,25 @@ import type { GameplayRules } from "@/gameplay/GameplayRules";
 import { SliderResources } from "@/graphics/slider/SliderRenderer";
 import { LEGACY_SLIDER_PROFILE } from "@/graphics/slider/sliderGeometry";
 import type { SkinChain } from "@/skin/SkinChain";
+
+/** The spinner fade cover reaches this many playfield widths and heights past each edge (far past any screen edge). */
+const SPINNER_FADE_MARGIN_PLAYFIELDS = 8;
+/** The spinner fade cover's whole width and height, in playfields: both margins and the playfield itself. */
+const SPINNER_FADE_SPAN_PLAYFIELDS = SPINNER_FADE_MARGIN_PLAYFIELDS * 2 + 1;
+/** The colour osu!stable's SpinnerFadePlayfield darkens the screen towards. */
+const SPINNER_FADE_COLOR = 0x000000;
+/** How many hit object kinds there are (circle, slider, spinner): the warm-up draws one of each. */
+const HIT_OBJECT_KIND_COUNT = 3;
+/** The warm-up draws every judgement this many ms into its animation. */
+const WARM_UP_JUDGEMENT_TIME = 50;
+/**
+ * lazer's fail animation: each object spins to a random angle within
+ * ±FAIL_SPIN_MAX_DEGREES (a FAIL_SPIN_RANGE_DEGREES spread) and falls
+ * FAIL_DROP_DISTANCE osu! px.
+ */
+const FAIL_SPIN_MAX_DEGREES = 90;
+const FAIL_SPIN_RANGE_DEGREES = FAIL_SPIN_MAX_DEGREES * 2;
+const FAIL_DROP_DISTANCE = 400;
 
 export interface PlayfieldOptions {
     renderer: Renderer;
@@ -124,8 +146,13 @@ export class Playfield extends Container {
         this.fadeForSpinners = o.skin.config("spinnerFadePlayfield");
         // Far past any screen edge in playfield units.
         this.spinnerFade
-            .rect(-PLAYFIELD_WIDTH * 8, -PLAYFIELD_HEIGHT * 8, PLAYFIELD_WIDTH * 17, PLAYFIELD_HEIGHT * 17)
-            .fill(0x000000);
+            .rect(
+                -PLAYFIELD_WIDTH * SPINNER_FADE_MARGIN_PLAYFIELDS,
+                -PLAYFIELD_HEIGHT * SPINNER_FADE_MARGIN_PLAYFIELDS,
+                PLAYFIELD_WIDTH * SPINNER_FADE_SPAN_PLAYFIELDS,
+                PLAYFIELD_HEIGHT * SPINNER_FADE_SPAN_PLAYFIELDS
+            )
+            .fill(SPINNER_FADE_COLOR);
         this.spinnerFade.eventMode = "none";
         this.spinnerFade.visible = false;
         if (this.followPoints) {
@@ -189,7 +216,7 @@ export class Playfield extends Container {
         const objs = this.o.beatmap.hitObjects;
         const seen = new Set<string>();
         const temp: Drawable[] = [];
-        for (let index = 0; index < objs.length && seen.size < 3; index++) {
+        for (let index = 0; index < objs.length && seen.size < HIT_OBJECT_KIND_COUNT; index++) {
             const hitObject = elementAt(objs, index);
             if (seen.has(hitObject.kind)) continue;
             seen.add(hitObject.kind);
@@ -199,8 +226,8 @@ export class Playfield extends Container {
             drawable.updateAt(hitObject.kind === "circle" ? hitObject.time - this.ctx.preempt / 2 : hitObject.time + 1);
         }
         const first = elementAt(objs, 0);
-        for (const r of ["great", "ok", "meh", "miss"] as const) this.judgements.add(r, first.x, first.y, 0, 0xffffff);
-        this.judgements.update(50);
+        for (const r of ["great", "ok", "meh", "miss"] as const) this.judgements.add(r, first.x, first.y, 0, NO_TINT);
+        this.judgements.update(WARM_UP_JUDGEMENT_TIME);
         render();
         for (const d of temp) d.destroy();
         this.judgements.clear();
@@ -224,7 +251,7 @@ export class Playfield extends Container {
                 drawable.destroy();
             } else if (drawable instanceof DrawableSpinner) spinnerFade = Math.max(spinnerFade, drawable.fadeAlpha);
         }
-        this.spinnerFade.visible = this.fadeForSpinners && spinnerFade > 0.001;
+        this.spinnerFade.visible = this.fadeForSpinners && spinnerFade > MIN_VISIBLE_ALPHA;
         this.spinnerFade.alpha = spinnerFade;
         if (this.followPoints?.visible) this.followPoints.update(time);
         this.judgements.update(time);
@@ -246,12 +273,18 @@ export class Playfield extends Container {
                 const cx = b.x + b.width / 2,
                     cy = b.y + b.height / 2;
                 c.pivot.set(cx, cy);
-                f = { spin: ((Math.random() * 180 - 90) * Math.PI) / 180, x: c.x + cx, y: c.y + cy };
+                f = {
+                    spin:
+                        ((Math.random() * FAIL_SPIN_RANGE_DEGREES - FAIL_SPIN_MAX_DEGREES) * Math.PI) /
+                        DEGREES_PER_HALF_TURN,
+                    x: c.x + cx,
+                    y: c.y + cy,
+                };
                 this.failState.set(d, f);
             }
-            c.position.set(f.x, f.y + 400 * t);
+            c.position.set(f.x, f.y + FAIL_DROP_DISTANCE * t);
             c.rotation = f.spin * t;
-            c.scale.set(1 - 0.5 * t);
+            c.scale.set(1 - t / 2);
         }
         const a = Math.max(0, 1 - t * 2);
         this.objectLayer.alpha = a;
