@@ -44,25 +44,25 @@ describe("migrateOnce", () => {
         const db = createMemoryAppDatabase();
         const apply = vi.fn();
         const source = async () => legacy();
-        expect(await migrateOnce(db.kv, "x", apply, source)).toBe(true);
-        expect(await migrateOnce(db.kv, "x", apply, source)).toBe(false);
+        expect(await migrateOnce(db.store("kv"), "x", apply, source)).toBe(true);
+        expect(await migrateOnce(db.store("kv"), "x", apply, source)).toBe(false);
         expect(apply).toHaveBeenCalledTimes(1);
         // independent consumers have independent flags
-        expect(await migrateOnce(db.kv, "y", apply, source)).toBe(true);
+        expect(await migrateOnce(db.store("kv"), "y", apply, source)).toBe(true);
     });
 
     it("retries next time when the read was incomplete or apply threw", async () => {
         const db = createMemoryAppDatabase();
         const apply = vi.fn();
-        await migrateOnce(db.kv, "x", apply, async () => legacy({ ok: false }));
-        await migrateOnce(db.kv, "x", apply, async () => legacy());
+        await migrateOnce(db.store("kv"), "x", apply, async () => legacy({ ok: false }));
+        await migrateOnce(db.store("kv"), "x", apply, async () => legacy());
         expect(apply).toHaveBeenCalledTimes(2);
 
         const boom = vi.fn(() => {
             throw new Error("boom");
         });
-        expect(await migrateOnce(db.kv, "z", boom, async () => legacy())).toBe(false);
-        expect(await migrateOnce(db.kv, "z", apply, async () => legacy())).toBe(true);
+        expect(await migrateOnce(db.store("kv"), "z", boom, async () => legacy())).toBe(false);
+        expect(await migrateOnce(db.store("kv"), "z", apply, async () => legacy())).toBe(true);
     });
 });
 

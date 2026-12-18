@@ -14,8 +14,10 @@ import {
     sortCollections,
 } from "@/beatmap/collections";
 import { Bindable } from "@/core/Bindable";
+import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import { KvDocument } from "@/storage/KvDocument";
 
 const KEY = "collections";
 const FILTER_KEY = "collectionFilter";
@@ -33,21 +35,27 @@ export class CollectionStore {
     /** Song select's collection filter: a collection id, or '' for all beatmaps. */
     readonly filter = new Bindable<string>("");
     private list: BeatmapCollection[] = [];
-    private db: AppDatabase | null = null;
-    private ready: Promise<void> | null = null;
     private loaded = false;
-    /** Writes run in order so a slow put can't overwrite a newer one. */
-    private writes: Promise<void> = Promise.resolve();
+    private readonly listDocument: KvDocument<BeatmapCollection[]>;
+    private readonly filterDocument: KvDocument<string>;
+    /** Loads the collections and the filter on the first call. */
+    private readonly loading = once(() => this.load());
 
-    constructor(private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase()) {
-        this.filter.bind((v) => {
-            if (this.loaded) this.enqueue((db) => db.kv.put(v, FILTER_KEY));
+    constructor(dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase()) {
+        this.listDocument = new KvDocument(dbSource, KEY, sanitizeCollections, "collections");
+        this.filterDocument = new KvDocument(
+            dbSource,
+            FILTER_KEY,
+            (stored) => (typeof stored === "string" ? stored : null),
+            "collections"
+        );
+        this.filter.bind((value) => {
+            if (this.loaded) void this.filterDocument.write(value);
         });
     }
 
     init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+        return this.loading();
     }
 
     get isLoaded(): boolean {
@@ -55,15 +63,9 @@ export class CollectionStore {
     }
 
     private async load(): Promise<void> {
-        try {
-            const db = await this.dbSource;
-            this.db = db;
-            this.list = sanitizeCollections(await db.kv.get(KEY));
-            const f = await db.kv.get(FILTER_KEY);
-            if (typeof f === "string" && this.get(f)) this.filter.value = f;
-        } catch (e) {
-            console.warn("[collections] load failed", e);
-        }
+        this.list = (await this.listDocument.read()) ?? [];
+        const filter = await this.filterDocument.read();
+        if (filter !== null && this.get(filter)) this.filter.value = filter;
         this.loaded = true;
         this.changed.emit();
     }
@@ -154,25 +156,14 @@ export class CollectionStore {
     }
 
     /** Resolves once every write queued so far has been attempted. */
-    flush(): Promise<void> {
-        return this.writes;
+    async flush(): Promise<void> {
+        await Promise.all([this.listDocument.flush(), this.filterDocument.flush()]);
     }
 
     private commit(): void {
         this.changed.emit();
         const snapshot = this.list.map((c) => ({ ...c, items: [...c.items] }));
-        this.enqueue((db) => db.kv.put(snapshot, KEY));
-    }
-
-    private enqueue(write: (db: AppDatabase) => Promise<unknown>): void {
-        this.writes = this.writes.then(async () => {
-            try {
-                const db = this.db ?? (await this.dbSource);
-                await write(db);
-            } catch (e) {
-                console.warn("[collections] save failed", e);
-            }
-        });
+        void this.listDocument.write(snapshot);
     }
 }
 

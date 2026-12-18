@@ -9,6 +9,8 @@
  * `matches(e, action)` for the actions they handle, so the context with
  * the highest priority decides.
  */
+
+import { isOneOf } from "@/core/typeHelpers";
 export type Action =
     | "back"
     | "select"
@@ -357,7 +359,7 @@ export function codeLabel(code: string): string {
 export function bindingLabel(binding: string): string {
     return binding
         .split("+")
-        .map((p) => ((MODIFIERS as readonly string[]).includes(p) ? p : codeLabel(p)))
+        .map((part) => (isOneOf(MODIFIERS, part) ? part : codeLabel(part)))
         .join("+");
 }
 

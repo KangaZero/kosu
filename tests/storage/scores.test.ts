@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMemoryAppDatabase } from "@/storage/idb";
+import { APP_STORES, type AppStores, createMemoryAppDatabase, MemoryDatabase } from "@/storage/idb";
 import type { LegacyData, LegacyHistoryEntry } from "@/storage/legacy";
 import { beatmapKeyOf, migrateHistoryEntry, type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 
@@ -12,6 +12,13 @@ function legacyWith(history: LegacyHistoryEntry[]): () => Promise<LegacyData> {
         beatmapFileNames: [],
         readBeatmapFile: async () => null,
     });
+}
+
+/** A memory database whose multi-store writes always fail (a full quota, say). */
+class FailingWritesDatabase extends MemoryDatabase<AppStores> {
+    override async writeTogether(): Promise<never> {
+        throw new Error("QuotaExceededError");
+    }
 }
 
 /** The most recent plays, newest first. */
@@ -147,6 +154,24 @@ describe("ScoreStore", () => {
         input.mods.push("HR");
         expect(saved.mods).toEqual(["HD"]);
         expect(input.id).toBeUndefined();
+    });
+});
+
+describe("ScoreStore persistence", () => {
+    it("skips stored rows that are not whole scores", async () => {
+        const database = createMemoryAppDatabase();
+        await database.store("scores").put({ beatmapKey: "bid:1", score: "lots" });
+        await database.store("scores").put(record({ score: 321 }));
+        const store = new ScoreStore(database, { legacy: legacyWith([]) });
+        expect((await store.all()).map((score) => score.score)).toEqual([321]);
+    });
+
+    it("keeps a score whose save failed for the session, without an id or replay flag", async () => {
+        const store = new ScoreStore(new FailingWritesDatabase(APP_STORES), { legacy: legacyWith([]) });
+        const saved = await store.add(record(), new Uint8Array([1]));
+        expect(saved.id).toBeUndefined();
+        expect(saved.hasReplay).toBeUndefined();
+        expect(await store.all()).toHaveLength(1);
     });
 });
 

@@ -18,6 +18,12 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** `values.includes(value)` that narrows `value` to the tuple's members (no cast at the call site). */
+export function isOneOf<const Member>(values: readonly Member[], value: unknown): value is Member {
+    const members: readonly unknown[] = values;
+    return members.includes(value);
+}
+
 /** Keys of `T` whose values are string-literal unions (not plain `string`). */
 export type LiteralKeys<T> = {
     [K in keyof T]-?: T[K] extends string ? (string extends T[K] ? never : K) : never;

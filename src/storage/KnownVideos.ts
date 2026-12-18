@@ -5,42 +5,40 @@
  * once a downloaded set turns out to contain a video, its VIDEO badge
  * shows from then on regardless of the browsing provider.
  */
+import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
-import { type LegacySource, migrateOnce, readLegacyData, toSetIds } from "@/storage/legacy";
+import { KvDocument } from "@/storage/KvDocument";
+import { type LegacySource, migrateOnce, parseSetIdList, readLegacyData, toSetIds } from "@/storage/legacy";
 
 const KEY = "knownVideos";
 
 export class KnownVideos {
     readonly changed = new Signal<[]>();
     private ids = new Set<number>();
-    private db: AppDatabase | null = null;
-    private ready: Promise<void> | null = null;
+    private readonly document: KvDocument<number[]>;
     private readonly legacySource: LegacySource;
+    /** Loads the stored ids (and the old site's) on the first call. */
+    private readonly loading = once(() => this.load());
 
     constructor(
         private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(),
         options: { legacy?: LegacySource } = {}
     ) {
         this.legacySource = options.legacy ?? readLegacyData;
+        this.document = new KvDocument(dbSource, KEY, parseSetIdList, "videos");
     }
 
     init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+        return this.loading();
     }
 
     private async load(): Promise<void> {
-        const db = await this.dbSource;
-        this.db = db;
-        try {
-            const stored = await db.kv.get(KEY);
-            if (Array.isArray(stored)) this.ids = new Set(toSetIds(stored));
-        } catch (e) {
-            console.warn("[videos] load failed", e);
-        }
+        const stored = await this.document.read();
+        if (stored) this.ids = new Set(stored);
+        const database = await this.dbSource;
         await migrateOnce(
-            db.kv,
+            database.store("kv"),
             "knownVideos",
             async (data) => {
                 let added = false;
@@ -70,12 +68,7 @@ export class KnownVideos {
         void this.persist();
     }
 
-    private async persist(): Promise<void> {
-        try {
-            const db = this.db ?? (await this.dbSource);
-            await db.kv.put([...this.ids], KEY);
-        } catch (e) {
-            console.warn("[videos] save failed", e);
-        }
+    private persist(): Promise<void> {
+        return this.document.write([...this.ids]);
     }
 }

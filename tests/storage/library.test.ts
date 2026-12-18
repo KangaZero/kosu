@@ -159,13 +159,20 @@ describe("BeatmapLibrary", () => {
         expect(r.failed[1].error).toMatch(/Not an .osz/);
     });
 
+    it("skips stored rows that are not whole sets", async () => {
+        const { db: database, lib: library } = newLibrary();
+        await database.store("sets").put({ key: "osu-1", difficulties: [{ file: "a.osu" }] }, "osu-1");
+        await library.init();
+        expect(library.sets).toHaveLength(0);
+    });
+
     it("deletes sets and their files", async () => {
         const { db, lib } = newLibrary();
         const set = await lib.importOsz(osz({ "a.osu": FIXTURE, "aw.jpg": new Uint8Array([9]) }), {});
         await lib.delete(set.key);
         expect(lib.sets).toHaveLength(0);
-        expect(await db.blobs.get(set.key)).toBeUndefined();
-        expect(await db.thumbs.get(set.key)).toBeUndefined();
+        expect(await db.store("blobs").get(set.key)).toBeUndefined();
+        expect(await db.store("thumbs").get(set.key)).toBeUndefined();
         await expect(lib.openArchive(set.key)).rejects.toThrow(/missing/);
     });
 

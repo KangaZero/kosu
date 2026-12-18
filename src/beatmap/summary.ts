@@ -11,7 +11,39 @@ import { createSliderPath } from "@/beatmap/curves";
 import { calculateDifficulty } from "@/beatmap/difficulty";
 import { buildPlayableBeatmap, countSliderTicks, sliderTiming } from "@/beatmap/processing";
 import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
+import { isOneOf, isRecord } from "@/core/typeHelpers";
 import { NO_MODS } from "@/gameplay/mods";
+
+const DIFFICULTY_TEXT_FIELDS = ["file", "version"] as const;
+const DIFFICULTY_NUMBER_FIELDS = [
+    "beatmapId",
+    "mode",
+    "cs",
+    "ar",
+    "od",
+    "hp",
+    "bpm",
+    "bpmMin",
+    "bpmMax",
+    "length",
+    "circles",
+    "sliders",
+    "spinners",
+    "maxCombo",
+    "previewTime",
+] as const;
+const STAR_SOURCES = ["local", "online"] as const;
+
+/** A stored difficulty summary with every field it promises (all have existed since the first version). */
+export function isDifficultySummary(value: unknown): value is DifficultySummary {
+    return (
+        isRecord(value) &&
+        DIFFICULTY_TEXT_FIELDS.every((field) => typeof value[field] === "string") &&
+        DIFFICULTY_NUMBER_FIELDS.every((field) => typeof value[field] === "number") &&
+        (value.stars === null || typeof value.stars === "number") &&
+        (value.starSource === undefined || isOneOf(STAR_SOURCES, value.starSource))
+    );
+}
 
 export function summarizeDifficulty(data: BeatmapData, file: string): DifficultySummary {
     const objects = data.hitObjects;

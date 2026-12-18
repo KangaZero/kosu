@@ -6,8 +6,14 @@
  * private windows, Brave shields, some embedded webviews, node tests).
  * The game must still run there, just without persistence, so every
  * failure to open degrades to a Map-backed database with the same API.
+ *
+ * Each database declares its stores once, as a {@link StoreMap}: the
+ * names, key types and written value types. Reads come back `unknown`,
+ * because an older version (or another tab) may have written anything:
+ * the store that owns a record checks it with a guard.
  */
 import { Signal } from "@/core/Signal";
+import { elementAt, isRecord } from "@/core/typeHelpers";
 
 /**
  * A database was closed so another tab could upgrade it (database name).
@@ -15,41 +21,77 @@ import { Signal } from "@/core/Signal";
  */
 export const databaseClosed = new Signal<[name: string]>();
 
-export interface StoreSchema {
-    name: string;
-    /** In-line key path (e.g. 'id'); omit for out-of-line keys. */
-    keyPath?: string;
-    autoIncrement?: boolean;
+/** Every store of one database: its key type and the type its writers put. */
+export type StoreMap = Record<string, { key: IDBValidKey; value: unknown }>;
+
+export type StoreName<Stores extends StoreMap> = keyof Stores & string;
+
+/** How a store is created. */
+export interface StoreOptions {
+    /** In-line key path (e.g. "id"); leave it out for out-of-line keys. */
+    readonly keyPath?: string;
+    readonly autoIncrement?: boolean;
 }
 
-export interface KeyValueStore<K extends IDBValidKey, V> {
-    get(key: K): Promise<V | undefined>;
+/** Creation options for every store in the map (a missing store is a type error). */
+export type StoreSchemas<Stores extends StoreMap> = { readonly [Name in StoreName<Stores>]: StoreOptions };
+
+export interface KeyValueStore<Key extends IDBValidKey, Value> {
+    /** The stored value, unchecked: guard it before use. */
+    get(key: Key): Promise<unknown>;
     /**
      * Insert or replace. Out-of-line stores need `key`; in-line
      * (keyPath) stores take it from the value, generating one when the
      * store auto-increments. Resolves with the effective key.
      */
-    put(value: V, key?: K): Promise<K>;
-    delete(key: K): Promise<void>;
-    getAll(): Promise<V[]>;
-    keys(): Promise<K[]>;
+    put(value: Value, key?: Key): Promise<Key>;
+    delete(key: Key): Promise<void>;
+    /** Every stored value in key order, unchecked. */
+    getAll(): Promise<unknown[]>;
     clear(): Promise<void>;
-    count(): Promise<number>;
 }
 
-export interface Database {
+export type StoreFor<Stores extends StoreMap, Name extends StoreName<Stores>> = KeyValueStore<
+    Stores[Name]["key"],
+    Stores[Name]["value"]
+>;
+
+/** The stores one {@link Database.writeTogether} call may touch. */
+export interface WriteTransaction<Stores extends StoreMap, Names extends StoreName<Stores>> {
+    store<Name extends Names>(name: Name): StoreFor<Stores, Name>;
+}
+
+export interface Database<Stores extends StoreMap> {
     /** True when backed by real IndexedDB (data survives reloads). */
     readonly persistent: boolean;
-    store<K extends IDBValidKey, V>(name: string): KeyValueStore<K, V>;
+    store<Name extends StoreName<Stores>>(name: Name): StoreFor<Stores, Name>;
+    /**
+     * Runs `work` in one readwrite transaction over `names`: its writes
+     * all commit, or (when `work` throws or a request fails) none do.
+     * Resolves with `work`'s result once the transaction has committed.
+     * Inside `work`, await only this transaction's requests: IndexedDB
+     * commits a transaction as soon as it has nothing pending.
+     */
+    writeTogether<Names extends StoreName<Stores>, Result>(
+        names: readonly Names[],
+        work: (transaction: WriteTransaction<Stores, Names>) => Promise<Result>
+    ): Promise<Result>;
     close(): void;
 }
 
-export type UpgradeFn = (db: IDBDatabase, oldVersion: number, tx: IDBTransaction) => void;
-
-function promisify<T>(req: IDBRequest<T>): Promise<T> {
+function promisify<Result>(request: IDBRequest<Result>): Promise<Result> {
     return new Promise((resolve, reject) => {
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed"));
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+    });
+}
+
+/** Settles when the transaction commits, or rejects when it fails or aborts. */
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+    return new Promise((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error ?? new Error("IndexedDB transaction failed"));
+        transaction.onabort = () => reject(transaction.error ?? new Error("IndexedDB transaction aborted"));
     });
 }
 
@@ -63,71 +105,87 @@ function getIndexedDB(): IDBFactory | null {
     }
 }
 
-class IdbStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
-    constructor(
-        private readonly db: IDBDatabase,
-        private readonly name: string
-    ) {}
+/** Issues one request on the object store some transaction provides. */
+type RequestRunner = <Result>(
+    mode: IDBTransactionMode,
+    makeRequest: (objectStore: IDBObjectStore) => IDBRequest<Result>
+) => Promise<Result>;
 
-    private async run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-        const tx = this.db.transaction(this.name, mode);
-        const result = await promisify(fn(tx.objectStore(this.name)));
-        if (mode === "readwrite") {
-            // Resolve only once the write is durable (committed).
-            await new Promise<void>((resolve, reject) => {
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
-                tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
-            });
-        }
-        return result;
+/**
+ * A store over IndexedDB. Where its requests run (a transaction of their
+ * own, or a shared one) is the runner's business.
+ *
+ * `put`'s cast is the IndexedDB boundary: the browser types every key as
+ * `IDBValidKey`, and the store map is what fixes this store's key type.
+ */
+class IdbStore<Key extends IDBValidKey, Value> implements KeyValueStore<Key, Value> {
+    constructor(private readonly runRequest: RequestRunner) {}
+
+    get(key: Key): Promise<unknown> {
+        return this.runRequest("readonly", (objectStore) => objectStore.get(key));
     }
 
-    get(key: K): Promise<V | undefined> {
-        return this.run("readonly", (s) => s.get(key) as IDBRequest<V | undefined>);
-    }
-
-    put(value: V, key?: K): Promise<K> {
-        return this.run(
-            "readwrite",
-            (s) => (s.keyPath === null ? s.put(value, key) : s.put(value)) as unknown as IDBRequest<K>
+    async put(value: Value, key?: Key): Promise<Key> {
+        const storedKey = await this.runRequest("readwrite", (objectStore) =>
+            objectStore.keyPath === null ? objectStore.put(value, key) : objectStore.put(value)
         );
+        return storedKey as Key;
     }
 
-    async delete(key: K): Promise<void> {
-        await this.run("readwrite", (s) => s.delete(key));
+    async delete(key: Key): Promise<void> {
+        await this.runRequest("readwrite", (objectStore) => objectStore.delete(key));
     }
 
-    getAll(): Promise<V[]> {
-        return this.run("readonly", (s) => s.getAll() as IDBRequest<V[]>);
-    }
-
-    keys(): Promise<K[]> {
-        return this.run("readonly", (s) => s.getAllKeys() as unknown as IDBRequest<K[]>);
+    getAll(): Promise<unknown[]> {
+        return this.runRequest("readonly", (objectStore) => objectStore.getAll());
     }
 
     async clear(): Promise<void> {
-        await this.run("readwrite", (s) => s.clear());
-    }
-
-    count(): Promise<number> {
-        return this.run("readonly", (s) => s.count());
+        await this.runRequest("readwrite", (objectStore) => objectStore.clear());
     }
 }
 
-class IdbDatabase implements Database {
+class IdbDatabase<Stores extends StoreMap> implements Database<Stores> {
     readonly persistent = true;
-    private readonly stores = new Map<string, KeyValueStore<IDBValidKey, unknown>>();
 
     constructor(private readonly db: IDBDatabase) {}
 
-    store<K extends IDBValidKey, V>(name: string): KeyValueStore<K, V> {
-        let s = this.stores.get(name);
-        if (!s) {
-            s = new IdbStore<IDBValidKey, unknown>(this.db, name);
-            this.stores.set(name, s);
+    store<Name extends StoreName<Stores>>(name: Name): StoreFor<Stores, Name> {
+        return new IdbStore<Stores[Name]["key"], Stores[Name]["value"]>(async (mode, makeRequest) => {
+            const transaction = this.db.transaction(name, mode);
+            const result = await promisify(makeRequest(transaction.objectStore(name)));
+            // A write resolves only once it is durable (committed).
+            if (mode === "readwrite") await transactionDone(transaction);
+            return result;
+        });
+    }
+
+    async writeTogether<Names extends StoreName<Stores>, Result>(
+        names: readonly Names[],
+        work: (transaction: WriteTransaction<Stores, Names>) => Promise<Result>
+    ): Promise<Result> {
+        const transaction = this.db.transaction(names, "readwrite");
+        const done = transactionDone(transaction);
+        const stores: WriteTransaction<Stores, Names> = {
+            store: <Name extends Names>(name: Name) =>
+                new IdbStore<Stores[Name]["key"], Stores[Name]["value"]>((_mode, makeRequest) =>
+                    promisify(makeRequest(transaction.objectStore(name)))
+                ),
+        };
+        let result: Result;
+        try {
+            result = await work(stores);
+        } catch (error) {
+            try {
+                transaction.abort();
+            } catch {
+                // A failed request has already aborted it.
+            }
+            await done.catch(() => undefined);
+            throw error;
         }
-        return s as unknown as KeyValueStore<K, V>;
+        await done;
+        return result;
     }
 
     close(): void {
@@ -135,123 +193,181 @@ class IdbDatabase implements Database {
     }
 }
 
-/** Map-backed store mirroring IndexedDB key semantics closely enough for us. */
-class MemoryStore<K extends IDBValidKey, V> implements KeyValueStore<K, V> {
-    private readonly map = new Map<string, { key: K; value: V }>();
+interface MemoryEntry {
+    key: IDBValidKey;
+    value: unknown;
+}
+
+/** Distinguishes 1 from "1" like IndexedDB does. */
+function memoryId(key: IDBValidKey): string {
+    return `${typeof key}:${String(key)}`;
+}
+
+/** IndexedDB returns records in key order: numbers before strings, then ascending. */
+function compareKeys(first: IDBValidKey, second: IDBValidKey): number {
+    const firstType = typeof first;
+    const secondType = typeof second;
+    if (firstType !== secondType) return firstType === "number" ? -1 : 1;
+    return first < second ? -1 : first > second ? 1 : 0;
+}
+
+/** One store's rows in memory, untyped: {@link MemoryStore} is the typed view. */
+class MemoryTable {
+    private rows = new Map<string, MemoryEntry>();
     private nextId = 1;
 
-    constructor(private readonly schema: StoreSchema) {}
+    constructor(
+        readonly name: string,
+        private readonly options: StoreOptions
+    ) {}
 
-    private static id(key: IDBValidKey): string {
-        // Distinguish 1 from '1' like IndexedDB does.
-        return `${typeof key}:${String(key)}`;
+    get(key: IDBValidKey): unknown {
+        return this.rows.get(memoryId(key))?.value;
     }
 
-    async get(key: K): Promise<V | undefined> {
-        return this.map.get(MemoryStore.id(key))?.value;
-    }
-
-    async put(value: V, key?: K): Promise<K> {
-        let k = key;
-        const keyPath = this.schema.keyPath;
+    /** Like IndexedDB, an in-line key goes into the stored copy, not the caller's object. */
+    put(value: unknown, key: IDBValidKey | undefined): IDBValidKey {
+        const { keyPath, autoIncrement } = this.options;
+        let effectiveKey = key;
+        let stored = value;
         if (keyPath) {
-            const record = value as Record<string, unknown>;
-            let inline = record[keyPath] as K | undefined;
-            if (inline === undefined && this.schema.autoIncrement) {
-                inline = this.nextId as unknown as K;
-                record[keyPath] = inline;
+            if (!isRecord(value)) throw new Error(`store ${this.name}: an in-line key needs an object value`);
+            const inline = value[keyPath];
+            if (inline === undefined && autoIncrement) {
+                effectiveKey = this.nextId;
+                stored = { ...value, [keyPath]: effectiveKey };
+            } else if (typeof inline === "number" || typeof inline === "string") {
+                effectiveKey = inline;
             }
-            k = inline;
-        } else if (k === undefined && this.schema.autoIncrement) {
-            k = this.nextId as unknown as K;
+        } else if (effectiveKey === undefined && autoIncrement) {
+            effectiveKey = this.nextId;
         }
-        if (k === undefined) throw new Error(`store ${this.schema.name}: missing key`);
-        if (typeof k === "number" && k >= this.nextId) this.nextId = Math.floor(k) + 1;
-        this.map.set(MemoryStore.id(k), { key: k, value });
-        return k;
+        if (effectiveKey === undefined) throw new Error(`store ${this.name}: missing key`);
+        if (typeof effectiveKey === "number" && effectiveKey >= this.nextId) this.nextId = Math.floor(effectiveKey) + 1;
+        this.rows.set(memoryId(effectiveKey), { key: effectiveKey, value: stored });
+        return effectiveKey;
     }
 
-    async delete(key: K): Promise<void> {
-        this.map.delete(MemoryStore.id(key));
+    delete(key: IDBValidKey): void {
+        this.rows.delete(memoryId(key));
     }
 
-    async getAll(): Promise<V[]> {
-        return this.sorted().map((e) => e.value);
+    getAll(): unknown[] {
+        return [...this.rows.values()]
+            .sort((first, second) => compareKeys(first.key, second.key))
+            .map((row) => row.value);
     }
 
-    async keys(): Promise<K[]> {
-        return this.sorted().map((e) => e.key);
+    clear(): void {
+        this.rows.clear();
     }
 
-    async clear(): Promise<void> {
-        this.map.clear();
+    /** The rows as they are now, for a rollback. */
+    snapshot(): { rows: Map<string, MemoryEntry>; nextId: number } {
+        return { rows: new Map(this.rows), nextId: this.nextId };
     }
 
-    async count(): Promise<number> {
-        return this.map.size;
-    }
-
-    /** IndexedDB returns records in key order: numbers before strings. */
-    private sorted(): { key: K; value: V }[] {
-        return [...this.map.values()].sort((a, b) => {
-            const ta = typeof a.key,
-                tb = typeof b.key;
-            if (ta !== tb) return ta === "number" ? -1 : 1;
-            return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
-        });
+    restore(snapshot: { rows: Map<string, MemoryEntry>; nextId: number }): void {
+        this.rows = snapshot.rows;
+        this.nextId = snapshot.nextId;
     }
 }
 
-export class MemoryDatabase implements Database {
-    readonly persistent = false;
-    private readonly stores = new Map<string, KeyValueStore<IDBValidKey, unknown>>();
+/**
+ * Map-backed store mirroring IndexedDB key semantics closely enough for us.
+ * The key cast is the same boundary as IndexedDB's: the store map fixes the key type.
+ */
+class MemoryStore<Key extends IDBValidKey, Value> implements KeyValueStore<Key, Value> {
+    constructor(private readonly table: MemoryTable) {}
 
-    constructor(schemas: readonly StoreSchema[]) {
-        for (const s of schemas) this.stores.set(s.name, new MemoryStore(s));
+    async get(key: Key): Promise<unknown> {
+        return this.table.get(key);
     }
 
-    store<K extends IDBValidKey, V>(name: string): KeyValueStore<K, V> {
-        const s = this.stores.get(name);
-        if (!s) throw new Error(`unknown store ${name}`);
-        return s as unknown as KeyValueStore<K, V>;
+    async put(value: Value, key?: Key): Promise<Key> {
+        return this.table.put(value, key) as Key;
+    }
+
+    async delete(key: Key): Promise<void> {
+        this.table.delete(key);
+    }
+
+    async getAll(): Promise<unknown[]> {
+        return this.table.getAll();
+    }
+
+    async clear(): Promise<void> {
+        this.table.clear();
+    }
+}
+
+export class MemoryDatabase<Stores extends StoreMap> implements Database<Stores> {
+    readonly persistent = false;
+    private readonly tables = new Map<string, MemoryTable>();
+
+    constructor(schemas: StoreSchemas<Stores>) {
+        for (const [name, options] of Object.entries<StoreOptions>(schemas)) {
+            this.tables.set(name, new MemoryTable(name, options));
+        }
+    }
+
+    store<Name extends StoreName<Stores>>(name: Name): StoreFor<Stores, Name> {
+        return new MemoryStore(this.table(name));
+    }
+
+    /** Rolls every touched table back when `work` throws, like an aborted transaction. */
+    async writeTogether<Names extends StoreName<Stores>, Result>(
+        names: readonly Names[],
+        work: (transaction: WriteTransaction<Stores, Names>) => Promise<Result>
+    ): Promise<Result> {
+        const tables = names.map((name) => this.table(name));
+        const snapshots = tables.map((table) => table.snapshot());
+        try {
+            return await work({ store: (name) => this.store(name) });
+        } catch (error) {
+            for (const [index, table] of tables.entries()) table.restore(elementAt(snapshots, index));
+            throw error;
+        }
     }
 
     close(): void {
         /* nothing to release */
     }
+
+    private table(name: string): MemoryTable {
+        const table = this.tables.get(name);
+        if (!table) throw new Error(`unknown store ${name}`);
+        return table;
+    }
 }
 
 /**
- * Open (creating/upgrading) a database. `schemas` describes the stores;
- * the default upgrade creates any that are missing, and `upgrade` may run
- * extra migrations. Falls back to memory on any failure.
+ * Open (creating or upgrading) a database. The upgrade creates every
+ * store in `schemas` that is missing. Falls back to memory on any failure.
  */
-export async function openDatabase(
+export async function openDatabase<Stores extends StoreMap>(
     name: string,
     version: number,
-    schemas: readonly StoreSchema[],
-    upgrade?: UpgradeFn
-): Promise<Database> {
+    schemas: StoreSchemas<Stores>
+): Promise<Database<Stores>> {
     const idb = getIndexedDB();
     if (!idb) return new MemoryDatabase(schemas);
     try {
-        const req = idb.open(name, version);
-        req.onupgradeneeded = (e) => {
-            const db = req.result;
-            for (const s of schemas) {
-                if (!db.objectStoreNames.contains(s.name)) {
-                    db.createObjectStore(s.name, {
-                        ...(s.keyPath ? { keyPath: s.keyPath } : {}),
-                        autoIncrement: !!s.autoIncrement,
-                    });
-                }
+        const request = idb.open(name, version);
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            for (const [storeName, options] of Object.entries<StoreOptions>(schemas)) {
+                if (db.objectStoreNames.contains(storeName)) continue;
+                db.createObjectStore(storeName, {
+                    ...(options.keyPath ? { keyPath: options.keyPath } : {}),
+                    autoIncrement: options.autoIncrement === true,
+                });
             }
-            if (upgrade && req.transaction) upgrade(db, e.oldVersion, req.transaction);
         };
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
-            req.onblocked = () => reject(new Error("IndexedDB open blocked by another tab"));
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
+            request.onblocked = () => reject(new Error("IndexedDB open blocked by another tab"));
         });
         // Another tab upgrading the schema: release our handle so it can.
         db.onversionchange = () => {
@@ -321,48 +437,41 @@ export const APP_DB_NAME = "webosu";
 /** 2: adds `replays` (created by the default upgrade; existing data is untouched). */
 export const APP_DB_VERSION = 2;
 
-export const APP_STORES: readonly StoreSchema[] = [
-    { name: "sets" },
-    { name: "blobs" },
-    { name: "thumbs" },
-    { name: "scores", keyPath: "id", autoIncrement: true },
-    { name: "kv" },
+/**
+ * The app database's stores. Records (`sets`, `scores`, `kv`) are typed
+ * by the class that owns them (Library, ScoreStore, the kv documents),
+ * which checks every row it reads.
+ */
+export type AppStores = {
+    sets: { key: string; value: unknown };
+    blobs: { key: string; value: Blob };
+    thumbs: { key: string; value: Blob };
+    scores: { key: number; value: unknown };
+    kv: { key: string; value: unknown };
     /** Encoded replay per score id (kept out of `scores`, which is mirrored in memory). */
-    { name: "replays" },
-];
+    replays: { key: number; value: Uint8Array };
+};
 
-/** Typed handles for the app's stores. */
-export interface AppDatabase {
-    readonly persistent: boolean;
-    readonly sets: KeyValueStore<string, unknown>;
-    readonly blobs: KeyValueStore<string, Blob>;
-    readonly thumbs: KeyValueStore<string, Blob>;
-    readonly scores: KeyValueStore<number, unknown>;
-    readonly kv: KeyValueStore<string, unknown>;
-    readonly replays: KeyValueStore<number, Uint8Array>;
-}
+export const APP_STORES: StoreSchemas<AppStores> = {
+    sets: {},
+    blobs: {},
+    thumbs: {},
+    scores: { keyPath: "id", autoIncrement: true },
+    kv: {},
+    replays: {},
+};
 
-function wrap(db: Database): AppDatabase {
-    return {
-        persistent: db.persistent,
-        sets: db.store("sets"),
-        blobs: db.store("blobs"),
-        thumbs: db.store("thumbs"),
-        scores: db.store("scores"),
-        kv: db.store("kv"),
-        replays: db.store("replays"),
-    };
-}
+export type AppDatabase = Database<AppStores>;
 
 let appDb: Promise<AppDatabase> | null = null;
 
 /** Shared app database (opened once per page). */
 export function openAppDatabase(): Promise<AppDatabase> {
-    appDb ??= openDatabase(APP_DB_NAME, APP_DB_VERSION, APP_STORES).then(wrap);
+    appDb ??= openDatabase(APP_DB_NAME, APP_DB_VERSION, APP_STORES);
     return appDb;
 }
 
 /** Fresh non-persistent app database (tests, or explicit opt-out). */
 export function createMemoryAppDatabase(): AppDatabase {
-    return wrap(new MemoryDatabase(APP_STORES));
+    return new MemoryDatabase(APP_STORES);
 }

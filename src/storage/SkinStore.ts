@@ -7,9 +7,10 @@
  * Skins live in their own database so the app database's schema (and
  * version) stays untouched.
  */
+import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { isRecord } from "@/core/typeHelpers";
-import { type Database, type KeyValueStore, openDatabase, type StoreSchema } from "@/storage/idb";
+import { type Database, openDatabase, type StoreSchemas } from "@/storage/idb";
 
 export interface StoredSkin {
     /** Derived from name + author (see skinId): re-importing replaces. */
@@ -24,9 +25,18 @@ export interface StoredSkin {
 
 export const SKIN_DB_NAME = "wosu-skins";
 export const SKIN_DB_VERSION = 1;
-export const SKIN_STORES: readonly StoreSchema[] = [{ name: "skins", keyPath: "id" }, { name: "files" }];
 
-export function openSkinDatabase(): Promise<Database> {
+/** A metadata row per skin, and its .osk blob under the same id. */
+export type SkinStores = {
+    skins: { key: string; value: StoredSkin };
+    files: { key: string; value: Blob };
+};
+
+export const SKIN_STORES: StoreSchemas<SkinStores> = { skins: { keyPath: "id" }, files: {} };
+
+export type SkinDatabase = Database<SkinStores>;
+
+export function openSkinDatabase(): Promise<SkinDatabase> {
     return openDatabase(SKIN_DB_NAME, SKIN_DB_VERSION, SKIN_STORES);
 }
 
@@ -56,27 +66,23 @@ export class SkinStore {
     readonly changed = new Signal<[]>();
     private readonly byId = new Map<string, StoredSkin>();
     private sorted: StoredSkin[] = [];
-    private rows: KeyValueStore<string, StoredSkin> | null = null;
-    private files: KeyValueStore<string, Blob> | null = null;
-    private ready: Promise<void> | null = null;
+    /** The database, once the skin list is loaded from it (the first call loads it). */
+    private readonly database = once(() => this.load());
 
-    constructor(private readonly dbSource: Database | Promise<Database> = openSkinDatabase()) {}
+    constructor(private readonly dbSource: SkinDatabase | Promise<SkinDatabase> = openSkinDatabase()) {}
 
     /** True when skins survive a reload (real IndexedDB). */
     persistent = false;
 
-    init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+    async init(): Promise<void> {
+        await this.database();
     }
 
-    private async load(): Promise<void> {
-        const db = await this.dbSource;
-        this.persistent = db.persistent;
-        this.rows = db.store<string, StoredSkin>("skins");
-        this.files = db.store<string, Blob>("files");
+    private async load(): Promise<SkinDatabase> {
+        const database = await this.dbSource;
+        this.persistent = database.persistent;
         try {
-            for (const row of await this.rows.getAll()) {
+            for (const row of await database.store("skins").getAll()) {
                 if (isStoredSkin(row)) this.byId.set(row.id, row);
                 else console.warn("[skins] skipping a saved skin with missing fields", row);
             }
@@ -85,6 +91,7 @@ export class SkinStore {
         }
         this.resort();
         this.changed.emit();
+        return database;
     }
 
     /** Every stored skin, sorted by name. */
@@ -96,12 +103,14 @@ export class SkinStore {
         return this.byId.get(id);
     }
 
-    /** Store (or replace) a skin. The blob goes first: a row without files would be unusable. */
+    /** Store (or replace) a skin: its row and files commit together (a row without files would be unusable). */
     async put(info: StoredSkin, data: Blob): Promise<StoredSkin> {
-        await this.init();
+        const database = await this.database();
         const row: StoredSkin = { ...info };
-        await this.files!.put(data, row.id);
-        await this.rows!.put(row);
+        await database.writeTogether(["files", "skins"], async (transaction) => {
+            await transaction.store("files").put(data, row.id);
+            await transaction.store("skins").put(row);
+        });
         this.byId.set(row.id, row);
         this.resort();
         this.changed.emit();
@@ -109,17 +118,20 @@ export class SkinStore {
     }
 
     async blob(id: string): Promise<Blob | null> {
-        await this.init();
-        return (await this.files!.get(id)) ?? null;
+        const database = await this.database();
+        const stored = await database.store("files").get(id);
+        return stored instanceof Blob ? stored : null;
     }
 
     async delete(id: string): Promise<void> {
-        await this.init();
+        const database = await this.database();
         if (this.byId.delete(id)) {
             this.resort();
             this.changed.emit();
         }
-        await Promise.all([this.rows!.delete(id), this.files!.delete(id)]);
+        await database.writeTogether(["skins", "files"], (transaction) =>
+            Promise.all([transaction.store("skins").delete(id), transaction.store("files").delete(id)])
+        );
     }
 
     private resort(): void {

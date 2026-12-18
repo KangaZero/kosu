@@ -10,11 +10,12 @@
 
 import { OszArchive } from "@/beatmap/archive";
 import { parseOsu } from "@/beatmap/parser";
-import { summarizeDifficulty } from "@/beatmap/summary";
+import { isDifficultySummary, summarizeDifficulty } from "@/beatmap/summary";
 import type { BeatmapData, DifficultySummary } from "@/beatmap/types";
 import { LruCache } from "@/core/LruCache";
+import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
-import { elementAt } from "@/core/typeHelpers";
+import { elementAt, isRecord } from "@/core/typeHelpers";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 
@@ -46,6 +47,38 @@ export interface LibrarySet {
      * .osz keeps them, so they can be restored. Absent = none.
      */
     hidden?: DifficultySummary[];
+}
+
+const SET_TEXT_FIELDS = [
+    "key",
+    "title",
+    "titleUnicode",
+    "artist",
+    "artistUnicode",
+    "creator",
+    "source",
+    "tags",
+    "audioFile",
+] as const;
+const SET_NUMBER_FIELDS = ["previewTime", "addedAt", "sizeBytes"] as const;
+const SET_NULLABLE_NUMBER_FIELDS = ["onlineSetId", "lastPlayedAt"] as const;
+
+function isDifficultyList(value: unknown): value is DifficultySummary[] {
+    return Array.isArray(value) && value.every(isDifficultySummary);
+}
+
+/** A stored set row with every field a LibrarySet promises (all but `hidden` have existed since the first version). */
+export function isLibrarySet(row: unknown): row is LibrarySet {
+    return (
+        isRecord(row) &&
+        SET_TEXT_FIELDS.every((field) => typeof row[field] === "string") &&
+        SET_NUMBER_FIELDS.every((field) => typeof row[field] === "number") &&
+        SET_NULLABLE_NUMBER_FIELDS.every((field) => row[field] === null || typeof row[field] === "number") &&
+        (row.backgroundFile === null || typeof row.backgroundFile === "string") &&
+        typeof row.hasVideo === "boolean" &&
+        isDifficultyList(row.difficulties) &&
+        (row.hidden === undefined || isDifficultyList(row.hidden))
+    );
 }
 
 export interface ImportOptions {
@@ -159,8 +192,8 @@ export class BeatmapLibrary {
 
     private list: LibrarySet[] = [];
     private readonly byKey = new Map<string, LibrarySet>();
-    private db: AppDatabase | null = null;
-    private ready: Promise<void> | null = null;
+    /** The database, once the stored sets are loaded from it (the first call loads them). */
+    private readonly database = once(() => this.load());
     private readonly archives = new LruCache<string, Promise<OszArchive>>(ARCHIVE_CACHE);
     private readonly legacySource: LegacySource;
     private readonly makeThumbnail: (image: Blob) => Promise<Blob | null>;
@@ -177,20 +210,18 @@ export class BeatmapLibrary {
         return this.list;
     }
 
-    init(): Promise<void> {
-        this.ready ??= this.load();
-        return this.ready;
+    async init(): Promise<void> {
+        await this.database();
     }
 
-    private async load(): Promise<void> {
-        const db = await this.dbSource;
-        this.db = db;
+    private async load(): Promise<AppDatabase> {
+        const database = await this.dbSource;
         try {
-            const rows = (await db.sets.getAll()) as LibrarySet[];
-            for (const s of rows) {
-                if (!s || typeof s.key !== "string" || !Array.isArray(s.difficulties)) continue;
-                this.byKey.set(s.key, s);
-            }
+            const rows = await database.store("sets").getAll();
+            const sets = rows.filter(isLibrarySet);
+            for (const set of sets) this.byKey.set(set.key, set);
+            const skipped = rows.length - sets.length;
+            if (skipped) console.warn(`[library] skipping ${skipped} saved sets with missing fields`);
             this.resort();
         } catch (e) {
             console.warn("[library] load failed", e);
@@ -198,7 +229,7 @@ export class BeatmapLibrary {
         // Old-site imports can be large: run in the background so the
         // library is usable immediately; sets appear through `changed`.
         this.legacyMigration = migrateOnce(
-            db.kv,
+            database.store("kv"),
             "library",
             async (data) => {
                 for (const name of data.beatmapFileNames) {
@@ -212,6 +243,7 @@ export class BeatmapLibrary {
             },
             this.legacySource
         ).then(() => undefined);
+        return database;
     }
 
     get(key: string): LibrarySet | undefined {
@@ -241,8 +273,7 @@ export class BeatmapLibrary {
      * content) replaces it while keeping its history fields.
      */
     async importOsz(data: Blob, opts: ImportOptions): Promise<LibrarySet> {
-        await this.init();
-        const db = this.db!;
+        const database = await this.database();
         let archive: OszArchive;
         try {
             archive = await OszArchive.open(data);
@@ -332,11 +363,13 @@ export class BeatmapLibrary {
             }
         }
 
-        // Blob first: a set row without its files would be unplayable.
-        await db.blobs.put(data, key);
-        if (thumbnail) await db.thumbs.put(thumbnail, key);
-        else await db.thumbs.delete(key);
-        await db.sets.put(set, key);
+        // One transaction: a set row without its files would be unplayable.
+        await database.writeTogether(["blobs", "thumbs", "sets"], async (transaction) => {
+            await transaction.store("blobs").put(data, key);
+            if (thumbnail) await transaction.store("thumbs").put(thumbnail, key);
+            else await transaction.store("thumbs").delete(key);
+            await transaction.store("sets").put(set, key);
+        });
 
         this.archives.delete(key);
         this.byKey.set(key, set);
@@ -369,9 +402,10 @@ export class BeatmapLibrary {
         const hit = this.archives.get(key);
         if (hit) return hit;
         const p = (async () => {
-            await this.init();
-            const blob = await this.db!.blobs.get(key);
-            if (!blob) throw new Error("Beatmap files are missing; re-import or re-download this set");
+            const database = await this.database();
+            const blob = await database.store("blobs").get(key);
+            if (!(blob instanceof Blob))
+                throw new Error("Beatmap files are missing; re-import or re-download this set");
             return OszArchive.open(blob);
         })();
         // Failed opens must not stay cached.
@@ -389,9 +423,10 @@ export class BeatmapLibrary {
     }
 
     async getThumbnail(key: string): Promise<Blob | null> {
-        await this.init();
+        const database = await this.database();
         try {
-            return (await this.db!.thumbs.get(key)) ?? null;
+            const thumbnail = await database.store("thumbs").get(key);
+            return thumbnail instanceof Blob ? thumbnail : null;
         } catch {
             return null;
         }
@@ -418,14 +453,19 @@ export class BeatmapLibrary {
     }
 
     async delete(key: string): Promise<void> {
-        await this.init();
-        const db = this.db!;
+        const database = await this.database();
         this.archives.delete(key);
         if (this.byKey.delete(key)) {
             this.resort();
             this.changed.emit();
         }
-        await Promise.all([db.sets.delete(key), db.blobs.delete(key), db.thumbs.delete(key)]);
+        await database.writeTogether(["sets", "blobs", "thumbs"], (transaction) =>
+            Promise.all([
+                transaction.store("sets").delete(key),
+                transaction.store("blobs").delete(key),
+                transaction.store("thumbs").delete(key),
+            ])
+        );
     }
 
     /** lazer's CanHide: a set always keeps at least one playable difficulty. */
@@ -501,8 +541,9 @@ export class BeatmapLibrary {
 
     private async save(set: LibrarySet): Promise<void> {
         try {
-            const db = this.db ?? (await this.dbSource);
-            await db.sets.put(set, set.key);
+            // The raw source, not database(): a save never waits on (or starts) the load.
+            const database = await this.dbSource;
+            await database.store("sets").put(set, set.key);
         } catch (e) {
             console.warn("[library] save failed", e);
         }
