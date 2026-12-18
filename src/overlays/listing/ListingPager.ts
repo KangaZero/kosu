@@ -69,7 +69,7 @@ const GENRES: Labelled<number>[] = [
     { value: 32, label: "Pop" },
     { value: 128, label: "Novelty" },
     { value: 1024, label: "Electronic" },
-    { value: 2 + 64 + 256, label: "Other" },
+    { value: 2 | 64 | 256, label: "Other" },
 ];
 
 const LANGUAGES: Labelled<number>[] = [
@@ -81,7 +81,7 @@ const LANGUAGES: Labelled<number>[] = [
     { value: 128, label: "French" },
     { value: 256, label: "German" },
     { value: 32, label: "Instrumental" },
-    { value: 2 + 1024, label: "Other" },
+    { value: 2 | 1024, label: "Other" },
 ];
 
 /**

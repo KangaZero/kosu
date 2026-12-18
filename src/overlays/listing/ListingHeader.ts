@@ -1,6 +1,7 @@
 import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi.js";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { ProviderId } from "@/online/providers";
 import {
     genreChoices,
@@ -27,6 +28,19 @@ const ROW_H = 26;
 const LABEL_W = 96;
 /** Keystrokes settle for this long before a search runs. */
 const DEBOUNCE_MS = 450;
+/** Title bar: icon font size, and the icon centre and text left edge past the padding, px. */
+const TITLE_ICON_SIZE = 22;
+const TITLE_ICON_X = 12;
+const TITLE_TEXT_X = 34;
+/** Space above and below the search box, px. */
+const SEARCH_TOP_GAP = 20;
+const SEARCH_BOTTOM_GAP = 14;
+/** Space after each filter row, px. */
+const FILTER_ROW_GAP = 4;
+/** Height of the hint line shown in place of the genre / language rows, px. */
+const HINT_HEIGHT = 20;
+/** Space below the last row, px. */
+const BOTTOM_PADDING = 14;
 
 let coverShade: FillGradient | null = null;
 /** Darkens the search area's cover more toward the bottom. */
@@ -99,9 +113,9 @@ export class ListingHeader extends UIComponent {
         query: ListingQuery
     ) {
         super();
-        this.titleIcon = icon("download", 22, colors.highlight1);
+        this.titleIcon = icon("download", TITLE_ICON_SIZE, colors.highlight1);
         this.titleText = label("beatmap listing", { size: 26, weight: "300" });
-        this.titleText.anchor.set(0, 0.5);
+        this.titleText.anchor.set(0, ANCHOR_CENTRE);
         this.tabs = new TabStrip(TABS, query.tab, {
             size: 15,
             weight: "600",
@@ -216,15 +230,15 @@ export class ListingHeader extends UIComponent {
     /** Height for `width` (filter rows wrap and some hide per tab). */
     preferredHeight(width: number): number {
         const inner = width - this.pad * 2;
-        let h = TITLE_H + TABS_H + 20 + SEARCH_H + 14;
-        h += this.status.tabs.measure(inner - LABEL_W) + 4;
+        let h = TITLE_H + TABS_H + SEARCH_TOP_GAP + SEARCH_H + SEARCH_BOTTOM_GAP;
+        h += this.status.tabs.measure(inner - LABEL_W) + FILTER_ROW_GAP;
         if (supportsGenreFilter(this.tab)) {
-            h += this.genre.tabs.measure(inner - LABEL_W) + 4;
-            h += this.lang.tabs.measure(inner - LABEL_W) + 4;
+            h += this.genre.tabs.measure(inner - LABEL_W) + FILTER_ROW_GAP;
+            h += this.lang.tabs.measure(inner - LABEL_W) + FILTER_ROW_GAP;
         } else {
-            h += 20;
+            h += HINT_HEIGHT;
         }
-        return h + 14;
+        return h + BOTTOM_PADDING;
     }
 
     protected override onResize(w: number, h: number): void {
@@ -236,22 +250,22 @@ export class ListingHeader extends UIComponent {
             .clear()
             .rect(0, TITLE_H + TABS_H, w, h - TITLE_H - TABS_H)
             .fill(this.colors.background6);
-        this.titleIcon.position.set(pad + 12, TITLE_H / 2);
-        this.titleText.position.set(pad + 34, TITLE_H / 2);
+        this.titleIcon.position.set(pad + TITLE_ICON_X, TITLE_H / 2);
+        this.titleText.position.set(pad + TITLE_TEXT_X, TITLE_H / 2);
         this.tabs.position.set(pad, TITLE_H);
         this.tabs.resize(inner, TABS_H);
-        let y = TITLE_H + TABS_H + 20;
+        let y = TITLE_H + TABS_H + SEARCH_TOP_GAP;
         this.search.position.set(pad, y);
         this.search.resize(inner, SEARCH_H);
-        y += SEARCH_H + 14;
+        y += SEARCH_H + SEARCH_BOTTOM_GAP;
         this.status.position.set(pad, y);
-        y += this.status.layout(inner) + 4;
+        y += this.status.layout(inner) + FILTER_ROW_GAP;
         const genres = supportsGenreFilter(this.tab);
         this.genre.visible = this.lang.visible = genres;
         this.hint.visible = !genres;
         if (genres) {
             this.genre.position.set(pad, y);
-            y += this.genre.layout(inner) + 4;
+            y += this.genre.layout(inner) + FILTER_ROW_GAP;
             this.lang.position.set(pad, y);
             this.lang.layout(inner);
         } else {

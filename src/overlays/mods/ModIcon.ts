@@ -1,23 +1,41 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
 import { extendedModInfo, type ModAcronym, type ModCategory, type ModSettingsMap, modInfo } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { menuModIcon } from "@/skin/MenuSkin";
 import { label } from "@/ui/text";
 
 /** A skin's selection-mod-* image is drawn this much taller than the row's badges (they are mostly glyph). */
 const SKIN_ICON_SCALE = 1.5;
+/** The skin-image row's custom-rate text size, as a fraction of the row's icon height. */
+const SKIN_EXTENDED_TEXT_SCALE = 0.6;
+
+/** Badge proportions, as fractions of the pill height: pill width, corner radius and acronym text size. */
+const PILL_WIDTH_SCALE = 1.6;
+const CORNER_RADIUS_SCALE = 0.35;
+const ACRONYM_TEXT_SCALE = 0.55;
+/**
+ * Extended tab proportions, as fractions of the pill height: text size,
+ * text indent past the pill, and padding added after the text.
+ */
+const EXTENDED_TEXT_SCALE = 0.5;
+const EXTENDED_TEXT_INDENT_SCALE = 0.15;
+const EXTENDED_TAB_PADDING_SCALE = 0.45;
+/** Fill of the dark tab behind the extended text. */
+const EXTENDED_TAB_COLOR = 0x1f1f24;
+/** Inset (px) of the darker inner band from the pill's edges. */
+const INNER_BAND_INSET = 2;
+
+/** Accent colour per mod category, from lazer's OsuColour.ForModType. */
+const MOD_CATEGORY_COLORS: Record<ModCategory, number> = {
+    reduction: 0xb2ff66,
+    increase: 0xff6666,
+    conversion: 0x8c66ff,
+    automation: 0x66ccff,
+};
 
 /** lazer's OsuColour.ForModType. */
 export function modCategoryColor(category: ModCategory): number {
-    switch (category) {
-        case "reduction":
-            return 0xb2ff66;
-        case "increase":
-            return 0xff6666;
-        case "conversion":
-            return 0x8c66ff;
-        case "automation":
-            return 0x66ccff;
-    }
+    return MOD_CATEGORY_COLORS[category];
 }
 
 export function modColor(acronym: ModAcronym): number {
@@ -44,23 +62,31 @@ export class ModIcon extends Container {
     ) {
         super();
         const color = modColor(acronym);
-        const w = Math.round(size * 1.6);
-        const r = size * 0.35;
+        const w = Math.round(size * PILL_WIDTH_SCALE);
+        const r = size * CORNER_RADIUS_SCALE;
         let total = w;
         if (extended) {
-            const ext = label(extended, { size: Math.round(size * 0.5), weight: "700", color });
-            ext.anchor.set(0, 0.5);
-            const extW = Math.ceil(ext.width + size * 0.45 + r);
+            const ext = label(extended, { size: Math.round(size * EXTENDED_TEXT_SCALE), weight: "700", color });
+            ext.anchor.set(0, ANCHOR_CENTRE);
+            const extW = Math.ceil(ext.width + size * EXTENDED_TAB_PADDING_SCALE + r);
             total = w + extW - r;
-            this.bg.roundRect(w - r * 2, 0, extW + r, size, r).fill(0x1f1f24);
-            ext.position.set(w + size * 0.15, size / 2);
+            this.bg.roundRect(w - r * 2, 0, extW + r, size, r).fill(EXTENDED_TAB_COLOR);
+            ext.position.set(w + size * EXTENDED_TEXT_INDENT_SCALE, size / 2);
             this.extendedText = ext;
         }
         this.bg.roundRect(0, 0, w, size, r).fill(color);
         // Darker inner band gives the lazer "plate" look.
-        this.bg.roundRect(2, 2, w - 4, size - 4, Math.max(1, r - 2)).fill({ color: 0x000000, alpha: 0.12 });
-        this.text = label(acronym, { size: Math.round(size * 0.55), weight: "800", color: 0x1f1f1f });
-        this.text.anchor.set(0.5);
+        this.bg
+            .roundRect(
+                INNER_BAND_INSET,
+                INNER_BAND_INSET,
+                w - 2 * INNER_BAND_INSET,
+                size - 2 * INNER_BAND_INSET,
+                Math.max(1, r - INNER_BAND_INSET)
+            )
+            .fill({ color: 0x000000, alpha: 0.12 });
+        this.text = label(acronym, { size: Math.round(size * ACRONYM_TEXT_SCALE), weight: "800", color: 0x1f1f1f });
+        this.text.anchor.set(ANCHOR_CENTRE);
         this.text.position.set(w / 2, size / 2);
         this.addChild(this.bg, this.text);
         if (this.extendedText) this.addChild(this.extendedText);
@@ -106,11 +132,11 @@ export class ModIconRow extends Container {
                 this.addChild(sprite);
                 if (extended) {
                     const ext = label(extended, {
-                        size: Math.round(this.iconHeight * 0.6),
+                        size: Math.round(this.iconHeight * SKIN_EXTENDED_TEXT_SCALE),
                         weight: "700",
                         color: modColor(m),
                     });
-                    ext.anchor.set(0, 0.5);
+                    ext.anchor.set(0, ANCHOR_CENTRE);
                     ext.position.set(x, this.iconHeight / 2);
                     x += ext.width + this.gap;
                     this.icons.push(ext);

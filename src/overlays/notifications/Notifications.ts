@@ -4,6 +4,12 @@ import { elementAt } from "@/core/typeHelpers";
 import type { IconName } from "@/ui/icons";
 import { uiSounds } from "@/ui/UIContext";
 
+/** Default toast lifetime (ms) for an error, and for every other kind. */
+const ERROR_TOAST_DURATION = 7000;
+const DEFAULT_TOAST_DURATION = 4500;
+/** Most notifications kept in the list; past this the oldest finished one is dropped. */
+const MAX_LISTED_NOTIFICATIONS = 50;
+
 export type NotificationKind = "info" | "success" | "warning" | "error" | "progress";
 export type ProgressState = "active" | "completed" | "failed" | "cancelled";
 
@@ -45,7 +51,7 @@ export class Notification {
         this.icon = o.icon ?? defaultIcon(this.kind);
         this.onClick = o.onClick ?? null;
         this.onCancel = o.onCancel ?? null;
-        this.duration = o.duration ?? (this.kind === "error" ? 7000 : 4500);
+        this.duration = o.duration ?? (this.kind === "error" ? ERROR_TOAST_DURATION : DEFAULT_TOAST_DURATION);
         this.silent = !!o.silent;
         if (this.kind !== "progress") this.state.value = "completed";
     }
@@ -105,7 +111,7 @@ export class NotificationManager {
     post(o: NotificationOptions): Notification {
         const n = new Notification(o);
         this.list.unshift(n);
-        if (this.list.length > 50) {
+        if (this.list.length > MAX_LISTED_NOTIFICATIONS) {
             // Drop the oldest finished entry; running tasks stay listed.
             const i = this.list.findLastIndex((x) => x.state.value !== "active");
             const old = elementAt(this.list.splice(i === -1 ? this.list.length - 1 : i, 1), 0);

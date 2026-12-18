@@ -3,16 +3,82 @@ import { STABLE_MAGIC_SCALE } from "@/app/cursor/CursorSkin";
 import { scaleColor } from "@/core/color";
 import { clamp } from "@/core/math";
 import { comboNumber } from "@/gameplay/drawables/context";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { INITIAL_CONTROL_WIDTH } from "@/overlays/settings/rows";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { SkinChain } from "@/skin/SkinChain";
 import type { SkinManager } from "@/skin/SkinManager";
 import { Box } from "@/ui/Box";
 import { UIComponent } from "@/ui/UIComponent";
 
+/** A hit circle's diameter in osu! units. */
+const CIRCLE_DIAMETER_OSU_UNITS = 128;
 /** Circle radius in the preview (px); osu! units scale so a circle is 128 of them. */
 const R = 24;
-const UNIT = (R * 2) / 128;
+const UNIT = (R * 2) / CIRCLE_DIAMETER_OSU_UNITS;
 const HEIGHT = 150;
+
+/** Combo and slider-border colour when the skin sets none. */
+const FALLBACK_COMBO_COLOUR = 0xffffff;
+const FALLBACK_SLIDER_BORDER = 0xffffff;
+/**
+ * Slider look when the skin has no wosu! extras: border thickness as a
+ * fraction of the circle radius, and the body's edge and centre opacity (0–1).
+ */
+const FALLBACK_BORDER_WIDTH = 0.128;
+const FALLBACK_EDGE_OPACITY = 0.8;
+const FALLBACK_CENTRE_OPACITY = 0.3;
+
+/** Row width (px) the scene is laid out for, and the clamp on how far other widths stretch it. */
+const DESIGN_WIDTH = 380;
+const LAYOUT_SCALE_MIN = 0.8;
+const LAYOUT_SCALE_MAX = 1.3;
+
+/** The slider: its left margin, length at layout scale 1, and drop below the row's middle (px). */
+const SLIDER_LEFT_MARGIN = 18;
+const SLIDER_LENGTH = 150;
+const SLIDER_DROP = 22;
+/** Points along the slider (0–1 of its length): the two ticks and the ball. */
+const FIRST_TICK_PROGRESS = 0.3;
+const SECOND_TICK_PROGRESS = 0.48;
+const BALL_PROGRESS = 0.72;
+
+/**
+ * The two circles after the slider: the second's gap from the slider end
+ * (circle radii), its minimum x (0–1 of the row width) and rise above the
+ * middle (px); the third's distance from the second (radii), drop below the
+ * middle (px), combo number, and approach circle scale (× the hit circle).
+ */
+const SECOND_CIRCLE_GAP = 2.2;
+const SECOND_CIRCLE_MIN_X = 0.6;
+const SECOND_CIRCLE_RISE = 24;
+const THIRD_CIRCLE_SPACING = 2.3;
+const THIRD_CIRCLE_DROP = 18;
+const THIRD_CIRCLE_NUMBER = 3;
+const APPROACH_CIRCLE_SCALE = 1.7;
+
+/**
+ * Judgements: the 100's x offset from the slider head (radii) and rise above
+ * the middle (px); the miss's right margin and rise (px).
+ */
+const HIT100_OFFSET = 1.4;
+const HIT100_RISE = 30;
+const MISS_RIGHT_MARGIN = 22;
+const MISS_RISE = 34;
+
+/** Extra scale on the cursor and its trail, on top of stable's magic scale and the osu!-unit scale. */
+const CURSOR_SIZE_FACTOR = 0.5;
+/** The cursor's right margin and drop below the middle (px). */
+const CURSOR_RIGHT_MARGIN = 26;
+const CURSOR_DROP = 44;
+/**
+ * Cursor trail: sprite count, each sprite's step left and down from the
+ * cursor (px), and the exponent of its alpha falloff.
+ */
+const TRAIL_LENGTH = 14;
+const TRAIL_STEP_X = 5;
+const TRAIL_STEP_Y = 0.8;
+const TRAIL_FADE_EXPONENT = 1.7;
 
 /**
  * A small still of wosu!'s skin as the options make it: a slider with
@@ -29,7 +95,7 @@ export class WosuSkinPreview extends UIComponent {
         this.scene.eventMode = "none";
         this.disposer.add(skins.defaultChanged.add(() => this.draw()));
         if (!skins.loaded) void skins.ready.then(() => !this.destroyed && this.draw());
-        this.resize(300, HEIGHT);
+        this.resize(INITIAL_CONTROL_WIDTH, HEIGHT);
     }
 
     protected override onResize(w: number, h: number): void {
@@ -43,13 +109,13 @@ export class WosuSkinPreview extends UIComponent {
         const skin = this.skins.default;
         const chain = new SkinChain([{ skin }]);
         const tex = (name: string): SkinTexture | null => skin.texture(name);
-        const colours = skin.config.comboColours ?? [0xffffff];
-        const colour = (index: number): number => colours[index % colours.length] ?? 0xffffff;
+        const colours = skin.config.comboColours ?? [FALLBACK_COMBO_COLOUR];
+        const colour = (index: number): number => colours[index % colours.length] ?? FALLBACK_COMBO_COLOUR;
         const extras = skin.extras?.slider;
         const sprite = (t: SkinTexture | null, x: number, y: number, scale = UNIT, tint = 0xffffff): Sprite | null => {
             if (!t) return null;
             const s = new Sprite(t.texture);
-            s.anchor.set(0.5);
+            s.anchor.set(ANCHOR_CENTRE);
             s.position.set(x, y);
             s.scale.set(t.scale * scale);
             s.tint = tint;
@@ -69,68 +135,73 @@ export class WosuSkinPreview extends UIComponent {
         // Lay the scene out across the row's width.
         const w = this._w,
             cy = HEIGHT / 2;
-        const k = clamp(w / 380, 0.8, 1.3);
+        const layoutScale = clamp(w / DESIGN_WIDTH, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX);
 
         // The slider: border, then the track (wosu!'s body profile), ticks, ball, reverse arrow.
-        const sx0 = 18 + R,
-            sx1 = sx0 + 150 * k,
-            sy = cy + 22;
-        const border = extras?.comboBorder ? colour(0) : (skin.config.sliderBorder ?? 0xffffff);
+        const sliderStartX = SLIDER_LEFT_MARGIN + R,
+            sliderEndX = sliderStartX + SLIDER_LENGTH * layoutScale,
+            sliderY = cy + SLIDER_DROP;
+        const border = extras?.comboBorder ? colour(0) : (skin.config.sliderBorder ?? FALLBACK_SLIDER_BORDER);
         const track = skin.config.sliderTrackOverride ?? colour(0);
         const shade = 1 - (extras?.shade ?? 0);
         const shaded = scaleColor(track, shade);
-        const inner = R * (1 - (extras?.borderWidth ?? 0.128));
+        const inner = R * (1 - (extras?.borderWidth ?? FALLBACK_BORDER_WIDTH));
         const body = new Graphics()
-            .moveTo(sx0, sy)
-            .lineTo(sx1, sy)
+            .moveTo(sliderStartX, sliderY)
+            .lineTo(sliderEndX, sliderY)
             .stroke({ width: R * 2, color: border, cap: "round" })
-            .moveTo(sx0, sy)
-            .lineTo(sx1, sy)
+            .moveTo(sliderStartX, sliderY)
+            .lineTo(sliderEndX, sliderY)
             .stroke({ width: inner * 2, color: 0x15151c, cap: "round" })
-            .moveTo(sx0, sy)
-            .lineTo(sx1, sy)
+            .moveTo(sliderStartX, sliderY)
+            .lineTo(sliderEndX, sliderY)
             .stroke({
                 width: inner * 2,
                 color: shaded,
                 cap: "round",
-                alpha: ((extras?.edgeOpacity ?? 0.8) + (extras?.centreOpacity ?? 0.3)) / 2,
+                alpha:
+                    ((extras?.edgeOpacity ?? FALLBACK_EDGE_OPACITY) +
+                        (extras?.centreOpacity ?? FALLBACK_CENTRE_OPACITY)) /
+                    2,
             });
         this.scene.addChild(body);
-        for (const f of [0.3, 0.48]) sprite(tex("sliderscorepoint"), sx0 + (sx1 - sx0) * f, sy);
-        const arrow = sprite(tex("reversearrow"), sx1, sy);
+        for (const progress of [FIRST_TICK_PROGRESS, SECOND_TICK_PROGRESS]) {
+            sprite(tex("sliderscorepoint"), sliderStartX + (sliderEndX - sliderStartX) * progress, sliderY);
+        }
+        const arrow = sprite(tex("reversearrow"), sliderEndX, sliderY);
         if (arrow) arrow.rotation = Math.PI;
-        sprite(tex("sliderb"), sx0 + (sx1 - sx0) * 0.72, sy);
-        hitCircle(sx0, sy, 1, colour(0));
+        sprite(tex("sliderb"), sliderStartX + (sliderEndX - sliderStartX) * BALL_PROGRESS, sliderY);
+        hitCircle(sliderStartX, sliderY, 1, colour(0));
 
         // Two circles: the second still approaching.
-        const c2x = Math.max(sx1 + R * 2.2, w * 0.6),
-            c2y = cy - 24;
-        hitCircle(c2x, c2y, 2, colour(1));
-        const c3x = c2x + R * 2.3,
-            c3y = cy + 18;
-        hitCircle(c3x, c3y, 3, colour(2));
-        sprite(tex("approachcircle"), c3x, c3y, UNIT * 1.7, colour(2));
+        const secondCircleX = Math.max(sliderEndX + R * SECOND_CIRCLE_GAP, w * SECOND_CIRCLE_MIN_X),
+            secondCircleY = cy - SECOND_CIRCLE_RISE;
+        hitCircle(secondCircleX, secondCircleY, 2, colour(1));
+        const thirdCircleX = secondCircleX + R * THIRD_CIRCLE_SPACING,
+            thirdCircleY = cy + THIRD_CIRCLE_DROP;
+        hitCircle(thirdCircleX, thirdCircleY, THIRD_CIRCLE_NUMBER, colour(2));
+        sprite(tex("approachcircle"), thirdCircleX, thirdCircleY, UNIT * APPROACH_CIRCLE_SCALE, colour(2));
 
         // Judgements over the first circle's spot and beside the last.
         const j100 = tex("hit100");
-        if (j100 && j100.texture.width > 2) sprite(j100, sx0 + R * 1.4, cy - 30);
-        sprite(tex("hit0"), Math.min(w - 22, c3x + R * 2), cy - 34);
+        if (j100 && j100.texture.width > 2) sprite(j100, sliderStartX + R * HIT100_OFFSET, cy - HIT100_RISE);
+        sprite(tex("hit0"), Math.min(w - MISS_RIGHT_MARGIN, thirdCircleX + R * 2), cy - MISS_RISE);
 
         // The cursor, its trail trailing in from the left.
-        const cursorScale = (0.5 / STABLE_MAGIC_SCALE) * UNIT * 2;
-        const cx = Math.min(w - 26, c3x + R * 2),
-            ccy = cy + 44;
+        const cursorScale = (CURSOR_SIZE_FACTOR / STABLE_MAGIC_SCALE) * UNIT * 2;
+        const cursorX = Math.min(w - CURSOR_RIGHT_MARGIN, thirdCircleX + R * 2),
+            cursorY = cy + CURSOR_DROP;
         const trail = tex("cursortrail");
         if (trail) {
-            for (let i = 1; i <= 14; i++) {
-                const t = sprite(trail, cx - i * 5, ccy + i * 0.8, cursorScale);
+            for (let i = 1; i <= TRAIL_LENGTH; i++) {
+                const t = sprite(trail, cursorX - i * TRAIL_STEP_X, cursorY + i * TRAIL_STEP_Y, cursorScale);
                 if (t) {
-                    t.alpha = (1 - i / 15) ** 1.7;
+                    t.alpha = (1 - i / (TRAIL_LENGTH + 1)) ** TRAIL_FADE_EXPONENT;
                     t.blendMode = "add";
                 }
             }
         }
-        sprite(tex("cursor"), cx, ccy, cursorScale);
-        sprite(tex("cursormiddle"), cx, ccy, cursorScale);
+        sprite(tex("cursor"), cursorX, cursorY, cursorScale);
+        sprite(tex("cursormiddle"), cursorX, cursorY, cursorScale);
     }
 }

@@ -22,6 +22,51 @@ const AVATAR = 112;
 const PAD = 24;
 const colours = new ColorProvider("pink");
 
+/** Backdrop dim behind the card (0–1 alpha). */
+const BACKDROP_ALPHA = 0.6;
+/** How far the banner's light triangles lean from dark2 toward white (0–1). */
+const TRIANGLE_LIGHT_MIX = 0.08;
+/** The banner shade starts this far down the banner (0–1) and runs to its bottom. */
+const SHADE_TOP_FRACTION = 0.35;
+/** Gap between the profile picture and the name (px), and how far the name's bottom sits above the banner's bottom. */
+const NAME_LEFT_GAP = 18;
+const NAME_BOTTOM_RISE = 30;
+/** The close button's size and its margin from the card's top and right edges (px). */
+const CLOSE_BUTTON_SIZE = 32;
+const CLOSE_BUTTON_MARGIN = 8;
+
+/** Gap (px) from the banner's bottom to the first heading, in the editor and the crop step. */
+const CONTENT_TOP_GAP = 64;
+/**
+ * Editor layout (px): a heading's height, the save button's width, the name
+ * row's height and spacing, the hint's spacing, the gap between the two
+ * columns, the picture / banner buttons' height and spacing, and the note
+ * line's spacing (each spacing is how far that line advances the layout).
+ */
+const HEADING_HEIGHT = 28;
+const SAVE_BUTTON_WIDTH = 96;
+const NAME_ROW_HEIGHT = 40;
+const NAME_ROW_SPACING = 46;
+const NAME_HINT_SPACING = 32;
+const COLUMN_GAP = 20;
+const IMAGE_BUTTON_HEIGHT = 36;
+const IMAGE_BUTTON_SPACING = 44;
+const NOTE_SPACING = 30;
+
+/** Crop step (px): the crop frame's size, the cropper's gap below the banner, and the save / cancel buttons' sizes. */
+const CROP_FRAME_SIZE = 240;
+const CROPPER_TOP_GAP = 100;
+const CROP_SAVE_WIDTH = 160;
+const CROP_CANCEL_WIDTH = 120;
+const CROP_BUTTON_HEIGHT = 38;
+
+/** Space kept free around the card (px, vertical and horizontal) when it shrinks to fit the window, and its smallest scale. */
+const FIT_MARGIN_VERTICAL = 20;
+const FIT_MARGIN_HORIZONTAL = 32;
+const MIN_CARD_SCALE = 0.5;
+/** How far below its resting place (px) the card slides in from and out to. */
+const POP_OFFSET = 40;
+
 let coverShade: FillGradient | null = null;
 /** Darkens the banner's bottom so the name reads on any picture. */
 function shade(): FillGradient {
@@ -65,7 +110,7 @@ export class ProfileOverlay extends Overlay {
     private readonly nameText: Text;
     private readonly subtitle: Text;
     private readonly body = new Box({ color: colours.background4, radius: 10, corners: "bottom" });
-    private readonly closeButton = new IconButton("close", { size: 32, circle: true });
+    private readonly closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, circle: true });
     // Profile editing
     private readonly editor = new Container();
     private readonly nameBox: TextBox;
@@ -91,10 +136,10 @@ export class ProfileOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.6;
+        this.backdropAlpha = BACKDROP_ALPHA;
         const p = game.profile;
         this.coverTris = new Triangles(game.skin.tex("triangle"), {
-            colorLight: lerpColor(colours.dark2, 0xffffff, 0.08),
+            colorLight: lerpColor(colours.dark2, Colors.white, TRIANGLE_LIGHT_MIX),
             colorDark: colours.dark4,
             maskRadius: 10,
             velocity: 0.4,
@@ -112,13 +157,17 @@ export class ProfileOverlay extends Overlay {
             maxLength: PLAYER_NAME_MAX * 2,
             accent: colours.highlight1,
         });
-        this.saveName = new Button("Save", { color: colours.dark1, width: 96, height: 40 });
+        this.saveName = new Button("Save", {
+            color: colours.dark1,
+            width: SAVE_BUTTON_WIDTH,
+            height: NAME_ROW_HEIGHT,
+        });
         this.saveName.onActivate = () => this.commitName();
         this.nameBox.committed.add(() => this.commitName());
         this.nameBox.changed.add((v) => this.updateNameHint(v));
         this.nameHint = label("", { size: 13, weight: "600" });
         const btn = (text: string, icon: "upload" | "trash" | "image", color: number) =>
-            new Button(text, { color, icon, width: 200, height: 36, fontSize: 14 });
+            new Button(text, { color, icon, width: 200, height: IMAGE_BUTTON_HEIGHT, fontSize: 14 });
         this.uploadAvatar = btn("Upload picture", "upload", colours.dark1);
         this.removeAvatar = btn("Use default", "trash", Colors.gray4);
         this.uploadCover = btn("Upload banner", "image", colours.dark1);
@@ -138,36 +187,36 @@ export class ProfileOverlay extends Overlay {
         });
         const coverNote = label("Centre-cropped to a wide strip.", { size: 12, weight: "500", color: Colors.grayA });
         // Layout of the editor (card-local, below the banner).
-        let y = COVER_H + 64;
+        let y = COVER_H + CONTENT_TOP_GAP;
         nameHead.position.set(PAD, y);
-        y += 28;
-        this.nameBox.resize(WIDTH - PAD * 2 - 96 - 10, 40);
+        y += HEADING_HEIGHT;
+        this.nameBox.resize(WIDTH - PAD * 2 - SAVE_BUTTON_WIDTH - 10, NAME_ROW_HEIGHT);
         this.nameBox.position.set(PAD, y);
-        this.saveName.position.set(WIDTH - PAD - 96, y);
-        y += 46;
+        this.saveName.position.set(WIDTH - PAD - SAVE_BUTTON_WIDTH, y);
+        y += NAME_ROW_SPACING;
         this.nameHint.position.set(PAD, y);
-        y += 32;
-        const half = (WIDTH - PAD * 2 - 20) / 2;
+        y += NAME_HINT_SPACING;
+        const half = (WIDTH - PAD * 2 - COLUMN_GAP) / 2;
         avatarHead.position.set(PAD, y);
-        coverHead.position.set(PAD + half + 20, y);
-        y += 28;
+        coverHead.position.set(PAD + half + COLUMN_GAP, y);
+        y += HEADING_HEIGHT;
         for (const [b, x] of [
             [this.uploadAvatar, PAD],
-            [this.uploadCover, PAD + half + 20],
+            [this.uploadCover, PAD + half + COLUMN_GAP],
         ] as const)
-            b.resize(half, 36).position.set(x, y);
-        y += 44;
+            b.resize(half, IMAGE_BUTTON_HEIGHT).position.set(x, y);
+        y += IMAGE_BUTTON_SPACING;
         for (const [b, x] of [
             [this.removeAvatar, PAD],
-            [this.removeCover, PAD + half + 20],
+            [this.removeCover, PAD + half + COLUMN_GAP],
         ] as const)
-            b.resize(half, 36).position.set(x, y);
-        y += 44;
+            b.resize(half, IMAGE_BUTTON_HEIGHT).position.set(x, y);
+        y += IMAGE_BUTTON_SPACING;
         avatarNote.position.set(PAD, y);
-        coverNote.position.set(PAD + half + 20, y);
+        coverNote.position.set(PAD + half + COLUMN_GAP, y);
         fitText(avatarNote, half);
         fitText(coverNote, half);
-        y += 30;
+        y += NOTE_SPACING;
         this.cardH = this.editorH = y;
         this.editor.addChild(
             nameHead,
@@ -185,8 +234,16 @@ export class ProfileOverlay extends Overlay {
         );
 
         this.cropTitle = label("Crop your picture", { size: 18, weight: "700" });
-        this.cropSave = new Button("Save picture", { color: colours.dark1, width: 160, height: 38 });
-        this.cropCancel = new Button("Cancel", { color: Colors.gray4, width: 120, height: 38 });
+        this.cropSave = new Button("Save picture", {
+            color: colours.dark1,
+            width: CROP_SAVE_WIDTH,
+            height: CROP_BUTTON_HEIGHT,
+        });
+        this.cropCancel = new Button("Cancel", {
+            color: Colors.gray4,
+            width: CROP_CANCEL_WIDTH,
+            height: CROP_BUTTON_HEIGHT,
+        });
         this.cropSave.onActivate = () => void this.saveCrop();
         this.cropCancel.onActivate = () => this.closeCrop();
         this.cropView.addChild(this.cropTitle, this.cropSave, this.cropCancel);
@@ -240,11 +297,11 @@ export class ProfileOverlay extends Overlay {
         this.coverTris.resize(WIDTH, COVER_H);
         this.coverShadeG
             .clear()
-            .rect(0, COVER_H * 0.35, WIDTH, COVER_H * 0.65)
+            .rect(0, COVER_H * SHADE_TOP_FRACTION, WIDTH, COVER_H * (1 - SHADE_TOP_FRACTION))
             .fill(shade());
-        const textX = PAD + AVATAR + 18;
+        const textX = PAD + AVATAR + NAME_LEFT_GAP;
         fitText(this.nameText, WIDTH - textX - PAD, this.game.profile.name.value);
-        this.nameText.position.set(textX, COVER_H - 30);
+        this.nameText.position.set(textX, COVER_H - NAME_BOTTOM_RISE);
         this.subtitle.position.set(textX, COVER_H - 10);
     }
 
@@ -252,7 +309,7 @@ export class ProfileOverlay extends Overlay {
         // Banner backing (under the triangles / picture).
         this.body.resize(WIDTH, this.cardH - COVER_H);
         this.avatar.position.set(PAD, COVER_H - AVATAR / 2 - 10);
-        this.closeButton.position.set(WIDTH - 40, 8);
+        this.closeButton.position.set(WIDTH - (CLOSE_BUTTON_SIZE + CLOSE_BUTTON_MARGIN), CLOSE_BUTTON_MARGIN);
         this.card.addChildAt(new Box({ color: colours.dark3, radius: 10, corners: "top" }, WIDTH, COVER_H), 0);
         this.card.pivot.set(WIDTH / 2, this.cardH / 2);
         this.drawHeader();
@@ -333,18 +390,18 @@ export class ProfileOverlay extends Overlay {
         this.closeCrop();
         if (!this.isOpen) this.show();
         this.cropImage = image;
-        const cropper = new AvatarCropper(image, 240);
+        const cropper = new AvatarCropper(image, CROP_FRAME_SIZE);
         this.cropper = cropper;
         const left = (WIDTH - cropper.w) / 2;
-        this.cropTitle.position.set(PAD, COVER_H + 64);
-        cropper.position.set(left, COVER_H + 100);
+        this.cropTitle.position.set(PAD, COVER_H + CONTENT_TOP_GAP);
+        cropper.position.set(left, COVER_H + CROPPER_TOP_GAP);
         const by = cropper.y + cropper.h + 10;
-        this.cropSave.position.set(WIDTH - PAD - 160, by);
-        this.cropCancel.position.set(WIDTH - PAD - 160 - 10 - 120, by);
+        this.cropSave.position.set(WIDTH - PAD - CROP_SAVE_WIDTH, by);
+        this.cropCancel.position.set(WIDTH - PAD - CROP_SAVE_WIDTH - 10 - CROP_CANCEL_WIDTH, by);
         this.cropView.addChild(cropper);
         this.cropView.visible = true;
         this.editor.visible = false;
-        this.setCardHeight(by + 38 + PAD);
+        this.setCardHeight(by + CROP_BUTTON_HEIGHT + PAD);
     }
 
     private closeCrop(): void {
@@ -377,8 +434,12 @@ export class ProfileOverlay extends Overlay {
     /** Centred below the toolbar, shrunk to fit short windows. */
     private place(): void {
         const top = Metrics.toolbarHeight;
-        const scale = Math.min(1, (this.viewH - top - 20) / this.cardH, (this.viewW - 32) / WIDTH);
-        this.card.scale.set(Math.max(0.5, scale));
+        const scale = Math.min(
+            1,
+            (this.viewH - top - FIT_MARGIN_VERTICAL) / this.cardH,
+            (this.viewW - FIT_MARGIN_HORIZONTAL) / WIDTH
+        );
+        this.card.scale.set(Math.max(MIN_CARD_SCALE, scale));
         this.card.position.set(this.viewW / 2, this.centreY);
     }
 
@@ -388,13 +449,14 @@ export class ProfileOverlay extends Overlay {
 
     protected popIn(): void {
         this.card.alpha = 0;
-        this.card.y = this.centreY + 40;
+        this.card.y = this.centreY + POP_OFFSET;
         tween(this.card, { alpha: 1, y: this.centreY }, { duration: 500, ease: "OutQuint" });
     }
 
     protected async popOut(): Promise<void> {
         this.nameBox.blur();
-        await tween(this.card, { alpha: 0, y: this.centreY + 40 }, { duration: 250, ease: "OutQuint" }).finished;
+        await tween(this.card, { alpha: 0, y: this.centreY + POP_OFFSET }, { duration: 250, ease: "OutQuint" })
+            .finished;
     }
 
     protected layout(w: number, h: number): void {

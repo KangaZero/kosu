@@ -3,6 +3,7 @@ import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { Box } from "@/ui/Box";
 import { Button } from "@/ui/Button";
@@ -20,7 +21,25 @@ export interface ConfirmOptions {
     icon?: IconName;
 }
 
+/** Card width, px. */
 const WIDTH = 440;
+/** Backdrop dimming behind the card, 0–1 alpha. */
+const BACKDROP_ALPHA = 0.6;
+/** Header accent for a dangerous (destructive) confirm. */
+const DANGER_ACCENT = 0xc23a5a;
+/** Gap between the icon ring and the title, px. */
+const RING_TITLE_GAP = 18;
+/** How far the header triangles blend from the accent towards white (light) and black (dark), 0–1. */
+const TRIANGLE_LIGHTEN = 0.15;
+const TRIANGLE_DARKEN = 0.2;
+/** Icon size inside the header ring, px. */
+const GLYPH_SIZE = 26;
+/** Footer buttons: inset from the card's sides and footer edges, height, and gap between them, px. */
+const BUTTON_INSET = 16;
+const BUTTON_HEIGHT = 46;
+const BUTTON_GAP = 8;
+/** Card scale the pop-in grows from and the pop-out shrinks to. */
+const COLLAPSED_SCALE = 0.7;
 
 /**
  * osu!lazer's PopupDialog: a centred card with a triangle-filled header
@@ -39,7 +58,7 @@ export class DialogOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.6;
+        this.backdropAlpha = BACKDROP_ALPHA;
         this.card.eventMode = "static";
         this.addChild(this.card);
         this.state.bind((open) => {
@@ -74,7 +93,7 @@ export class DialogOverlay extends Overlay {
     private build(o: ConfirmOptions): void {
         this.danger = !!o.danger;
         for (const c of this.card.removeChildren()) c.destroy({ children: true });
-        const accent = o.danger ? 0xc23a5a : Colors.purpleDark;
+        const accent = o.danger ? DANGER_ACCENT : Colors.purpleDark;
         const pad = 28;
         const titleText = label(o.title, { size: 22, weight: "700", align: "center", wrap: WIDTH - pad * 2 });
         const body = label(o.text, {
@@ -85,52 +104,52 @@ export class DialogOverlay extends Overlay {
             wrap: WIDTH - pad * 2,
             lineHeight: 20,
         });
-        titleText.anchor.set(0.5, 0);
-        body.anchor.set(0.5, 0);
+        titleText.anchor.set(ANCHOR_CENTRE, 0);
+        body.anchor.set(ANCHOR_CENTRE, 0);
         const ringR = 34;
-        const headerH = pad + ringR * 2 + 18 + titleText.height + 10 + body.height + pad;
+        const headerH = pad + ringR * 2 + RING_TITLE_GAP + titleText.height + 10 + body.height + pad;
 
         const header = new Box({ color: accent, radius: 10, corners: "top" }, WIDTH, headerH);
         const tris = new Triangles(this.game.skin.tex("triangle"), {
-            colorLight: lerpColor(accent, 0xffffff, 0.15),
-            colorDark: lerpColor(accent, 0x000000, 0.2),
+            colorLight: lerpColor(accent, Colors.white, TRIANGLE_LIGHTEN),
+            colorDark: lerpColor(accent, Colors.black, TRIANGLE_DARKEN),
             maskRadius: 10,
             velocity: 0.5,
             density: 1.2,
         });
         tris.resize(WIDTH, headerH);
-        const ring = new Graphics().circle(0, 0, ringR).stroke({ width: 4, color: 0xffffff });
+        const ring = new Graphics().circle(0, 0, ringR).stroke({ width: 4, color: Colors.white });
         ring.position.set(WIDTH / 2, pad + ringR);
-        const glyph = icon(o.icon ?? (o.danger ? "warning" : "question"), 26, 0xffffff);
+        const glyph = icon(o.icon ?? (o.danger ? "warning" : "question"), GLYPH_SIZE, Colors.white);
         glyph.position.copyFrom(ring.position);
-        titleText.position.set(WIDTH / 2, pad + ringR * 2 + 18);
+        titleText.position.set(WIDTH / 2, pad + ringR * 2 + RING_TITLE_GAP);
         body.position.set(WIDTH / 2, titleText.y + titleText.height + 10);
         this.card.addChild(header, tris, ring, glyph, titleText, body);
 
         const footer = new Box({ color: 0x1e1c24, radius: 10, corners: "bottom" });
         this.card.addChild(footer);
-        let y = headerH + 16;
+        let y = headerH + BUTTON_INSET;
         const confirm = new Button(o.confirmText, {
             color: o.danger ? Colors.red : Colors.pink,
-            width: WIDTH - 32,
-            height: 46,
+            width: WIDTH - BUTTON_INSET * 2,
+            height: BUTTON_HEIGHT,
             triangles: this.game.skin.tex("triangle"),
             fontSize: 16,
             selectSample: o.danger ? "UI/dialog-dangerous-select" : "UI/dialog-ok-select",
         });
-        confirm.position.set(16, y);
+        confirm.position.set(BUTTON_INSET, y);
         confirm.onActivate = () => this.settle(true);
-        y += 54;
+        y += BUTTON_HEIGHT + BUTTON_GAP;
         const cancel = new Button(o.cancelText ?? "Cancel", {
             color: Colors.gray4,
-            width: WIDTH - 32,
-            height: 46,
+            width: WIDTH - BUTTON_INSET * 2,
+            height: BUTTON_HEIGHT,
             fontSize: 16,
             selectSample: "UI/dialog-cancel-select",
         });
-        cancel.position.set(16, y);
+        cancel.position.set(BUTTON_INSET, y);
         cancel.onActivate = () => this.settle(false);
-        y += 46 + 16;
+        y += BUTTON_HEIGHT + BUTTON_INSET;
         footer.position.set(0, headerH);
         footer.resize(WIDTH, y - headerH);
         this.card.addChild(confirm, cancel);
@@ -152,13 +171,13 @@ export class DialogOverlay extends Overlay {
     }
 
     protected popIn(): void {
-        this.card.scale.set(0.7);
+        this.card.scale.set(COLLAPSED_SCALE);
         this.card.alpha = 0;
         tween(this.card, { scale: 1, alpha: 1 }, { duration: 600, ease: "OutElastic" });
     }
 
     protected async popOut(): Promise<void> {
-        await tween(this.card, { scale: 0.7, alpha: 0 }, { duration: 200, ease: "InQuad" }).finished;
+        await tween(this.card, { scale: COLLAPSED_SCALE, alpha: 0 }, { duration: 200, ease: "InQuad" }).finished;
     }
 
     protected layout(w: number, h: number): void {

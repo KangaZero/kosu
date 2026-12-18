@@ -8,7 +8,29 @@ import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
-const PREVIEW_SIZES = [72, 40, 26];
+/** Live preview sizes (px), largest first: the crop at the sizes the avatar is shown. */
+const LARGE_PREVIEW_SIZE = 72;
+const MEDIUM_PREVIEW_SIZE = 40;
+const SMALL_PREVIEW_SIZE = 26;
+const PREVIEW_SIZES = [LARGE_PREVIEW_SIZE, MEDIUM_PREVIEW_SIZE, SMALL_PREVIEW_SIZE];
+/** Gap between the frame and the preview column, and between two previews (px). */
+const PREVIEW_COLUMN_GAP = 24;
+const PREVIEW_GAP = 14;
+/** Corner radius of a preview as a fraction of its size. */
+const PREVIEW_CORNER_RATIO = 0.2;
+/** Corner radius of the crop frame (px). */
+const FRAME_CORNER_RADIUS = 8;
+/**
+ * Below the frame (px): the zoom slider's gap above it and its height, the
+ * hint's top, and the height the slider and hint take together.
+ */
+const SLIDER_TOP_GAP = 8;
+const SLIDER_HEIGHT = 52;
+const HINT_TOP = 62;
+const CONTROLS_HEIGHT = 80;
+/** Zoom slider step, and the zoom factor of one mouse-wheel notch. */
+const ZOOM_STEP = 0.01;
+const WHEEL_ZOOM_FACTOR = 1.1;
 
 /**
  * The profile picture crop editor: the picked image in a square frame
@@ -17,7 +39,7 @@ const PREVIEW_SIZES = [72, 40, 26];
  * pixels.
  */
 export class AvatarCropper extends UIComponent {
-    readonly zoom = new BindableNumber(1, CROP_ZOOM_MIN, CROP_ZOOM_MAX, 0.01);
+    readonly zoom = new BindableNumber(1, CROP_ZOOM_MIN, CROP_ZOOM_MAX, ZOOM_STEP);
     private readonly texture: Texture;
     private readonly frame = new Graphics();
     private readonly outline = new Graphics();
@@ -47,7 +69,7 @@ export class AvatarCropper extends UIComponent {
         this.addChild(this.frame, this.outline, ...this.previews, this.slider, this.hint);
         this.eventMode = "passive";
         this.disposer.add(this.zoom.bind(() => this.draw()));
-        this.resize(frameSize + 24 + elementAt(PREVIEW_SIZES, 0), frameSize + 80);
+        this.resize(frameSize + PREVIEW_COLUMN_GAP + LARGE_PREVIEW_SIZE, frameSize + CONTROLS_HEIGHT);
     }
 
     /** The chosen square, in image pixels. */
@@ -58,14 +80,14 @@ export class AvatarCropper extends UIComponent {
     protected override onResize(w: number, _h: number): void {
         const f = this.frameSize;
         let y = 0;
-        const px = f + 24;
+        const previewColumnX = f + PREVIEW_COLUMN_GAP;
         for (let i = 0; i < this.previews.length; i++) {
-            elementAt(this.previews, i).position.set(px, y);
-            y += elementAt(PREVIEW_SIZES, i) + 14;
+            elementAt(this.previews, i).position.set(previewColumnX, y);
+            y += elementAt(PREVIEW_SIZES, i) + PREVIEW_GAP;
         }
-        this.slider.resize(w, 52);
-        this.slider.position.set(0, f + 8);
-        this.hint.position.set(0, f + 62);
+        this.slider.resize(w, SLIDER_HEIGHT);
+        this.slider.position.set(0, f + SLIDER_TOP_GAP);
+        this.hint.position.set(0, f + HINT_TOP);
         this.draw();
     }
 
@@ -84,11 +106,14 @@ export class AvatarCropper extends UIComponent {
     private draw(): void {
         if (this.texture.destroyed) return;
         const f = this.frameSize;
-        this.fill(this.frame, f, 8);
-        this.outline.clear().roundRect(0, 0, f, f, 8).stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
+        this.fill(this.frame, f, FRAME_CORNER_RADIUS);
+        this.outline
+            .clear()
+            .roundRect(0, 0, f, f, FRAME_CORNER_RADIUS)
+            .stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
         this.previews.forEach((g, i) => {
             const previewSize = elementAt(PREVIEW_SIZES, i);
-            this.fill(g, previewSize, Math.round(previewSize * 0.2));
+            this.fill(g, previewSize, Math.round(previewSize * PREVIEW_CORNER_RATIO));
         });
     }
 
@@ -120,7 +145,7 @@ export class AvatarCropper extends UIComponent {
     }
 
     private onWheel(e: FederatedWheelEvent): void {
-        this.zoom.value = this.zoom.value * (e.deltaY < 0 ? 1.1 : 1 / 1.1);
+        this.zoom.value = this.zoom.value * (e.deltaY < 0 ? WHEEL_ZOOM_FACTOR : 1 / WHEEL_ZOOM_FACTOR);
         e.preventDefault();
     }
 

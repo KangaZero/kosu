@@ -16,6 +16,7 @@ import {
     modSettingDefs,
     settingRange,
 } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { modColors } from "@/overlays/mods/ModPanel";
 import { Checkbox } from "@/ui/Checkbox";
@@ -23,6 +24,7 @@ import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ModCustomisationPanel constants. */
@@ -35,11 +37,39 @@ const RADIUS = 10;
 const SECTION_SPACING = 40;
 const ROW_SPACING = 8;
 const SECTION_LEFT = 7;
+/** A section's title row height (px), and the extra gap (px) after it before the first setting row. */
+const SECTION_TITLE_HEIGHT = 28;
+const SECTION_TITLE_GAP = 4;
+/** Distance (px) from the panel's right edge to a section's tiny switch. */
+const SWITCH_RIGHT_INSET = 27;
+/** Extra space (px) under the last section, before the content padding. */
+const SECTIONS_BOTTOM_GAP = 5;
 /** SettingsItem side margins inside a section. */
 const ROW_MARGIN = 20;
 /** FocusGrabbingContainer: collapse once the pointer stays this far out for this long. */
 const COLLAPSE_GRACE_TIME = 180;
 const COLLAPSE_GRACE_POSITION = 40;
+/** Slider value a difficulty override shows while unset and no beatmap difficulty is known. */
+const FALLBACK_DIFFICULTY_VALUE = 5;
+/** Header tint while no selected mod can be customised (lazer's Gray(0.6)), and its tween duration (ms). */
+const DISABLED_HEADER_TINT = 0x999999;
+const ENABLED_TINT_DURATION = 300;
+/** Body shadow: downward offset (px) and extra corner radius (px) beyond the body's. */
+const SHADOW_OFFSET_Y = 5;
+const SHADOW_EXTRA_RADIUS = 5;
+/** Extra height (px) the content mask reaches below the body. */
+const MASK_OVERHANG = 30;
+/** Downward nudge (px) of the acronym on a tiny switch. */
+const TINY_SWITCH_TEXT_NUDGE = 0.5;
+/** Header layout (px): chevron icon size, side padding for the title and chevron, and the chevron centre's extra inset. */
+const CHEVRON_SIZE = 16;
+const HEADER_SIDE_PADDING = 20;
+const CHEVRON_CENTRE_INSET = 8;
+/** Additive hover wash on the header: colour, and opacity (0–1) while hovered. */
+const HOVER_WASH_COLOR = 0x323232;
+const HOVER_WASH_ALPHA = 0.4;
+/** Duration (ms) of the header's expanded/collapsed tint change. */
+const EXPANDED_TINT_DURATION = 500;
 
 export type CustomisationState = "collapsed" | "expanded" | "expandedByMod";
 
@@ -180,7 +210,7 @@ export class ModCustomisationPanel extends UIComponent {
     /** A difficulty override's slider value: the override, else the beatmap's own value. */
     private difficultyValue(def: DifficultySettingDef, v: ModSettingValue | null): number {
         if (typeof v === "number") return v;
-        return this.beatmapDifficulty?.[def.stat] ?? 5;
+        return this.beatmapDifficulty?.[def.stat] ?? FALLBACK_DIFFICULTY_VALUE;
     }
 
     /** Swap a control for a fresh one (a slider whose range changed), in place. */
@@ -209,7 +239,7 @@ export class ModCustomisationPanel extends UIComponent {
         this.customisable = v;
         this.header.setEnabledLook(v);
         // lazer fades the whole panel to Gray(0.6) when disabled.
-        tweenTint(this.header, v ? 0xffffff : 0x999999, 300);
+        tweenTint(this.header, v ? Colors.white : DISABLED_HEADER_TINT, ENABLED_TINT_DURATION);
     }
 
     private rebuild(list: ModAcronym[], mods: ModSet): void {
@@ -223,12 +253,15 @@ export class ModCustomisationPanel extends UIComponent {
             section.y = y;
             // Title row: name on the left, the mod's tiny switch on the right.
             const title = label(modInfo(a).name, { size: 20, weight: "600" });
-            title.anchor.set(0, 0.5);
-            title.position.set(SECTION_LEFT + ROW_MARGIN, 14);
+            title.anchor.set(0, ANCHOR_CENTRE);
+            title.position.set(SECTION_LEFT + ROW_MARGIN, SECTION_TITLE_HEIGHT / 2);
             const pill = tinySwitch(a);
-            pill.position.set(CUSTOMISATION_PANEL_WIDTH - 27 - pill.width, 14 - pill.height / 2);
+            pill.position.set(
+                CUSTOMISATION_PANEL_WIDTH - SWITCH_RIGHT_INSET - pill.width,
+                SECTION_TITLE_HEIGHT / 2 - pill.height / 2
+            );
             section.addChild(title, pill);
-            let sy = 28 + 4 + ROW_SPACING;
+            let sy = SECTION_TITLE_HEIGHT + SECTION_TITLE_GAP + ROW_SPACING;
             for (const def of modSettingDefs(a)) {
                 const control = this.createControl(a, def, mods);
                 control.row.resize(rowW, control.row.h);
@@ -239,7 +272,7 @@ export class ModCustomisationPanel extends UIComponent {
             y += sy - ROW_SPACING;
             this.sections.addChild(section);
         });
-        this.sectionsHeight = list.length ? y + 5 + CONTENT_PADDING : 0;
+        this.sectionsHeight = list.length ? y + SECTIONS_BOTTOM_GAP + CONTENT_PADDING : 0;
         this.scroll.contentHeight = this.sectionsHeight;
         this.scroll.scrollTo(0, false);
         this.layoutContent(false);
@@ -333,7 +366,7 @@ export class ModCustomisationPanel extends UIComponent {
         // Shadow, then the bordered body (lazer: Dark4 with a Dark3 border, radius 10).
         this.contentBg
             .clear()
-            .roundRect(0, 5, w, h, RADIUS + 5)
+            .roundRect(0, SHADOW_OFFSET_Y, w, h, RADIUS + SHADOW_EXTRA_RADIUS)
             .fill({ color: 0x000000, alpha: 0.25 })
             .roundRect(0, 0, w, h, RADIUS)
             .fill(modColors.dark3)
@@ -341,8 +374,8 @@ export class ModCustomisationPanel extends UIComponent {
             .fill(modColors.dark4);
         this.contentMask
             .clear()
-            .roundRect(0, 0, w, h + 30, RADIUS)
-            .fill(0xffffff);
+            .roundRect(0, 0, w, h + MASK_OVERHANG, RADIUS)
+            .fill(Colors.white);
         const viewH = Math.max(0, Math.min(this.sectionsHeight, this.maxHeight - HEADER_HEIGHT - BORDER * 2));
         this.scroll.position.set(0, HEADER_HEIGHT + BORDER);
         this.scroll.resize(w, viewH);
@@ -375,11 +408,11 @@ function tinySwitch(a: ModAcronym): Container {
     const c = new Container();
     const color = modCategoryColor(modInfo(a).category);
     const text = label(a, { size: 11, weight: "800", color: modColors.background6 });
-    text.anchor.set(0.5);
+    text.anchor.set(ANCHOR_CENTRE);
     const w = 36,
         h = 18;
     c.addChild(new Graphics().roundRect(0, 0, w, h, h / 2).fill(color), text);
-    text.position.set(w / 2, h / 2 + 0.5);
+    text.position.set(w / 2, h / 2 + TINY_SWITCH_TEXT_NUDGE);
     return c;
 }
 
@@ -401,9 +434,9 @@ class CustomisationHeader extends UIComponent {
     constructor() {
         super();
         this.title = label("Customise", { size: 20, weight: "600" });
-        this.title.anchor.set(0, 0.5);
-        this.chevron = icon("chevronDown", 16);
-        this.chevron.anchor.set(0.5);
+        this.title.anchor.set(0, ANCHOR_CENTRE);
+        this.chevron = icon("chevronDown", CHEVRON_SIZE);
+        this.chevron.anchor.set(ANCHOR_CENTRE);
         this.hoverWash.alpha = 0;
         this.hoverWash.blendMode = "add";
         this.flash.alpha = 0;
@@ -415,17 +448,17 @@ class CustomisationHeader extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().roundRect(0, 0, w, h, RADIUS).fill(0xffffff);
-        this.hoverWash.clear().roundRect(0, 0, w, h, RADIUS).fill(0x323232);
+        this.bg.clear().roundRect(0, 0, w, h, RADIUS).fill(Colors.white);
+        this.hoverWash.clear().roundRect(0, 0, w, h, RADIUS).fill(HOVER_WASH_COLOR);
         this.flash.clear().roundRect(0, 0, w, h, RADIUS).fill({ color: 0xffffff, alpha: 0.4 });
-        this.title.position.set(20, h / 2);
-        this.chevron.position.set(w - 20 - 8, h / 2);
+        this.title.position.set(HEADER_SIDE_PADDING, h / 2);
+        this.chevron.position.set(w - HEADER_SIDE_PADDING - CHEVRON_CENTRE_INSET, h / 2);
     }
 
     setExpanded(v: boolean): void {
         this.expanded = v;
         tween(this.chevron.scale, { y: v ? -1 : 1 }, { duration: 300, ease: "OutQuint" });
-        tweenTint(this.bg, v ? modColors.light4 : modColors.dark3, 500);
+        tweenTint(this.bg, v ? modColors.light4 : modColors.dark3, EXPANDED_TINT_DURATION);
     }
 
     setEnabledLook(v: boolean): void {
@@ -443,7 +476,11 @@ class CustomisationHeader extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tween(this.hoverWash, { alpha: hovered && this.enabledLook ? 0.4 : 0 }, { duration: 200, ease: "OutQuint" });
+        tween(
+            this.hoverWash,
+            { alpha: hovered && this.enabledLook ? HOVER_WASH_ALPHA : 0 },
+            { duration: 200, ease: "OutQuint" }
+        );
         if (hovered) this.onHovered?.();
     }
 }

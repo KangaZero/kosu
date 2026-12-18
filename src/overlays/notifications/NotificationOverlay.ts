@@ -2,6 +2,7 @@ import { type BitmapText, Container, Graphics, Rectangle, Sprite, type Text } fr
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { NotificationItem } from "@/overlays/notifications/NotificationItem";
 import type { Notification } from "@/overlays/notifications/Notifications";
 import { icon } from "@/ui/icons";
@@ -16,6 +17,35 @@ const PAD = 10;
 const ITEM_GAP = 6;
 const colors = new ColorProvider("purple");
 
+/** Extra width (px) added to a text action's label for its hit area. */
+const TEXT_ACTION_PADDING = 8;
+/** Height (px) of a text action ("clear all"). */
+const TEXT_ACTION_HEIGHT = 22;
+/** Duration (ms) of a text action's hover tint. */
+const HOVER_TINT_DURATION = 150;
+/** Section header layout (px): title top, gap from title to count, count top. */
+const HEADER_TITLE_TOP = 4;
+const HEADER_COUNT_GAP = 8;
+const HEADER_COUNT_TOP = 5;
+/** Vertical space (px) from a section header's top to its first entry. */
+const HEADER_SPACING = 32;
+/** Gap (px) after a section's last entry. */
+const SECTION_GAP = 14;
+/** Opacity (0–1) of the shadow cast to the left of the panel. */
+const SHADOW_ALPHA = 0.35;
+/** Size (px) of the bell icon in the empty state. */
+const EMPTY_ICON_SIZE = 30;
+/** Top offset (px) of the "no notifications" caption, below the bell. */
+const EMPTY_CAPTION_TOP = 28;
+/** Scrollable content height (px) while only the empty state shows. */
+const EMPTY_CONTENT_HEIGHT = 120;
+/** Fade-in duration (ms) of an entry posted while the panel is open. */
+const ITEM_FADE_IN_DURATION = 300;
+/** Extra distance (px) past the panel's width that it slides when hidden. */
+const HIDE_OVERSHOOT = 20;
+/** Panel pivot x (px) while hidden off the right edge. */
+const HIDDEN_PIVOT_X = -WIDTH - HIDE_OVERSHOOT;
+
 /** Small text action at the right of a section header ("clear all"). */
 class TextAction extends UIComponent {
     private readonly text: Text;
@@ -26,7 +56,7 @@ class TextAction extends UIComponent {
         this.text.tint = colors.light3;
         this.addChild(this.text);
         this.makeInteractive();
-        this.resize(this.text.width + 8, 22);
+        this.resize(this.text.width + TEXT_ACTION_PADDING, TEXT_ACTION_HEIGHT);
         this.cursor = "pointer";
     }
 
@@ -35,7 +65,7 @@ class TextAction extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.text, hovered ? 0xffffff : colors.light3, 150);
+        tweenTint(this.text, hovered ? Colors.white : colors.light3, HOVER_TINT_DURATION);
     }
 }
 
@@ -58,8 +88,8 @@ class SectionHeader extends Container {
     }
 
     layout(w: number): void {
-        this.title.position.set(0, 4);
-        this.count.position.set(this.title.width + 8, 5);
+        this.title.position.set(0, HEADER_TITLE_TOP);
+        this.count.position.set(this.title.width + HEADER_COUNT_GAP, HEADER_COUNT_TOP);
         this.action.position.set(w - this.action.w, 0);
     }
 }
@@ -87,17 +117,17 @@ export class NotificationOverlay extends Overlay {
     constructor(game: Game) {
         super(game);
         this.edge = new Sprite(game.skin.tex("fadeRight"));
-        this.edge.tint = 0x000000;
-        this.edge.alpha = 0.35;
+        this.edge.tint = Colors.black;
+        this.edge.alpha = SHADOW_ALPHA;
         this.panel.addChild(this.edge, this.bg, this.scroll);
         this.panel.eventMode = "static";
         this.addChild(this.panel);
 
-        const bell = icon("bell", 30, colors.light4);
+        const bell = icon("bell", EMPTY_ICON_SIZE, colors.light4);
         const caption = label("no notifications", { size: 14, weight: "600", color: colors.light4 });
         bell.position.set(WIDTH / 2, 0);
-        caption.anchor.set(0.5, 0);
-        caption.position.set(WIDTH / 2, 28);
+        caption.anchor.set(ANCHOR_CENTRE, 0);
+        caption.position.set(WIDTH / 2, EMPTY_CAPTION_TOP);
         this.empty.addChild(bell, caption);
         this.scroll.content.addChild(this.runningHeader, this.doneHeader, this.empty);
         this.runningHeader.action.onActivate = () => game.notifications.cancelAll();
@@ -132,7 +162,7 @@ export class NotificationOverlay extends Overlay {
         this.layoutQueued = true;
         if (this.isOpen) {
             item.alpha = 0;
-            item.fadeIn(300);
+            item.fadeIn(ITEM_FADE_IN_DURATION);
         }
     }
 
@@ -146,28 +176,33 @@ export class NotificationOverlay extends Overlay {
 
     private layoutList(): void {
         const list = this.game.notifications.list;
-        const running = list.filter((n) => this.items.get(n)?.running);
-        const done = list.filter((n) => this.items.has(n) && !this.items.get(n)!.running);
+        // The items shown, in list order, split by whether their task is still running.
+        const itemsWhere = (running: boolean): NotificationItem[] =>
+            list.flatMap((notification) => {
+                const item = this.items.get(notification);
+                return item?.running === running ? [item] : [];
+            });
+        const running = itemsWhere(true);
+        const done = itemsWhere(false);
         let y = 12;
-        const section = (header: SectionHeader, entries: Notification[]) => {
+        const section = (header: SectionHeader, entries: NotificationItem[]) => {
             header.visible = entries.length > 0;
             if (!entries.length) return;
             header.n = entries.length;
             header.layout(WIDTH - PAD * 2);
             header.position.set(PAD, y);
-            y += 32;
-            for (const n of entries) {
-                const item = this.items.get(n)!;
+            y += HEADER_SPACING;
+            for (const item of entries) {
                 item.position.set(PAD, y);
                 y += item.h + ITEM_GAP;
             }
-            y += 14;
+            y += SECTION_GAP;
         };
         section(this.runningHeader, running);
         section(this.doneHeader, done);
         this.empty.visible = !running.length && !done.length;
         this.empty.position.set(0, 60);
-        this.scroll.contentHeight = this.empty.visible ? 120 : y;
+        this.scroll.contentHeight = this.empty.visible ? EMPTY_CONTENT_HEIGHT : y;
     }
 
     override update(dt: number): void {
@@ -182,12 +217,12 @@ export class NotificationOverlay extends Overlay {
     protected popIn(): void {
         this.relayout();
         this.layoutList();
-        this.panel.pivot.x = -WIDTH - 20;
+        this.panel.pivot.x = HIDDEN_PIVOT_X;
         tween(this.panel, { pivotX: 0 }, { duration: 600, ease: "OutQuint" });
     }
 
     protected async popOut(): Promise<void> {
-        await tween(this.panel, { pivotX: -WIDTH - 20 }, { duration: 400, ease: "OutQuint" }).finished;
+        await tween(this.panel, { pivotX: HIDDEN_PIVOT_X }, { duration: 400, ease: "OutQuint" }).finished;
     }
 
     protected layout(w: number, h: number): void {

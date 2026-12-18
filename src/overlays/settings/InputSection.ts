@@ -8,6 +8,9 @@ import { CONFINE_MOUSE_MODES } from "@/settings/Settings";
 import type { Slider } from "@/ui/Slider";
 import type { UIComponent } from "@/ui/UIComponent";
 
+/** Alpha (0–1) of the raw input row while High precision mouse is off. */
+const DISABLED_ROW_ALPHA = 0.5;
+
 /** lazer's `{v:0.##}x`. */
 const sensitivity = (v: number): string => `${Number(v.toFixed(2))}x`;
 
@@ -29,7 +32,7 @@ export function inputSection(game: Game, owner: Disposer): SectionDef {
             (sensitivityRow.control as Slider).enabled = on;
             const raw = rawRow.control as UIComponent;
             raw.enabled = on;
-            raw.alpha = on ? 1 : 0.5;
+            raw.alpha = on ? 1 : DISABLED_ROW_ALPHA;
         }, true)
     );
     return {

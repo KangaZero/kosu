@@ -21,10 +21,43 @@ import {
     sameQuery,
 } from "@/overlays/listing/ListingPager";
 import { ScrollContainer } from "@/ui/ScrollContainer";
-import { ColorProvider } from "@/ui/theme";
+import { ColorProvider, Colors } from "@/ui/theme";
 
 /** Start loading the next page this close to the end of the content. */
 const LOAD_AHEAD = 700;
+/** Backdrop dimming behind the listing, 0–1 alpha. */
+const BACKDROP_ALPHA = 0.4;
+/** Empty space below the footer at the end of the scroll, px. */
+const SCROLL_BOTTOM_PADDING = 20;
+/** Views at least this wide (px) get the wide side padding, narrower ones the narrow one (px). */
+const WIDE_LAYOUT_MIN_WIDTH = 900;
+const WIDE_SIDE_PADDING = 50;
+const NARROW_SIDE_PADDING = 20;
+/** Gap between the header and the card grid, px. */
+const HEADER_GRID_GAP = 20;
+/** Fraction of the visible height that Page Up / Page Down scrolls. */
+const PAGE_SCROLL_FRACTION = 0.8;
+/** Tilt of each coloured wave behind the panel, back to front, radians. */
+const FIRST_WAVE_TILT = 0.12;
+const SECOND_WAVE_TILT = -0.08;
+const THIRD_WAVE_TILT = 0.05;
+const FOURTH_WAVE_TILT = -0.025;
+const WAVE_TILTS: readonly number[] = [FIRST_WAVE_TILT, SECOND_WAVE_TILT, THIRD_WAVE_TILT, FOURTH_WAVE_TILT];
+/**
+ * Each wave reaches this many view widths either side of the screen's centre,
+ * so it still covers the view when tilted; its rectangle is that overhang on
+ * both sides wide, and as many view heights tall.
+ */
+const WAVE_OVERHANG = 0.8;
+const WAVE_SPAN = WAVE_OVERHANG * 2;
+/** Settled waves: the back one peeks this far above the panel top, each next one sits this much lower, px. */
+const WAVE_PEEK = 30;
+const WAVE_STEP = 8;
+/** Delay between successive waves sliding in and sliding out, ms. */
+const WAVE_IN_STAGGER = 60;
+const WAVE_OUT_STAGGER = 50;
+/** How far below the view's bottom edge the hidden panel and waves rest, px. */
+const HIDDEN_OFFSET = 40;
 /** Keys that would otherwise reach the screen behind (song select, menu). */
 const SWALLOWED: ReadonlySet<Action> = new Set<Action>([
     "select",
@@ -71,7 +104,7 @@ export class BeatmapListingOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.4;
+        this.backdropAlpha = BACKDROP_ALPHA;
         this.provider = this.browseProvider();
         this.controller = new ListingController(game);
         this.controller.isActive = () => this.isOpen;
@@ -101,7 +134,7 @@ export class BeatmapListingOverlay extends Overlay {
             wave.visible = false;
             this.waves.push(wave);
         }
-        this.scroll.padBottom = 20;
+        this.scroll.padBottom = SCROLL_BOTTOM_PADDING;
         this.scroll.content.addChild(this.header, this.grid.layer, this.footer);
         this.panel.addChild(this.panelBg, this.scroll);
         this.panel.eventMode = "static";
@@ -288,10 +321,10 @@ export class BeatmapListingOverlay extends Overlay {
         this.panelBg.clear().rect(0, 0, w, ph).fill(this.colors.background4);
         this.scroll.resize(w, ph);
         for (const [i, wave] of this.waves.entries()) {
-            const angle = elementAt([0.12, -0.08, 0.05, -0.025], i);
+            const angle = elementAt(WAVE_TILTS, i);
             wave.clear()
-                .rect(-w * 0.8, 0, w * 1.6, h * 1.6)
-                .fill(0xffffff);
+                .rect(-w * WAVE_OVERHANG, 0, w * WAVE_SPAN, h * WAVE_SPAN)
+                .fill(Colors.white);
             wave.pivot.set(0, 0);
             wave.rotation = angle;
             wave.x = w / 2;
@@ -305,12 +338,12 @@ export class BeatmapListingOverlay extends Overlay {
         this.layoutDirty = false;
         const w = this.viewW;
         if (w <= 0) return;
-        const pad = w >= 900 ? 50 : 20;
+        const pad = w >= WIDE_LAYOUT_MIN_WIDTH ? WIDE_SIDE_PADDING : NARROW_SIDE_PADDING;
         this.header.pad = pad;
         const hh = this.header.preferredHeight(w);
         if (this.header.w === w && this.header.h === hh) this.header.relayout();
         else this.header.resize(w, hh);
-        this.grid.top = hh + 20;
+        this.grid.top = hh + HEADER_GRID_GAP;
         this.grid.layout(w, pad);
         const gridH = this.grid.height;
         this.footer.position.set(0, this.grid.top + gridH);
@@ -343,8 +376,12 @@ export class BeatmapListingOverlay extends Overlay {
         const top = this.game.toolbarOffset;
         this.waves.forEach((wave, i) => {
             wave.visible = true;
-            wave.y = h + 40;
-            tween(wave, { y: top - 30 + i * 8 }, { duration: 700, delay: i * 60, ease: "OutQuint" });
+            wave.y = h + HIDDEN_OFFSET;
+            tween(
+                wave,
+                { y: top - WAVE_PEEK + i * WAVE_STEP },
+                { duration: 700, delay: i * WAVE_IN_STAGGER, ease: "OutQuint" }
+            );
         });
         this.panel.y = h;
         tween(this.panel, { y: top }, { duration: 800, delay: 180, ease: "OutQuint" }).finished.then(() => {
@@ -360,14 +397,14 @@ export class BeatmapListingOverlay extends Overlay {
         this.controller.pendingOpen = null;
         this.controller.releaseAudio();
         const h = this.viewH;
-        tween(this.panel, { y: h + 40 }, { duration: 500, ease: "InQuad" });
+        tween(this.panel, { y: h + HIDDEN_OFFSET }, { duration: 500, ease: "InQuad" });
         let last: Promise<void> = Promise.resolve();
         this.waves.forEach((wave, i) => {
             wave.visible = true;
             last = tween(
                 wave,
-                { y: h + 40 },
-                { duration: 500, delay: (this.waves.length - i) * 50, ease: "InQuad" }
+                { y: h + HIDDEN_OFFSET },
+                { duration: 500, delay: (this.waves.length - i) * WAVE_OUT_STAGGER, ease: "InQuad" }
             ).finished;
         });
         await last;
@@ -396,10 +433,10 @@ export class BeatmapListingOverlay extends Overlay {
         }
         switch (action) {
             case "pageUp":
-                this.scroll.scrollTo(this.scroll.scrollY - this.scroll.h * 0.8);
+                this.scroll.scrollTo(this.scroll.scrollY - this.scroll.h * PAGE_SCROLL_FRACTION);
                 return true;
             case "pageDown":
-                this.scroll.scrollTo(this.scroll.scrollY + this.scroll.h * 0.8);
+                this.scroll.scrollTo(this.scroll.scrollY + this.scroll.h * PAGE_SCROLL_FRACTION);
                 return true;
             case "home":
                 this.scroll.scrollTo(0);
