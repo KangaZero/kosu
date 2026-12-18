@@ -53,7 +53,7 @@ export class SliderResources {
         colors: readonly number[],
         trackOverride: number | null,
         border: number | null,
-        profile?: SliderProfile
+        profile: SliderProfile
     ) {
         const d = sliderLutData(colors, trackOverride, border, profile);
         this.rows = d.height;

@@ -22,8 +22,8 @@ export class StatusPill extends Container {
     pillWidth = 0;
 
     constructor(
-        private readonly pillHeight = 18,
-        size = 10
+        private readonly pillHeight: number,
+        size: number
     ) {
         super();
         this.text = label("", { size, weight: "800", letterSpacing: 0.6 });
@@ -54,7 +54,7 @@ export class StarPill extends Container {
     private readonly value: Text;
     pillWidth = 0;
 
-    constructor(private readonly pillHeight = 20) {
+    constructor(private readonly pillHeight: number) {
         super();
         this.star = icon("star", 10, 0xffffff);
         this.value = label("", { size: 12, weight: "700" });

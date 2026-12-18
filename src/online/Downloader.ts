@@ -129,7 +129,7 @@ export class DownloadManager {
         return this.all.find((t) => t.sid === sid && t.active);
     }
 
-    download(sid: number, meta: DownloadMeta, opts: DownloadOptions = {}): DownloadTask {
+    download(sid: number, meta: DownloadMeta, opts: DownloadOptions): DownloadTask {
         const existing = this.get(sid);
         if (existing) return existing;
         const task = new DownloadTask(sid, meta.title, meta.artist, !!opts.withVideo);

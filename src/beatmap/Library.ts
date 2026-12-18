@@ -230,7 +230,7 @@ export class BeatmapLibrary {
      * Import one .osz. Re-importing a set (same online id or same
      * content) replaces it while keeping its history fields.
      */
-    async importOsz(data: Blob, opts: ImportOptions = {}): Promise<LibrarySet> {
+    async importOsz(data: Blob, opts: ImportOptions): Promise<LibrarySet> {
         await this.init();
         const db = this.db!;
         let archive: OszArchive;

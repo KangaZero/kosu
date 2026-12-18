@@ -91,8 +91,8 @@ export function drawStarRow(
     x: number,
     y: number,
     stars: number | null,
-    size = 7,
-    color = 0xffffff
+    size: number,
+    color: number
 ): number {
     const step = size * 2.2;
     for (let i = 0; i < 10; i++) {

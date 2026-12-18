@@ -59,7 +59,7 @@ describe("stoppable sounds (skin failsound, applause, pause-loop)", () => {
 
     it("SampleBank gives handles for skin buffers and fades loops out", () => {
         const { engine, ctx } = makeEngine({ currentTime: 2 });
-        const bank = new SampleBank(engine);
+        const bank = new SampleBank(engine, {});
         expect(bank.playStoppable(buffer, 0)).toBe(SILENT_SOUND);
         const h = bank.playStoppable(buffer, 1);
         const stops = trackStops(ctx.sources[0]);

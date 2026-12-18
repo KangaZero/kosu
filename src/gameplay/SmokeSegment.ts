@@ -95,7 +95,7 @@ export class SmokeSegment {
         startTime: number,
         readonly halfWidth: number,
         readonly halfHeight: number,
-        private readonly random: () => number = Math.random
+        private readonly random: () => number
     ) {
         this.startTime = startTime;
         this.rotationSeed = Math.floor(random() * 0x7fffffff);

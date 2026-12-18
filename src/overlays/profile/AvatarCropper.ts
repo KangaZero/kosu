@@ -27,7 +27,7 @@ export class AvatarCropper extends UIComponent {
 
     constructor(
         private readonly image: ImageBitmap,
-        private readonly frameSize = 260
+        private readonly frameSize: number
     ) {
         super();
         this.texture = Texture.from(image);

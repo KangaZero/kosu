@@ -71,7 +71,7 @@ describe("difficulty attributes", () => {
 describe("slider events", () => {
     it("places ticks, repeats and the legacy tail", () => {
         // 1 beat = 500ms, SV 1, SM 1 => 100px/beat; tick rate 1 => tick every 100px
-        const ev = generateSliderEvents(1000, 1500, 0.2, 100, 300, 2);
+        const ev = generateSliderEvents(1000, 1500, 0.2, 100, 300, 2, "legacy");
         expect(ev.map((e) => e.kind)).toEqual(["head", "tick", "tick", "repeat", "tick", "tick", "tail"]);
         expect(ev.map((e) => Math.round(e.time))).toEqual([1000, 1500, 2000, 2500, 3000, 3500, 3964]);
         // reversed span ticks mirror the first span's positions
@@ -82,7 +82,7 @@ describe("slider events", () => {
 
     it("skips ticks too close to the span end and keeps the half-duration tail floor", () => {
         // length 100, tick every 100 => no ticks; short slider tail at half duration
-        const ev = generateSliderEvents(0, 50, 2, 100, 100, 1);
+        const ev = generateSliderEvents(0, 50, 2, 100, 100, 1, "legacy");
         expect(ev.map((e) => e.kind)).toEqual(["head", "tail"]);
         expect(ev[1].time).toBe(25);
     });

@@ -7,7 +7,7 @@ export type NotificationKind = "info" | "success" | "warning" | "error" | "progr
 export type ProgressState = "active" | "completed" | "failed" | "cancelled";
 
 export interface NotificationOptions {
-    kind?: NotificationKind;
+    kind: NotificationKind;
     text: string;
     title?: string | undefined;
     icon?: IconName;
@@ -38,7 +38,7 @@ export class Notification {
     readonly silent: boolean;
 
     constructor(o: NotificationOptions) {
-        this.kind = o.kind ?? "info";
+        this.kind = o.kind;
         this.text = new Bindable(o.text);
         this.title = o.title ?? null;
         this.icon = o.icon ?? defaultIcon(this.kind);
@@ -49,16 +49,16 @@ export class Notification {
         if (this.kind !== "progress") this.state.value = "completed";
     }
 
-    complete(text?: string, onClick?: () => void): void {
-        if (text) this.text.value = text;
+    complete(text: string, onClick?: () => void): void {
+        this.text.value = text;
         if (onClick) this.onClick = onClick;
         this.progress.value = 1;
         if (this.state.value === "active") uiSounds()?.play("UI/notification-done");
         this.state.value = "completed";
     }
 
-    fail(text?: string): void {
-        if (text) this.text.value = text;
+    fail(text: string): void {
+        this.text.value = text;
         // A cancelled task reports its abort as a failure afterwards: stay cancelled.
         if (this.state.value === "cancelled") return;
         if (this.state.value === "active") uiSounds()?.error();

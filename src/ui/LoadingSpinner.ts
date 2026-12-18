@@ -7,7 +7,7 @@ export class LoadingSpinner extends UIComponent {
     private t = 0;
 
     constructor(
-        private readonly radius = 16,
+        private readonly radius: number,
         private readonly color = 0xffffff,
         private readonly thickness = 4
     ) {

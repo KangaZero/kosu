@@ -295,7 +295,7 @@ export class Judgements extends Container {
     }
 
     /** A slider head, tick (`tick`) or repeat was hit or missed (shown only if the skin has art for it). */
-    addNested(hit: boolean, x: number, y: number, time: number, tick = false): void {
+    addNested(hit: boolean, x: number, y: number, time: number, tick: boolean): void {
         this.addPiece(!hit ? "tickMiss" : tick ? "smallTickHit" : "tickHit", x, y, time);
     }
 

@@ -14,7 +14,7 @@ import { Colors } from "@/ui/theme";
 export interface ConfirmOptions {
     title: string;
     text: string;
-    confirmText?: string;
+    confirmText: string;
     cancelText?: string;
     danger?: boolean;
     icon?: IconName;
@@ -110,7 +110,7 @@ export class DialogOverlay extends Overlay {
         const footer = new Box({ color: 0x1e1c24, radius: 10, corners: "bottom" });
         this.card.addChild(footer);
         let y = headerH + 16;
-        const confirm = new Button(o.confirmText ?? "OK", {
+        const confirm = new Button(o.confirmText, {
             color: o.danger ? Colors.red : Colors.pink,
             width: WIDTH - 32,
             height: 46,

@@ -60,13 +60,13 @@ export class HitsoundPlayer {
     constructor(
         private readonly samples: SampleBank,
         private readonly beatmap: PlayableBeatmap,
-        private readonly custom: LegacySkin | null = null,
+        private readonly custom: LegacySkin | null,
         /** The selected skin's hitsounds, used wherever the map doesn't override (index-less, like osu!). */
-        private readonly userSkin: LegacySkin | null = null
+        private readonly userSkin: LegacySkin | null
     ) {}
 
     /** osu!'s sample index: the object's own, else its timing point's (0 = the game's samples). */
-    private indexAt(time: number, own = 0): number {
+    private indexAt(time: number, own: number): number {
         return own || this.beatmap.controlPoints.at(time).sampleIndex;
     }
 
@@ -116,8 +116,8 @@ export class HitsoundPlayer {
         index: number,
         volume: number,
         pan: number,
-        filename = "",
-        when = 0
+        filename: string,
+        when: number
     ): CancellableSound {
         if (filename && this.custom && this.useBeatmapSamples) {
             const f = this.custom.file(filename);
@@ -183,7 +183,7 @@ export class HitsoundPlayer {
         );
     }
 
-    tick(h: PlayableSlider, time: number, x: number, when = 0): CancellableSound {
+    tick(h: PlayableSlider, time: number, x: number, when: number): CancellableSound {
         const s = this.sets(time, h.hitSample.normalSet, h.hitSample.additionSet);
         return group([
             this.playOne(
@@ -202,7 +202,7 @@ export class HitsoundPlayer {
      * started at audio-context time `when` (0: now) so a look-ahead
      * schedule lands on the music (see TimedSounds).
      */
-    nested(h: PlayableSlider, ev: SliderEvent, when = 0): CancellableSound {
+    nested(h: PlayableSlider, ev: SliderEvent, when: number): CancellableSound {
         if (ev.kind === "tick") return this.tick(h, ev.time, ev.x, when);
         if (ev.kind === "repeat") return this.sliderEdge(h, ev.spanIndex + 1, ev.x, when);
         if (ev.kind === "tail") return this.sliderEdge(h, h.slides, ev.x, when);

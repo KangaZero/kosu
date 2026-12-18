@@ -194,7 +194,7 @@ export class OsuLogo extends UIComponent {
     }
 
     /** One beat pulse (also used for impact on transitions). */
-    impact(strength = 1): void {
+    impact(strength: number): void {
         this.beatContainer.scale.set(1 - 0.02 * strength);
         tween(this.beatContainer, { scale: 1 }, { duration: 600, ease: "OutQuint" });
         this.flash.alpha = 0.1 * strength;

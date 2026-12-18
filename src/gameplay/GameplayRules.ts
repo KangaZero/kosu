@@ -5,7 +5,6 @@ import { ComboEndTracker, type ComboEndVariant } from "@/gameplay/scoring/comboE
 import type { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import {
     BONUS_SPINS_GAP,
-    DEFAULT_MECHANICS,
     type GameplayMechanics,
     lazerSpinnerSpins,
     MAX_SPIN_RAD_PER_MS,
@@ -175,7 +174,7 @@ export class GameplayRules {
         mods: ModSet,
         readonly score: ScoreProcessor,
         readonly health: HealthProcessor,
-        readonly mechanics: GameplayMechanics = DEFAULT_MECHANICS
+        readonly mechanics: GameplayMechanics
     ) {
         const d = beatmap.difficulty;
         this.w300 = d.window300;
@@ -211,7 +210,7 @@ export class GameplayRules {
             atLastCompletion: 0,
             currentSpinMax: 0,
             completed: 0,
-            halfSpinsRequired: stableSpinnerHalfSpins(od, duration, rpm),
+            halfSpinsRequired: stableSpinnerHalfSpins(duration, rpm),
             halfSpins: 0,
         };
     }

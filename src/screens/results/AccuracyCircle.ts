@@ -112,8 +112,8 @@ export class AccuracyCircle extends UIComponent {
         private readonly textures: CircleTextures,
         private readonly grade: Grade,
         private readonly passed: boolean,
-        readonly radius = 105,
-        skinLetter: SkinTexture | null = null
+        readonly radius: number,
+        skinLetter: SkinTexture | null
     ) {
         super();
         const r = radius;

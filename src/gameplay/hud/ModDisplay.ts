@@ -56,7 +56,7 @@ export class ModDisplay extends Container {
     private readonly row = new Container();
     box: Rect = { x: 0, y: 0, w: 0, h: BADGE_HEIGHT };
 
-    constructor(chain: SkinChain, mods: ModSet, editor = false) {
+    constructor(chain: SkinChain, mods: ModSet, editor: boolean) {
         super();
         this.eventMode = "none";
         this.addChild(this.row);

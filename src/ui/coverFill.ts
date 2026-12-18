@@ -25,7 +25,7 @@ export function fillCover(
     y: number,
     w: number,
     h: number,
-    radius = 0,
+    radius: number,
     o: CoverFillOptions = {}
 ): Graphics {
     if (w <= 0 || h <= 0 || tex.width <= 0 || tex.height <= 0) return g;

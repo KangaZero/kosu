@@ -32,7 +32,6 @@ export class FollowPoints extends Container {
     private readonly points: Point[] = [];
     private readonly pool: Sprite[] = [];
     private first = 0;
-    private readonly scaleBase: number;
 
     constructor(
         beatmap: PlayableBeatmap,
@@ -40,13 +39,11 @@ export class FollowPoints extends Container {
         private readonly frameLength: number,
         preempt: number,
         private readonly fadeInTime: number,
-        radius: number,
-        scaleBase?: number,
-        private readonly additive = true
+        private readonly scaleBase: number,
+        private readonly additive: boolean
     ) {
         super();
         this.eventMode = "none";
-        this.scaleBase = scaleBase ?? (radius / 120) * 0.9;
         const objs = beatmap.hitObjects;
         for (let i = 0; i + 1 < objs.length; i++) {
             const a = objs[i],

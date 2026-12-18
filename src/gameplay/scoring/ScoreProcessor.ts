@@ -102,7 +102,7 @@ export class ScoreProcessor {
      * An object's judgement: a circle, a spinner, and a slider's end
      * (stable) or head (lazer); `variant`: stable's geki / katu for a combo's last object.
      */
-    applyMain(result: HitResult, affectsCombo: boolean, variant: ComboEndVariant | null = null): void {
+    applyMain(result: HitResult, affectsCombo: boolean, variant: ComboEndVariant | null): void {
         const value = RESULT_VALUE[result];
         const comboBefore = this.combo;
         this.accuracyBase += value;

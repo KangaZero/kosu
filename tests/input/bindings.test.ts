@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
     ACTIONS,
+    type Action,
     actionFor,
-    actionsForBinding,
     BINDING_SECTIONS,
     bindAction,
     bindingFromEvent,
@@ -16,6 +16,10 @@ import {
 const key = (code: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) =>
     ({ code, ctrlKey: !!mods.ctrl, metaKey: false, altKey: !!mods.alt, shiftKey: !!mods.shift }) as KeyboardEvent;
 
+/** Every action the defaults bind to `binding`. */
+const defaultActionsFor = (binding: string): Action[] =>
+    ACTIONS.filter((action) => DEFAULT_BINDINGS[action].includes(binding));
+
 describe("binding resolution", () => {
     it("formats events as modifiers + code", () => {
         expect(bindingFromEvent(key("KeyO", { ctrl: true }))).toBe("Ctrl+KeyO");
@@ -24,19 +28,19 @@ describe("binding resolution", () => {
     });
 
     it("matches modifiers exactly", () => {
-        expect(actionFor(key("Backquote"))).toBe("quickRetry");
-        expect(actionFor(key("Backquote", { ctrl: true }))).toBe("quickExit");
-        expect(actionFor(key("Tab"))).toBe("toggleInGameLeaderboard");
-        expect(actionFor(key("Tab", { shift: true }))).toBe("toggleInGameInterface");
-        expect(actionFor(key("F2"))).toBe("random");
-        expect(actionFor(key("F2", { shift: true }))).toBe("randomRewind");
+        expect(actionFor(key("Backquote"), DEFAULT_BINDINGS)).toBe("quickRetry");
+        expect(actionFor(key("Backquote", { ctrl: true }), DEFAULT_BINDINGS)).toBe("quickExit");
+        expect(actionFor(key("Tab"), DEFAULT_BINDINGS)).toBe("toggleInGameLeaderboard");
+        expect(actionFor(key("Tab", { shift: true }), DEFAULT_BINDINGS)).toBe("toggleInGameInterface");
+        expect(actionFor(key("F2"), DEFAULT_BINDINGS)).toBe("random");
+        expect(actionFor(key("F2", { shift: true }), DEFAULT_BINDINGS)).toBe("randomRewind");
     });
 
     it("lets one key serve actions of different contexts (lazer defaults)", () => {
         // F3: beatmap options in song select, play/pause elsewhere.
-        expect(actionsForBinding("F3")).toEqual(["toggleBeatmapOptions", "musicPlay"]);
-        expect(actionsForBinding("Space")).toEqual(["skip", "togglePauseReplay"]);
-        expect(actionsForBinding("ArrowLeft")).toEqual(["left", "seekReplayBackward"]);
+        expect(defaultActionsFor("F3")).toEqual(["toggleBeatmapOptions", "musicPlay"]);
+        expect(defaultActionsFor("Space")).toEqual(["skip", "togglePauseReplay"]);
+        expect(defaultActionsFor("ArrowLeft")).toEqual(["left", "seekReplayBackward"]);
     });
 
     it("lists every action in exactly one settings section", () => {

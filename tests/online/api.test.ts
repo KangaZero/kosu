@@ -56,9 +56,13 @@ describe("BeatmapApi.list", () => {
 
     it("throws on HTTP errors and invalid JSON", async () => {
         const bad = mockFetch(() => new Response("nope", { status: 500 }));
-        await expect(new BeatmapApi(() => resolveProviders(), bad.fn).list("latest")).rejects.toThrow("HTTP 500");
+        await expect(new BeatmapApi(() => resolveProviders(null, null), bad.fn).list("latest", {})).rejects.toThrow(
+            "HTTP 500"
+        );
         const junk = mockFetch(() => new Response("<html>", { status: 200 }));
-        await expect(new BeatmapApi(() => resolveProviders(), junk.fn).list("latest")).rejects.toThrow(/invalid JSON/);
+        await expect(new BeatmapApi(() => resolveProviders(null, null), junk.fn).list("latest", {})).rejects.toThrow(
+            /invalid JSON/
+        );
     });
 
     it("primes difficulty caches from Mino search rows", async () => {
@@ -102,7 +106,7 @@ describe("BeatmapApi info caching and sharing", () => {
 
     it("returns null for unknown sets without caching the miss", async () => {
         const { fn, calls } = mockFetch(() => ({ status: -1, data: null }));
-        const api = new BeatmapApi(() => resolveProviders(), fn);
+        const api = new BeatmapApi(() => resolveProviders(null, null), fn);
         expect(await api.setInfo(5)).toBeNull();
         expect(await api.setInfo(5)).toBeNull();
         expect(calls).toHaveLength(2);
@@ -110,7 +114,7 @@ describe("BeatmapApi info caching and sharing", () => {
 
     it("lets one waiter abort without cancelling the other", async () => {
         const { fn, calls } = mockFetch(() => v2(3), 20);
-        const api = new BeatmapApi(() => resolveProviders(), fn);
+        const api = new BeatmapApi(() => resolveProviders(null, null), fn);
         const ctl = new AbortController();
         const p1 = api.setInfo(3, ctl.signal);
         const p2 = api.setInfo(3, new AbortController().signal);
@@ -133,7 +137,7 @@ describe("BeatmapApi info caching and sharing", () => {
                     });
                 })
         );
-        const api = new BeatmapApi(() => resolveProviders(), fn);
+        const api = new BeatmapApi(() => resolveProviders(null, null), fn);
         const ctl = new AbortController();
         const p = api.setInfo(4, ctl.signal);
         ctl.abort();

@@ -205,7 +205,7 @@ export class BackgroundManager {
         if (display) this.content.addChild(display);
     }
 
-    setBlur(amount: number, duration = 500): void {
+    setBlur(amount: number, duration: number): void {
         tween(
             this.blur,
             { v: Math.max(0, Math.min(1, amount)) },
@@ -219,7 +219,7 @@ export class BackgroundManager {
         );
     }
 
-    setDim(amount: number, duration = 500): void {
+    setDim(amount: number, duration: number): void {
         tween(this.dim, { v: Math.max(0, Math.min(1, amount)) }, { duration, ease: "OutQuint" });
     }
 

@@ -186,7 +186,7 @@ class DropdownMenu<T> extends UIComponent {
         selected: T,
         onPick: (v: T) => void,
         accent: number,
-        private readonly shear = 0
+        private readonly shear: number
     ) {
         super();
         this.scroll = new ScrollContainer({ shear });

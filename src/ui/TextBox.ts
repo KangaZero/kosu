@@ -59,7 +59,7 @@ export class TextBox extends UIComponent implements TextSink {
     private release: (() => void) | null = null;
     private readonly fontSize: number;
 
-    constructor(private readonly opts: TextBoxOptions = {}) {
+    constructor(private readonly opts: TextBoxOptions) {
         super();
         this.fontSize = opts.fontSize ?? 16;
         this.bg = new Box({ color: opts.color ?? 0x000000, alpha: opts.alpha ?? 0.5, radius: 5 });

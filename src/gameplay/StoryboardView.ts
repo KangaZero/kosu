@@ -216,17 +216,14 @@ export class StoryboardView {
     /**
      * Advance to song time `time`. Samples fire only while `playing` and
      * only when their time is crossed (a seek or retry doesn't replay them).
-     */
-    /**
-     * `sounds`: look-ahead scheduling for the samples (they then start at
-     * the music's exact moment, up to song time `until`); without it they
-     * start when the frame passes them.
+     * `sounds` schedules them ahead, so each starts at the music's exact
+     * moment, up to song time `until`.
      */
     update(
         time: number,
         playing: boolean,
         engine: AudioEngine | null,
-        sounds?: { timed: TimedSounds; until: number }
+        sounds: { timed: TimedSounds; until: number }
     ): void {
         if (this.disposed) return;
         if (time < this.lastTime) this.rewind(time);
@@ -360,10 +357,10 @@ export class StoryboardView {
         time: number,
         playing: boolean,
         engine: AudioEngine | null,
-        sounds?: { timed: TimedSounds; until: number }
+        sounds: { timed: TimedSounds; until: number }
     ): void {
         const samples = this.storyboard.samples;
-        const until = sounds && playing ? Math.max(time, sounds.until) : time;
+        const until = playing ? Math.max(time, sounds.until) : time;
         while (this.nextSample < samples.length && samples[this.nextSample].time <= until) {
             const smp = samples[this.nextSample++];
             // Late by more than a moment (a skip or a seek): don't blast it now.
@@ -402,8 +399,7 @@ export class StoryboardView {
                     return null; /* a missing sample is decoration */
                 }
             };
-            if (sounds) sounds.timed.play(`sb:${this.sampleSerial++}`, smp.time, start);
-            else start(0);
+            sounds.timed.play(`sb:${this.sampleSerial++}`, smp.time, start);
         }
     }
 
