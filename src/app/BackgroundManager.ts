@@ -1,4 +1,4 @@
-import { BlurFilter, Container, Graphics, type Renderer, Sprite, type Texture } from "pixi.js";
+import { BlurFilter, Container, Graphics, type Renderer, Sprite, Texture } from "pixi.js";
 import type { Screen } from "@/app/Screen";
 import { damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
@@ -142,6 +142,11 @@ export class BackgroundManager {
 
     setDefault(): void {
         this.setTexture(this.defaultKey(), this.defaultTexture(), false);
+    }
+
+    /** A default texture exists: the menu skin's menu-background or wosu!'s own, not the empty placeholder. */
+    get hasDefaultTexture(): boolean {
+        return this.defaultTexture() !== Texture.EMPTY;
     }
 
     /** The default background (no beatmap's) is what's showing or fading in. */

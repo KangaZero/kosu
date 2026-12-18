@@ -11,7 +11,6 @@ import {
 } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { wosuSkinSubsection } from "@/overlays/settings/WosuSkinSection";
-import type { MenuBackgroundSource } from "@/settings/Settings";
 import { Dropdown, type DropdownItem } from "@/ui/Dropdown";
 import { Colors } from "@/ui/theme";
 
@@ -177,15 +176,6 @@ export function skinSection(game: Game): SectionDef {
                             "Like osu!stable: the skin's cursor, interface sounds, menu background, menu glow colour and mod icons also apply outside gameplay.",
                         keywords: "skin menu cursor sounds background mod icons stable glow",
                     }),
-                    dropdownRow<MenuBackgroundSource>(
-                        "Main menu background source",
-                        [
-                            { value: "beatmap", label: "Beatmap" },
-                            { value: "skin", label: "Skin" },
-                        ],
-                        s.menuBackgroundSource,
-                        { keywords: "background menu wallpaper skin beatmap seasonal" }
-                    ),
                 ],
             },
             {
