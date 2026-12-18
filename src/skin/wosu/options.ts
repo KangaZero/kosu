@@ -5,16 +5,26 @@
  * no 300s… or a classic osu! look. Presets set them all at once.
  */
 
-export type CircleStyle = "flat" | "ring" | "outline" | "glossy" | "neon";
-export type PaletteId = "wosu" | "classic" | "pastel" | "neon" | "mono" | "custom";
+import { isRecord, type LiteralKeys } from "@/core/typeHelpers";
+
+export const CIRCLE_STYLES = ["flat", "ring", "outline", "glossy", "neon"] as const;
+export type CircleStyle = (typeof CIRCLE_STYLES)[number];
+export const PALETTE_IDS = ["wosu", "classic", "pastel", "neon", "mono", "custom"] as const;
+export type PaletteId = (typeof PALETTE_IDS)[number];
 /** Slider body: combo colour, near-black, osu!'s gradient, or nearly see-through. */
-export type SliderBodyStyle = "combo" | "dark" | "gradient" | "hollow";
-export type SliderBorderColour = "white" | "combo" | "accent";
-export type FollowPointStyle = "dots" | "arrows" | "off";
-export type CursorStyle = "dot" | "ring" | "classic";
-export type TrailLength = "off" | "short" | "long";
+export const SLIDER_BODY_STYLES = ["combo", "dark", "gradient", "hollow"] as const;
+export type SliderBodyStyle = (typeof SLIDER_BODY_STYLES)[number];
+export const SLIDER_BORDER_COLOURS = ["white", "combo", "accent"] as const;
+export type SliderBorderColour = (typeof SLIDER_BORDER_COLOURS)[number];
+export const FOLLOW_POINT_STYLES = ["dots", "arrows", "off"] as const;
+export type FollowPointStyle = (typeof FOLLOW_POINT_STYLES)[number];
+export const CURSOR_STYLES = ["dot", "ring", "classic"] as const;
+export type CursorStyle = (typeof CURSOR_STYLES)[number];
+export const TRAIL_LENGTHS = ["off", "short", "long"] as const;
+export type TrailLength = (typeof TRAIL_LENGTHS)[number];
 /** Judgements: 100 / 50 / ✕, lazer's words (GREAT, OK, MEH, MISS), or small marks and only the miss spelled out. */
-export type JudgementStyle = "numbers" | "words" | "minimal";
+export const JUDGEMENT_STYLES = ["numbers", "words", "minimal"] as const;
+export type JudgementStyle = (typeof JUDGEMENT_STYLES)[number];
 export type PresetId = "clean" | "classic" | "neon" | "minimal";
 
 export interface WosuSkinOptions {
@@ -141,15 +151,16 @@ export const PRESETS: Record<PresetId, WosuSkinOptions> = {
 
 export const DEFAULT_WOSU_SKIN: WosuSkinOptions = PRESETS.clean;
 
-const ENUMS: { [K in keyof WosuSkinOptions]?: readonly string[] } = {
-    circleStyle: ["flat", "ring", "outline", "glossy", "neon"],
-    palette: ["wosu", "classic", "pastel", "neon", "mono", "custom"],
-    sliderBody: ["combo", "dark", "gradient", "hollow"],
-    sliderBorder: ["white", "combo", "accent"],
-    followPoints: ["dots", "arrows", "off"],
-    cursorStyle: ["dot", "ring", "classic"],
-    trail: ["off", "short", "long"],
-    judgements: ["numbers", "words", "minimal"],
+/** Allowed values of every literal-union option: a new option without an entry fails the build. */
+const ENUMS: { readonly [K in LiteralKeys<WosuSkinOptions>]: readonly WosuSkinOptions[K][] } = {
+    circleStyle: CIRCLE_STYLES,
+    palette: PALETTE_IDS,
+    sliderBody: SLIDER_BODY_STYLES,
+    sliderBorder: SLIDER_BORDER_COLOURS,
+    followPoints: FOLLOW_POINT_STYLES,
+    cursorStyle: CURSOR_STYLES,
+    trail: TRAIL_LENGTHS,
+    judgements: JUDGEMENT_STYLES,
 };
 
 /** Ranges of the numeric options. */
@@ -161,13 +172,15 @@ export const RANGES = {
 
 /** Options from stored settings: unknown keys dropped, bad values replaced by the default's. */
 export function sanitizeWosuSkin(raw: unknown): WosuSkinOptions {
-    const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const src: Record<string, unknown> = isRecord(raw) ? raw : {};
     const out = { ...DEFAULT_WOSU_SKIN } as Record<string, unknown>;
     for (const [key, def] of Object.entries(DEFAULT_WOSU_SKIN)) {
         const v = src[key];
         if (v === undefined || typeof v !== typeof def) continue;
-        const allowed = ENUMS[key as keyof WosuSkinOptions];
-        if (allowed && !allowed.includes(v as string)) continue;
+        const allowed: readonly string[] | undefined = Object.hasOwn(ENUMS, key)
+            ? ENUMS[key as LiteralKeys<WosuSkinOptions>]
+            : undefined;
+        if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
         if (typeof v === "number") {
             if (!Number.isFinite(v)) continue;
             const range = RANGES[key as keyof typeof RANGES];
