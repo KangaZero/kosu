@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectionItemKey } from "@/beatmap/collections";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { type CarouselMenuHost, diffMenu, onlineUrl, setMenu } from "@/screens/select/CarouselMenus";
 import { filterSets, parseQuery } from "@/screens/select/filter";
 import { MENU_SPACER, type MenuAction, type MenuEntry, nextToggleState } from "@/ui/ContextMenu";
@@ -66,7 +67,10 @@ describe("collection filter", () => {
     const c = set({ key: "osu-3", title: "Gamma" });
 
     it("keeps only member difficulties and drops sets without any", () => {
-        const members = new Set([collectionItemKey(a, a.difficulties[1]), collectionItemKey(b, b.difficulties[0])]);
+        const members = new Set([
+            collectionItemKey(a, elementAt(a.difficulties, 1)),
+            collectionItemKey(b, elementAt(b.difficulties, 0)),
+        ]);
         const out = filterSets([a, b, c], { ...parseQuery(""), collection: members });
         expect(out.map((e) => [e.set.title, e.diffs.map((d) => d.version)])).toEqual([
             ["Alpha", ["Hard"]],
@@ -76,7 +80,9 @@ describe("collection filter", () => {
 
     it("combines with search terms and numeric filters", () => {
         const members = new Set(
-            a.difficulties.map((d) => collectionItemKey(a, d)).concat(collectionItemKey(b, b.difficulties[0]))
+            a.difficulties
+                .map((d) => collectionItemKey(a, d))
+                .concat(collectionItemKey(b, elementAt(b.difficulties, 0)))
         );
         expect(filterSets([a, b, c], { ...parseQuery("beta"), collection: members }).map((e) => e.set.title)).toEqual([
             "Beta",
@@ -169,8 +175,8 @@ describe("carousel context menus", () => {
         const sub = (items.find((i) => i !== MENU_SPACER && i.text === "Collections") as MenuAction).items!;
         const last = sub.slice(-2) as MenuAction[];
         expect(last.map((i) => i.text)).toEqual(["New collection…", "Manage…"]);
-        last[0].action!();
-        last[1].action!();
+        elementAt(last, 0).action!();
+        elementAt(last, 1).action!();
         expect(managed[0]).toEqual({ keys: ["osu-1|a.osu"], label: "Artist - Title" });
         expect(managed[1]).toBeUndefined();
     });

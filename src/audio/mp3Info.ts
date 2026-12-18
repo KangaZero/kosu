@@ -20,6 +20,7 @@
  * empirical table (41.9 ms for LAME 44.1 kHz, 22 ms untagged, 19 ms Ogg)
  * put the clock 17-22 ms behind the music.
  */
+import { elementAt } from "@/core/typeHelpers";
 
 export interface FrameHeader {
     offset: number;
@@ -52,7 +53,12 @@ export type Mp3Tag =
       }
     | { type: "frame"; offset: number; byteLength: number; header: FrameHeader; sampleLength: number };
 
-const BITRATES: Record<string, readonly number[]> = {
+/** MPEG audio layer (I, II or III). */
+type Layer = 1 | 2 | 3;
+/** A bitrate table: version class (1 for MPEG-1, 2 for MPEG-2 and 2.5) and layer. */
+type BitrateKey = `${1 | 2}-${Layer}`;
+
+const BITRATES: Record<BitrateKey, readonly number[]> = {
     // [version-class][layer] -> kbps by index (index 0 = free, 15 = bad)
     "1-1": [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
     "1-2": [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384],
@@ -62,7 +68,7 @@ const BITRATES: Record<string, readonly number[]> = {
     "2-3": [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160],
 };
 
-const SAMPLE_RATES: Record<number, readonly number[]> = {
+const SAMPLE_RATES: Record<1 | 2 | 2.5, readonly number[]> = {
     1: [44100, 48000, 32000],
     2: [22050, 24000, 16000],
     2.5: [11025, 12000, 8000],
@@ -78,16 +84,16 @@ export function parseFrameHeader(view: DataView, offset: number): FrameHeader | 
     const layerBits = (b1 >> 1) & 3;
     if (versionBits === 1 || layerBits === 0) return null; // reserved
     const version = versionBits === 3 ? 1 : versionBits === 2 ? 2 : 2.5;
-    const layer = 4 - layerBits; // 3 -> I, 2 -> II, 1 -> III
+    const layer: Layer = layerBits === 3 ? 1 : layerBits === 2 ? 2 : 3; // 3 -> I, 2 -> II, 1 -> III
 
     const b2 = view.getUint8(offset + 2);
     const bitrateIndex = b2 >> 4;
     if (bitrateIndex === 15) return null;
-    const table = BITRATES[`${version === 1 ? 1 : 2}-${layer}`];
-    const bitrateKbps = table[bitrateIndex];
+    const bitrateKey: BitrateKey = `${version === 1 ? 1 : 2}-${layer}`;
+    const bitrateKbps = elementAt(BITRATES[bitrateKey], bitrateIndex);
     const srIndex = (b2 >> 2) & 3;
     if (srIndex === 3) return null;
-    const sampleRate = SAMPLE_RATES[version][srIndex];
+    const sampleRate = elementAt(SAMPLE_RATES[version], srIndex);
     const padding = ((b2 >> 1) & 1) === 1;
     const channelMode = (view.getUint8(offset + 3) >> 6) & 3;
 
@@ -271,7 +277,7 @@ export function analyzeAudio(filename: string, buffer: ArrayBuffer, decoderDelay
     const hasFrameAfter = xi !== -1 && tags.slice(xi + 1).some((t) => t.type === "frame");
     if (!hasFrameAfter) return { startOffsetMs, buffer, strippedXing: false };
 
-    const xing = tags[xi];
+    const xing = elementAt(tags, xi);
     const cutStart = xing.offset;
     const cutEnd = Math.min(buffer.byteLength, xing.offset + xing.byteLength);
     const out = new Uint8Array(buffer.byteLength - (cutEnd - cutStart));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import type { OnlineSet } from "@/online/providers";
 import { normalizeText, rankSearchResults, textRelevance } from "@/online/searchRank";
 
@@ -76,7 +77,7 @@ describe("search ranking", () => {
             set("THE WORLD REVOLVING (Camellia Remix)", "Toby Fox", "Ilay", 220_000),
             set("Flamewall", "Camellia", "Sotarks", 10_420_000),
         ];
-        expect(rankSearchResults(rows, "camellia")[0].title).toBe("Flamewall");
+        expect(elementAt(rankSearchResults(rows, "camellia"), 0).title).toBe("Flamewall");
     });
 
     it("falls back to popularity for an empty query", () => {

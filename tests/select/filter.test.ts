@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import { effectiveAr, effectiveOd, filterSets, parseLength, parseQuery, sortEntries } from "@/screens/select/filter";
 
 function diff(over: Partial<DifficultySummary> = {}): DifficultySummary {
@@ -91,11 +92,11 @@ describe("song select filter", () => {
                 diff({ file: "x", stars: null }),
             ],
         });
-        const [entry] = filterSets([s], parseQuery("stars>4"));
+        const entry = elementAt(filterSets([s], parseQuery("stars>4")), 0);
         expect(entry.diffs.map((d) => d.file)).toEqual(["h"]);
         expect(filterSets([s], parseQuery("stars>9"))).toEqual([]);
         // Equality uses the displayed precision.
-        expect(filterSets([s], parseQuery("stars=5.5"))[0].diffs.map((d) => d.file)).toEqual(["h"]);
+        expect(elementAt(filterSets([s], parseQuery("stars=5.5")), 0).diffs.map((d) => d.file)).toEqual(["h"]);
     });
 
     it("sorts by the chosen criterion with title as tie-break", () => {

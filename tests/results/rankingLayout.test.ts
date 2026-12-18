@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import {
     healthGraphPoints,
     importedSkinElement,
@@ -142,8 +143,9 @@ describe("ranking screen values", () => {
             box
         );
         expect(points[0]).toEqual({ x: 10, y: 20 });
-        expect(points[1].x).toBeCloseTo(60);
-        expect(points[1].y).toBeCloseTo(40);
+        const middle = elementAt(points, 1);
+        expect(middle.x).toBeCloseTo(60);
+        expect(middle.y).toBeCloseTo(40);
         expect(points[2]).toEqual({ x: 110, y: 60 });
         expect(high).toEqual([true, false]);
         expect(healthGraphPoints([], box)).toEqual({ points: [], high: [] });

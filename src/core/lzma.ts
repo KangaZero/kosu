@@ -50,16 +50,18 @@ class RangeEncoder {
         this.low = (this.low % TOP) * 256;
     }
 
-    bit(probs: Uint16Array, i: number, bit: number): void {
-        const p = probs[i];
-        const bound = (this.range >>> 11) * p;
+    bit(probs: Uint16Array, index: number, bit: number): void {
+        const probability = probs[index];
+        // Checked inline, not with elementAt (a call per bit, nine per input byte): indexes stay in their tables.
+        if (probability === undefined) throw new RangeError(`Probability ${index} is out of range.`);
+        const bound = (this.range >>> 11) * probability;
         if (bit === 0) {
             this.range = bound;
-            probs[i] = p + ((2048 - p) >> 5);
+            probs[index] = probability + ((2048 - probability) >> 5);
         } else {
             this.low += bound;
             this.range -= bound;
-            probs[i] = p - (p >> 5);
+            probs[index] = probability - (probability >> 5);
         }
         while (this.range < TOP) {
             this.range = (this.range * 256) >>> 0;
@@ -83,7 +85,8 @@ export function lzmaCompress(data: Uint8Array): Uint8Array {
     for (let pos = 0; pos < data.length; pos++) {
         rc.bit(isMatch, pos & ((1 << PB) - 1), 0);
         const base = 0x300 * (prev >> (8 - LC));
-        const byte = data[pos];
+        // pos < data.length, so never undefined; were it, the bit ops below would read it as 0 too.
+        const byte = data[pos] ?? 0;
         let symbol = 1;
         for (let i = 7; i >= 0; i--) {
             const bit = (byte >> i) & 1;

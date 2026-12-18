@@ -2,6 +2,7 @@ import { Graphics, type Text, type Texture } from "pixi.js";
 import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
 import { LatestRequest } from "@/core/LatestRequest";
+import { elementAt } from "@/core/typeHelpers";
 import type { FilterEntry } from "@/screens/select/filter";
 import { coverFill, shadeGradient } from "@/screens/select/visuals";
 import { fitText, label } from "@/ui/text";
@@ -147,8 +148,8 @@ export class SetPanel extends UIComponent {
         const y = this._h - 15;
         this.drawnDots.length = 0;
         for (let i = 0; i < n; i++) {
-            const stars = i < this.dotStars.length ? this.dotStars[i] : e.diffs[i].stars;
-            this.drawnDots.push(i < this.dotStars.length ? stars : e.diffs[i].stars);
+            const stars = i < this.dotStars.length ? elementAt(this.dotStars, i) : elementAt(e.diffs, i).stars;
+            this.drawnDots.push(stars);
             const c = starColor(stars);
             const x = 26 + i * 18;
             g.circle(x, y, 6.5).fill(c);

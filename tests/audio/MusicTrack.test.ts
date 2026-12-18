@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicTrack, type StretchFactory } from "@/audio/MusicTrack";
-import { type ContextStub, makeEngine, type SourceStub, tick } from "./stubs";
+import { elementAt } from "@/core/typeHelpers";
+import { type ContextStub, lastSource, makeEngine, tick } from "./stubs";
 
 const STRETCH_PATH = resolve(__dirname, "../../public/vendor/SignalsmithStretch.mjs");
 
@@ -86,8 +87,9 @@ async function loadRealStretch(): Promise<StretchFactory> {
     return mod.default;
 }
 
-function lastSource(ctx: ContextStub): SourceStub {
-    return ctx.sources[ctx.sources.length - 1];
+/** The arguments of the worklet's latest "start" message. */
+function lastStartMessage(node: WorkletNodeStub): unknown[] {
+    return elementAt(node.startMessages, node.startMessages.length - 1);
 }
 
 async function makeTrack(opts: Parameters<typeof makeEngine>[0] & { filename?: string } = {}) {
@@ -350,7 +352,7 @@ describe("MusicTrack", () => {
         await track.setRate(1.5, true);
         expect(track.usesTimeStretch).toBe(true);
         expect(track.pitchPreserved).toBe(true);
-        const node = worklet.nodes[0];
+        const node = elementAt(worklet.nodes, 0);
         expect(node.options.numberOfInputs).toBe(1);
         expect((node.options.processorOptions as { internalBufferMode: boolean }).internalBufferMode).toBe(true);
         expect(node.uploadTransfers!.length).toBe(2);
@@ -358,14 +360,16 @@ describe("MusicTrack", () => {
 
         track.play();
         expect(node.startMessages.length).toBe(1);
-        expect(node.startMessages[0][2]).toBeUndefined();
-        expect(node.startMessages[0][3]).toBe(1.5);
+        const firstStart = elementAt(node.startMessages, 0);
+        expect(firstStart[2]).toBeUndefined();
+        expect(firstStart[3]).toBe(1.5);
         track.pause();
         track.play();
         expect(node.startMessages.length).toBe(2);
         track.seek(30000 - track.posoffsetMs);
-        expect(node.startMessages[2][1]).toBeCloseTo(30, 9);
-        expect(node.startMessages[2][2]).toBeUndefined();
+        const seekStart = elementAt(node.startMessages, 2);
+        expect(seekStart[1]).toBeCloseTo(30, 9);
+        expect(seekStart[2]).toBeUndefined();
         track.dispose();
         expect(node.portClosed).toBe(true);
         expect(track.usesTimeStretch).toBe(false);
@@ -380,17 +384,18 @@ describe("MusicTrack", () => {
         expect(track.usesTimeStretch).toBe(true);
         expect(track.playbackRate).toBe(1.2);
         track.play();
-        const node = worklet.nodes[0];
-        expect(node.startMessages[0][3]).toBe(1.2);
-        expect(node.startMessages[0][4] as number).toBeCloseTo(12 * Math.log2(1.5), 9);
+        const node = elementAt(worklet.nodes, 0);
+        const firstStart = elementAt(node.startMessages, 0);
+        expect(firstStart[3]).toBe(1.2);
+        expect(firstStart[4]).toBeCloseTo(12 * Math.log2(1.5), 9);
         // Default NC (pitch = speed): the worklet owns the song now, so it transposes by the rate.
         await track.setRate(1.5, false, 1.5);
-        expect(node.startMessages[node.startMessages.length - 1][3]).toBe(1.5);
-        expect(node.startMessages[node.startMessages.length - 1][4] as number).toBeCloseTo(12 * Math.log2(1.5), 9);
+        expect(lastStartMessage(node)[3]).toBe(1.5);
+        expect(lastStartMessage(node)[4]).toBeCloseTo(12 * Math.log2(1.5), 9);
         // DT keeps pitch: worklet, no transposition.
         await track.setRate(1.3, true, 1);
-        expect(node.startMessages[node.startMessages.length - 1][3]).toBe(1.3);
-        expect(node.startMessages[node.startMessages.length - 1][4]).toBe(0);
+        expect(lastStartMessage(node)[3]).toBe(1.3);
+        expect(lastStartMessage(node)[4]).toBe(0);
         track.dispose();
     });
 
@@ -427,7 +432,7 @@ describe("MusicTrack", () => {
         // Junk prefix: fail unless the data starts at a frame sync.
         ctx.decodeOk = (data) => {
             const b = new Uint8Array(data);
-            return b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
+            return b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0;
         };
         const bytes = new Uint8Array([1, 2, 3, 0xff, 0xfb, 0x90, 0x00, 0, 0, 0]);
         const track = await MusicTrack.decode(engine, bytes.buffer, "x.ogg");

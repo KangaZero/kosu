@@ -2,6 +2,7 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import { NotificationManager } from "@/overlays/notifications/Notifications";
 import {
     archiveName,
@@ -151,12 +152,12 @@ describe("SkinManager import and selection", () => {
 
         // Clicking the notification selects the skin; it loads into `current`.
         h.notifications.list.find((n) => n.text.value.startsWith("Imported Rafis"))!.onClick!();
-        expect(h.settings.skin.value).toBe(ok[0].id);
+        expect(h.settings.skin.value).toBe(elementAt(ok, 0).id);
         await vi.waitFor(() => expect(m.current.value).not.toBeNull());
         expect(m.currentInfo.value?.name).toBe("Rafis");
 
         // Deleting the selected skin goes back to the default.
-        await m.deleteSkin(ok[0].id);
+        await m.deleteSkin(elementAt(ok, 0).id);
         expect(h.settings.skin.value).toBe("");
         expect(m.current.value).toBeNull();
         expect(m.imported.length).toBe(0);
@@ -180,6 +181,6 @@ describe("SkinManager import and selection", () => {
         await m.attach(h);
         await vi.waitFor(() => expect(h.settings.skin.value).toBe(""));
         expect(m.current.value).toBeNull();
-        expect(h.notifications.list[0].text.value).toMatch(/Couldn't load the skin "Broken"/);
+        expect(elementAt(h.notifications.list, 0).text.value).toMatch(/Couldn't load the skin "Broken"/);
     });
 });

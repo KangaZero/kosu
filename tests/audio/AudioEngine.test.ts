@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "@/audio/UISounds";
+import { elementAt } from "@/core/typeHelpers";
 import { type ContextStub, makeContext, makeEngine, tick } from "./stubs";
 
 describe("AudioEngine", () => {
@@ -155,7 +156,7 @@ describe("AudioEngine context creation", () => {
         const engine = new AudioEngine();
         await engine.unlock();
         expect(made).toHaveLength(1);
-        expect(made[0].resumed).toBe(1);
+        expect(elementAt(made, 0).resumed).toBe(1);
         expect(engine.unlocked).toBe(true);
     });
 });
@@ -175,12 +176,13 @@ describe("PreviewPlayer", () => {
         await player.play("https://cdn.example/preview/1.mp3", { fadeInMs: 0 });
         expect(player.playing).toBe(true);
         expect(FakeAudioElement.created.length).toBe(1);
-        expect(FakeAudioElement.created[0].crossOrigin).toBe("anonymous");
+        const element = elementAt(FakeAudioElement.created, 0);
+        expect(element.crossOrigin).toBe("anonymous");
         player.stop(0);
         expect(player.playing).toBe(false);
         await tick(50);
-        expect(FakeAudioElement.created[0].paused).toBe(true);
-        expect(FakeAudioElement.created[0].removed).toBe(true);
+        expect(element.paused).toBe(true);
+        expect(element.removed).toBe(true);
     });
 
     it("retries unrouted when the host has no CORS headers", async () => {
@@ -189,11 +191,12 @@ describe("PreviewPlayer", () => {
         const player = makePlayer();
         await player.play("https://b.example/preview/1.mp3", { fadeInMs: 0 });
         expect(FakeAudioElement.created.length).toBe(2);
-        expect(FakeAudioElement.created[1].crossOrigin).toBeNull();
+        const retry = elementAt(FakeAudioElement.created, 1);
+        expect(retry.crossOrigin).toBeNull();
         expect(player.playing).toBe(true);
-        expect(FakeAudioElement.created[1].volume).toBeGreaterThan(0);
+        expect(retry.volume).toBeGreaterThan(0);
         player.dispose();
-        expect(FakeAudioElement.created[1].paused).toBe(true);
+        expect(retry.paused).toBe(true);
         FakeAudioElement.corsBlocked = false;
     });
 
@@ -205,9 +208,9 @@ describe("PreviewPlayer", () => {
         await player.play("a.mp3", { fadeInMs: 0 });
         await player.play("b.mp3", { fadeInMs: 0 });
         await tick(300);
-        expect(FakeAudioElement.created[0].paused).toBe(true);
+        expect(elementAt(FakeAudioElement.created, 0).paused).toBe(true);
         expect(player.url).toBe("b.mp3");
-        FakeAudioElement.created[1].emit("ended");
+        elementAt(FakeAudioElement.created, 1).emit("ended");
         expect(ended).toBe(1);
         expect(player.url).toBeNull();
     });

@@ -6,7 +6,7 @@ import { LegacySkin, type SkinFiles } from "@/skin/LegacySkin";
 import { menuModIcon } from "@/skin/MenuSkin";
 import { MOD_ICON_ELEMENTS, MOD_ICON_IMAGE_NAMES, modIconElement } from "@/skin/modIcons";
 import { parseSkinIni } from "@/skin/SkinIni";
-import { makeEngine } from "../audio/stubs";
+import { lastSource, makeEngine } from "../audio/stubs";
 
 /** A test engine whose context decodes with promises (as UISounds and LegacySkin call it). */
 function promiseEngine() {
@@ -79,7 +79,7 @@ describe("stable interface sounds", () => {
         );
         await sounds.load("x/");
         const skinBuf = { tag: "skin" } as unknown as AudioBuffer;
-        const played = () => (ctx.sources[ctx.sources.length - 1].buffer as { tag: string }).tag;
+        const played = () => (lastSource(ctx).buffer as { tag: string }).tag;
         expect(sounds.play("UI/check-on")).toBe(true);
         expect(played()).toBe("4");
         sounds.skinSamples = (n) => (n === "check-on" ? skinBuf : n === "menuback" ? null : undefined);
@@ -131,7 +131,14 @@ describe("menu skin.ini colours", () => {
             "click-short.ogg": new Uint8Array(200),
             "random.wav": new Uint8Array(200),
         };
-        const files: SkinFiles = { files: Object.keys(map), readBytes: async (p) => map[p] };
+        const files: SkinFiles = {
+            files: Object.keys(map),
+            readBytes: async (path) => {
+                const bytes = map[path];
+                if (bytes === undefined) throw new Error(`File not found: ${path}`);
+                return bytes;
+            },
+        };
         const { ctx } = promiseEngine();
         const skin = await LegacySkin.load(files, ctx as unknown as BaseAudioContext, { textures: false });
         expect(skin.sample("menuhit")).toBeTruthy();

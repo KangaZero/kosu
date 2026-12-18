@@ -6,6 +6,8 @@
  * fixed rate in fps, and negative values are the special modes below
  * (older saves only ever held 0 or a fixed rate, so they still load).
  */
+import { elementAt } from "@/core/typeHelpers";
+
 export const FRAME_LIMIT_VSYNC = 0;
 export const FRAME_LIMIT_UNLIMITED = -1;
 /** -n: n × the display's refresh rate (lazer's Limit2x / 4x / 8x). */
@@ -118,8 +120,8 @@ export function refreshFromIntervals(intervals: readonly number[]): number {
     const sane = intervals.filter((i) => i > 0.2 && i < 100);
     if (sane.length < 5) return 0;
     const sorted = [...sane].sort((a, b) => a - b);
-    const mid = sorted[sorted.length >> 1];
-    return Math.round(1000 / mid);
+    const median = elementAt(sorted, sorted.length >> 1);
+    return Math.round(1000 / median);
 }
 
 /** Display names for the limiter's choices, in menu order. */

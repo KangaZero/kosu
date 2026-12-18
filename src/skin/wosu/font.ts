@@ -36,6 +36,9 @@ const two = A(0.3, 0.3, 0.3, PI + 0.2, 2 * PI + 0.6);
 const five = A(0.3, 0.68, 0.32, PI + 0.8, 3 * PI - 0.45);
 const pBowl = A(0.3, 0.27, 0.27, -PI / 2, PI / 2);
 
+/** The space; characters the font lacks draw as one too. */
+const SPACE: Glyph = { w: 0.3, paths: [] };
+
 const GLYPHS: Record<string, Glyph> = {
     "0": { w: 0.6, paths: stadium(0.6) },
     "1": { w: 0.36, paths: [[0.02, 0.2, 0.3, 0, 0.3, 1]] },
@@ -71,7 +74,7 @@ const GLYPHS: Record<string, Glyph> = {
             [0, 0.98],
         ],
     },
-    " ": { w: 0.3, paths: [] },
+    " ": SPACE,
     A: {
         w: 0.68,
         paths: [
@@ -130,10 +133,15 @@ export interface TextStyle {
     spacing?: number;
 }
 
+/** The glyph for a character, or a space when the font lacks it. */
+function glyphFor(character: string): Glyph {
+    return GLYPHS[character] ?? SPACE;
+}
+
 /** Advance of one glyph in pixels (its strokes plus their weight). */
 export function glyphWidth(ch: string, style: TextStyle): number {
-    const g = GLYPHS[ch] ?? GLYPHS[" "];
-    return g.w * (style.size - style.weight) + style.weight;
+    const glyph = glyphFor(ch);
+    return glyph.w * (style.size - style.weight) + style.weight;
 }
 
 /** Width of a whole string in pixels. */
@@ -160,12 +168,12 @@ export function drawText(
 ): void {
     let pen = x;
     for (const ch of text) {
-        const g = GLYPHS[ch] ?? GLYPHS[" "];
+        const glyph = glyphFor(ch);
         const ox = pen + style.weight / 2,
             oy = y + style.weight / 2;
         const h = style.size - style.weight;
         // The stroke centre lines span the cap height minus the weight, so the ink spans exactly `size`.
-        const lines = g.paths.map(
+        const lines = glyph.paths.map(
             (p): StrokePath =>
                 Array.isArray(p)
                     ? (p as readonly number[]).map((v, i) => (i % 2 === 0 ? ox + v * h : oy + v * h))
@@ -175,11 +183,11 @@ export function drawText(
         const box = {
             x0: pen - pad,
             y0: y - pad,
-            x1: pen + g.w * h + style.weight + pad,
+            x1: pen + glyph.w * h + style.weight + pad,
             y1: y + style.size * 1.2 + pad,
         };
         if (outline) r.shape(strokes(lines, style.weight + outline.width * 2), outline.colour, outline.alpha, box);
         r.shape(strokes(lines, style.weight), colour, alpha, box);
-        pen += g.w * h + style.weight + (style.spacing ?? 0);
+        pen += glyph.w * h + style.weight + (style.spacing ?? 0);
     }
 }

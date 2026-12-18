@@ -3,6 +3,7 @@ import { Bindable } from "@/core/Bindable";
 import { downloadBlob } from "@/core/download";
 import { LatestRequest } from "@/core/LatestRequest";
 import { Signal } from "@/core/Signal";
+import { elementAt } from "@/core/typeHelpers";
 import type { NotificationManager } from "@/overlays/notifications/Notifications";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { SkinChain, type SkinLayer } from "@/skin/SkinChain";
@@ -225,7 +226,7 @@ export class SkinManager {
     selectRandom(): void {
         const cur = this.host?.settings.skin.value ?? "";
         const options = ["", ...this.store.list.map((s) => s.id)].filter((id) => id !== cur);
-        if (options.length) this.selectId(options[Math.floor(Math.random() * options.length)]);
+        if (options.length) this.selectId(elementAt(options, Math.floor(Math.random() * options.length)));
     }
 
     private async select(id: string, force = false): Promise<void> {
@@ -361,23 +362,23 @@ export class SkinManager {
         if (n) n.progress.value = NaN;
         const ok: StoredSkin[] = [];
         const failed: { name: string; error: string }[] = [];
-        for (let i = 0; i < files.length; i++) {
-            const f = files[i];
+        for (const [index, file] of files.entries()) {
             try {
-                ok.push(await this.importSkin(f, f.name));
+                ok.push(await this.importSkin(file, file.name));
             } catch (e) {
-                failed.push({ name: f.name, error: e instanceof Error ? e.message : String(e) });
+                failed.push({ name: file.name, error: e instanceof Error ? e.message : String(e) });
             }
-            if (n && files.length > 1) n.progress.value = (i + 1) / files.length;
+            if (n && files.length > 1) n.progress.value = (index + 1) / files.length;
         }
         if (n) {
             if (ok.length) {
+                const firstImported = elementAt(ok, 0);
                 const text = failed.length
                     ? `Imported ${ok.length} of ${files.length} skins.`
                     : ok.length > 1
                       ? `Imported ${ok.length} skins!`
-                      : `Imported ${ok[0].name}!`;
-                n.complete(`${text} Click to view.`, () => this.selectId(ok[0].id));
+                      : `Imported ${firstImported.name}!`;
+                n.complete(`${text} Click to view.`, () => this.selectId(firstImported.id));
             } else {
                 n.fail("Skin import failed.");
             }

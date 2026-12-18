@@ -3,6 +3,7 @@
  * touch is implemented; values are recorded so tests can assert on them.
  */
 import { AudioEngine } from "@/audio/AudioEngine";
+import { elementAt } from "@/core/typeHelpers";
 
 export class ParamStub {
     value: number;
@@ -133,7 +134,7 @@ export function makeContext(opts: ContextStubOptions = {}) {
                 numberOfChannels: channels,
                 length,
                 sampleRate,
-                getChannelData: (c) => data[c],
+                getChannelData: (channel) => elementAt(data, channel),
             };
         },
         createMediaElementSource() {
@@ -155,7 +156,7 @@ export function makeContext(opts: ContextStubOptions = {}) {
                     length: 8,
                     sampleRate: 48000,
                     tag: String(data.byteLength),
-                    getChannelData: (c) => chans[c],
+                    getChannelData: (channel) => elementAt(chans, channel),
                 });
             }, 0);
         },
@@ -164,6 +165,11 @@ export function makeContext(opts: ContextStubOptions = {}) {
 }
 
 export type ContextStub = ReturnType<typeof makeContext>;
+
+/** The buffer source created last. */
+export function lastSource(context: Pick<ContextStub, "sources">): SourceStub {
+    return elementAt(context.sources, context.sources.length - 1);
+}
 
 export function makeEngine(opts: ContextStubOptions = {}): { engine: AudioEngine; ctx: ContextStub } {
     const ctx = makeContext(opts);

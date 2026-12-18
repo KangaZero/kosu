@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { elementAt } from "@/core/typeHelpers";
 import { APP_STORES, type AppStores, createMemoryAppDatabase, MemoryDatabase } from "@/storage/idb";
 import type { LegacyData, LegacyHistoryEntry } from "@/storage/legacy";
 import { beatmapKeyOf, migrateHistoryEntry, type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
@@ -142,7 +143,7 @@ describe("ScoreStore", () => {
             undefined
         );
         expect(saved.modSettings).toEqual({ DT: { speedChange: 1.3 } });
-        expect((await store.forBeatmap("bid:1"))[0].modSettings).toEqual({ DT: { speedChange: 1.3 } });
+        expect(elementAt(await store.forBeatmap("bid:1"), 0).modSettings).toEqual({ DT: { speedChange: 1.3 } });
         const plain = await store.add(record({ mods: ["HD"] }), undefined);
         expect(plain.modSettings).toBeUndefined();
     });

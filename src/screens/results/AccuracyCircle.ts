@@ -1,6 +1,7 @@
 import { BitmapText, Container, FillGradient, Graphics, Sprite, type Texture } from "pixi.js";
 import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { elementAt } from "@/core/typeHelpers";
 import { RANK_CUTOFFS } from "@/gameplay/scoring/grades";
 import { isGradeLetterSized } from "@/screens/results/rankingLayout";
 import { GRADE_SPACING, VIRTUAL_SS } from "@/screens/results/resultsMath";
@@ -79,6 +80,9 @@ const GAUGE_W = 0.2;
 /** Graded-band ring: 80% of the gauge size, 5% thick (lazer's GradedCircles). */
 const BANDS_R = 0.8;
 const BANDS_W = 0.05;
+/** Rank-pass particles: how long each lives, and the time constant its drift slows by (ms). */
+const PARTICLE_LIFETIME_MS = 1100;
+const PARTICLE_DAMPING_MS = 500;
 
 /**
  * lazer's AccuracyCircle: a thick gradient gauge that fills to the
@@ -362,15 +366,15 @@ export class AccuracyCircle extends UIComponent {
     private tick(dt: number): void {
         if (this.particles.length) {
             for (let i = this.particles.length - 1; i >= 0; i--) {
-                const p = this.particles[i];
-                p.life += dt;
-                const k = Math.exp(-p.life / 500);
-                p.s.x += p.vx * dt * k;
-                p.s.y += p.vy * dt * k;
-                p.s.rotation += p.vr * dt;
-                p.s.alpha = Math.max(0, 1 - p.life / 1100);
-                if (p.life > 1100) {
-                    p.s.destroy();
+                const particle = elementAt(this.particles, i);
+                particle.life += dt;
+                const damping = Math.exp(-particle.life / PARTICLE_DAMPING_MS);
+                particle.s.x += particle.vx * dt * damping;
+                particle.s.y += particle.vy * dt * damping;
+                particle.s.rotation += particle.vr * dt;
+                particle.s.alpha = Math.max(0, 1 - particle.life / PARTICLE_LIFETIME_MS);
+                if (particle.life > PARTICLE_LIFETIME_MS) {
+                    particle.s.destroy();
                     this.particles.splice(i, 1);
                 }
             }
