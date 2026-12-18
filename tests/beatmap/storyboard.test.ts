@@ -94,7 +94,10 @@ describe("command tracks", () => {
             { type: "F", easing: 0, start: 300, end: 400, from: [1], to: [0.5] },
         ]);
         const v = [0];
-        const at = (time: number) => (t.valueAt(time, v), v[0]);
+        const at = (time: number) => {
+            t.valueAt(time, v);
+            return v[0];
+        };
         expect(at(0)).toBe(0);
         expect(at(150)).toBeCloseTo(0.5);
         expect(at(250)).toBe(1);

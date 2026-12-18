@@ -182,6 +182,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      fontverter:
+        specifier: ^2.1.0
+        version: 2.1.0
       subset-font:
         specifier: ^2.10.0
         version: 2.10.0

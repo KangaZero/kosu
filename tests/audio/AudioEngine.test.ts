@@ -117,16 +117,13 @@ describe("AudioEngine context creation", () => {
 
     function stubContext(): ContextStub[] {
         const made: ContextStub[] = [];
-        vi.stubGlobal(
-            "AudioContext",
-            class {
-                constructor() {
-                    const ctx = makeContext({ state: "suspended" });
-                    made.push(ctx);
-                    return ctx;
-                }
-            }
-        );
+        // A function declaration, not an arrow: AudioEngine calls `new AudioContext()`.
+        function AudioContextStub(): ContextStub {
+            const ctx = makeContext({ state: "suspended" });
+            made.push(ctx);
+            return ctx;
+        }
+        vi.stubGlobal("AudioContext", AudioContextStub);
         return made;
     }
 

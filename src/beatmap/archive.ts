@@ -256,12 +256,13 @@ function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promi
     return new Promise((resolve, reject) => {
         try {
             inflate(data.slice(start, end), { size, consume: true }, (err, out) => (err ? reject(err) : resolve(out)));
-        } catch (e) {
+        } catch (workerError) {
             // No workers here (CSP, old runtime): inflate in place.
+            console.error("[archive] worker inflate failed; inflating on the main thread", workerError);
             try {
                 resolve(inflateSync(data.subarray(start, end), { out: new Uint8Array(size) }));
-            } catch (e2) {
-                reject(e2 instanceof Error ? e2 : new Error(String(e2)));
+            } catch (inflateError) {
+                reject(inflateError instanceof Error ? inflateError : new Error(String(inflateError)));
             }
         }
     });

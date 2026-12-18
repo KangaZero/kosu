@@ -12,6 +12,7 @@
     "devDependencies": {
         "@biomejs/biome": "2.6.11",
         "@types/node": "^26.6.12",
+        "fontverter": "^2.1.0",
         "subset-font": "^2.10.0",
         "typescript": "^7.0.2",
         "vite": "^8.4.4",
