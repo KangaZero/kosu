@@ -10,6 +10,7 @@
 
 import type { PathPoint } from "@/beatmap/types";
 import { normalizedChannels, scaleColor } from "@/core/color";
+import { elementAt } from "@/core/typeHelpers";
 
 export interface CapsuleQuads {
     pos: Float32Array;
@@ -35,35 +36,42 @@ export function partialPoints(pts: readonly PathPoint[], fromT: number, toT: num
     const out: PathPoint[] = [];
     const n = pts.length;
     if (!n) return out;
+    const first = elementAt(pts, 0);
+    const last = elementAt(pts, n - 1);
     const at = (t: number): PathPoint => {
-        if (t <= pts[0].t) return { x: pts[0].x, y: pts[0].y, t };
-        const last = pts[n - 1];
+        if (t <= first.t) return { x: first.x, y: first.y, t };
         if (t >= last.t) return { x: last.x, y: last.y, t };
         let lo = 0,
             hi = n - 1;
         while (hi - lo > 1) {
             const mid = (lo + hi) >> 1;
-            if (pts[mid].t <= t) lo = mid;
+            if (elementAt(pts, mid).t <= t) lo = mid;
             else hi = mid;
         }
-        const a = pts[lo],
-            b = pts[hi];
-        const span = b.t - a.t;
-        const u = span > 1e-12 ? (t - a.t) / span : 0;
-        return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, t };
+        const segmentStart = elementAt(pts, lo),
+            segmentEnd = elementAt(pts, hi);
+        const span = segmentEnd.t - segmentStart.t;
+        const fraction = span > 1e-12 ? (t - segmentStart.t) / span : 0;
+        return {
+            x: segmentStart.x + (segmentEnd.x - segmentStart.x) * fraction,
+            y: segmentStart.y + (segmentEnd.y - segmentStart.y) * fraction,
+            t,
+        };
     };
-    if (fromT > pts[0].t + 1e-12) out.push(at(fromT));
-    for (let i = 0; i < n; i++) if (pts[i].t >= fromT && pts[i].t <= toT) out.push(pts[i]);
-    if (toT < pts[n - 1].t - 1e-12) out.push(at(toT));
+    if (fromT > first.t + 1e-12) out.push(at(fromT));
+    for (const point of pts) if (point.t >= fromT && point.t <= toT) out.push(point);
+    if (toT < last.t - 1e-12) out.push(at(toT));
     // An on-grid cut duplicates that point (kept + interpolated); drop exact
-    // consecutive duplicates.
-    return out.filter(
-        (p, i) =>
-            i === 0 ||
-            Math.abs(p.x - out[i - 1].x) > 1e-9 ||
-            Math.abs(p.y - out[i - 1].y) > 1e-9 ||
-            Math.abs(p.t - out[i - 1].t) > 1e-12
-    );
+    // consecutive duplicates. The first point has no previous one and stays.
+    return out.filter((point, index) => {
+        const previous = out[index - 1];
+        return (
+            previous === undefined ||
+            Math.abs(point.x - previous.x) > 1e-9 ||
+            Math.abs(point.y - previous.y) > 1e-9 ||
+            Math.abs(point.t - previous.t) > 1e-12
+        );
+    });
 }
 
 /**
@@ -74,9 +82,12 @@ export function partialPoints(pts: readonly PathPoint[], fromT: number, toT: num
  */
 export function capsuleQuads(pts0: readonly { x: number; y: number }[], radius: number): CapsuleQuads {
     let pts: { x: number; y: number }[] = [];
-    for (let i = 0; i < pts0.length; i++) {
-        if (i === 0 || Math.abs(pts0[i].x - pts0[i - 1].x) > 1e-5 || Math.abs(pts0[i].y - pts0[i - 1].y) > 1e-5) {
-            pts.push(pts0[i]);
+    for (let pointIndex = 0; pointIndex < pts0.length; pointIndex++) {
+        const point = elementAt(pts0, pointIndex);
+        // The first point has no previous one and is always kept.
+        const previous = pts0[pointIndex - 1];
+        if (previous === undefined || Math.abs(point.x - previous.x) > 1e-5 || Math.abs(point.y - previous.y) > 1e-5) {
+            pts.push(point);
         }
     }
     if (pts.length < 2) {
@@ -91,44 +102,44 @@ export function capsuleQuads(pts0: readonly { x: number; y: number }[], radius: 
     const segA = new Float32Array(quads * 8);
     const segB = new Float32Array(quads * 8);
     const index = new Uint32Array(quads * 6);
-    for (let k = 0; k < quads; k++) {
-        const p0 = pts[k],
-            p1 = pts[k + 1];
-        const dx = p1.x - p0.x,
-            dy = p1.y - p0.y;
-        const len = Math.hypot(dx, dy);
-        const inv = radius / len;
-        const ux = dx * inv,
-            uy = dy * inv; // direction × radius
-        const nx = -uy,
-            ny = ux; // normal × radius
-        const a0x = p0.x - ux,
-            a0y = p0.y - uy;
-        const a1x = p1.x + ux,
-            a1y = p1.y + uy;
-        const v = k * 8;
-        pos[v] = a0x - nx;
-        pos[v + 1] = a0y - ny;
-        pos[v + 2] = a0x + nx;
-        pos[v + 3] = a0y + ny;
-        pos[v + 4] = a1x - nx;
-        pos[v + 5] = a1y - ny;
-        pos[v + 6] = a1x + nx;
-        pos[v + 7] = a1y + ny;
-        for (let c = 0; c < 4; c++) {
-            segA[v + 2 * c] = p0.x;
-            segA[v + 2 * c + 1] = p0.y;
-            segB[v + 2 * c] = p1.x;
-            segB[v + 2 * c + 1] = p1.y;
+    for (let quadIndex = 0; quadIndex < quads; quadIndex++) {
+        const segmentStart = elementAt(pts, quadIndex),
+            segmentEnd = elementAt(pts, quadIndex + 1);
+        const deltaX = segmentEnd.x - segmentStart.x,
+            deltaY = segmentEnd.y - segmentStart.y;
+        const segmentLength = Math.hypot(deltaX, deltaY);
+        const radiusScale = radius / segmentLength;
+        const alongX = deltaX * radiusScale,
+            alongY = deltaY * radiusScale; // direction × radius
+        const acrossX = -alongY,
+            acrossY = alongX; // normal × radius
+        const extendedStartX = segmentStart.x - alongX,
+            extendedStartY = segmentStart.y - alongY;
+        const extendedEndX = segmentEnd.x + alongX,
+            extendedEndY = segmentEnd.y + alongY;
+        const vertexOffset = quadIndex * 8;
+        pos[vertexOffset] = extendedStartX - acrossX;
+        pos[vertexOffset + 1] = extendedStartY - acrossY;
+        pos[vertexOffset + 2] = extendedStartX + acrossX;
+        pos[vertexOffset + 3] = extendedStartY + acrossY;
+        pos[vertexOffset + 4] = extendedEndX - acrossX;
+        pos[vertexOffset + 5] = extendedEndY - acrossY;
+        pos[vertexOffset + 6] = extendedEndX + acrossX;
+        pos[vertexOffset + 7] = extendedEndY + acrossY;
+        for (let corner = 0; corner < 4; corner++) {
+            segA[vertexOffset + 2 * corner] = segmentStart.x;
+            segA[vertexOffset + 2 * corner + 1] = segmentStart.y;
+            segB[vertexOffset + 2 * corner] = segmentEnd.x;
+            segB[vertexOffset + 2 * corner + 1] = segmentEnd.y;
         }
-        const t = k * 6,
-            w = k * 4;
-        index[t] = w;
-        index[t + 1] = w + 1;
-        index[t + 2] = w + 2;
-        index[t + 3] = w + 2;
-        index[t + 4] = w + 1;
-        index[t + 5] = w + 3;
+        const indexOffset = quadIndex * 6,
+            firstVertex = quadIndex * 4;
+        index[indexOffset] = firstVertex;
+        index[indexOffset + 1] = firstVertex + 1;
+        index[indexOffset + 2] = firstVertex + 2;
+        index[indexOffset + 3] = firstVertex + 2;
+        index[indexOffset + 4] = firstVertex + 1;
+        index[indexOffset + 5] = firstVertex + 3;
     }
     return { pos, segA, segB, index, quads };
 }
@@ -138,11 +149,13 @@ export function boundsOf(pos: Float32Array): Bounds {
         y0 = Infinity,
         x1 = -Infinity,
         y1 = -Infinity;
-    for (let i = 0; i < pos.length; i += 2) {
-        if (pos[i] < x0) x0 = pos[i];
-        if (pos[i] > x1) x1 = pos[i];
-        if (pos[i + 1] < y0) y0 = pos[i + 1];
-        if (pos[i + 1] > y1) y1 = pos[i + 1];
+    for (let index = 0; index < pos.length; index += 2) {
+        const vertexX = elementAt(pos, index);
+        const vertexY = elementAt(pos, index + 1);
+        if (vertexX < x0) x0 = vertexX;
+        if (vertexX > x1) x1 = vertexX;
+        if (vertexY < y0) y0 = vertexY;
+        if (vertexY > y1) y1 = vertexY;
     }
     return { x0, y0, x1, y1 };
 }

@@ -72,7 +72,8 @@ export class StoryboardView {
     private failed = false;
     private disposed = false;
     private lastTime = -Infinity;
-    private readonly tmp = [0, 0, 0];
+    /** `CommandTrack.valueAt`'s output: at most three values (a colour's red, green and blue). */
+    private readonly trackValues: [number, number, number] = [0, 0, 0];
     private readonly mask = new Graphics();
     private readonly widescreen: boolean;
     /** The skin's masking-border pillars over the sides of a 4:3 storyboard (left, right). */
@@ -241,22 +242,22 @@ export class StoryboardView {
         if (time < this.lastTime) this.rewind(time);
         this.lastTime = time;
         const entries = this.entries;
-        while (this.next < entries.length && entries[this.next].def.start <= time) {
-            const e = entries[this.next++];
-            if (e.def.end >= time) {
-                e.active = true;
-                this.active.push(e);
+        while (this.next < entries.length && elementAt(entries, this.next).def.start <= time) {
+            const entry = elementAt(entries, this.next++);
+            if (entry.def.end >= time) {
+                entry.active = true;
+                this.active.push(entry);
             }
         }
-        for (let i = this.active.length - 1; i >= 0; i--) {
-            const e = this.active[i];
-            if (time > e.def.end) {
-                e.active = false;
-                e.sprite.visible = false;
-                this.active.splice(i, 1);
+        for (let index = this.active.length - 1; index >= 0; index--) {
+            const entry = elementAt(this.active, index);
+            if (time > entry.def.end) {
+                entry.active = false;
+                entry.sprite.visible = false;
+                this.active.splice(index, 1);
                 continue;
             }
-            this.apply(e, time);
+            this.apply(entry, time);
         }
         this.playSamples(time, playing, engine, sounds);
     }
@@ -281,8 +282,8 @@ export class StoryboardView {
         const of = (t: StoryboardCommand["type"]) => def.commands.filter((c) => c.type === t);
         const component = (c: StoryboardCommand, i: number): StoryboardCommand => ({
             ...c,
-            from: [c.from[i]],
-            to: [c.to[i]],
+            from: [elementAt(c.from, i)],
+            to: [elementAt(c.to, i)],
         });
         // M moves both axes; MX/MY one each. Merged per axis, the latest command wins.
         const xs = [...of("M").map((c) => component(c, 0)), ...of("MX")].sort((a, b) => a.start - b.start);
@@ -306,24 +307,24 @@ export class StoryboardView {
     private apply(e: Entry, time: number): void {
         const s = e.sprite,
             d = e.def,
-            v = this.tmp;
+            values = this.trackValues;
         const img = this.frameAt(e, time);
         if (!img) {
             s.visible = false;
             return;
         }
         let alpha = 1;
-        if (e.alpha.valueAt(time, v)) alpha = v[0];
+        if (e.alpha.valueAt(time, values)) alpha = values[0];
         if (alpha <= 0) {
             s.visible = false;
             return;
         }
         let sx = 1,
             sy = 1;
-        if (e.scale.valueAt(time, v)) sx = sy = v[0];
-        if (e.vector.valueAt(time, v)) {
-            sx *= v[0];
-            sy *= v[1];
+        if (e.scale.valueAt(time, values)) sx = sy = values[0];
+        if (e.vector.valueAt(time, values)) {
+            sx *= values[0];
+            sy *= values[1];
         }
         if (sx === 0 || sy === 0) {
             s.visible = false;
@@ -343,12 +344,12 @@ export class StoryboardView {
         if (s.texture !== img.texture) s.texture = img.texture;
         s.visible = true;
         s.alpha = Math.min(1, alpha);
-        s.position.set(e.x.valueAt(time, v) ? v[0] : d.x, e.y.valueAt(time, v) ? v[0] : d.y);
+        s.position.set(e.x.valueAt(time, values) ? values[0] : d.x, e.y.valueAt(time, values) ? values[0] : d.y);
         s.scale.set(sx * img.scale * (flipH ? -1 : 1), sy * img.scale * (flipV ? -1 : 1));
-        s.rotation = e.rotation.valueAt(time, v) ? v[0] : 0;
-        if (e.colour.valueAt(time, v)) {
-            const c = packColor(elementAt(v, 0), elementAt(v, 1), elementAt(v, 2));
-            if (s.tint !== c) s.tint = c;
+        s.rotation = e.rotation.valueAt(time, values) ? values[0] : 0;
+        if (e.colour.valueAt(time, values)) {
+            const tint = packColor(values[0], values[1], values[2]);
+            if (s.tint !== tint) s.tint = tint;
         }
         const blend = additive ? "add" : "normal";
         if (s.blendMode !== blend) s.blendMode = blend;
@@ -361,7 +362,7 @@ export class StoryboardView {
         let i = d.frameDelay > 0 ? Math.floor((time - d.start) / d.frameDelay) : 0;
         if (i < 0) i = 0;
         i = d.loopForever ? i % n : Math.min(i, n - 1);
-        return e.frames[i];
+        return e.frames[i] ?? null;
     }
 
     private playSamples(
@@ -372,20 +373,20 @@ export class StoryboardView {
     ): void {
         const samples = this.storyboard.samples;
         const until = playing ? Math.max(time, sounds.until) : time;
-        while (this.nextSample < samples.length && samples[this.nextSample].time <= until) {
-            const smp = samples[this.nextSample++];
+        while (this.nextSample < samples.length && elementAt(samples, this.nextSample).time <= until) {
+            const sample = elementAt(samples, this.nextSample++);
             // Late by more than a moment (a skip or a seek): don't blast it now.
-            if (!playing || !engine || time - smp.time > 150) continue;
-            if (smp.layer === "Fail" ? !this.failed : smp.layer === "Pass" ? this.failed : false) continue;
-            const buf = this.sounds.get(normalizeStoryboardPath(smp.path));
-            if (!buf || engine.context.state !== "running") continue;
+            if (!playing || !engine || time - sample.time > 150) continue;
+            if (sample.layer === "Fail" ? !this.failed : sample.layer === "Pass" ? this.failed : false) continue;
+            const buffer = this.sounds.get(normalizeStoryboardPath(sample.path));
+            if (!buffer || engine.context.state !== "running") continue;
             const start = (when: number): CancellableSound | null => {
                 try {
                     const ctx = engine.context;
                     const src = ctx.createBufferSource();
-                    src.buffer = buf;
+                    src.buffer = buffer;
                     const gain = ctx.createGain();
-                    gain.gain.value = smp.volume;
+                    gain.gain.value = sample.volume;
                     src.connect(gain);
                     gain.connect(engine.effectsBus);
                     src.onended = () => {
@@ -410,7 +411,7 @@ export class StoryboardView {
                     return null; /* a missing sample is decoration */
                 }
             };
-            sounds.timed.play(`sb:${this.sampleSerial++}`, smp.time, start);
+            sounds.timed.play(`sb:${this.sampleSerial++}`, sample.time, start);
         }
     }
 

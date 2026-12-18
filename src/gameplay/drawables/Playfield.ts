@@ -1,6 +1,7 @@
 import { Container, Graphics, type Renderer } from "pixi.js";
 import { PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
+import { elementAt } from "@/core/typeHelpers";
 import {
     cappedFrames,
     type DrawableContext,
@@ -138,9 +139,13 @@ export class Playfield extends Container {
             if (ev.kind === "tail") return;
             // lazer judges the head like a hit circle (shown as the slider's judgement).
             if (ev.kind === "head" && o.rules.mechanics === "lazer") return;
-            const s = o.rules.states[index];
+            const state = elementAt(o.rules.states, index);
             const time =
-                ev.kind !== "head" ? ev.time : hit && s.kind === "slider" ? s.headAt : ev.time + o.rules.windows.w50;
+                ev.kind !== "head"
+                    ? ev.time
+                    : hit && state.kind === "slider"
+                      ? state.headAt
+                      : ev.time + o.rules.windows.w50;
             this.judgements.addNested(hit, ev.x, ev.y, time, ev.kind === "tick");
         });
     }
@@ -184,16 +189,16 @@ export class Playfield extends Container {
         const objs = this.o.beatmap.hitObjects;
         const seen = new Set<string>();
         const temp: Drawable[] = [];
-        for (let i = 0; i < objs.length && seen.size < 3; i++) {
-            const h = objs[i];
-            if (seen.has(h.kind)) continue;
-            seen.add(h.kind);
-            const d = this.create(i);
-            this.objectLayer.addChild(d);
-            temp.push(d);
-            d.updateAt(h.kind === "circle" ? h.time - this.ctx.preempt / 2 : h.time + 1);
+        for (let index = 0; index < objs.length && seen.size < 3; index++) {
+            const hitObject = elementAt(objs, index);
+            if (seen.has(hitObject.kind)) continue;
+            seen.add(hitObject.kind);
+            const drawable = this.create(index);
+            this.objectLayer.addChild(drawable);
+            temp.push(drawable);
+            drawable.updateAt(hitObject.kind === "circle" ? hitObject.time - this.ctx.preempt / 2 : hitObject.time + 1);
         }
-        const first = objs[0];
+        const first = elementAt(objs, 0);
         for (const r of ["great", "ok", "meh", "miss"] as const) this.judgements.add(r, first.x, first.y, 0, 0xffffff);
         this.judgements.update(50);
         render();
@@ -204,7 +209,7 @@ export class Playfield extends Container {
     update(time: number): void {
         const objs = this.o.beatmap.hitObjects;
         const preempt = this.ctx.preempt;
-        while (this.next < objs.length && objs[this.next].time - preempt <= time) {
+        while (this.next < objs.length && elementAt(objs, this.next).time - preempt <= time) {
             const d = this.create(this.next);
             // Later objects go underneath everything already on screen.
             this.objectLayer.addChildAt(d, 0);
@@ -212,12 +217,12 @@ export class Playfield extends Container {
             this.next++;
         }
         let spinnerFade = 0;
-        for (let i = this.active.length - 1; i >= 0; i--) {
-            const d = this.active[i];
-            if (!d.updateAt(time)) {
-                this.active.splice(i, 1);
-                d.destroy();
-            } else if (d instanceof DrawableSpinner) spinnerFade = Math.max(spinnerFade, d.fadeAlpha);
+        for (let index = this.active.length - 1; index >= 0; index--) {
+            const drawable = elementAt(this.active, index);
+            if (!drawable.updateAt(time)) {
+                this.active.splice(index, 1);
+                drawable.destroy();
+            } else if (drawable instanceof DrawableSpinner) spinnerFade = Math.max(spinnerFade, drawable.fadeAlpha);
         }
         this.spinnerFade.visible = this.fadeForSpinners && spinnerFade > 0.001;
         this.spinnerFade.alpha = spinnerFade;
@@ -257,16 +262,16 @@ export class Playfield extends Container {
     }
 
     private create(index: number): Drawable {
-        const h = this.o.beatmap.hitObjects[index];
+        const hitObject = elementAt(this.o.beatmap.hitObjects, index);
         // Hidden keeps the first object fully visible (lazer's IncreaseFirstObjectVisibility).
         const hiddenApplies = index > 0;
-        switch (h.kind) {
+        switch (hitObject.kind) {
             case "circle":
-                return new DrawableHitCircle(this.ctx, h, hiddenApplies);
+                return new DrawableHitCircle(this.ctx, hitObject, hiddenApplies);
             case "slider":
-                return new DrawableSlider(this.ctx, h, hiddenApplies);
+                return new DrawableSlider(this.ctx, hitObject, hiddenApplies);
             case "spinner":
-                return new DrawableSpinner(this.ctx, h);
+                return new DrawableSpinner(this.ctx, hitObject);
         }
     }
 
