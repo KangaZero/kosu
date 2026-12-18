@@ -105,7 +105,7 @@ export class KeyCounter extends Container implements KeyOverlay {
     private tracker!: KeyTracker;
     private style: KeyOverlayStyle | null = null;
 
-    constructor(style: KeyOverlayStyle = "lazer") {
+    constructor(style: KeyOverlayStyle) {
         super();
         this.eventMode = "none";
         this.setStyle(style);
@@ -218,7 +218,7 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
      * in the chain has both images (use wosu!'s); in it, missing images
      * are wosu!'s stand-ins.
      */
-    static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout = false): LegacyKeyCounter | null {
+    static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout: boolean): LegacyKeyCounter | null {
         let key = chain.texture("inputoverlay-key");
         let bg = chain.texture("inputoverlay-background");
         if (legacyLayout) {

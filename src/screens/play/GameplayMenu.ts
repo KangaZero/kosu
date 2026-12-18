@@ -15,7 +15,7 @@ export interface MenuEntry {
     caption: string;
     color: number;
     action: () => void;
-    element?: MenuElement;
+    element: MenuElement;
 }
 
 export interface GameplayMenuContent {

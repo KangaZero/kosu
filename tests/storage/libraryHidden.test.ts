@@ -38,7 +38,7 @@ describe("deleting single difficulties (lazer hide)", () => {
         const db = createMemoryAppDatabase();
         const lib = new BeatmapLibrary(db, { legacy, makeThumbnail: async () => null });
         await lib.init();
-        const set = await lib.importOsz(osz());
+        const set = await lib.importOsz(osz(), {});
         expect(set.difficulties).toHaveLength(3);
         let changes = 0;
         lib.changed.add(() => changes++);
@@ -57,7 +57,7 @@ describe("deleting single difficulties (lazer hide)", () => {
         expect(reopened.get(set.key)!.difficulties).toHaveLength(2);
 
         // Re-importing the same set keeps it deleted.
-        const again = await lib.importOsz(osz());
+        const again = await lib.importOsz(osz(), {});
         expect(again.difficulties.map((d) => d.file).sort()).toEqual(["insane.osu", "normal.osu"]);
         expect(again.hidden?.map((d) => d.file)).toEqual(["hard.osu"]);
 

@@ -114,7 +114,7 @@ export class ResultsScreen extends Screen {
     constructor(
         readonly result: ScoreResult,
         readonly selection: Selection,
-        readonly options: ResultsOptions = {}
+        readonly options: ResultsOptions
     ) {
         super();
     }

@@ -19,7 +19,7 @@ export class ModPill extends UIComponent {
     private readonly bg = new Graphics();
     private readonly text: Text;
 
-    constructor(acronym: ModAcronym, extended = "") {
+    constructor(acronym: ModAcronym, extended: string) {
         super();
         const caption = extended ? `${acronym} ${extended}` : acronym;
         this.text = label(caption, { size: 12, weight: "800", color: 0x16161c });

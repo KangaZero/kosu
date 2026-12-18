@@ -118,7 +118,7 @@ describe("smoke in replays", () => {
     it("never judges smoke as a held button", () => {
         const steps: CursorState[] = [];
         const rules = { update: (_t: number, c: CursorState) => steps.push(c) } as unknown as GameplayRules;
-        const d = new RulesDriver(rules, "normal");
+        const d = new RulesDriver(rules, "normal", null);
         d.apply(events[1]);
         expect(steps.at(-1)!.held).toBe(false);
         d.apply(events[2]);

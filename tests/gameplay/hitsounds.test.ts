@@ -4,7 +4,7 @@ import { assert, describe, expect, it } from "vitest";
 import type { SampleBank } from "@/audio/SampleBank";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
-import type { PlayableSlider } from "@/beatmap/types";
+import type { PlayableSlider, SampleSet } from "@/beatmap/types";
 import { HitsoundPlayer, spinnerSpinRate } from "@/gameplay/HitsoundPlayer";
 import { NO_MODS } from "@/gameplay/mods";
 import type { LegacySkin } from "@/skin/LegacySkin";
@@ -55,7 +55,7 @@ describe("HitsoundPlayer", () => {
 
     it("inherits the timing point sample set and volume when the object says 0", () => {
         const { bank, calls } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap);
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
         const circle = beatmap.hitObjects.find((h) => h.kind === "circle" && h.hitSample.normalSet === 0)!;
         player.hit(circle);
         const cp = beatmap.controlPoints.at(circle.time);
@@ -75,7 +75,8 @@ describe("HitsoundPlayer", () => {
         const player = new HitsoundPlayer(
             bank,
             beatmap,
-            fakeSkin({ [`${set}-hitnormal2`]: { name: "mine" }, [`${add}-hitclap2`]: null })
+            fakeSkin({ [`${set}-hitnormal2`]: { name: "mine" }, [`${add}-hitclap2`]: null }),
+            null
         );
         player.hit(withIndex);
         expect(calls).toEqual([{ fn: "playBuffer", args: [{ name: "mine" }, expect.any(Number), expect.anything()] }]);
@@ -94,7 +95,7 @@ describe("HitsoundPlayer", () => {
             [`${sampleSet}-hitnormal2`]: { name: "mine2" },
         });
         const { bank, calls } = fakeBank();
-        const player = new HitsoundPlayer(bank, defaultIndexBeatmap, skin);
+        const player = new HitsoundPlayer(bank, defaultIndexBeatmap, skin, null);
         player.hit({ ...circle, hitSample: { ...circle.hitSample, index: 0 } });
         expect(calls.at(0)?.fn).toBe("play");
         calls.length = 0;
@@ -103,9 +104,26 @@ describe("HitsoundPlayer", () => {
         expect(calls.at(0)?.fn).toBe("play");
     });
 
+    it("layers hit sounds like osu!: normal from the normal set, additions from the addition set", () => {
+        const WHISTLE = 2;
+        const CLAP = 8;
+        const SOFT: SampleSet = 2;
+        const DRUM: SampleSet = 3;
+        const circle = beatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const { bank, calls } = fakeBank();
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
+        player.hit({
+            ...circle,
+            hitSound: WHISTLE | CLAP,
+            hitSample: { ...circle.hitSample, normalSet: SOFT, additionSet: DRUM, filename: "" },
+        });
+        expect(calls.map((call) => call.args[0])).toEqual(["soft-hitnormal", "drum-hitwhistle", "drum-hitclap"]);
+    });
+
     it("pans by horizontal position", () => {
         const { bank, calls } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap);
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
         const left = { ...beatmap.hitObjects[0], x: 0 };
         const right = { ...beatmap.hitObjects[0], x: 512 };
         player.hit(left);
@@ -117,7 +135,7 @@ describe("HitsoundPlayer", () => {
 
     it("starts one slide loop per slider and stops it", () => {
         const { bank, loops } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap);
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
         const slider = beatmap.hitObjects.find((h) => h.kind === "slider") as PlayableSlider;
         player.setSliding(slider, true);
         player.setSliding(slider, true);
@@ -128,7 +146,7 @@ describe("HitsoundPlayer", () => {
 
     it("stopAll silences every loop", () => {
         const { bank, loops } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap);
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
         const sliders = beatmap.hitObjects.filter((h) => h.kind === "slider").slice(0, 3) as PlayableSlider[];
         for (const s of sliders) player.setSliding(s, true);
         player.setSpinning(beatmap.hitObjects[0], true, 0.5);
@@ -139,7 +157,7 @@ describe("HitsoundPlayer", () => {
 
     it("raises the spinnerspin pitch with spin progress (SpinnerFrequencyModulate)", () => {
         const { bank, loops } = fakeBank();
-        const player = new HitsoundPlayer(bank, beatmap);
+        const player = new HitsoundPlayer(bank, beatmap, null, null);
         const h = beatmap.hitObjects[0];
         player.setSpinning(h, true, 0);
         expect(loops[0].rate).toBeCloseTo(20_000 / 44_100);

@@ -394,7 +394,7 @@ export class GameplayLeaderboard extends Container {
     }
 
     /** The local player's picture on their scores (`onTracked`: also on the live entry; not for Autoplay). */
-    setAvatar(tex: Texture | null, onTracked = true): void {
+    setAvatar(tex: Texture | null, onTracked: boolean): void {
         this.avatar = tex;
         this.avatarOnTracked = onTracked;
         for (const p of this.panels) p.avatar = p.entry.tracked && !onTracked ? null : tex;

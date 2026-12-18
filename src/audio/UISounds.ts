@@ -155,7 +155,7 @@ export class UISounds {
 
     constructor(
         private readonly engine: AudioEngine,
-        private readonly fetcher: (url: string) => Promise<Response> = (url) => fetch(url)
+        private readonly fetcher: (url: string) => Promise<Response>
     ) {}
 
     /**

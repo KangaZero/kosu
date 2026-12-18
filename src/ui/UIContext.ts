@@ -12,7 +12,7 @@ export type UISampleSet = "default" | "button" | "toolbar" | "tab" | "submit" | 
 export interface UISoundsLike {
     /** `skin`: osu!stable sounds the menu skin may replace the set's sample with. */
     hover(set?: UISampleSet, skin?: readonly string[]): void;
-    click(set?: UISampleSet, skin?: readonly string[]): void;
+    click(set: UISampleSet, skin?: readonly string[]): void;
     denied(): void;
     typed(): void;
     tick(normalized: number): void;
@@ -21,7 +21,7 @@ export interface UISoundsLike {
         opts?: { volume?: number; rate?: number; throttle?: number; skin?: readonly string[] | undefined }
     ): boolean;
     /** A sound only the menu skin provides (silent without one). */
-    playSkin(names: readonly string[], opts?: { volume?: number; rate?: number; throttle?: number }): boolean;
+    playSkin(names: readonly string[], opts: { volume?: number; rate?: number; throttle: number }): boolean;
     select(): void;
     back(): void;
     toggleOn(): void;
@@ -44,7 +44,7 @@ export interface TextInputHost {
      * Mirror a programmatic value/caret change into the native input.
      * `caret` is the moving end of the selection, `anchor` the fixed end.
      */
-    sync(value: string, caret: number, anchor?: number): void;
+    sync(value: string, caret: number, anchor: number): void;
     /** Keep native focus on the text input through the current pointer press. */
     holdFocus(): void;
 }

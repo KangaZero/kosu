@@ -25,7 +25,7 @@ interface Entry {
     fn: KeyHandler;
     priority: number;
     order: number;
-    keyUp?: ((e: KeyboardEvent) => void) | undefined;
+    keyUp: ((e: KeyboardEvent) => void) | undefined;
 }
 
 /**
@@ -134,11 +134,7 @@ export class InputManager {
     }
 
     /** Register a key handler; returns an unregister function. */
-    pushKeyHandler(
-        fn: KeyHandler,
-        priority: number = KeyPriority.screen,
-        keyUp?: (e: KeyboardEvent) => void
-    ): () => void {
+    pushKeyHandler(fn: KeyHandler, priority: number, keyUp?: (e: KeyboardEvent) => void): () => void {
         const entry: Entry = { fn, priority, order: this.order++, keyUp };
         this.entries.push(entry);
         this.entries.sort((a, b) => b.priority - a.priority || b.order - a.order);

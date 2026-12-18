@@ -60,7 +60,7 @@ export class MenuButton extends UIComponent {
         text: string,
         iconName: IconName,
         private readonly color: number,
-        hotkeys: string[] = [],
+        hotkeys: string[],
         private readonly pad: { left?: number; right?: number } = {},
         /** lazer's MainMenuButton sampleName (play uses its own). */
         selectSample: UISampleName = "Menu/button-default-select",
@@ -113,7 +113,7 @@ export class MenuButton extends UIComponent {
     }
 
     /** lazer MainMenuButton.animateState. `contractSlow` = ContractStyle 1 (entering a mode). */
-    setState(s: MenuButtonState, opts: { delay?: number; contractSlow?: boolean } = {}): void {
+    setState(s: MenuButtonState, opts: { delay?: number; contractSlow?: boolean }): void {
         const delay = opts.delay ?? 0;
         if (s === this._state) return;
         this._state = s;

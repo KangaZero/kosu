@@ -21,7 +21,7 @@ export class Box extends UIComponent {
     readonly g = new Graphics();
     private opts: BoxOptions;
 
-    constructor(opts: BoxOptions = {}, w = 0, h = 0) {
+    constructor(opts: BoxOptions, w = 0, h = 0) {
         super();
         this.opts = opts;
         this.addChild(this.g);

@@ -45,9 +45,9 @@ export interface HUDState {
      */
     playing: boolean;
     /** Judgements so far (judgement counter, live pp). */
-    stats?: LiveScoreStats;
+    stats: LiveScoreStats;
     /** Every hit's timing error so far, in song ms (unstable rate). */
-    hitErrors?: readonly number[];
+    hitErrors: readonly number[];
 }
 
 export interface HUDOptions {
@@ -148,7 +148,7 @@ export class HUDOverlay extends Container {
         chain: SkinChain,
         private readonly beatmap: PlayableBeatmap,
         private readonly settings: GameSettings,
-        private readonly opts: HUDOptions = { canFail: true }
+        private readonly opts: HUDOptions
     ) {
         super();
         this.eventMode = "none";
@@ -379,7 +379,7 @@ export class HUDOverlay extends Container {
     /** Every gameplay leaderboard in the layout (most have one). */
     readonly leaderboard = {
         /** The local player's picture on their scores (`onTracked`: also on the live entry). */
-        setAvatar: (tex: Texture | null, onTracked = true): void => {
+        setAvatar: (tex: Texture | null, onTracked: boolean): void => {
             this.avatar = { tex, onTracked };
             for (const lb of this.leaderboards) lb.view.setAvatar(tex, onTracked);
         },

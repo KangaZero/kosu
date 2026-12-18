@@ -98,7 +98,7 @@ export class SampleBank {
     /** Try .wav first (no Vorbis decoder); a sample whose .ogg won't decode falls back to .wav either way. */
     private readonly preferWav: boolean;
 
-    constructor(engine: AudioEngine, options: { fetcher?: Fetcher; preferWav?: boolean } = {}) {
+    constructor(engine: AudioEngine, options: { fetcher?: Fetcher; preferWav?: boolean }) {
         this.engine = engine;
         this.fetcher = options.fetcher ?? ((url: string) => fetch(url));
         // Old Safari can't decode Vorbis; skip the doomed .ogg downloads.
@@ -181,24 +181,6 @@ export class SampleBank {
     playStoppable(buffer: AudioBuffer, volume: number): SoundHandle {
         if (!(volume > 0)) return SILENT_SOUND;
         return playOneShot(this.engine.context, buffer, Math.min(1, volume), this.engine.effectsBus) ?? SILENT_SOUND;
-    }
-
-    /**
-     * osu! hit sound layering: the normal sample always plays (from the
-     * normal set); whistle/finish/clap come from the addition set.
-     */
-    playHit(bitmask: number, normalSet: number, additionSet: number, volume: number, pan = 0): void {
-        const normal = sampleSetName(normalSet);
-        const addition = sampleSetName(additionSet);
-        const opts = { pan };
-        this.play(`${normal}-hitnormal`, volume, opts);
-        if (bitmask & 2) this.play(`${addition}-hitwhistle`, volume, opts);
-        if (bitmask & 4) this.play(`${addition}-hitfinish`, volume, opts);
-        if (bitmask & 8) this.play(`${addition}-hitclap`, volume, opts);
-    }
-
-    playTick(set: number, volume: number, pan = 0): void {
-        this.play(`${sampleSetName(set)}-slidertick`, volume, { pan });
     }
 
     /** Looping sample (slider slide, spinner spin); stop() ends it. */

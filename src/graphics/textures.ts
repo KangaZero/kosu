@@ -51,7 +51,7 @@ export class TextureCache {
     private readonly map = new Map<string, Promise<Texture | null>>();
     private readonly settled = new Map<string, Texture | null>();
 
-    constructor(private readonly capacity = 120) {}
+    constructor(private readonly capacity: number) {}
 
     get(
         url: string,

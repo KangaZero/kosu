@@ -216,7 +216,7 @@ describe("PreviewPlayer", () => {
 describe("UISounds", () => {
     it("is silent and safe when the context is not running or disabled", () => {
         const { engine } = makeEngine({ state: "suspended" });
-        const ui = new UISounds(engine);
+        const ui = new UISounds(engine, () => Promise.reject(new Error("this test never loads samples")));
         expect(() => {
             ui.hover();
             ui.click();

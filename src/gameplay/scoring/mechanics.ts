@@ -89,11 +89,7 @@ export function lazerSpinnerSpins(
  * from, see lazer's OsuLegacyScoreSimulator). `clearRpm` replaces that
  * speed (wosu! plays with spinnerClearRpm): half spins = seconds × RPM / 30.
  */
-export function stableSpinnerHalfSpins(
-    od: number,
-    durationMs: number,
-    clearRpm = difficultyRange(od, 90, 150, 225)
-): number {
+export function stableSpinnerHalfSpins(durationMs: number, clearRpm: number): number {
     return Math.trunc((durationMs / 1000) * (clearRpm / 30));
 }
 

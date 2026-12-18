@@ -93,8 +93,8 @@ export class ScrollContainer extends UIComponent {
         this.showBar();
     }
 
-    /** Bring [top, bottom] into view with optional margin. */
-    scrollIntoView(top: number, bottom: number, margin = 0, animated = true): void {
+    /** Bring [top, bottom] into view, with `margin` px to spare on either side. */
+    scrollIntoView(top: number, bottom: number, margin: number, animated = true): void {
         if (top - margin < this.target) this.scrollTo(top - margin, animated);
         else if (bottom + margin > this.target + this._h) this.scrollTo(bottom + margin - this._h, animated);
     }

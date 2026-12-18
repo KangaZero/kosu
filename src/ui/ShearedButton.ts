@@ -68,7 +68,7 @@ export class ShearedButton extends UIComponent {
 
     constructor(
         caption: string,
-        private readonly opts: ShearedButtonOptions = {}
+        private readonly opts: ShearedButtonOptions
     ) {
         super();
         this.fullText = caption;

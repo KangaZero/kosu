@@ -177,7 +177,7 @@ export function sliderLutData(
     colors: readonly number[],
     trackOverride: number | null,
     border: number | null,
-    profile: SliderProfile = LEGACY_SLIDER_PROFILE
+    profile: SliderProfile
 ): { data: Uint8Array; width: number; height: number } {
     const borderwidth = profile.borderWidth;
     const innerPortion = 1 - borderwidth;

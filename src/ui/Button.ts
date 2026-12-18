@@ -41,7 +41,7 @@ export class Button extends UIComponent {
 
     constructor(
         content: string,
-        protected opts: ButtonOptions = {}
+        protected opts: ButtonOptions
     ) {
         super();
         this.fullText = content;
@@ -149,7 +149,7 @@ export class IconButton extends UIComponent {
             hoverColor?: number;
             circle?: boolean;
             activeColor?: number;
-        } = {}
+        }
     ) {
         super();
         const size = opts.size ?? 36;

@@ -84,9 +84,9 @@ export class Bindable<T> {
 export class BindableNumber extends Bindable<number> {
     constructor(
         defaultValue: number,
-        readonly min = -Infinity,
-        readonly max = Infinity,
-        readonly precision = 0
+        readonly min: number,
+        readonly max: number,
+        readonly precision: number
     ) {
         super(defaultValue);
     }
@@ -113,5 +113,5 @@ export class BindableNumber extends Bindable<number> {
 export interface ReadonlyBindable<T> {
     readonly value: T;
     readonly changed: Signal<[value: T, previous: T]>;
-    bind(fn: (value: T, previous: T) => void, immediate?: boolean): () => void;
+    bind(fn: (value: T, previous: T) => void, immediate: boolean): () => void;
 }

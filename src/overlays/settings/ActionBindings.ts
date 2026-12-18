@@ -232,7 +232,7 @@ function actionBindable(game: Game, action: Action): { bindable: Bindable<string
     };
 }
 
-export function actionBindRow(game: Game, action: Action, keywords = ""): SettingsRow {
+export function actionBindRow(game: Game, action: Action, keywords: string): SettingsRow {
     const control = new ActionBindControl(game, action);
     const { bindable, dispose } = actionBindable(game, action);
     const row = new SettingsRow(control, `${captionOf(action)} key binding hotkey shortcut`, bindable, { keywords });

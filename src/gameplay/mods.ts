@@ -396,14 +396,14 @@ function settingDef(acronym: ModAcronym, key: string): ModSettingDef | undefined
  */
 export function settingRange(
     def: NumberSettingDef | DifficultySettingDef,
-    extended = false
+    extended: boolean
 ): { min: number; max: number } {
     if (def.kind === "difficulty" && extended) return { min: def.extendedMin, max: def.extendedMax };
     return { min: def.min, max: def.max };
 }
 
 /** Clamp and snap a number to a setting's range and precision (null when unusable). */
-function coerceSetting(def: ModSettingDef, v: unknown, extended = false): ModSettingValue | null {
+function coerceSetting(def: ModSettingDef, v: unknown, extended: boolean): ModSettingValue | null {
     if (def.kind === "toggle") return typeof v === "boolean" ? v : null;
     const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
     if (!Number.isFinite(n)) return null;
@@ -466,7 +466,7 @@ export function sanitizeModSettings(raw: unknown, mods: Iterable<ModAcronym>): M
     return out;
 }
 
-function makeSet(acronyms: Iterable<ModAcronym>, settings?: unknown): ModSet {
+function makeSet(acronyms: Iterable<ModAcronym>, settings: unknown): ModSet {
     const set = new Set(acronyms);
     const clean = settings === undefined ? {} : sanitizeModSettings(settings, set);
     if (Object.keys(clean).length) (set as Set<ModAcronym> & { settings?: ModSettingsMap }).settings = clean;
@@ -549,7 +549,7 @@ export function withSettings(mods: Iterable<ModAcronym>, settings: unknown): Mod
  * or Difficulty Adjust's one changed value ("AR11"; nothing when several
  * are changed, as OsuModDifficultyAdjust).
  */
-export function extendedModInfo(acronym: ModAcronym, settings?: ModSettingsMap): string {
+export function extendedModInfo(acronym: ModAcronym, settings: ModSettingsMap | undefined): string {
     if (acronym === "DA") {
         const changed = (["cs", "ar", "od", "hp"] as const).filter((k) => typeof settings?.DA?.[k] === "number");
         if (changed.length !== 1) return "";

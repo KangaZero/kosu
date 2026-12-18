@@ -58,7 +58,7 @@ describe("DownloadManager", () => {
             return r.res;
         });
         const dm = new DownloadManager(providers, 2, fetchFn);
-        const task = dm.download(42, { title: "T", artist: "A" });
+        const task = dm.download(42, { title: "T", artist: "A" }, {});
         expect(fetchFn.mock.calls[0][0]).toBe("https://catboy.best/d/42n");
         await tick();
         expect(task.state).toBe("downloading");
@@ -97,28 +97,28 @@ describe("DownloadManager", () => {
         const json = new DownloadManager(providers, 2, async () =>
             staticResponse('{"error":"x"}', { "content-type": "application/json" })
         );
-        const t1 = json.download(1, { title: "T", artist: "A" });
+        const t1 = json.download(1, { title: "T", artist: "A" }, {});
         await expect(t1.result).rejects.toThrow(/error instead/);
         expect(t1.state).toBe("failed");
         expect(t1.error).toMatch(/error instead/);
 
         const html = new DownloadManager(providers, 2, async () => staticResponse(new Uint8Array(100).fill(60)));
-        await expect(html.download(2, { title: "T", artist: "A" }).result).rejects.toThrow(/not a valid/);
+        await expect(html.download(2, { title: "T", artist: "A" }, {}).result).rejects.toThrow(/not a valid/);
 
         const missing = new DownloadManager(providers, 2, async () => staticResponse("", {}, 404));
-        await expect(missing.download(3, { title: "T", artist: "A" }).result).rejects.toThrow(/not found/);
+        await expect(missing.download(3, { title: "T", artist: "A" }, {}).result).rejects.toThrow(/not found/);
     });
 
     it("dedupes active downloads by set id but allows retry after failure", async () => {
         let fail = true;
         const fetchFn = vi.fn(async () => (fail ? staticResponse("", {}, 404) : staticResponse(ZIP)));
         const dm = new DownloadManager(providers, 2, fetchFn);
-        const a = dm.download(5, { title: "T", artist: "A" });
-        const b = dm.download(5, { title: "T", artist: "A" });
+        const a = dm.download(5, { title: "T", artist: "A" }, {});
+        const b = dm.download(5, { title: "T", artist: "A" }, {});
         expect(a).toBe(b);
         await expect(a.result).rejects.toThrow();
         fail = false;
-        const c = dm.download(5, { title: "T", artist: "A" });
+        const c = dm.download(5, { title: "T", artist: "A" }, {});
         expect(c).not.toBe(a);
         await c.result;
         expect(dm.get(5)).toBeUndefined(); // finished tasks are no longer "active"
@@ -133,8 +133,8 @@ describe("DownloadManager", () => {
         const dm = new DownloadManager(providers, 1, fetchFn);
         const added: DownloadTask[] = [];
         dm.added.add((t) => added.push(t));
-        const running = dm.download(1, { title: "A", artist: "A" });
-        const queued = dm.download(2, { title: "B", artist: "B" });
+        const running = dm.download(1, { title: "A", artist: "A" }, {});
+        const queued = dm.download(2, { title: "B", artist: "B" }, {});
         expect(added).toHaveLength(2);
         await tick();
         expect(running.state).toBe("downloading");
@@ -157,8 +157,8 @@ describe("DownloadManager", () => {
             return r.res;
         });
         const dm = new DownloadManager(providers, 1, fetchFn);
-        const first = dm.download(1, { title: "A", artist: "A" });
-        const second = dm.download(2, { title: "B", artist: "B" });
+        const first = dm.download(1, { title: "A", artist: "A" }, {});
+        const second = dm.download(2, { title: "B", artist: "B" }, {});
         await tick();
         expect(fetchFn).toHaveBeenCalledTimes(1);
         controls[0].push(ZIP);
@@ -177,18 +177,18 @@ describe("DownloadManager", () => {
             if (n++ === 0) throw new TypeError("network down");
             return staticResponse(ZIP);
         });
-        await new DownloadManager(providers, 2, flaky).download(1, { title: "T", artist: "A" }).result;
+        await new DownloadManager(providers, 2, flaky).download(1, { title: "T", artist: "A" }, {}).result;
         expect(flaky).toHaveBeenCalledTimes(2);
 
         const fivexx = vi.fn(async () => staticResponse("", {}, 503));
         await expect(
-            new DownloadManager(providers, 2, fivexx).download(1, { title: "T", artist: "A" }).result
+            new DownloadManager(providers, 2, fivexx).download(1, { title: "T", artist: "A" }, {}).result
         ).rejects.toThrow("HTTP 503");
         expect(fivexx).toHaveBeenCalledTimes(2);
 
         const fourxx = vi.fn(async () => staticResponse("", {}, 403));
         await expect(
-            new DownloadManager(providers, 2, fourxx).download(1, { title: "T", artist: "A" }).result
+            new DownloadManager(providers, 2, fourxx).download(1, { title: "T", artist: "A" }, {}).result
         ).rejects.toThrow("HTTP 403");
         expect(fourxx).toHaveBeenCalledTimes(1);
     });

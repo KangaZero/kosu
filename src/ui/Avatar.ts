@@ -19,8 +19,8 @@ export class Avatar extends UIComponent {
 
     constructor(
         size: number,
-        source: ReadonlyBindable<Texture | null> | Texture | null = null,
-        private readonly opts: { radius?: number; circle?: boolean } = {}
+        source: ReadonlyBindable<Texture | null> | Texture | null,
+        private readonly opts: { radius?: number; circle?: boolean }
     ) {
         super();
         this.baseSize = size;

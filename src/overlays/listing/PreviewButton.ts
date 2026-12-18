@@ -33,8 +33,8 @@ export class PreviewButton extends UIComponent {
     constructor(
         private readonly radius: number,
         private readonly iconSize: number,
-        private readonly discAlpha = 0,
-        private readonly ringColor = 0xffffff
+        private readonly discAlpha: number,
+        private readonly ringColor: number
     ) {
         super();
         this.glyph = icon("play", iconSize, 0xffffff);
@@ -81,7 +81,7 @@ export class PreviewButton extends UIComponent {
      * `durationMs` the clip length: media clocks report in coarse steps, so
      * the ring advances at the clip's rate and only re-syncs on drift.
      */
-    tick(dt: number, progress: number, durationMs = NaN): void {
+    tick(dt: number, progress: number, durationMs: number): void {
         if (this.spinner.alpha > 0) this.drawSpinner(dt);
         if (this.state !== "playing") return;
         if (!Number.isFinite(progress)) return;

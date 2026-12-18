@@ -70,7 +70,7 @@ export class PreviewPlayer {
      * has started; rejects when the clip cannot play (network, autoplay
      * policy) or was superseded by a newer call.
      */
-    async play(url: string, opts: PreviewPlayOptions = {}): Promise<void> {
+    async play(url: string, opts: PreviewPlayOptions): Promise<void> {
         const gen = ++this.generation;
         const fadeInMs = opts.fadeInMs ?? 200;
         const volume = Math.max(0, Math.min(1, opts.volume ?? 1));
@@ -97,7 +97,7 @@ export class PreviewPlayer {
         this.fadeClip(clip, volume, fadeInMs);
     }
 
-    stop(fadeOutMs = 300): void {
+    stop(fadeOutMs: number): void {
         this.generation++;
         const c = this.current;
         this.current = null;

@@ -22,7 +22,7 @@ export interface TextOptions {
  */
 const styleCache = new Map<string, TextStyle>();
 
-export function textStyle(o: TextOptions = {}): TextStyle {
+export function textStyle(o: TextOptions): TextStyle {
     const key = [
         o.size,
         o.weight,
@@ -67,7 +67,7 @@ export function label(content: string, o: TextOptions = {}): Text {
 /** Bitmap text for values that change every frame (counters, clocks). */
 export function counterText(
     content: string,
-    o: { size?: number; color?: number; light?: boolean; align?: TextStyleAlign } = {}
+    o: { size?: number; color?: number; light?: boolean; align?: TextStyleAlign }
 ): BitmapText {
     const t = new BitmapText({
         text: content,

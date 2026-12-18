@@ -27,7 +27,7 @@ export class RulesDriver {
         private readonly rules: GameplayRules,
         private readonly mode: InputMode,
         /** Autoplay / Autopilot's cursor path. */
-        private readonly auto: AutoPlayer | null = null
+        private readonly auto: AutoPlayer | null
     ) {}
 
     /** Advance judgement to `time` with this frame's cursor. */

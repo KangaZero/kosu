@@ -268,8 +268,8 @@ describe("downloads and routing", () => {
     });
 
     it("falls back to the defaults", () => {
-        expect(resolveProviders().browseId).toBe("sayobot");
-        expect(resolveProviders().downloadId).toBe("mino");
+        expect(resolveProviders(null, null).browseId).toBe("sayobot");
+        expect(resolveProviders(null, null).downloadId).toBe("mino");
         expect(resolveProviders("nerinyan", "nerinyan").browseId).toBe("sayobot");
         expect(resolveProviders("nerinyan", "nerinyan").downloadId).toBe("nerinyan");
         expect(resolveProviders("mino", "bogus").downloadId).toBe("mino");

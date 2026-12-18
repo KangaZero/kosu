@@ -125,7 +125,7 @@ class ListRow extends UIComponent {
             leading?: IconName;
             tooltip?: string | undefined;
             icons?: { name: IconName; tooltip: string; onClick: () => void; active?: boolean }[];
-        } = {}
+        }
     ) {
         super();
         this.caption = caption;

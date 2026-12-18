@@ -59,7 +59,8 @@ describe("BeatmapLibrary", () => {
                 "taiko.osu": taiko,
                 "aw.jpg": new Uint8Array([1, 2, 3]),
                 "audio.mp3": new Uint8Array([0]),
-            })
+            }),
+            {}
         );
 
         expect(set.key).toBe("osu-1510388");
@@ -99,14 +100,15 @@ describe("BeatmapLibrary", () => {
 
     it("re-import replaces the set but keeps history fields and known stars", async () => {
         const { lib } = newLibrary();
-        const first = await lib.importOsz(osz({ "a.osu": FIXTURE }));
+        const first = await lib.importOsz(osz({ "a.osu": FIXTURE }), {});
         await lib.setStars(first.key, new Map([[3097691, 2.5]]));
         lib.markPlayed(first.key);
         const playedAt = lib.get(first.key)!.lastPlayedAt;
         expect(playedAt).toBeTypeOf("number");
 
         const second = await lib.importOsz(
-            osz({ "a.osu": FIXTURE, "extra.osu": withHeader(FIXTURE, "Version", "Extra") })
+            osz({ "a.osu": FIXTURE, "extra.osu": withHeader(FIXTURE, "Version", "Extra") }),
+            {}
         );
         expect(lib.sets).toHaveLength(1);
         expect(second.addedAt).toBe(first.addedAt);
@@ -129,7 +131,7 @@ describe("BeatmapLibrary", () => {
         expect(local.key).toMatch(/^local-[0-9a-f]{16}$/);
         expect(local.onlineSetId).toBeNull();
         // same content re-zipped -> same local key
-        const again = await lib.importOsz(osz({ "renamed.osu": withHeader(noId, "Title", "C") }));
+        const again = await lib.importOsz(osz({ "renamed.osu": withHeader(noId, "Title", "C") }), {});
         expect(again.key).toBe(local.key);
         expect(lib.sets).toHaveLength(3);
         // sorted by title
@@ -138,9 +140,9 @@ describe("BeatmapLibrary", () => {
 
     it("rejects archives without playable difficulties", async () => {
         const { lib } = newLibrary();
-        await expect(lib.importOsz(new Blob(["not a zip"]))).rejects.toThrow(/valid .osz/);
-        await expect(lib.importOsz(osz({ "readme.txt": "hi" }))).rejects.toThrow(/No .osu files/);
-        await expect(lib.importOsz(osz({ "t.osu": withHeader(FIXTURE, "Mode", " 3") }))).rejects.toThrow(
+        await expect(lib.importOsz(new Blob(["not a zip"]), {})).rejects.toThrow(/valid .osz/);
+        await expect(lib.importOsz(osz({ "readme.txt": "hi" }), {})).rejects.toThrow(/No .osu files/);
+        await expect(lib.importOsz(osz({ "t.osu": withHeader(FIXTURE, "Mode", " 3") }), {})).rejects.toThrow(
             /osu!standard/
         );
         expect(lib.sets).toHaveLength(0);
@@ -159,7 +161,7 @@ describe("BeatmapLibrary", () => {
 
     it("deletes sets and their files", async () => {
         const { db, lib } = newLibrary();
-        const set = await lib.importOsz(osz({ "a.osu": FIXTURE, "aw.jpg": new Uint8Array([9]) }));
+        const set = await lib.importOsz(osz({ "a.osu": FIXTURE, "aw.jpg": new Uint8Array([9]) }), {});
         await lib.delete(set.key);
         expect(lib.sets).toHaveLength(0);
         expect(await db.blobs.get(set.key)).toBeUndefined();
@@ -170,8 +172,10 @@ describe("BeatmapLibrary", () => {
     it("detects videos only when the file is actually in the archive", async () => {
         const { lib } = newLibrary();
         const withVideo = FIXTURE.replace('0,0,"aw.jpg",0,0', '0,0,"aw.jpg",0,0\nVideo,0,"clip.mp4"');
-        expect((await lib.importOsz(osz({ "a.osu": withVideo }))).hasVideo).toBe(false);
-        expect((await lib.importOsz(osz({ "a.osu": withVideo, "clip.mp4": new Uint8Array([0]) }))).hasVideo).toBe(true);
+        expect((await lib.importOsz(osz({ "a.osu": withVideo }), {})).hasVideo).toBe(false);
+        expect((await lib.importOsz(osz({ "a.osu": withVideo, "clip.mp4": new Uint8Array([0]) }), {})).hasVideo).toBe(
+            true
+        );
     });
 
     it("migrates the old site imports in the background, once", async () => {

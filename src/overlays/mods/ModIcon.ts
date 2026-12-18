@@ -39,8 +39,8 @@ export class ModIcon extends Container {
 
     constructor(
         readonly acronym: ModAcronym,
-        readonly size = 24,
-        extended = ""
+        readonly size: number,
+        extended: string
     ) {
         super();
         const color = modColor(acronym);
@@ -79,8 +79,8 @@ export class ModIconRow extends Container {
     rowWidth = 0;
 
     constructor(
-        private readonly iconHeight = 20,
-        private readonly gap = 3,
+        private readonly iconHeight: number,
+        private readonly gap: number,
         /** Use the menu skin's selection-mod-* images where it has them (osu!stable skins). */
         private readonly skinned = false
     ) {
@@ -89,7 +89,7 @@ export class ModIconRow extends Container {
     }
 
     /** `settings` (customised mod settings) adds a custom rate beside its acronym. */
-    setMods(mods: Iterable<ModAcronym>, settings?: ModSettingsMap): void {
+    setMods(mods: Iterable<ModAcronym>, settings: ModSettingsMap | undefined): void {
         for (const i of this.icons) i.destroy({ children: true });
         this.icons = [];
         let x = 0;

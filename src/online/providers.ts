@@ -481,7 +481,7 @@ function isProviderId(id: unknown): id is ProviderId {
  * Sanitize stored choices: a missing or unknown id, or a browse choice
  * that can't browse, takes the default.
  */
-export function resolveProviders(browseId?: string | null, downloadId?: string | null): ResolvedProviders {
+export function resolveProviders(browseId: string | null, downloadId: string | null): ResolvedProviders {
     const b = isProviderId(browseId) && PROVIDERS[browseId].browse ? browseId : DEFAULT_BROWSE;
     const d = isProviderId(downloadId) ? downloadId : DEFAULT_DOWNLOAD;
     return { browse: PROVIDERS[b], download: PROVIDERS[d], browseId: b, downloadId: d };
