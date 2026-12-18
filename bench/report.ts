@@ -3,7 +3,15 @@
  * bench/run.ts reads it back with. Shared by both, so the two can't drift.
  */
 
-export const CASE_NAMES = ["parse", "playable", "difficulty", "timed-attributes", "skin-images", "skin-files"] as const;
+export const CASE_NAMES = [
+    "parse",
+    "playable",
+    "difficulty",
+    "timed-attributes",
+    "skin-images",
+    "skin-files",
+    "text",
+] as const;
 
 export type CaseName = (typeof CASE_NAMES)[number];
 

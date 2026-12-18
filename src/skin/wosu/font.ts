@@ -1,4 +1,4 @@
-import { type Arc, type Raster, type StrokePath, strokes } from "@/skin/wosu/raster";
+import { type Arc, isArc, type Raster, type StrokePath, strokes } from "@/skin/wosu/raster";
 
 /**
  * wosu!'s skin font: a rounded geometric stroke font (digits, the HUD's
@@ -174,10 +174,10 @@ export function drawText(
         const h = style.size - style.weight;
         // The stroke centre lines span the cap height minus the weight, so the ink spans exactly `size`.
         const lines = glyph.paths.map(
-            (p): StrokePath =>
-                Array.isArray(p)
-                    ? (p as readonly number[]).map((v, i) => (i % 2 === 0 ? ox + v * h : oy + v * h))
-                    : { ...(p as Arc), cx: ox + (p as Arc).cx * h, cy: oy + (p as Arc).cy * h, r: (p as Arc).r * h }
+            (path): StrokePath =>
+                isArc(path)
+                    ? { ...path, cx: ox + path.cx * h, cy: oy + path.cy * h, r: path.r * h }
+                    : path.map((coordinate, index) => (index % 2 === 0 ? ox + coordinate * h : oy + coordinate * h))
         );
         const pad = style.weight + (outline?.width ?? 0) * 2 + 2;
         const box = {

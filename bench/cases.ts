@@ -17,7 +17,9 @@ import type { PlayableBeatmap } from "@/beatmap/types";
 import { NO_MODS } from "@/gameplay/mods";
 import { generateWosuSkin } from "@/skin/wosu/elements";
 import { wosuSkinFiles } from "@/skin/wosu/export";
+import { drawText } from "@/skin/wosu/font";
 import { DEFAULT_WOSU_SKIN } from "@/skin/wosu/options";
+import { Raster } from "@/skin/wosu/raster";
 import { CASE_NAMES, type CaseName, type CaseReport, isCaseName } from "./report.ts";
 
 /** Untimed samples first, so the JIT has compiled the hot paths before timing starts. */
@@ -31,6 +33,12 @@ const BYTES_PER_KIBIBYTE = 1024;
 /** The peak resident set line of `/proc/self/status` (Linux). */
 const PROC_STATUS = "/proc/self/status";
 const PEAK_RESIDENT_LINE = /^VmHWM:\s+(\d+) kB$/m;
+
+/** Every glyph the score and combo fonts draw: the text case is strokes and nothing else. */
+const BENCH_TEXT = "0123456789x%.,";
+/** Big enough for BENCH_TEXT at the size below. */
+const TEXT_RASTER_WIDTH = 1024;
+const TEXT_RASTER_HEIGHT = 128;
 
 /** A case's timed call. Its number is a checksum: both refs should return the same one. */
 type TimedCall = () => number;
@@ -81,6 +89,18 @@ const CASES: Record<CaseName, BenchCase> = {
     "skin-files": {
         callsPerSample: 1,
         prepare: () => () => totalBytes(wosuSkinFiles(DEFAULT_WOSU_SKIN)),
+    },
+    text: {
+        callsPerSample: 5,
+        prepare: () => () => {
+            const raster = new Raster(TEXT_RASTER_WIDTH, TEXT_RASTER_HEIGHT);
+            drawText(raster, BENCH_TEXT, 0, 0, { size: 96, weight: 12 }, 0xffffff, 1, {
+                width: 4,
+                colour: 0,
+                alpha: 0.5,
+            });
+            return raster.data.reduce((sum, value) => sum + value, 0);
+        },
     },
 };
 
