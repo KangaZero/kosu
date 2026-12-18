@@ -10,11 +10,9 @@ import { calculateDifficulty } from "@/beatmap/difficulty";
 import { buildPlayableBeatmap, playableOptions } from "@/beatmap/processing";
 import type { Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData, PlayableBeatmap } from "@/beatmap/types";
-import { packColor } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { tween, tweener } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
-import { BackgroundVideo } from "@/gameplay/BackgroundVideo";
 import { comboColor } from "@/gameplay/drawables/context";
 import { Playfield } from "@/gameplay/drawables/Playfield";
 import { SmokeLayer } from "@/gameplay/drawables/Smoke";
@@ -31,7 +29,6 @@ import { AutoplayKeys } from "@/gameplay/input/AutoplayKeys";
 import { type GameplayButton, GameplayInput } from "@/gameplay/input/GameplayInput";
 import { countdownSchedule } from "@/gameplay/legacyPlayEvents";
 import {
-    audioPitch,
     extraLives,
     flashlightSettings,
     hiddenSettings,
@@ -40,7 +37,6 @@ import {
     type ModSet,
     NO_MODS,
     playbackRate,
-    preservesPitch,
     restartOnFail,
     scoreMultiplier,
     sortedMods,
@@ -49,23 +45,22 @@ import { NightcoreBeats, nightcorePlaysHats } from "@/gameplay/NightcoreBeats";
 import { formatBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibration";
 import { playfieldFrame } from "@/gameplay/playfieldFrame";
 import { RulesDriver } from "@/gameplay/RulesDriver";
-import { clampReplaySpeed, replayTrackRate } from "@/gameplay/replay/playbackSpeed";
 import { buttonMask, type ReplayInfo, SMOKE_BIT } from "@/gameplay/replay/Replay";
 import { ReplayPlayback } from "@/gameplay/replay/ReplayPlayback";
 import { ReplayRecorder } from "@/gameplay/replay/ReplayRecorder";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
-import { StoryboardView } from "@/gameplay/StoryboardView";
 import { scoreResultOf, submitScore } from "@/gameplay/scoreSubmission";
 import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import { difficultyMultiplier, ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import { lookaheadMs, TimedSounds } from "@/gameplay/TimedSounds";
 import { type Action, actionLabel } from "@/input/bindings";
 import { wheelSteps } from "@/overlays/VolumeOverlay";
+import { FAIL_DURATION, FailAnimation } from "@/screens/play/FailAnimation";
 import { GameplayMenu } from "@/screens/play/GameplayMenu";
 import { HoldForMenuButton } from "@/screens/play/HoldForMenuButton";
 import { LegacyGameplayMenu } from "@/screens/play/LegacyGameplayMenu";
-import { ReplayIndicator } from "@/screens/play/ReplayIndicator";
-import { ReplaySettingsOverlay } from "@/screens/play/ReplaySettingsOverlay";
+import { PlayBackground } from "@/screens/play/PlayBackground";
+import { type ReplayRestart, ReplayViewer } from "@/screens/play/ReplayViewer";
 import { ResumeOverlay } from "@/screens/play/ResumeOverlay";
 import { SkipButton } from "@/screens/play/SkipButton";
 import { ResultsScreen, skinApplause } from "@/screens/results/ResultsScreen";
@@ -97,20 +92,6 @@ export interface PlayerOptions {
     replayRestart: ReplayRestart | null;
 }
 
-/** The replay viewer's own state (lazer keeps it on the ReplayPlayer). */
-export interface ReplayViewState {
-    speed: number;
-    settingsPinned: boolean;
-    paused: boolean;
-}
-
-/** Where a rebuilt replay viewer picks up, with the viewer's controls as they were. */
-export interface ReplayRestart {
-    /** Song time to start watching from (a backward seek); null starts at the beginning. */
-    readonly startAt: number | null;
-    readonly view: ReplayViewState;
-}
-
 /**
  * How a Player ended, read by the loader when it resumes. A retry goes
  * back through the loader's screen (lazer's Restart()); a quick one (the
@@ -126,11 +107,8 @@ type Phase = "loading" | "playing" | "paused" | "resuming" | "failed" | "complet
 
 /** Results appear this long after the last judgement (lazer). */
 const RESULTS_DELAY = 1000;
-/** lazer's replay keyboard seek amount. */
-const REPLAY_SEEK_MS = 5000;
 /** Replay events this far behind the clock are a seek's catch-up (no hitsounds). */
 const CATCH_UP_MS = 1000;
-const FAIL_DURATION = 2500;
 /** The pause-loop's fade in and out (ms). */
 const PAUSE_LOOP_FADE = 200;
 /** Sample HP this often for the results graph. */
@@ -143,8 +121,6 @@ const SPIN_SOUND_MIN_RPM = 30;
 const FLASHLIGHT_INTRO_LEAD_MS = 2000;
 /** lazer's BREAK_FADE_DURATION: the flashlight shrinks this long after a break ends. */
 const BREAK_FADE_MS = 325;
-/** A replay seek backwards by less than this is ignored (a rebuild isn't worth it). */
-const MIN_BACKWARD_SEEK_MS = 50;
 
 /**
  * The gameplay screen (lazer's Player). Judgement lives in GameplayRules;
@@ -189,19 +165,15 @@ export class PlayerScreen extends Screen {
     private recorder: ReplayRecorder | null = null;
     /** The replay being watched. */
     private replay: ReplayPlayback | null = null;
-    private replayIndicator: ReplayIndicator | null = null;
-    /** lazer's replay settings (playback speed, seek, visibility). */
-    private replaySettings: ReplaySettingsOverlay | null = null;
-    /** The playback speed the track runs at (see applyReplaySpeed). */
-    private speedApplied = 1;
-    private speedApplying = false;
+    /** The replay viewer's controls, indicator and settings panel (null: not a replay). */
+    private replayViewer: ReplayViewer | null = null;
     /** Undoes the avatar binding (kept until destroy: the leaderboard draws the texture). */
     private avatarOff: (() => void) | null = null;
     private readonly root = new Container();
     private readonly fieldWrap = new Container();
     /** Everything the fail animation shrinks, tilts and greys (lazer's FailAnimationContainer.Content). */
     private readonly failContent = new Container();
-    private readonly failBacking = new Graphics();
+    private readonly failAnimation = new FailAnimation(this.failContent);
     /** Holds the Flashlight mod's overlay (above the playfield, below the HUD). */
     private readonly flashlightLayer = new Container();
     private flashlight: Flashlight | null = null;
@@ -209,7 +181,6 @@ export class PlayerScreen extends Screen {
     private flashlightTime = NaN;
     /** SD / PF "Restart on fail" tripped: retry at the end of this frame. */
     private restartPending = false;
-    private readonly failFlash = new Graphics();
     private readonly retryFade = new Graphics();
     /** wosu!'s pause / fail menu, or stable's when the skin draws one. */
     private menu!: GameplayMenu | LegacyGameplayMenu;
@@ -234,7 +205,6 @@ export class PlayerScreen extends Screen {
     /** First object whose hitsound loops may still be running. */
     private loopStart = 0;
     private lastJudgementTime = -Infinity;
-    private failClock = 0;
     private failedAtTime = 0;
     private quickRetryHeld = 0;
     private catchingUp = false;
@@ -250,17 +220,10 @@ export class PlayerScreen extends Screen {
     private dimInBreak = 0;
     private released = false;
     private built = false;
-    private entered = false;
-    private video: BackgroundVideo | null = null;
     /** The skins in effect for this play (beatmap → selected → default). */
     skinChain!: SkinChain;
-    private storyboard: StoryboardView | null = null;
-    private storyboardLoad: Promise<void> | null = null;
-    private storyboardLoaded = false;
-    /** What the background layer shows instead of the plain image: backing, video, storyboard. */
-    private readonly bgCustom = new Container();
-    private readonly bgBacking = new Graphics();
-    private videoReady = false;
+    /** Backing, video and storyboard in the background layer (null until built). */
+    private background: PlayBackground | null = null;
     /** Gameplay time from which lazer counts the user as playing (first object's approach). */
     private playStart = 0;
     private firstObjectTime = 0;
@@ -505,11 +468,9 @@ export class PlayerScreen extends Screen {
         this.holdButton = new HoldForMenuButton();
         this.offs.push(this.game.settings.holdToConfirmMs.bind((v) => (this.holdButton.holdMs = v), true));
         this.holdButton.onHeld = () => this.pause();
-        this.failFlash.alpha = 0;
         this.retryFade.alpha = 0;
-        this.failBacking.visible = false;
         this.failContent.addChild(
-            this.failBacking,
+            this.failAnimation.backing,
             this.fieldWrap,
             this.flashlightLayer,
             this.stablePlay,
@@ -526,118 +487,52 @@ export class PlayerScreen extends Screen {
         this.offs.push(set.comboBursts.bind((v) => (this.bursts.enabled = v), true));
         if (o.replay) {
             const { set, diff } = o.selection;
-            this.replayIndicator = new ReplayIndicator(
-                `Watching ${o.replay.player || DEFAULT_PLAYER_NAME} play ${set.artist} - ${set.title} [${diff.version}]`
+            const viewer = new ReplayViewer(
+                {
+                    clock: this.clock,
+                    track: o.track,
+                    mods,
+                    endTime: beatmap.endTime,
+                    watching: () => this.phase === "playing",
+                    released: () => this.released,
+                    stopSounds: () => this.hitsounds.stopAll(),
+                    restartAt: (time) => this.restart(true, time),
+                },
+                {
+                    settings: g.settings,
+                    title: `Watching ${o.replay.player || DEFAULT_PLAYER_NAME} play ${set.artist} - ${set.title} [${diff.version}]`,
+                    settingsKeyLabel: actionLabel(g.input.bindings, "toggleReplaySettings"),
+                    restart: o.replayRestart,
+                }
             );
-            this.failContent.addChild(this.replayIndicator);
-            const rs = new ReplaySettingsOverlay(
-                g.settings,
-                REPLAY_SEEK_MS,
-                actionLabel(g.input.bindings, "toggleReplaySettings")
-            );
-            this.replaySettings = rs;
-            const view = o.replayRestart?.view;
-            rs.speed.value = view?.speed ?? 1;
-            rs.pinned.value = view?.settingsPinned ?? false;
-            rs.onTogglePause = () => this.toggleReplayPause();
-            rs.onSeek = (t) => this.seekReplayTo(t);
-            rs.onSeekBy = (d) => this.seekReplay(d);
-            // A rebuild (backward seek) gets the track still running at the previous Player's speed.
-            this.speedApplied = o.track.playbackRate / playbackRate(mods);
-            this.offs.push(rs.speed.bind(() => void this.applyReplaySpeed(), true));
+            this.replayViewer = viewer;
+            this.failContent.addChild(viewer.indicator);
         }
-        this.failFlash.blendMode = "add";
         this.root.addChild(
             this.failContent,
-            this.failFlash,
+            this.failAnimation.flash,
             this.skip,
             this.holdButton,
             this.resume,
             this.menu,
             this.retryFade
         );
-        if (this.replaySettings) this.root.addChildAt(this.replaySettings, this.root.getChildIndex(this.resume));
+        if (this.replayViewer) this.root.addChildAt(this.replayViewer.overlay, this.root.getChildIndex(this.resume));
         this.addChild(this.root);
         this.eventMode = "passive";
 
         this.wireEvents();
-        // Video and storyboard sit in the background layer (dimmed with it):
-        // black backing (when the storyboard replaces the image), video, storyboard.
-        this.bgBacking.visible = false;
-        this.bgCustom.addChild(this.bgBacking);
-        if (o.storyboard?.sprites.length || o.storyboard?.samples.length) {
-            const sb = new StoryboardView(o.storyboard, o.data.general.widescreenStoryboard);
-            this.storyboard = sb;
-            sb.setMaskingBorder(g.skins.current.value?.texture("masking-border")?.texture ?? null);
-            this.bgCustom.addChild(sb.back);
-            this.failContent.addChildAt(sb.front, this.failContent.getChildIndex(this.fieldWrap) + 1);
-        }
-        const s = g.settings;
-        this.offs.push(
-            s.storyboard.bind((on) => {
-                if (on && this.storyboard && !this.storyboardLoad) this.storyboardLoad = this.loadStoryboard();
-                this.updateBackgroundLayers();
-            }, true)
-        );
-        this.offs.push(
-            s.backgroundVideo.bind((on) => {
-                if (on && o.data.events.video && !this.video) void this.loadVideo(o.data.events.video);
-                this.updateBackgroundLayers();
-            }, true)
-        );
+        // Video and storyboard sit in the background layer (dimmed with it); the storyboard's
+        // foreground goes just above the playfield.
+        const background = new PlayBackground(g, o.selection.set.key, o.data, o.storyboard);
+        this.background = background;
+        if (background.storyboardFront)
+            this.failContent.addChildAt(background.storyboardFront, this.failContent.getChildIndex(this.fieldWrap) + 1);
     }
 
     /** Ready to show: storyboard images (when shown) are decoded. The loader waits on this. */
     get assetsReady(): boolean {
-        return !this.game.settings.storyboard.value || !this.storyboard || this.storyboardLoaded;
-    }
-
-    private async loadStoryboard(): Promise<void> {
-        const sb = this.storyboard;
-        if (!sb) return;
-        try {
-            const archive = await this.game.library.openArchive(this.options.selection.set.key);
-            if (this.released) return;
-            await sb.load(archive, this.game.audio);
-        } catch (e) {
-            console.warn("storyboard failed to load", e);
-        }
-        if (this.released) return;
-        this.storyboardLoaded = true;
-        this.updateBackgroundLayers();
-    }
-
-    private async loadVideo(info: { filename: string; offset: number }): Promise<void> {
-        const video = new BackgroundVideo(info.offset);
-        this.video = video;
-        try {
-            const archive = await this.game.library.openArchive(this.options.selection.set.key);
-            if (!(await video.load(archive, info.filename)) || this.released) return;
-            video.cover(this._w, this._h);
-            this.videoReady = true;
-            this.bgCustom.addChildAt(video.sprite, 1);
-            this.updateBackgroundLayers();
-        } catch (e) {
-            console.warn("background video failed", e);
-        }
-    }
-
-    /** Which background pieces show, from the settings and what has loaded. */
-    private updateBackgroundLayers(): void {
-        if (this.released) return;
-        const s = this.game.settings;
-        const showVideo = !!this.video && this.videoReady && s.backgroundVideo.value;
-        if (this.video) this.video.sprite.renderable = showVideo;
-        const sb = this.storyboard;
-        const showSb = !!sb && this.storyboardLoaded && s.storyboard.value;
-        if (sb) sb.back.visible = sb.front.visible = showSb;
-        // osu! hides the plain background when the storyboard draws that image
-        // itself, and shows black (not our default art) when the map has none.
-        const bgFile = this.options.data.events.backgroundFile;
-        this.bgBacking.visible = showSb && !showVideo && (!bgFile || !!sb?.usesImage(bgFile));
-        const any = showVideo || showSb;
-        // Prepared behind the loader: these appear once gameplay is shown.
-        if (this.entered) this.game.background.setCustom(any ? this.bgCustom : null);
+        return this.background?.ready ?? false;
     }
 
     private wireEvents(): void {
@@ -780,19 +675,15 @@ export class PlayerScreen extends Screen {
         this.playfield.setPixelsPerUnit(scale * this.game.app.uiScale * this.game.app.renderer.resolution);
         this.hud.layout(w, h);
         this.bursts.layout(w, h);
-        this.video?.cover(w, h);
-        this.storyboard?.layout(w, h);
-        this.bgBacking.clear().rect(0, 0, w, h).fill(0x000000);
+        this.background?.layout(w, h);
         this.menu.resize(w, h);
         this.skip.layout(w, h);
         this.stablePlay.layout(w, h);
         this.holdButton.position.set(w - this.holdButton.w - 16, h - this.holdButton.h - 64);
-        this.failFlash.clear().rect(0, 0, w, h).fill(0xff0000);
-        this.failBacking.clear().rect(0, 0, w, h).fill(0x000000);
+        this.failAnimation.layout(w, h);
         this.retryFade.clear().rect(0, 0, w, h).fill(0x000000);
         this.flashlight?.resize(w, h);
-        this.replayIndicator?.layout(w, h);
-        this.replaySettings?.resize(w, h);
+        this.replayViewer?.layout(w, h);
     }
 
     private toPlayfield(x: number, y: number): { x: number; y: number } {
@@ -812,10 +703,9 @@ export class PlayerScreen extends Screen {
         this.game.textInput.blur();
         this.alpha = 0;
         this.fadeIn(400);
-        this.entered = true;
         // lazer's Player has no background parallax (the loader already turned it off).
         this.game.background.suppressParallax(this);
-        this.updateBackgroundLayers();
+        this.background?.show();
         const cursor = this.game.cursor;
         // The gameplay cursor follows this play's skins (beatmap skin included).
         cursor.useSkin(this.skinChain);
@@ -836,10 +726,7 @@ export class PlayerScreen extends Screen {
         this.phase = "playing";
         this.input.enabled = this.mode !== "autoplay" && !this.replay;
         this.clock.start();
-        const restart = this.options.replayRestart;
-        if (!this.replay || !restart) return;
-        if (restart.startAt !== null && restart.startAt > this.clock.frameTime) this.clock.seek(restart.startAt);
-        if (restart.view.paused) this.toggleReplayPause();
+        this.replayViewer?.start();
     }
 
     override onSuspending(): void {
@@ -875,13 +762,8 @@ export class PlayerScreen extends Screen {
         cursor.external = false;
         cursor.useSkin(null);
         this.game.updateCursorVisibility();
-        if (this.entered) this.game.background.setCustom(null);
-        if (this.video) {
-            this.video.dispose();
-            this.video = null;
-        }
-        this.storyboard?.destroy();
-        this.storyboard = null;
+        this.replayViewer?.dispose();
+        this.background?.release();
     }
 
     // ------------------------------------------------------------------
@@ -916,7 +798,12 @@ export class PlayerScreen extends Screen {
         if (this.holdButton.visible)
             this.holdButton.update(dt, this.input, this.game.input.lastPointerKind.value === "touch");
         this.updateFlashlight(cursor, time);
-        this.updateReplaySettings(dt, time);
+        this.replayViewer?.update(
+            dt,
+            time,
+            this.phase === "playing" || this.phase === "loading",
+            this.game.input.pointer
+        );
         this.resume.update(dt, this._w, this._h, this.input.x, this.input.y);
         if (this.restartPending) {
             // Outside the judgement loop that raised the fail.
@@ -929,16 +816,19 @@ export class PlayerScreen extends Screen {
         this.updateQuickRetry(dt);
     }
 
-    /** Playfield, video, break dim and HUD for song time `time`. */
+    /** Playfield, background, break dim and HUD for song time `time`. */
     private renderState(time: number, dt: number): void {
-        this.playfield.update(this.phase === "failed" ? this.failedAtTime : time);
-        this.video?.sync(time, this.phase === "playing" || this.phase === "completed", this.clock.rate);
-        this.storyboard?.update(
-            this.phase === "failed" ? this.failedAtTime : time,
-            this.phase === "playing",
-            this.game.audio,
-            { timed: this.timed, until: this.horizon.song }
-        );
+        // A fail holds the playfield, storyboard and stable's overlay at the moment of the fail.
+        const shownTime = this.phase === "failed" ? this.failedAtTime : time;
+        this.playfield.update(shownTime);
+        this.background?.update({
+            time,
+            storyboardTime: shownTime,
+            videoRunning: this.phase === "playing" || this.phase === "completed",
+            playing: this.phase === "playing",
+            rate: this.clock.rate,
+            sounds: { timed: this.timed, until: this.horizon.song },
+        });
         this.updateBreakDim(time);
         this.hud.update(dt, {
             time,
@@ -958,7 +848,7 @@ export class PlayerScreen extends Screen {
             stats: this.liveStats(),
             hitErrors: this.rules.hitErrors,
         });
-        this.stablePlay.update(this.phase === "failed" ? this.failedAtTime : time, this.health.hp);
+        this.stablePlay.update(shownTime, this.health.hp);
     }
 
     /**
@@ -1282,100 +1172,6 @@ export class PlayerScreen extends Screen {
         tween(t, { alpha: 0 }, { duration: 600, delay: 1400 });
     }
 
-    // ------------------------------------------------------------------
-    // Replay controls (lazer's ReplayPlayer)
-    // ------------------------------------------------------------------
-
-    private replayPaused = false;
-
-    private toggleReplayPause(): void {
-        if (this.phase !== "playing") return;
-        this.replayPaused = !this.replayPaused;
-        if (this.replayPaused) {
-            this.clock.pause();
-            this.hitsounds.stopAll();
-        } else {
-            this.clock.resume();
-        }
-    }
-
-    private seekReplay(delta: number): void {
-        if (this.phase !== "playing" || !this.replay) return;
-        this.seekReplayTo(this.clock.frameTime + delta);
-    }
-
-    /** Seek the replay to song time `time` (the keys and the replay settings' seek bar). */
-    private seekReplayTo(time: number): void {
-        if (this.phase !== "playing" || !this.replay) return;
-        const now = this.clock.frameTime;
-        const target = Math.max(this.clock.startTime, Math.min(this.beatmap.endTime, time));
-        if (target >= now) {
-            // Forward: the replay's events catch up (silently) on the next frame.
-            if (target > now) this.clock.seek(target);
-            return;
-        }
-        if (now - target < MIN_BACKWARD_SEEK_MS) return;
-        // Judgement can't run backwards: the loader rebuilds the Player at the target.
-        this.restart(true, target);
-    }
-
-    /** Where a rebuilt viewer picks up, with the viewer's controls as they are now (null: not a replay). */
-    private replayRestartAt(startAt: number | null): ReplayRestart | null {
-        const settings = this.replaySettings;
-        if (!settings) return null;
-        return {
-            startAt,
-            view: { speed: settings.speed.value, settingsPinned: settings.pinned.value, paused: this.replayPaused },
-        };
-    }
-
-    /**
-     * Run the track at the replay settings' speed (lazer's UserPlaybackRate:
-     * tempo on top of the mods' rate, pitch kept). Only the clock's rate
-     * changes; the replay's events are still applied at their own times, so
-     * judgement doesn't depend on it. Slider drags coalesce into one change
-     * at a time, with the clock held while the track restarts.
-     */
-    private async applyReplaySpeed(): Promise<void> {
-        const rs = this.replaySettings;
-        if (!rs || this.speedApplying) return;
-        this.speedApplying = true;
-        try {
-            while (!this.released && Math.abs(clampReplaySpeed(rs.speed.value) - this.speedApplied) > 1e-6) {
-                const speed = clampReplaySpeed(rs.speed.value);
-                const mods = this.options.mods;
-                const hold = this.phase === "playing" && !this.clock.paused;
-                if (hold) this.clock.pause();
-                await this.options.track.setRate(
-                    replayTrackRate(playbackRate(mods), speed),
-                    preservesPitch(mods),
-                    audioPitch(mods)
-                );
-                this.speedApplied = speed;
-                if (hold && !this.released && this.phase === "playing" && !this.replayPaused) this.clock.resume();
-            }
-        } catch (e) {
-            console.warn("[replay] playback speed change failed", e);
-        } finally {
-            this.speedApplying = false;
-        }
-    }
-
-    private updateReplaySettings(dt: number, time: number): void {
-        const rs = this.replaySettings;
-        if (!rs) return;
-        // Not over the pause / fail menus or the end of the replay.
-        rs.visible = this.phase === "playing" || this.phase === "loading";
-        if (!rs.visible) return;
-        rs.update(dt, {
-            time,
-            start: this.clock.startTime,
-            end: this.beatmap.endTime,
-            paused: this.replayPaused,
-            pointer: this.game.input.pointer,
-        });
-    }
-
     /**
      * The Flashlight mod (see gameplay/Flashlight): it runs on song time like
      * lazer's (frozen while paused, faster under DT). lazer's IsBreakTime also
@@ -1531,7 +1327,7 @@ export class PlayerScreen extends Screen {
         this.phase = "playing";
         this.allowOverlays = false;
         this.game.overlays.hideAll();
-        this.replayPaused = false;
+        this.replayViewer?.resumed();
         // A replay's own pauses are among its events; pausing while watching changes nothing.
         if (this.recorder) this.driver.apply(this.recorder.resume(this.clock.frameTime));
         else if (!this.replay) this.driver.resume();
@@ -1558,7 +1354,6 @@ export class PlayerScreen extends Screen {
         }
         this.phase = "failed";
         this.failedAtTime = this.clock.frameTime;
-        this.failClock = 0;
         this.game.overlays.hideAll();
         // Not playing any more: settings may be opened over the fail animation and menu.
         this.allowOverlays = true;
@@ -1567,7 +1362,7 @@ export class PlayerScreen extends Screen {
         this.hitsounds.stopAll();
         this.clock.freeze();
         this.options.track.failSlowdown(FAIL_DURATION);
-        this.storyboard?.setFailed(true);
+        this.background?.fail();
         // A skin (or the map, with beatmap hitsounds on) may bring its own failsound.
         const fromMap = this.game.settings.beatmapHitsounds.value
             ? this.options.beatmapSkin?.sample("failsound")
@@ -1576,21 +1371,9 @@ export class PlayerScreen extends Screen {
         if (own) this.failSound = this.game.samples.playStoppable(own, 1);
         else if (own === undefined) this.failSound = this.game.uiSounds.playStoppable("Gameplay/failsound");
         this.menu.visible = false;
-        // lazer: an additive red flash fading from full over 1s.
-        this.failFlash.alpha = 0.6;
-        tween(this.failFlash, { alpha: 0 }, { duration: 1000, ease: "None" });
-        // The gameplay becomes a black card that shrinks, tilts and greys
-        // out over a background darkened to 30% (lazer's FailAnimationContainer).
-        const w = this._w,
-            h = this._h;
-        this.failBacking.visible = true;
-        this.failContent.pivot.set(w / 2, h / 2);
-        this.failContent.position.set(w / 2, h / 2);
-        tween(
-            this.failContent,
-            { scale: 0.85, rotation: Math.PI / 180 },
-            { duration: FAIL_DURATION, ease: "OutQuart" }
-        );
+        // A red flash, then the gameplay becomes a black card that shrinks, tilts and
+        // greys out over a background darkened to 30% (lazer's FailAnimationContainer).
+        this.failAnimation.start(this._w, this._h);
         const s = this.game.settings;
         this.game.background.setDim(1 - (1 - s.backgroundDim.value) * 0.3, 60);
     }
@@ -1598,22 +1381,16 @@ export class PlayerScreen extends Screen {
     /** Back during the fail animation jumps to its end: the retry/quit menu at once (lazer). */
     private skipFailAnimation(): void {
         this.options.track.pause();
-        tweener.kill(this.failContent);
-        this.failContent.scale.set(0.85);
-        this.failContent.rotation = Math.PI / 180;
-        this.failClock = FAIL_DURATION;
+        this.failAnimation.skipToEnd();
         this.updateFail(0);
     }
 
     private updateFail(dt: number): void {
-        this.failClock += dt;
-        const t = clamp01(this.failClock / FAIL_DURATION);
         // lazer's FailAnimation: objects drop away, everything fades to grey.
-        this.playfield.failDrop(t);
-        const grey = Math.round(255 - (255 - 128) * t);
-        this.failContent.tint = packColor(grey, grey, grey);
-        this.hud.alpha = 1 - t;
-        if (this.failClock >= FAIL_DURATION && !this.menu.shown) {
+        const progress = this.failAnimation.update(dt);
+        this.playfield.failDrop(progress);
+        this.hud.alpha = 1 - progress;
+        if (progress >= 1 && !this.menu.shown) {
             this.menu.show({
                 title: "failed",
                 description: "you're dead, try again?",
@@ -1747,7 +1524,7 @@ export class PlayerScreen extends Screen {
 
     private restart(quick: boolean, replayStartAt: number | null): void {
         if (this._exitReason) return;
-        this._exitReason = { kind: "retry", quick, replay: this.replayRestartAt(replayStartAt) };
+        this._exitReason = { kind: "retry", quick, replay: this.replayViewer?.restartFrom(replayStartAt) ?? null };
         this.menu.hide();
         this.exit();
     }
@@ -1755,7 +1532,7 @@ export class PlayerScreen extends Screen {
     /** Results' Retry: the results screen goes with this Player, and the loader restarts. */
     private restartFromResults(quick: boolean): void {
         if (this._exitReason?.kind !== "completed" || this.destroyed) return;
-        this._exitReason = { kind: "retry", quick, replay: this.replayRestartAt(null) };
+        this._exitReason = { kind: "retry", quick, replay: this.replayViewer?.restartFrom(null) ?? null };
         this.exit();
     }
 
@@ -1811,7 +1588,7 @@ export class PlayerScreen extends Screen {
             this.adjustBeatmapOffset(is("increaseOffset") ? 1 : -1);
             return true;
         }
-        if (this.replay && this.onReplayKey(e, is)) return true;
+        if (this.replayViewer?.onKey(e, is, this.skip.available)) return true;
         if (e.key === "Control") {
             // lazer's HoldForHUD.
             this.hud.holdingForHud = true;
@@ -1828,23 +1605,6 @@ export class PlayerScreen extends Screen {
         }
         if (is("skip")) {
             this.doSkip();
-            return true;
-        }
-        return false;
-    }
-
-    /** lazer's ReplayPlayer keys: pause the replay (Space doubles as skip while the intro can be skipped) and seek. */
-    private onReplayKey(e: KeyboardEvent, is: (a: Action) => boolean): boolean {
-        if (is("toggleReplaySettings")) {
-            if (!e.repeat) this.replaySettings?.toggle();
-            return true;
-        }
-        if (is("togglePauseReplay") && !(is("skip") && this.skip.available)) {
-            if (!e.repeat) this.toggleReplayPause();
-            return true;
-        }
-        if (is("seekReplayForward") || is("seekReplayBackward")) {
-            this.seekReplay(is("seekReplayForward") ? REPLAY_SEEK_MS : -REPLAY_SEEK_MS);
             return true;
         }
         return false;
