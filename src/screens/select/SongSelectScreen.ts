@@ -654,7 +654,6 @@ export class SongSelectScreen extends Screen {
     // ------------------------------------------------------------------
 
     protected override onResize(w: number, h: number): void {
-        if (!this.carousel) return;
         const top = this.game.toolbarOffset;
         const bottom = h - FOOTER_HEIGHT;
         if (w < NARROW) {

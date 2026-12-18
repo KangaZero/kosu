@@ -39,6 +39,13 @@ class ToolbarButton extends UIComponent {
         this.makeInteractive({ sounds: "toolbar" });
         if (active)
             this.disposer.add(active.bind((v) => tween(this.activeBar, { alpha: v ? 1 : 0 }, { duration: 200 }), true));
+        // JS sets a subclass's fields only after super() returns, so a subclass sizes itself at the
+        // end of its own constructor; sizing here would run its onResize on a half-built object.
+        if (new.target === ToolbarButton) this.sizeToContent();
+    }
+
+    /** Fit the caption (or just the icon). Each subclass calls it last in its constructor. */
+    protected sizeToContent(): void {
         this.resize(this.caption ? 48 + this.caption.width : Metrics.toolbarHeight + 4, Metrics.toolbarHeight);
     }
 
@@ -97,11 +104,10 @@ class NotificationButton extends ToolbarButton {
                 this.drawBadge();
             }, true)
         );
+        this.sizeToContent();
     }
 
     private drawBadge(): void {
-        // Runs from the base constructor's first resize, before fields exist.
-        if (!this.count) return;
         const w = Math.max(16, this.count.width + 8);
         const x = this._w / 2 + 6,
             y = 9;
@@ -131,12 +137,12 @@ class RulesetButton extends ToolbarButton {
         this.glyph.visible = false;
         drawRulesetIcon(this.mark, 0, 0, 19);
         this.addChild(this.mark);
-        this.relayout();
+        this.sizeToContent();
     }
 
     protected override onResize(w: number, h: number): void {
         super.onResize(w, h);
-        this.mark?.position.set(w / 2, h / 2);
+        this.mark.position.set(w / 2, h / 2);
     }
 
     protected override onPressChange(pressed: boolean): void {
@@ -195,12 +201,12 @@ class UserButton extends ToolbarButton {
             })
         );
         this.onActivate = () => game.profileOverlay.toggle();
-        this.relayout();
+        this.sizeToContent();
     }
 
     protected override onResize(w: number, h: number): void {
         super.onResize(w, h);
-        this.avatar?.position.set(22 - 13, h / 2 - 13);
+        this.avatar.position.set(22 - 13, h / 2 - 13);
     }
 }
 

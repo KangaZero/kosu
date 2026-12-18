@@ -1129,10 +1129,7 @@ export class SkinEditorScreen extends Screen {
             this.bgSprite.scale.set(coverScale);
             this.bgSprite.position.set((w - texture.width * coverScale) / 2, (h - texture.height * coverScale) / 2);
         }
-        this.dim
-            .clear()
-            .rect(0, 0, w, h)
-            .fill({ color: 0x000000, alpha: this.game ? this.game.settings.backgroundDim.value : 0.7 });
+        this.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: this.game.settings.backgroundDim.value });
         // osu!'s 512×384 playfield in its 640×480 frame (as in gameplay), faintly.
         const frame = playfieldFrame(w, h);
         this.playfieldOutline

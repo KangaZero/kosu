@@ -39,6 +39,12 @@ export class FooterButton extends UIComponent {
         this.addChild(this.wash, this.glow, this.light, this.text);
         // What they open (mods, options, random) has its own sound.
         this.makeInteractive({ sounds: "button", selectSample: null });
+        // A subclass sizes itself at the end of its own constructor, once its fields exist (see ToolbarButton).
+        if (new.target === FooterButton) this.sizeToContent();
+    }
+
+    /** The plain button size. Each subclass calls it last in its constructor. */
+    protected sizeToContent(): void {
         this.resize(BUTTON_WIDTH, FOOTER_HEIGHT);
     }
 
@@ -91,6 +97,9 @@ export class FooterModsButton extends FooterButton {
         super("mods", Colors.yellow, glowTexture);
         this.multiplier = label("", { size: 14, weight: "700", color: 0xffffff });
         this.multiplier.anchor.set(0, 0.5);
+        // No mods until setMods: the plain caption layout.
+        this.icons.visible = false;
+        this.multiplier.visible = false;
         this.addChild(this.icons, this.multiplier);
         // The menu skin's mod icons (selection-mod-*) follow skin changes.
         this.disposer.add(
@@ -98,6 +107,7 @@ export class FooterModsButton extends FooterButton {
                 if (this.mods) this.setMods(this.mods);
             })
         );
+        this.sizeToContent();
     }
 
     setMods(mods: ModSet): void {
@@ -121,7 +131,7 @@ export class FooterModsButton extends FooterButton {
     }
 
     protected override layoutContent(w: number, h: number): void {
-        if (!this.icons?.visible) {
+        if (!this.icons.visible) {
             super.layoutContent(w, h);
             return;
         }
