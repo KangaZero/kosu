@@ -11,20 +11,27 @@ import {
 } from "@/gameplay/drawables/context";
 import type { CircleState } from "@/gameplay/GameplayRules";
 
-/** How long (ms) the note-lock shake lasts. */
-const SHAKE_DURATION = 120;
-/** The shake's sine phase over SHAKE_DURATION, in half turns (π radians each): 6 makes 3 full swings. */
-const SHAKE_PHASE_HALF_TURNS = 6;
-/** The shake's starting amplitude, in osu! px (it decays linearly to 0). */
+/**
+ * lazer's hit circle shake (ShakeContainer with ShakeDuration 30): one
+ * swing, from one side to the other, takes this long (ms).
+ */
+const SHAKE_SWING_DURATION = 30;
+/** The whole shake lasts this many swings: half out, three across, half back. */
+const SHAKE_SWINGS = 4;
+/** The whole shake (ms). */
+const SHAKE_DURATION = SHAKE_SWING_DURATION * SHAKE_SWINGS;
+/** How far the shake moves either side, in osu! px (lazer's shakeMagnitude). */
 const SHAKE_AMPLITUDE = 8;
 
-/** Shake on note lock / early clicks (lazer: 8 px, 3 swings over 80 ms). */
+/**
+ * Shake on note lock / early clicks. lazer chains sine-eased moves to +8,
+ * −8, +8, −8 and back to 0; together they are exactly this sine, at full
+ * amplitude throughout.
+ */
 export function shakeOffset(time: number, shakeAt: number): number {
-    const dt = time - shakeAt;
-    if (dt < 0 || dt > SHAKE_DURATION) return 0;
-    return (
-        Math.sin((dt / SHAKE_DURATION) * Math.PI * SHAKE_PHASE_HALF_TURNS) * SHAKE_AMPLITUDE * (1 - dt / SHAKE_DURATION)
-    );
+    const elapsed = time - shakeAt;
+    if (elapsed < 0 || elapsed > SHAKE_DURATION) return 0;
+    return Math.sin((elapsed / SHAKE_SWING_DURATION) * Math.PI) * SHAKE_AMPLITUDE;
 }
 
 export interface Drawable extends Container {

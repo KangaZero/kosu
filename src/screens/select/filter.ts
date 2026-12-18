@@ -2,6 +2,7 @@ import { collectionItemKey } from "@/beatmap/collections";
 import { arForPreempt, hitWindowsForOd, odForGreatWindow, preemptForAr } from "@/beatmap/difficultyFormulas";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { floorToDecimals, STAR_DECIMALS } from "@/core/format";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { SongSort } from "@/settings/Settings";
@@ -61,7 +62,8 @@ const TERM_VALUE_GROUP = 3;
 
 /**
  * `=`, `!=`, `<=` and `>=` tolerance: half a unit for keys shown as whole
- * numbers (length, objects, BPM), half a tenth for the rest.
+ * numbers (length, objects, BPM), half a tenth for the rest. Stars have
+ * none (see `compareStars`).
  */
 const WHOLE_NUMBER_TOLERANCE = 0.5;
 const DECIMAL_TOLERANCE = 0.05;
@@ -119,23 +121,48 @@ function numericValue(d: DifficultySummary, key: NumericKey): number | null {
     }
 }
 
-function compare(v: number, op: Op, target: number, key: NumericKey): boolean {
-    // Equality on fractional values uses the displayed precision, like
-    // lazer (stars=4 matches 4.0–4.09, ar=9 matches 9.0–9.09).
-    const eps = key === "length" || key === "objects" || key === "bpm" ? WHOLE_NUMBER_TOLERANCE : DECIMAL_TOLERANCE;
+function compare(value: number, op: Op, target: number, key: NumericKey): boolean {
+    if (key === "stars") return compareStars(value, op, target);
+    // Half the displayed step either side, like lazer: ar=9 matches 8.95–9.05
+    // (both ends excluded), bpm=180 matches 179.5–180.5.
+    const tolerance =
+        key === "length" || key === "objects" || key === "bpm" ? WHOLE_NUMBER_TOLERANCE : DECIMAL_TOLERANCE;
     switch (op) {
         case "=":
-            return Math.abs(v - target) < eps;
+            return Math.abs(value - target) < tolerance;
         case "!=":
-            return Math.abs(v - target) >= eps;
+            return Math.abs(value - target) >= tolerance;
         case "<":
-            return v < target;
+            return value < target;
         case ">":
-            return v > target;
+            return value > target;
         case "<=":
-            return v <= target + eps;
+            return value <= target + tolerance;
         case ">=":
-            return v >= target - eps;
+            return value >= target - tolerance;
+    }
+}
+
+/**
+ * lazer compares stars exactly, ends included, against the rating floored
+ * the way it is shown (`formatStars`): stars=4 matches what reads 4.00,
+ * and stars>=4 leaves out what reads 3.99.
+ */
+function compareStars(stars: number, op: Op, target: number): boolean {
+    const shown = floorToDecimals(stars, STAR_DECIMALS);
+    switch (op) {
+        case "=":
+            return shown === target;
+        case "!=":
+            return shown !== target;
+        case "<":
+            return shown < target;
+        case ">":
+            return shown > target;
+        case "<=":
+            return shown <= target;
+        case ">=":
+            return shown >= target;
     }
 }
 

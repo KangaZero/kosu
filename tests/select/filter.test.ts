@@ -99,6 +99,26 @@ describe("song select filter", () => {
         expect(elementAt(filterSets([s], parseQuery("stars=5.5")), 0).diffs.map((d) => d.file)).toEqual(["h"]);
     });
 
+    it("stars match the floored rating exactly, like lazer", () => {
+        const beatmapSet = set({
+            difficulties: [
+                diff({ file: "below", stars: 3.996 }),
+                diff({ file: "exact", stars: 4.009 }),
+                diff({ file: "above", stars: 4.04 }),
+            ],
+        });
+        const files = (query: string) =>
+            filterSets([beatmapSet], parseQuery(query)).flatMap((entry) =>
+                entry.diffs.map((difficulty) => difficulty.file)
+            );
+        expect(files("stars=4")).toEqual(["exact"]);
+        expect(files("stars!=4")).toEqual(["below", "above"]);
+        expect(files("stars>=4")).toEqual(["exact", "above"]);
+        expect(files("stars<=4")).toEqual(["below", "exact"]);
+        expect(files("stars>4")).toEqual(["above"]);
+        expect(files("stars<4")).toEqual(["below"]);
+    });
+
     it("sorts by the chosen criterion with title as tie-break", () => {
         const entries = filterSets(
             [

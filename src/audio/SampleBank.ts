@@ -28,8 +28,12 @@ export type SampleName = `${SampleSetName}-${HitsoundName}` | "combobreak";
 
 /** Volume and rate changes on a playing sample glide with this time constant (s). */
 const LIVE_CHANGE_TIME_CONSTANT = 0.01;
-/** Rate changes smaller than this are ignored. */
-const RATE_EPSILON = 1e-4;
+/**
+ * A playing sample's rate only glides to a new value once it differs from
+ * the last one applied by at least this much (inaudible below it), so
+ * per-frame calls don't schedule automation for nothing.
+ */
+const MIN_RATE_CHANGE = 1e-4;
 
 const SETS = ["normal", "soft", "drum"] as const;
 const OGG_AND_WAV: readonly HitsoundName[] = [
@@ -229,7 +233,7 @@ export class SampleBank {
                 if (!stopped) setParam(gain.gain, clamp01(v), ctx.currentTime, LIVE_CHANGE_TIME_CONSTANT);
             },
             setRate: (r: number) => {
-                if (stopped || !(r > 0) || Math.abs(rate - r) < RATE_EPSILON) return;
+                if (stopped || !(r > 0) || Math.abs(rate - r) < MIN_RATE_CHANGE) return;
                 rate = r;
                 setParam(src.playbackRate, r, ctx.currentTime, LIVE_CHANGE_TIME_CONSTANT);
             },

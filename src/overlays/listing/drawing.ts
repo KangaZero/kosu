@@ -1,5 +1,6 @@
 /** Small shared visuals for listing cards and the details panel. */
 import { Container, Graphics, type Text } from "pixi.js";
+import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { OnlineDifficulty } from "@/online/providers";
 import { Icons, icon } from "@/ui/icons";
@@ -70,7 +71,7 @@ export class StarPill extends Container {
         const h = this.pillHeight;
         const color = starColor(stars);
         const text = starTextColor(stars);
-        this.value.text = stars.toFixed(2);
+        this.value.text = formatStars(stars);
         this.star.tint = this.value.tint = text;
         this.star.position.set(h / 2 + 2, h / 2);
         this.value.position.set(h / 2 + 10, h / 2);

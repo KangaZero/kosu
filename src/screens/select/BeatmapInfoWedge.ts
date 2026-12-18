@@ -3,6 +3,7 @@ import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { formatStars } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
@@ -16,7 +17,6 @@ import {
     EDGE_HIDE,
     formatBpm,
     formatLength,
-    formatStars,
     shadeGradient,
     WEDGE_RADIUS,
     wedgeShade,

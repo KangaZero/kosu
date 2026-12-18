@@ -1,5 +1,6 @@
 import { type BitmapText, Container, type Text } from "pixi.js";
 import { Easing } from "@/core/easing";
+import { formatStars } from "@/core/format";
 import { elementAt } from "@/core/typeHelpers";
 import { counterText, fitText, label } from "@/ui/text";
 import { Colors, starColor } from "@/ui/theme";
@@ -62,7 +63,7 @@ export class BeatmapInfoDisplay extends Container {
         fitText(diff, INFO_WIDTH, `[${info.version}] mapped by ${info.creator}`);
         diff.y = DIFFICULTY_LINE_Y;
         const parts: string[] = [];
-        if (info.stars !== null) parts.push(`★ ${info.stars.toFixed(2)}`);
+        if (info.stars !== null) parts.push(`★ ${formatStars(info.stars)}`);
         if (info.mods.length) parts.push(`+${info.mods.join("")}`);
         const stats = label(parts.join("   ") || "No mods", {
             size: 16,

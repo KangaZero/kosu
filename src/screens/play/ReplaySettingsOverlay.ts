@@ -1,4 +1,4 @@
-import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Rectangle, type Text } from "pixi.js";
+import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Rectangle } from "pixi.js";
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { formatTime } from "@/core/format";
 import { clamp, damp } from "@/core/math";
@@ -12,24 +12,27 @@ import {
     seekFraction,
     seekTimeAt,
 } from "@/gameplay/replay/playbackSpeed";
+import {
+    SettingsToolboxGroup,
+    stackedHeight,
+    stackGroups,
+    TOOLBOX_CONTENT_WIDTH,
+    TOOLBOX_HEADER_HEIGHT,
+    TOOLBOX_WIDTH,
+} from "@/screens/play/SettingsToolboxGroup";
 import type { GameSettings, HudVisibility } from "@/settings/Settings";
 import { SETTING_SLIDERS } from "@/settings/settingSliders";
 import { IconButton } from "@/ui/Button";
 import { Checkbox } from "@/ui/Checkbox";
 import { icon } from "@/ui/icons";
 import { Slider } from "@/ui/Slider";
-import { counterText, label } from "@/ui/text";
+import { counterText } from "@/ui/text";
 import { ColorProvider, Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
-/** lazer's SettingsToolboxGroup.CONTAINER_WIDTH, as in the loader. */
-const PANEL_W = 270;
-const PAD = 10;
-const MARGIN = 20;
-const HEADER_H = 30;
-const ROW_SPACING = 12;
-const GROUP_SPACING = 14;
+/** The open panel's gap from the screen's right edge (px). */
+const PANEL_EDGE_MARGIN = 20;
 /** The panel slides in when the pointer reaches this close to the right edge... */
 const REVEAL_EDGE = 24;
 /** ...and stays while the pointer is over it (or this close to it). */
@@ -60,10 +63,6 @@ const TRANSPORT_BUTTONS_TOP = 40;
 const TRANSPORT_BUTTON_GAP = 16;
 const PLAY_BUTTON_SIZE = 44;
 const SEEK_BUTTON_SIZE = 36;
-/** Gap between a group's header band and its first row (px). */
-const HEADER_GAP = 5;
-/** A settings group's corner radius (px). */
-const GROUP_CORNER_RADIUS = 5;
 /** The close button's size and its gap from the panel's right edge (px). */
 const CLOSE_BUTTON_SIZE = 24;
 const CLOSE_BUTTON_RIGHT_MARGIN = 4;
@@ -112,7 +111,7 @@ class ReplaySeekBar extends UIComponent {
         this.makeInteractive({ sounds: false });
         this.cursor = "pointer";
         this.on("pointerdown", this.onDown, this);
-        this.resize(PANEL_W - PAD * 2, SEEK_BAR_HEIGHT);
+        this.resize(TOOLBOX_CONTENT_WIDTH, SEEK_BAR_HEIGHT);
     }
 
     set value(next: number) {
@@ -205,13 +204,6 @@ class SettingsTab extends UIComponent {
     }
 }
 
-interface Group {
-    title: string;
-    rows: UIComponent[];
-    bg: Graphics;
-    header: Text;
-}
-
 /**
  * lazer's ReplayPlayer settings (PlayerSettingsOverlay with its Playback
  * group): a column of panels on the right edge with the seek bar, pause /
@@ -230,7 +222,7 @@ export class ReplaySettingsOverlay extends UIComponent {
     onSeekBy: ((delta: number) => void) | null = null;
 
     private readonly panel = new Container();
-    private readonly groups: Group[] = [];
+    private readonly groups: readonly SettingsToolboxGroup[];
     private readonly seekBar = new ReplaySeekBar();
     private readonly timeText: BitmapText;
     private readonly lengthText: BitmapText;
@@ -262,7 +254,7 @@ export class ReplaySettingsOverlay extends UIComponent {
         this.forward.onActivate = () => this.onSeekBy?.(seekStep);
         this.playPause.onActivate = () => this.onTogglePause?.();
         this.transport.addChild(this.back, this.playPause, this.forward, this.timeText, this.lengthText, this.seekBar);
-        this.transport.resize(PANEL_W - PAD * 2, TRANSPORT_HEIGHT);
+        this.transport.resize(TOOLBOX_CONTENT_WIDTH, TRANSPORT_HEIGHT);
         this.layoutTransport();
         this.speedSlider = this.slider("Playback speed", this.speed, formatReplaySpeed);
         // "Show HUD" maps onto lazer's HUD visibility mode (off = Never).
@@ -273,20 +265,29 @@ export class ReplaySettingsOverlay extends UIComponent {
                 if (on !== (hud.value !== "never")) hud.value = (on ? "always" : "never") satisfies HudVisibility;
             })
         );
-        this.addGroup("Playback", [this.transport, this.speedSlider]);
-        this.addGroup("Visibility", [
-            new Checkbox("Show HUD", this.hudShown),
-            new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
-            new Checkbox("Cursor trail", settings.cursorTrail),
-            this.slider(
-                SETTING_SLIDERS.backgroundDim.caption,
-                settings.backgroundDim,
-                SETTING_SLIDERS.backgroundDim.format
+        const playbackGroup = new SettingsToolboxGroup("Playback", [this.transport, this.speedSlider], colours);
+        this.groups = [
+            playbackGroup,
+            new SettingsToolboxGroup(
+                "Visibility",
+                [
+                    new Checkbox("Show HUD", this.hudShown),
+                    new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
+                    new Checkbox("Cursor trail", settings.cursorTrail),
+                    this.slider(
+                        SETTING_SLIDERS.backgroundDim.caption,
+                        settings.backgroundDim,
+                        SETTING_SLIDERS.backgroundDim.format
+                    ),
+                ],
+                colours
             ),
-        ]);
+        ];
+        this.panel.addChild(...this.groups);
         this.closeButton.tooltip = `Hide (${toggleHint})`;
         this.closeButton.onActivate = () => (this.pinned.value = false);
-        this.panel.addChild(this.closeButton);
+        // Inside the Playback group, so hovering it keeps the group's background lit.
+        playbackGroup.addChild(this.closeButton);
         this.layoutPanel();
 
         // The tab on the right edge opens (pins) the panel.
@@ -304,13 +305,6 @@ export class ReplaySettingsOverlay extends UIComponent {
         return sl;
     }
 
-    private addGroup(title: string, rows: UIComponent[]): void {
-        const bg = new Graphics();
-        const header = label(title, { size: 17, weight: "700" });
-        this.panel.addChild(bg, header, ...rows);
-        this.groups.push({ title, rows, bg, header });
-    }
-
     private layoutTransport(): void {
         const w = this.transport.w;
         this.timeText.position.set(0, 0);
@@ -326,32 +320,14 @@ export class ReplaySettingsOverlay extends UIComponent {
     }
 
     private layoutPanel(): void {
-        let y = 0;
-        const w = PANEL_W;
-        for (const g of this.groups) {
-            const top = y;
-            g.header.position.set(PAD, y + (HEADER_H - g.header.height) / 2);
-            y += HEADER_H + HEADER_GAP;
-            g.rows.forEach((r, i) => {
-                r.resize(w - PAD * 2, r.h);
-                r.position.set(PAD, y);
-                y += r.h + (i < g.rows.length - 1 ? ROW_SPACING : 0);
-            });
-            y += PAD;
-            g.bg
-                .clear()
-                .roundRect(0, top, w, y - top, GROUP_CORNER_RADIUS)
-                .fill({ color: colours.background5, alpha: 0.85 })
-                .roundRect(0, top, w, HEADER_H, GROUP_CORNER_RADIUS)
-                .fill({ color: 0x000000, alpha: 0.15 });
-            y += GROUP_SPACING;
-        }
-        this.panelH = y - GROUP_SPACING;
+        stackGroups(this.groups, TOOLBOX_WIDTH);
+        this.panelH = stackedHeight(this.groups);
+        // In the Playback group's title band.
         this.closeButton.position.set(
-            w - CLOSE_BUTTON_SIZE - CLOSE_BUTTON_RIGHT_MARGIN,
-            (HEADER_H - CLOSE_BUTTON_SIZE) / 2
+            TOOLBOX_WIDTH - CLOSE_BUTTON_SIZE - CLOSE_BUTTON_RIGHT_MARGIN,
+            (TOOLBOX_HEADER_HEIGHT - CLOSE_BUTTON_SIZE) / 2
         );
-        this.panel.hitArea = new Rectangle(0, 0, w, this.panelH);
+        this.panel.hitArea = new Rectangle(0, 0, TOOLBOX_WIDTH, this.panelH);
         this.panel.eventMode = "static";
     }
 
@@ -382,7 +358,7 @@ export class ReplaySettingsOverlay extends UIComponent {
             PANEL_MIN_TOP,
             Math.max(PANEL_MIN_TOP, h - this.panelH - PANEL_BOTTOM_MARGIN)
         );
-        this.panel.position.set(w - (PANEL_W + MARGIN) * this.reveal, top);
+        this.panel.position.set(w - (TOOLBOX_WIDTH + PANEL_EDGE_MARGIN) * this.reveal, top);
         this.panel.alpha = this.reveal;
         this.panel.visible = this.reveal > MIN_VISIBLE_REVEAL;
         this.tab.position.set(w - (TAB_W + 2) * (1 - this.reveal), top + TAB_TOP_OFFSET);

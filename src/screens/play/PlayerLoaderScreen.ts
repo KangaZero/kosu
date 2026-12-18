@@ -9,7 +9,7 @@ import type { OszArchive } from "@/beatmap/archive";
 import { parseStoryboard, type Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData } from "@/beatmap/types";
 import { Bindable, type BindableNumber } from "@/core/Bindable";
-import { formatOffsetMs } from "@/core/format";
+import { formatOffsetMs, formatStars } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import { audioPitch, type ModSet, playbackRate, preservesPitch, sortedMods, withSettings } from "@/gameplay/mods";
 import { trackOffset } from "@/gameplay/offsetCalibration";
@@ -20,8 +20,15 @@ import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
 import { PlayerScreen } from "@/screens/play/PlayerScreen";
 import type { ReplayRestart } from "@/screens/play/ReplayViewer";
+import {
+    SettingsToolboxGroup,
+    stackedHeight,
+    stackGroups,
+    TOOLBOX_CONTENT_WIDTH,
+    TOOLBOX_WIDTH,
+} from "@/screens/play/SettingsToolboxGroup";
 import { modAdjustedStars } from "@/screens/select/modStars";
-import { coverFill, formatStars } from "@/screens/select/visuals";
+import { coverFill } from "@/screens/select/visuals";
 import { SETTING_SLIDERS, type SliderDisplay } from "@/settings/settingSliders";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
@@ -37,8 +44,7 @@ const MIN_DISPLAY = 1800;
 /** lazer's BeatmapMetadataDisplay thumbnail. */
 const THUMB_W = 300;
 const THUMB_H = 60;
-/** lazer's SettingsToolboxGroup.CONTAINER_WIDTH and the loader's side padding. */
-const PANEL_W = 270;
+/** The settings panel's gap from the screen edges (px). */
 const PANEL_PAD = 25;
 const CONTENT_OUT = 300;
 const colours = new ColorProvider("purple");
@@ -384,11 +390,11 @@ export class PlayerLoaderScreen extends Screen {
         const showPanel = w >= MIN_WIDTH_FOR_PANEL;
         this.panel.visible = showPanel;
         const panelH = this.panel.preferredHeight;
-        this.panel.resize(PANEL_W, panelH);
+        this.panel.resize(TOOLBOX_WIDTH, panelH);
         // Middle of the right edge.
-        this.panel.position.set(w - PANEL_W - PANEL_PAD, Math.max(PANEL_PAD, h / 2 - panelH / 2));
+        this.panel.position.set(w - TOOLBOX_WIDTH - PANEL_PAD, Math.max(PANEL_PAD, h / 2 - panelH / 2));
         // Centred on screen like lazer, unless the panel would overlap it.
-        const reserved = showPanel ? PANEL_W + PANEL_PAD * 2 : 0;
+        const reserved = showPanel ? TOOLBOX_WIDTH + PANEL_PAD * 2 : 0;
         const metaW = THUMB_W + METADATA_EXTRA_WIDTH;
         const cx = w / 2 + metaW / 2 > w - reserved ? (w - reserved) / 2 : w / 2;
         const scale = Math.min(
@@ -420,7 +426,7 @@ export class PlayerLoaderScreen extends Screen {
         tween(this.content, { scale: 1 }, { duration: 650, ease: "OutQuint" });
         const px = this.panel.x;
         this.panel.alpha = 0;
-        this.panel.x = px + PANEL_W;
+        this.panel.x = px + TOOLBOX_WIDTH;
         tween(this.panel, { alpha: 1 }, { duration: 500, ease: "Out", delay: 250 });
         tween(this.panel, { x: px }, { duration: 500, ease: "OutQuint", delay: 250 });
     }
@@ -430,7 +436,7 @@ export class PlayerLoaderScreen extends Screen {
         tween(this.content, { scale: 0.7 }, { duration: CONTENT_OUT * 2, ease: "OutQuint" });
         tween(this.content, { alpha: 0 }, { duration: CONTENT_OUT, ease: "OutQuint" });
         tween(this.panel, { alpha: 0 }, { duration: CONTENT_OUT, ease: "OutQuint" });
-        tween(this.panel, { x: this.panel.x + PANEL_W }, { duration: CONTENT_OUT * 2, ease: "OutQuint" });
+        tween(this.panel, { x: this.panel.x + TOOLBOX_WIDTH }, { duration: CONTENT_OUT * 2, ease: "OutQuint" });
     }
 
     override update(dt: number): void {
@@ -577,30 +583,13 @@ export class PlayerLoaderScreen extends Screen {
     }
 }
 
-interface GroupDef {
-    title: string;
-    rows: UIComponent[];
-}
-
-const HEADER_H = 30;
-const ROW_SPACING = 15;
-const GROUP_SPACING = 20;
-/** Padding inside a settings group, around its header and rows (px). */
-const GROUP_PADDING = 10;
-/** Gap between a group's header band and its first row (px). */
-const HEADER_GAP = 5;
-/** A settings group's corner radius (px). */
-const GROUP_CORNER_RADIUS = 5;
-/** The hit area's height until the first layout (px). */
-const INITIAL_PANEL_HEIGHT = 300;
-
 /**
- * lazer's player settings (PlayerSettingsGroup / SettingsToolboxGroup):
- * Visual, Audio and Input groups, each a translucent rounded panel with a
- * bold header. Hovering or dragging in here holds gameplay back.
+ * lazer's player settings: Visual, Audio and Input groups
+ * (SettingsToolboxGroup). Hovering or dragging in here holds gameplay back.
  */
 class SettingsPanel extends UIComponent {
-    private readonly groups: { def: GroupDef; bg: Graphics; header: Text }[] = [];
+    private readonly groups: readonly SettingsToolboxGroup[];
+    private readonly hitRectangle = new Rectangle();
     private readonly sliders: Slider[] = [];
     private readonly disableMouse = new Bindable(false);
 
@@ -616,10 +605,10 @@ class SettingsPanel extends UIComponent {
         this.disableMouse.value = !s.mouseButtons.value;
         this.disposer.add(this.disableMouse.bind((v) => (s.mouseButtons.value = !v)));
         this.disposer.add(s.mouseButtons.bind((v) => (this.disableMouse.value = !v)));
-        const defs: GroupDef[] = [
-            {
-                title: "Visual settings",
-                rows: [
+        this.groups = [
+            new SettingsToolboxGroup(
+                "Visual settings",
+                [
                     slider(SETTING_SLIDERS.backgroundDim, s.backgroundDim),
                     slider(SETTING_SLIDERS.backgroundBlur, s.backgroundBlur),
                     new Checkbox("Storyboard", s.storyboard),
@@ -627,28 +616,26 @@ class SettingsPanel extends UIComponent {
                     new Checkbox("Background video", s.backgroundVideo),
                     new Checkbox("Kiai flashes on hit objects", s.kiaiFlash),
                 ],
-            },
-            {
-                title: "Audio settings",
-                rows: [
+                colours
+            ),
+            new SettingsToolboxGroup(
+                "Audio settings",
+                [
                     new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
                     slider(SETTING_SLIDERS.audioOffset, s.audioOffset),
                     ...(loader.replay ? [] : [this.offsetControl(loader)]),
                 ],
-            },
-            {
-                title: "Input settings",
-                rows: [new Checkbox("Disable mouse buttons", this.disableMouse)],
-            },
+                colours
+            ),
+            new SettingsToolboxGroup(
+                "Input settings",
+                [new Checkbox("Disable mouse buttons", this.disableMouse)],
+                colours
+            ),
         ];
-        for (const def of defs) {
-            const bg = new Graphics();
-            const header = label(def.title, { size: 17, weight: "700" });
-            this.addChild(bg, header, ...def.rows);
-            this.groups.push({ def, bg, header });
-        }
+        this.addChild(...this.groups);
         this.eventMode = "static";
-        this.hitArea = new Rectangle(0, 0, PANEL_W, INITIAL_PANEL_HEIGHT);
+        this.hitArea = this.hitRectangle;
     }
 
     /** Re-laid out when the calibration block appears (lazer's autosizing groups). */
@@ -656,7 +643,7 @@ class SettingsPanel extends UIComponent {
 
     private offsetControl(loader: PlayerLoaderScreen): BeatmapOffsetControl {
         const c = new BeatmapOffsetControl(loader.offsetKey);
-        c.resize(PANEL_W - GROUP_PADDING * 2, c.preferredHeight);
+        c.resize(TOOLBOX_CONTENT_WIDTH, c.preferredHeight);
         c.onHeightChange = () => this.onHeightChange?.();
         this.offsetSliders.push(c);
         return c;
@@ -665,16 +652,7 @@ class SettingsPanel extends UIComponent {
     private readonly offsetSliders: BeatmapOffsetControl[] = [];
 
     get preferredHeight(): number {
-        let h = 0;
-        for (const { def } of this.groups) {
-            h +=
-                HEADER_H +
-                HEADER_GAP +
-                def.rows.reduce((a, r) => a + r.h, 0) +
-                ROW_SPACING * (def.rows.length - 1) +
-                GROUP_PADDING;
-        }
-        return h + GROUP_SPACING * (this.groups.length - 1);
+        return stackedHeight(this.groups);
     }
 
     get dragging(): boolean {
@@ -689,26 +667,9 @@ class SettingsPanel extends UIComponent {
         return lx >= 0 && ly >= 0 && lx <= this._w && ly <= this._h;
     }
 
-    protected override onResize(w: number, h: number): void {
-        (this.hitArea as Rectangle).width = w;
-        (this.hitArea as Rectangle).height = h;
-        let y = 0;
-        for (const { def, bg, header } of this.groups) {
-            const top = y;
-            header.position.set(GROUP_PADDING, y + (HEADER_H - header.height) / 2);
-            y += HEADER_H + HEADER_GAP;
-            def.rows.forEach((r, i) => {
-                r.resize(w - GROUP_PADDING * 2, r.h);
-                r.position.set(GROUP_PADDING, y);
-                y += r.h + (i < def.rows.length - 1 ? ROW_SPACING : 0);
-            });
-            y += GROUP_PADDING;
-            bg.clear()
-                .roundRect(0, top, w, y - top, GROUP_CORNER_RADIUS)
-                .fill({ color: colours.background5, alpha: 0.75 })
-                .roundRect(0, top, w, HEADER_H, GROUP_CORNER_RADIUS)
-                .fill({ color: 0x000000, alpha: 0.15 });
-            y += GROUP_SPACING;
-        }
+    protected override onResize(width: number, height: number): void {
+        this.hitRectangle.width = width;
+        this.hitRectangle.height = height;
+        stackGroups(this.groups, width);
     }
 }

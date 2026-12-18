@@ -1,6 +1,6 @@
 import { type BitmapText, Container, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game, Selection } from "@/app/Game";
-import { formatAccuracy, formatNumber } from "@/core/format";
+import { formatAccuracy, formatNumber, formatStars } from "@/core/format";
 import { clamp01 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
@@ -328,7 +328,7 @@ export class ScorePanel extends UIComponent {
         if (stars !== null && Number.isFinite(stars)) {
             const fg = starTextColor(stars);
             const star = icon("star", 10, fg);
-            const num = label(stars.toFixed(2), { size: 12, weight: "800", color: fg });
+            const num = label(formatStars(stars), { size: 12, weight: "800", color: fg });
             num.anchor.set(0, ANCHOR_CENTRE);
             const width = STAR_NUMBER_X + num.width + 10;
             const pill = new Graphics()

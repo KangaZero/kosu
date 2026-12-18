@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    floorToDecimals,
     formatAccuracy,
     formatAge,
     formatBytes,
@@ -8,9 +9,37 @@ import {
     formatNumber,
     formatOffsetMs,
     formatPercent,
+    formatStars,
     formatTime,
     formatTimeAgo,
 } from "@/core/format";
+
+describe("floorToDecimals", () => {
+    it("floors, never rounds up", () => {
+        expect(floorToDecimals(6.9999, 2)).toBe(6.99);
+        expect(floorToDecimals(4.009, 2)).toBe(4);
+    });
+
+    it("keeps exact decimals that plain flooring would drop a step", () => {
+        // Math.floor(2.01 * 100) / 100 is 2, and 73 of 0.00–14.99 fail the same way.
+        for (let hundredths = 0; hundredths < 1500; hundredths++) {
+            const value = hundredths / 100;
+            expect(floorToDecimals(value, 2)).toBe(value);
+        }
+    });
+});
+
+describe("formatStars", () => {
+    it("floors to 0.01 like lazer, so 6.9999 never reads 7.00", () => {
+        expect(formatStars(6.9999)).toBe("6.99");
+        expect(formatStars(2.01)).toBe("2.01");
+        expect(formatStars(5)).toBe("5.00");
+    });
+
+    it("reads ? while the rating is unknown", () => {
+        expect(formatStars(null)).toBe("?");
+    });
+});
 
 describe("formatAccuracy", () => {
     it("floors to 0.01% like lazer, so a near-perfect play never reads 100%", () => {

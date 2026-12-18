@@ -96,10 +96,6 @@ export function drawStarRow(
     return step * 10;
 }
 
-export function formatStars(stars: number | null): string {
-    return stars === null ? "?" : stars.toFixed(2);
-}
-
 export function formatLength(ms: number): string {
     const s = Math.max(0, Math.round(ms / MILLISECONDS_PER_SECOND));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
