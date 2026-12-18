@@ -46,9 +46,9 @@ export class UIComponent extends Container {
         return this._h;
     }
 
-    resize(w: number, h: number = this._h): this {
-        w = Math.max(0, w);
-        h = Math.max(0, h);
+    resize(width: number, height: number = this._h): this {
+        const w = Math.max(0, width);
+        const h = Math.max(0, height);
         if (w === this._w && h === this._h) return this;
         this._w = w;
         this._h = h;

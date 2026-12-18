@@ -96,8 +96,8 @@ export class TextBox extends UIComponent implements TextSink {
         return this.focusedState;
     }
 
-    setValue(v: string, emit = true): void {
-        if (this.opts.maxLength) v = v.slice(0, this.opts.maxLength);
+    setValue(next: string, emit = true): void {
+        const v = this.opts.maxLength ? next.slice(0, this.opts.maxLength) : next;
         if (v === this._value) return;
         this._value = v;
         this.caretPos = this.anchor = v.length;
@@ -123,8 +123,9 @@ export class TextBox extends UIComponent implements TextSink {
 
     // ---- TextSink ----------------------------------------------------
 
-    applyInput(value: string, caret: number, anchor: number): void {
-        if (this.opts.maxLength && value.length > this.opts.maxLength) value = value.slice(0, this.opts.maxLength);
+    applyInput(input: string, caret: number, anchor: number): void {
+        const value =
+            this.opts.maxLength && input.length > this.opts.maxLength ? input.slice(0, this.opts.maxLength) : input;
         const changed = value !== this._value;
         this.inputSound(value, clamp(caret, 0, value.length), clamp(anchor, 0, value.length));
         this._value = value;

@@ -111,8 +111,8 @@ export class ModCustomisationPanel extends UIComponent {
         return this._state;
     }
 
-    set state(v: CustomisationState) {
-        if (v !== "collapsed" && !this.customisable) v = "collapsed";
+    set state(next: CustomisationState) {
+        const v = this.customisable ? next : "collapsed";
         if (v === this._state) return;
         this._state = v;
         this.collapseTimer = COLLAPSE_GRACE_TIME;

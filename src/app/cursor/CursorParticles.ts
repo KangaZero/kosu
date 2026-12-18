@@ -93,7 +93,8 @@ export class CursorParticles extends Container {
         for (let i = n; i < this.sprites.length; i++) this.sprites[i].visible = false;
     }
 
-    private draw(particles: readonly (FallingParticle | null)[], tint: number, base: number, n: number): number {
+    private draw(particles: readonly (FallingParticle | null)[], tint: number, base: number, start: number): number {
+        let n = start;
         for (const p of particles) {
             if (!p) continue;
             const f = particleAt(p, this.time - p.startTime);

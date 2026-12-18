@@ -169,7 +169,8 @@ export class HealthBar extends Container {
     }
 
     update(hp: number, dt: number): void {
-        const now = (this.clock += dt);
+        this.clock += dt;
+        const now = this.clock;
         if (!this.started) {
             this.started = true;
             this.initialHealth = hp;

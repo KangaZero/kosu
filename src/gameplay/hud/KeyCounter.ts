@@ -299,7 +299,8 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
     }
 
     update(dt: number, down: Record<GameplayButton, boolean>, counts: Record<GameplayButton, number>): void {
-        const now = (this.clock += dt);
+        this.clock += dt;
+        const now = this.clock;
         this.tracker.update(down, counts);
         this.keys.forEach((k, i) => {
             const isDown = this.tracker.isDown(i, down);

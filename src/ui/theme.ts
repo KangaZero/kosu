@@ -7,11 +7,12 @@ import type { Grade } from "@/storage/ScoreStore";
  */
 
 /** HSL (h in degrees, s/l in 0..1) to 0xRRGGBB. */
-export function hsl(h: number, s: number, l: number): number {
-    h = (((h % 360) + 360) % 360) / 360;
+export function hsl(hue: number, s: number, l: number): number {
+    const h = (((hue % 360) + 360) % 360) / 360;
     const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
     const p = 2 * l - q;
-    const conv = (t: number) => {
+    const conv = (raw: number) => {
+        let t = raw;
         if (t < 0) t += 1;
         if (t > 1) t -= 1;
         if (t < 1 / 6) return p + (q - p) * 6 * t;

@@ -27,8 +27,8 @@ const LATEST_FORMAT = 14;
 /** Coordinates beyond this are treated as corrupt (lazer's MAX_COORDINATE_VALUE). */
 const MAX_COORDINATE = 131072;
 
-export function parseOsu(text: string): BeatmapData {
-    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+export function parseOsu(raw: string): BeatmapData {
+    const text = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw;
     const lines = text.split(/\r\n|\r|\n/);
 
     let formatVersion = LATEST_FORMAT;
@@ -208,10 +208,10 @@ function splitCsv(line: string): string[] {
     return out;
 }
 
-function unquote(s: string): string {
-    s = s.trim();
-    if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') s = s.slice(1, -1);
-    return s.replace(/\\/g, "/");
+function unquote(raw: string): string {
+    const s = raw.trim();
+    const inner = s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
+    return inner.replace(/\\/g, "/");
 }
 
 function parseEvents(rows: string[]): BeatmapEvents {

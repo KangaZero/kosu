@@ -30,8 +30,8 @@ export class Bindable<T> {
         return Object.is(this.current, this.defaultValue);
     }
 
-    set(v: T): void {
-        v = this.coerce(v);
+    set(value: T): void {
+        const v = this.coerce(value);
         if (Object.is(v, this.current)) return;
         const previous = this.current;
         this.current = v;

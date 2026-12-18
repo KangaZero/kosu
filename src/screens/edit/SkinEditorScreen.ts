@@ -419,7 +419,7 @@ export class SkinEditorScreen extends Screen {
         this.skinId = g.skins.currentInfo.value?.id ?? "";
         const saved = hudLayouts().get(this.skinId);
         this.hud?.destroy();
-        const hud = (this.hud = new HUDOverlay(g.skins.chain(), beatmap, g.settings, {
+        const hud = new HUDOverlay(g.skins.chain(), beatmap, g.settings, {
             canFail: true,
             legacyLayout: g.skins.current.value !== null,
             playerName: g.settings.playerName.value || "Guest",
@@ -438,7 +438,8 @@ export class SkinEditorScreen extends Screen {
                   }
                 : undefined,
             editor: true,
-        }));
+        });
+        this.hud = hud;
         hud.setLeaderboardScores(SAMPLE_SCORES);
         this.previewRoot.addChildAt(hud, this.previewRoot.getChildIndex(this.frameMask));
         this.sim = new PreviewSimulation(beatmap);

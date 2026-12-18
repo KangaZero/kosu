@@ -280,7 +280,7 @@ export class PlayerScreen extends Screen {
         // colours under "Beatmap colours"), then the selected skin, then wosu!'s default.
         const set = g.settings;
         const raw = o.data;
-        const chain = (this.skinChain = g.skins.chain({
+        const chain = g.skins.chain({
             skin: o.beatmapSkin ?? null,
             textures: set.beatmapSkin.value,
             samples: false, // the map's hitsounds follow osu!'s sample-index rules (HitsoundPlayer)
@@ -290,7 +290,8 @@ export class PlayerScreen extends Screen {
                 sliderBorder: raw.sliderBorder ?? undefined,
             },
             useConfig: set.beatmapColours.value,
-        }));
+        });
+        this.skinChain = chain;
         const data = {
             ...raw,
             comboColors: chain.config("comboColours").slice(),
@@ -299,7 +300,8 @@ export class PlayerScreen extends Screen {
         };
         // A replay judges with the mechanics its score was set with.
         const mechanics = o.replay?.mechanics ?? g.settings.gameplayMechanics.value;
-        const beatmap = (this.beatmap = buildPlayableBeatmap(data, mods, playableOptions(mechanics)));
+        const beatmap = buildPlayableBeatmap(data, mods, playableOptions(mechanics));
+        this.beatmap = beatmap;
         const d = o.data.difficulty;
         const objectCount = beatmap.hitObjects.length;
         const breakTime = beatmap.breaks.reduce((t, b) => t + Math.max(0, b.endTime - b.startTime), 0);
@@ -490,11 +492,12 @@ export class PlayerScreen extends Screen {
                 `Watching ${o.replay.player || "Guest"} play ${set.artist} - ${set.title} [${diff.version}]`
             );
             this.failContent.addChild(this.replayIndicator);
-            const rs = (this.replaySettings = new ReplaySettingsOverlay(
+            const rs = new ReplaySettingsOverlay(
                 g.settings,
                 REPLAY_SEEK_MS,
                 actionLabel(g.input.bindings, "toggleReplaySettings")
-            ));
+            );
+            this.replaySettings = rs;
             const view = o.replayView;
             rs.speed.value = view?.speed ?? 1;
             rs.pinned.value = view?.settingsPinned ?? false;
@@ -525,7 +528,8 @@ export class PlayerScreen extends Screen {
         this.bgBacking.visible = false;
         this.bgCustom.addChild(this.bgBacking);
         if (o.storyboard?.sprites.length || o.storyboard?.samples.length) {
-            const sb = (this.storyboard = new StoryboardView(o.storyboard, o.data.general.widescreenStoryboard));
+            const sb = new StoryboardView(o.storyboard, o.data.general.widescreenStoryboard);
+            this.storyboard = sb;
             sb.setMaskingBorder(g.skins.current.value?.texture("masking-border")?.texture ?? null);
             this.bgCustom.addChild(sb.back);
             this.failContent.addChildAt(sb.front, this.failContent.getChildIndex(this.fieldWrap) + 1);
@@ -566,7 +570,8 @@ export class PlayerScreen extends Screen {
     }
 
     private async loadVideo(info: { filename: string; offset: number }): Promise<void> {
-        const video = (this.video = new BackgroundVideo(info.offset));
+        const video = new BackgroundVideo(info.offset);
+        this.video = video;
         try {
             const archive = await this.game.library.openArchive(this.options.selection.set.key);
             if (!(await video.load(archive, info.filename)) || this.released) return;

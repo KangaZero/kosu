@@ -67,9 +67,9 @@ class ReplaySeekBar extends UIComponent {
         this.resize(PANEL_W - PAD * 2, 18);
     }
 
-    set value(v: number) {
+    set value(next: number) {
         if (this.dragging) return;
-        v = clamp(Number.isFinite(v) ? v : 0, 0, 1);
+        const v = clamp(Number.isFinite(next) ? next : 0, 0, 1);
         if (Math.abs(v - this.progress) < 1e-4) return;
         this.progress = v;
         this.draw();

@@ -459,7 +459,8 @@ export function sanitizeModSettings(raw: unknown, mods: Iterable<ModAcronym>): M
             if (!def) continue;
             const value = coerceSetting(def, v, extended);
             if (value === null || value === def.default) continue;
-            (out[a] ??= {})[key] = value;
+            out[a] ??= {};
+            out[a][key] = value;
         }
     }
     return out;

@@ -223,10 +223,10 @@ export class GameSettings {
     }
 
     /** Apply a plain object of values; unknown keys and bad types are ignored. */
-    apply(values: Record<string, unknown>): void {
+    apply(input: Record<string, unknown>): void {
         // "Show HUD" became lazer's HUD visibility mode.
-        if (values.showHud === false && values.hudVisibility === undefined)
-            values = { ...values, hudVisibility: "never" };
+        const values =
+            input.showHud === false && input.hudVisibility === undefined ? { ...input, hudVisibility: "never" } : input;
         for (const [key, v] of Object.entries(values)) {
             const b = this.registry.get(key);
             if (!b || v === undefined || v === null) continue;

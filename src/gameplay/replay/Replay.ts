@@ -95,7 +95,8 @@ class ByteWriter {
     }
 
     /** Unsigned varint (arithmetic, so values past 2^31 survive). */
-    varint(n: number): void {
+    varint(value: number): void {
+        let n = value;
         while (n >= 0x80) {
             this.byte((n % 0x80) | 0x80);
             n = Math.floor(n / 0x80);

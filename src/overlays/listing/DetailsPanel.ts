@@ -358,7 +358,8 @@ export class DetailsPanel extends UIComponent {
         this.backdrop.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0.6 });
         const set = this.set;
         if (!set) return;
-        const cw = (this.cardW = Math.min(MAX_W, w - 40));
+        const cw = Math.min(MAX_W, w - 40);
+        this.cardW = cw;
         const listH = Math.max(
             ROW_H * 2,
             Math.min((this.diffs?.length ?? 3) * ROW_H, h - 80 - HEADER_H - ACTIONS_H - 40)
