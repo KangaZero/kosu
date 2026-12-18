@@ -5,9 +5,11 @@ import { elementAt } from "@/core/typeHelpers";
 import { sliderBallPosition } from "@/gameplay/GameplayRules";
 
 export interface AutoPress {
-    time: number;
-    x: number;
-    y: number;
+    readonly time: number;
+    /** When the object pressed for ends (a circle's is its own time). */
+    readonly endTime: number;
+    readonly x: number;
+    readonly y: number;
 }
 
 const SPIN_RADIUS = 50;
@@ -30,7 +32,7 @@ export class AutoPlayer {
         this.preempt = beatmap.difficulty.preempt;
         for (const h of this.objects) {
             const p = this.startPosition(h);
-            this.presses.push({ time: h.time, x: p.x, y: p.y });
+            this.presses.push({ time: h.time, endTime: h.endTime, x: p.x, y: p.y });
         }
     }
 
