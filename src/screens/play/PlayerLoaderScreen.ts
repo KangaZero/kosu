@@ -17,7 +17,7 @@ import type { ReplayInfo } from "@/gameplay/replay/Replay";
 import type { Action } from "@/input/bindings";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
-import { PlayerScreen, type ReplayViewState } from "@/screens/play/PlayerScreen";
+import { PlayerScreen, type ReplayRestart } from "@/screens/play/PlayerScreen";
 import { modAdjustedStars } from "@/screens/select/modStars";
 import { coverFill, formatStars } from "@/screens/select/visuals";
 import { SETTING_SLIDERS, type SliderDisplay } from "@/settings/settingSliders";
@@ -80,10 +80,8 @@ export class PlayerLoaderScreen extends Screen {
     private beatmapSkin: LegacySkin | null = null;
     private cancelled = false;
     private retries = 0;
-    /** Replays: where the next Player starts (a backward seek rebuilds it). */
-    private startAt: number | undefined = undefined;
-    /** Replays: the viewer's speed / settings / pause, kept across that rebuild. */
-    private replayView: ReplayViewState | null = null;
+    /** Replays: where the next Player picks up (a backward seek rebuilds it), with the viewer's controls. */
+    private replayRestart: ReplayRestart | null = null;
     /** Per-beatmap offset / calibration key. */
     readonly offsetKey: string;
     /** Built and warmed up behind the loader; pushed once ready. */
@@ -412,8 +410,7 @@ export class PlayerLoaderScreen extends Screen {
             storyboard: this.storyboard,
             beatmapSkin: this.beatmapSkin,
             replay: this.replay,
-            startAt: this.startAt,
-            replayView: this.replayView,
+            replayRestart: this.replayRestart,
         });
         try {
             player.prepare(this.game, this._w, this._h);
@@ -443,15 +440,14 @@ export class PlayerLoaderScreen extends Screen {
 
     override onResuming(previous: Screen): void {
         // instanceof, not constructor.name: production builds minify class names.
-        const outcome = previous instanceof PlayerScreen ? previous.outcome : "quit";
-        this.startAt = previous instanceof PlayerScreen ? (previous.replayRestartAt ?? undefined) : undefined;
-        this.replayView = previous instanceof PlayerScreen ? previous.replayView : null;
+        const exitReason = previous instanceof PlayerScreen ? previous.exitReason : null;
         this.player = null;
-        if ((outcome === "retry" || outcome === "quickRetry") && !this.cancelled) {
+        if (exitReason?.kind === "retry" && !this.cancelled) {
+            this.replayRestart = exitReason.replay;
             this.retries++;
             this.game.background.suppressParallax(this);
             this.pushed = false;
-            if (outcome === "quickRetry") {
+            if (exitReason.quick) {
                 // lazer's quick restart: straight back into gameplay (the new Player is still prepared first).
                 this.fadeIn(0);
                 this.content.alpha = 0;
