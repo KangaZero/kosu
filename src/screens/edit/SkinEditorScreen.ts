@@ -1123,11 +1123,11 @@ export class SkinEditorScreen extends Screen {
         this.previewRoot.scale.set(k);
         this.frame.clear().rect(0, 0, w, h).fill(0x000000);
         this.frameMask.clear().rect(0, 0, w, h).fill(0xffffff);
-        const tex = this.bgSprite.texture;
-        if (tex && tex.width > 1) {
-            const s = Math.max(w / tex.width, h / tex.height);
-            this.bgSprite.scale.set(s);
-            this.bgSprite.position.set((w - tex.width * s) / 2, (h - tex.height * s) / 2);
+        const texture = this.bgSprite.texture;
+        if (texture.width > 1) {
+            const coverScale = Math.max(w / texture.width, h / texture.height);
+            this.bgSprite.scale.set(coverScale);
+            this.bgSprite.position.set((w - texture.width * coverScale) / 2, (h - texture.height * coverScale) / 2);
         }
         this.dim
             .clear()

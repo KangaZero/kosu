@@ -155,8 +155,8 @@ class Captioned extends UIComponent {
     }
 
     protected override onResize(w: number): void {
-        this.inner?.position.set(0, 24);
-        this.inner?.resize(w, this.innerH);
+        this.inner.position.set(0, 24);
+        this.inner.resize(w, this.innerH);
     }
 }
 

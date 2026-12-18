@@ -92,7 +92,6 @@ describe("legacy history migration", () => {
         expect(migrateHistoryEntry({ title: "x", grade: "F" })!.passed).toBe(false);
         expect(migrateHistoryEntry({ title: "x", grade: "??" })!.grade).toBe("D");
         expect(migrateHistoryEntry({})).toBeNull();
-        expect(migrateHistoryEntry(null as unknown as LegacyHistoryEntry)).toBeNull();
         const r = migrateHistoryEntry({ title: "x", acc: "nope", score: "bad" })!;
         expect(r.accuracy).toBe(0);
         expect(r.score).toBe(0);

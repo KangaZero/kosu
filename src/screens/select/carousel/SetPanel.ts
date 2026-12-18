@@ -126,7 +126,6 @@ export class SetPanel extends UIComponent {
     }
 
     private drawBg(): void {
-        if (!this.bg) return;
         const w = this._w,
             h = this._h;
         const g = this.bg;

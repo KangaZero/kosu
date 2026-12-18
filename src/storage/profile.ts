@@ -27,9 +27,7 @@ export type NameCheck = { ok: true; name: string } | { ok: false; name: string; 
  * characters a player sees, so an emoji is one), no control characters.
  */
 export function validatePlayerName(raw: string): NameCheck {
-    const name = String(raw ?? "")
-        .replace(/\s+/g, " ")
-        .trim();
+    const name = raw.replace(/\s+/g, " ").trim();
     const length = [...name].length;
     if (length === 0) return { ok: false, name, error: "Your name cannot be empty." };
     if (length > PLAYER_NAME_MAX)

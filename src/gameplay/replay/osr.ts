@@ -36,7 +36,7 @@ const LEGACY_MODS: Record<ModAcronym, number> = {
 };
 
 export function legacyModBits(mods: readonly ModAcronym[]): number {
-    return mods.reduce((n, m) => n | (LEGACY_MODS[m] ?? 0), 0);
+    return mods.reduce((bits, mod) => bits | LEGACY_MODS[mod], 0);
 }
 
 /** osu!'s ReplayButtonState: M1 = 1, M2 = 2, K1 / K2 set their mouse bit too (5 / 10), Smoke = 16. */

@@ -138,7 +138,6 @@ function legacyMods(s: unknown): ModAcronym[] {
 
 /** Convert one old `playhistory1000` row; null when unusable. */
 export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
-    if (!h || typeof h !== "object") return null;
     const title = String(h.title ?? "").trim();
     const version = String(h.version ?? "").trim();
     if (!title && !h.bid) return null;
