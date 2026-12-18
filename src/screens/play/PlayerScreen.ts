@@ -58,6 +58,7 @@ import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import { difficultyMultiplier, ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import { lookaheadMs, TimedSounds } from "@/gameplay/TimedSounds";
 import { type Action, actionLabel } from "@/input/bindings";
+import { wheelSteps } from "@/overlays/VolumeOverlay";
 import { GameplayMenu } from "@/screens/play/GameplayMenu";
 import { HoldForMenuButton } from "@/screens/play/HoldForMenuButton";
 import { LegacyGameplayMenu } from "@/screens/play/LegacyGameplayMenu";
@@ -684,7 +685,7 @@ export class PlayerScreen extends Screen {
         const wheel = (e: WheelEvent) => {
             if (e.altKey || !this.game.settings.wheelVolumeInGameplay.value) return;
             if (this.phase !== "playing" || this.game.volume.meterHovered) return;
-            this.game.volume.adjust(e.deltaY < 0 ? 0.05 : -0.05);
+            this.game.volume.adjust(wheelSteps(e));
         };
         // Esc (or the browser) took the pointer lock back: pause like Esc does.
         this.offs.push(
