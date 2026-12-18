@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
     approvedText,
     coverUrl,
-    downloadUrl,
     isStandardSet,
     type ListRequest,
     minoGenreIds,
@@ -262,18 +261,18 @@ describe("mino", () => {
 
 describe("downloads and routing", () => {
     it("builds download variants incl. no-video forms", () => {
-        expect(downloadUrl(PROVIDERS.mino, 9, true)).toBe("https://catboy.best/d/9");
-        expect(downloadUrl(PROVIDERS.mino, 9, false)).toBe("https://catboy.best/d/9n");
-        expect(downloadUrl(PROVIDERS.nerinyan, 9, true)).toBe("https://api.nerinyan.moe/d/9");
-        expect(downloadUrl(PROVIDERS.nerinyan, 9, false)).toBe("https://api.nerinyan.moe/d/9?noVideo=1");
+        expect(PROVIDERS.mino.downloadUrl(9, true)).toBe("https://catboy.best/d/9");
+        expect(PROVIDERS.mino.downloadUrl(9, false)).toBe("https://catboy.best/d/9n");
+        expect(PROVIDERS.nerinyan.downloadUrl(9, true)).toBe("https://api.nerinyan.moe/d/9");
+        expect(PROVIDERS.nerinyan.downloadUrl(9, false)).toBe("https://api.nerinyan.moe/d/9?noVideo=1");
     });
 
-    it("routes like the old currentProviders", () => {
+    it("falls back to the defaults", () => {
         expect(resolveProviders().browseId).toBe("sayobot");
         expect(resolveProviders().downloadId).toBe("mino");
         expect(resolveProviders("nerinyan", "nerinyan").browseId).toBe("sayobot");
         expect(resolveProviders("nerinyan", "nerinyan").downloadId).toBe("nerinyan");
-        expect(resolveProviders("mino", "bogus").downloadId).toBe("sayobot");
+        expect(resolveProviders("mino", "bogus").downloadId).toBe("mino");
         expect(resolveProviders("mino", "mino").browse).toBe(PROVIDERS.mino);
         expect(resolveProviders("__proto__", "constructor").browseId).toBe("sayobot");
         expect(() => PROVIDERS.nerinyan.listUrl(req({}))).toThrow();
