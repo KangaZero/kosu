@@ -185,17 +185,26 @@ function heading(text: string): Text {
     return label(text.toUpperCase(), { size: 12, weight: "700", color: colours.light2, letterSpacing: 1 });
 }
 
-interface DragState {
-    kind: "move" | "scale";
+interface DragBase {
     id: string;
     start: HudElementLayout;
     pointer: Point;
-    /** Scaling: the box corner (component units) that stays put, and where the dragged one started (area px). */
-    fixed?: Point;
-    fixedArea?: Point | undefined;
-    handleArea?: Point | undefined;
     moved: boolean;
 }
+
+type DragState =
+    | (DragBase & { kind: "move" })
+    | (DragBase & {
+          kind: "scale";
+          /** The box corner (component units) that stays put. */
+          fixed: Point;
+          /** That corner and the dragged one where the drag started (area px). */
+          fixedArea: Point;
+          handleArea: Point;
+      });
+
+/** Box corners run clockwise from the top left, so the opposite one is two steps on. */
+const oppositeCorner = (i: number): number => (i + 2) % 4;
 
 /**
  * lazer's skin editor (SkinEditor / SkinEditorOverlay, Ctrl+Shift+S) for
@@ -755,20 +764,25 @@ export class SkinEditorScreen extends Screen {
         const handle = this.pickHandle(screen);
         const sel = this.entry(this.selectedId);
         if (handle >= 0 && sel) {
-            const box = this.boxOf(sel.id)!;
+            const box = this.boxOf(sel.id);
+            const q = this.cornersOf(sel);
+            const opposite = oppositeCorner(handle);
+            const fixedArea = q?.[opposite];
+            const handleArea = q?.[handle];
+            // A picked handle always has a box and four corners: this only narrows the types.
+            if (!box || !fixedArea || !handleArea) return;
             const corner = (i: number): Point => ({
                 x: i === 0 || i === 3 ? box.x : box.x + box.w,
                 y: i < 2 ? box.y : box.y + box.h,
             });
-            const q = this.cornersOf(sel)!;
             this.drag = {
                 kind: "scale",
                 id: sel.id,
                 start: { ...sel },
                 pointer: p,
-                fixed: corner((handle + 2) % 4),
-                fixedArea: q[(handle + 2) % 4],
-                handleArea: q[handle],
+                fixed: corner(opposite),
+                fixedArea,
+                handleArea,
                 moved: false,
             };
             return;
@@ -819,13 +833,13 @@ export class SkinEditorScreen extends Screen {
                 this.guides = { x: snap.guidesX, y: snap.guidesY };
             }
         } else {
-            const f = d.fixedArea!,
-                h0 = d.handleArea!;
+            const f = d.fixedArea,
+                h0 = d.handleArea;
             const diag = { x: h0.x - f.x, y: h0.y - f.y };
             const len2 = diag.x * diag.x + diag.y * diag.y;
             const ratio = len2 > 0 ? ((p.x - f.x) * diag.x + (p.y - f.y) * diag.y) / len2 : 1;
             const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(d.start.scale * ratio * 100) / 100));
-            next = scaledAbout(d.start, scale, d.fixed!, box, g.area, g.unit);
+            next = scaledAbout(d.start, scale, d.fixed, box, g.area, g.unit);
         }
         next = withClosestAnchor(next, box, g.area, g.unit);
         this.updateEntry(next);
