@@ -1,15 +1,15 @@
 import { BufferImageSource, Texture } from "pixi.js";
 import { STABLE_UI_SAMPLE_NAMES } from "@/audio/stableUISounds";
 import { archiveFilePaths } from "@/beatmap/archive";
+import type { KosuSkinExtras } from "@/skin/kosu/elements";
+import type { PackedImage } from "@/skin/kosu/generate";
 import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
 import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
-import type { WosuSkinExtras } from "@/skin/wosu/elements";
-import type { PackedImage } from "@/skin/wosu/generate";
 
 /**
  * An osu!-format skin (lazer's LegacySkin): images, sounds and a skin.ini
  * from any file source: an imported .osk, a beatmap's folder (a beatmap
- * skin) or the game's own default skin. Only the elements wosu! draws are
+ * skin) or the game's own default skin. Only the elements kosu draws are
  * decoded; lookups are by osu! element name without extension
  * ("hitcircle", "score-3", "sliderb0"), preferring @2x images.
  */
@@ -38,7 +38,7 @@ export interface LegacySkinOptions {
 }
 
 /**
- * Image elements wosu! uses (osu!standard gameplay, HUD and cursor). Each may
+ * Image elements kosu uses (osu!standard gameplay, HUD and cursor). Each may
  * also come as animation frames (name-0, name-1… or name0, name1…).
  */
 const ELEMENTS = [
@@ -180,8 +180,8 @@ const NUMBERED_SAMPLES_RE = /^(comboburst-\d+|nightcore-(kick|clap|hat|finish)|a
 
 export class LegacySkin {
     readonly config: SkinConfig;
-    /** wosu!'s generated default skin: how it draws what skin.ini can't say (null for osu! skins). */
-    extras: WosuSkinExtras | null = null;
+    /** kosu's generated default skin: how it draws what skin.ini can't say (null for osu! skins). */
+    extras: KosuSkinExtras | null = null;
     private readonly textures = new Map<string, SkinTexture>();
     /** Decoded samples by lower-case name; null = deliberately silent (blank file). */
     private readonly samples = new Map<string, AudioBuffer | null>();
@@ -284,10 +284,10 @@ export class LegacySkin {
     }
 
     /**
-     * wosu!'s generated skin (src/skin/wosu): images drawn in code rather
+     * kosu's generated skin (src/skin/kosu): images drawn in code rather
      * than read from files, already premultiplied, uploaded as they are.
      */
-    static fromImages(config: SkinConfig, images: readonly PackedImage[], extras: WosuSkinExtras | null): LegacySkin {
+    static fromImages(config: SkinConfig, images: readonly PackedImage[], extras: KosuSkinExtras | null): LegacySkin {
         const skin = new LegacySkin(config);
         skin.extras = extras;
         for (const i of images) {

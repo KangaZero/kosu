@@ -1,5 +1,5 @@
 import { zlibSync } from "fflate";
-import type { Raster } from "@/skin/wosu/raster";
+import type { Raster } from "@/skin/kosu/raster";
 
 /** The 8-byte PNG file signature. */
 // biome-ignore lint/style/noMagicNumbers: fixed bytes from the PNG specification (section 5.2).

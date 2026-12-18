@@ -240,7 +240,7 @@ export class MainMenuScreen extends Screen {
         this.ticker.addChild(this.tickerTitle, this.tickerArtist);
         this.ticker.alpha = 0;
 
-        this.versionText = label(`wosu! · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: 0xffffff });
+        this.versionText = label(`kosu · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: 0xffffff });
         this.versionText.alpha = VERSION_TEXT_ALPHA;
         this.versionText.anchor.set(1, 1);
 
@@ -277,7 +277,7 @@ export class MainMenuScreen extends Screen {
     }
 
     /**
-     * wosu!'s default background (or the menu skin's menu-background). The
+     * kosu's default background (or the menu skin's menu-background). The
      * playing beatmap's stands in only when there is none: decided once the
      * default has loaded or failed to.
      */

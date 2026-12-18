@@ -150,7 +150,7 @@ type ClickAction = "hit" | "shake" | "ignore";
  *    stable judges the head as a tick and the whole slider at its end by
  *    the parts hit (OsuModClassic's "No slider head accuracy");
  *  - spinners: lazer's whole spins of net rotation or stable's half spins
- *    of absolute rotation, both at wosu!'s spinnerClearRpm and under the
+ *    of absolute rotation, both at kosu's spinnerClearRpm and under the
  *    477 RPM cap.
  * Early clicks inside the 400 ms miss window miss in both, as in the clients.
  */

@@ -231,8 +231,8 @@ export function providerOf(chain: SkinChain, name: string, animatable = false): 
 }
 
 /**
- * Whether `name` comes from wosu!'s own default skin (the chain's last
- * layer). The default skin is drawn with wosu!'s own animations (modelled
+ * Whether `name` comes from kosu's own default skin (the chain's last
+ * layer). The default skin is drawn with kosu's own animations (modelled
  * on lazer's default skin), so it keeps its look; every other skin's
  * elements animate like lazer's legacy-skin pieces.
  */
@@ -370,7 +370,7 @@ export class CirclePiece extends Container {
     readonly base: Sprite;
     readonly overlay: Sprite | null;
     /**
-     * The kiai flash: an additive copy of the body. wosu!'s default skin
+     * The kiai flash: an additive copy of the body. kosu's default skin
      * uses lazer's KiaiFlash (an opt-in extra: white, under the overlay);
      * osu! skins get osu!stable's (lazer's LegacyKiaiFlashingDrawable: in
      * the brightened combo colour, above the overlay and number).
@@ -383,12 +383,12 @@ export class CirclePiece extends Container {
     private readonly overlayScale: number;
     private readonly numberScale: number;
     /**
-     * How the number leaves on a hit: wosu!'s default skin hides it at once;
+     * How the number leaves on a hit: kosu's default skin hides it at once;
      * legacy skins of Version 2.0+ fade it over 60ms, older ones swell and
      * fade it with the circle.
      */
     private readonly numberHit: "hide" | "short" | "full";
-    /** The kiai flash's opacity at a song time (none for wosu!'s default slider ends, as in lazer's default skin). */
+    /** The kiai flash's opacity at a song time (none for kosu's default slider ends, as in lazer's default skin). */
     private readonly flash: ((time: number) => number) | null;
     private readonly legacyFlash: boolean;
 

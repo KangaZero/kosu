@@ -116,7 +116,7 @@ export class DiffPanel extends UIComponent {
     private stars: number | null = null;
     private starsPending = false;
     private grade: Grade | null = null;
-    /** The skin whose small grade images the badge uses (null = wosu!'s badge). */
+    /** The skin whose small grade images the badge uses (null = kosu's badge). */
     private gradeSkin: LegacySkin | null = null;
     selectProgress = 0;
     private drawnSelect = -1;

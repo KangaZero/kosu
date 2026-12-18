@@ -198,12 +198,12 @@ export class Game {
         this.api = new BeatmapApi(providers);
         this.downloads = new DownloadManager(providers);
         this.music = new MusicController(this.audio, this.preview, this.library);
-        // With skins in menus, a skin's menu-background stands in for wosu!'s own (like osu!stable).
+        // With skins in menus, a skin's menu-background stands in for kosu's own (like osu!stable).
         this.background = new BackgroundManager(
             app.renderer,
             () => menuSkin.value?.texture("menu-background")?.texture ?? skin.defaultBackground
         );
-        // 'default:none' until wosu!'s background has loaded (it follows the intro), so it then fades in.
+        // 'default:none' until kosu's background has loaded (it follows the intro), so it then fades in.
         this.background.defaultKey = () =>
             menuSkin.value?.texture("menu-background")
                 ? `default:${skins.currentInfo.value?.id ?? "skin"}`
@@ -293,7 +293,7 @@ export class Game {
         }
         MusicTrack.diagnostics.add((msg) => this.notifications.warning(msg));
         databaseClosed.once(() =>
-            this.notifications.warning("wosu! was updated in another tab. Reload this page to keep saving.")
+            this.notifications.warning("kosu was updated in another tab. Reload this page to keep saving.")
         );
         this.downloads.added.add((task) => this.trackDownload(task));
         // The intro's click plays a UI sound: that pack downloads first (decoded in startDeferred).
@@ -311,7 +311,7 @@ export class Game {
         this.background.setDefault();
         this.screens.push(new IntroScreen());
         // Boot timing marks (the intro is interactive from here; see also afterMenu).
-        performance.mark("wosu:intro");
+        performance.mark("kosu:intro");
         this.handleLaunchParams();
         this.library.imported.add((set) => this.queueStarLookup(set));
         for (const set of this.library.sets) this.queueStarLookup(set);
@@ -332,7 +332,7 @@ export class Game {
     private warnWhenStorageIsTemporary(appDatabasePersistent: boolean): void {
         const warn = () =>
             this.notifications.warning(
-                "This browser isn't letting wosu! save, so changes last only until this tab closes."
+                "This browser isn't letting kosu save, so changes last only until this tab closes."
             );
         if (!appDatabasePersistent || !safeLocalStorage.isPersistent()) warn();
         else safeLocalStorage.degraded.once(warn);
@@ -367,7 +367,7 @@ export class Game {
      * instantly), then the hitsounds and the rest of gameplay's assets.
      */
     private afterMenu(): void {
-        performance.mark("wosu:menu");
+        performance.mark("kosu:menu");
         const warm = (): void => {
             if (!warmBitmapFonts()) whenIdle(warm);
         };
@@ -443,7 +443,7 @@ export class Game {
 
     private deferredFailed(e: unknown): void {
         console.error("deferred load failed", e);
-        this.notifications.error("Part of wosu! failed to load. Check your connection and try again.");
+        this.notifications.error("Part of kosu failed to load. Check your connection and try again.");
     }
 
     private lazyOverlay<T extends Overlay>(
@@ -1021,7 +1021,7 @@ export class Game {
             const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
             if (!blob) throw new Error("empty");
             const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-            downloadBlob(blob, `wosu-${stamp}.png`);
+            downloadBlob(blob, `kosu-${stamp}.png`);
             this.notifications.success("Screenshot saved.");
         } catch (e) {
             console.warn("screenshot failed", e);

@@ -22,7 +22,7 @@ const HEIGHT = 150;
 const FALLBACK_COMBO_COLOUR = 0xffffff;
 const FALLBACK_SLIDER_BORDER = 0xffffff;
 /**
- * Slider look when the skin has no wosu! extras: border thickness as a
+ * Slider look when the skin has no kosu extras: border thickness as a
  * fraction of the circle radius, and the body's edge and centre opacity (0–1).
  */
 const FALLBACK_BORDER_WIDTH = 0.128;
@@ -81,11 +81,11 @@ const TRAIL_STEP_Y = 0.8;
 const TRAIL_FADE_EXPONENT = 1.7;
 
 /**
- * A small still of wosu!'s skin as the options make it: a slider with
+ * A small still of kosu's skin as the options make it: a slider with
  * its ball, ticks and reverse arrow, two circles (one approaching), a 100
  * and a miss, and the cursor with its trail. Redrawn whenever the skin is.
  */
-export class WosuSkinPreview extends UIComponent {
+export class KosuSkinPreview extends UIComponent {
     private readonly bg = new Box({ color: 0x15151c, radius: 8, border: { width: 1, color: 0xffffff, alpha: 0.08 } });
     private readonly scene = new Container();
 
@@ -137,7 +137,7 @@ export class WosuSkinPreview extends UIComponent {
             cy = HEIGHT / 2;
         const layoutScale = clamp(w / DESIGN_WIDTH, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX);
 
-        // The slider: border, then the track (wosu!'s body profile), ticks, ball, reverse arrow.
+        // The slider: border, then the track (kosu's body profile), ticks, ball, reverse arrow.
         const sliderStartX = SLIDER_LEFT_MARGIN + R,
             sliderEndX = sliderStartX + SLIDER_LENGTH * layoutScale,
             sliderY = cy + SLIDER_DROP;

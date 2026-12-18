@@ -122,7 +122,7 @@ interface Key {
 }
 
 /**
- * wosu!'s key overlay (right edge). "stable" style: K1 K2 M1 M2 boxes;
+ * kosu's key overlay (right edge). "stable" style: K1 K2 M1 M2 boxes;
  * "lazer" style: two action counters where keyboard and mouse are
  * combined (a press counts once, like lazer's unique action bindings).
  */
@@ -239,7 +239,7 @@ interface LegacyKey {
  * yellow (keys) or pink (mouse buttons); the first press swaps the key's
  * name for its count. Text is the skin's InputOverlayText colour (black
  * by default). In the legacy HUD layout a skin without the images gets
- * wosu!-drawn ones (keyOverlayFallback), so it always has this overlay.
+ * kosu-drawn ones (keyOverlayFallback), so it always has this overlay.
  */
 export class LegacyKeyCounter extends Container implements KeyOverlay {
     private readonly bgSprite = new Sprite();
@@ -252,8 +252,8 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
 
     /**
      * The skin's key overlay. Outside the legacy layout, null when no skin
-     * in the chain has both images (use wosu!'s); in it, missing images
-     * are wosu!'s stand-ins.
+     * in the chain has both images (use kosu's); in it, missing images
+     * are kosu's stand-ins.
      */
     static create(chain: SkinChain, style: KeyOverlayStyle, legacyLayout: boolean): LegacyKeyCounter | null {
         let key = chain.texture("inputoverlay-key");

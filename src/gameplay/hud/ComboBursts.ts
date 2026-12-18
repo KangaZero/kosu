@@ -33,7 +33,7 @@ export function comboBurstSounds(skins: readonly (LegacySkin | null | undefined)
  * from a side of the screen, sitting on its bottom edge, then fades; on
  * the right it's mirrored (the art faces right, toward the playfield).
  * Sizes follow stable's 1024×768 skin space scaled to the screen height.
- * Only skins with comboburst art show anything: wosu!'s default skin has
+ * Only skins with comboburst art show anything: kosu's default skin has
  * none. It runs on real time (stable's game clock), not song time.
  */
 export class ComboBursts extends Container {

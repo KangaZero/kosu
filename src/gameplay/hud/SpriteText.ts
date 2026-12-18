@@ -15,7 +15,7 @@ const FIXED_WIDTH_EXCLUDE = new Set([",", ".", "%", "x"]);
  * GetFontOverlap): glyphs `${prefix}-0` … `${prefix}-x` from the skin
  * chain, and the overlap of the skin that actually provides the font, so
  * a skin that leaves ComboOverlap out gets osu!'s 0 rather than the
- * overlap of wosu!'s default skin underneath it.
+ * overlap of kosu's default skin underneath it.
  */
 export class LegacyFont {
     readonly prefix: string;

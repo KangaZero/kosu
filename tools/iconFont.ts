@@ -1,11 +1,11 @@
 /**
  * Icon font subset: Font Awesome's solid font is 155 KB for ~1,400 icons,
- * and wosu! draws under a hundred of them. The build keeps only the glyphs
+ * and kosu draws under a hundred of them. The build keeps only the glyphs
  * the code uses (every string in src/ui/icons.ts's Icons table, plus any
  * private-use character anywhere in src/), so the font is a few KB.
  *
- * Like the asset packs, the file name carries a content hash (cached for a
- * year by vercel.json) and the client learns it through a define
+ * Like the asset packs, the file name carries a content hash (a changed
+ * subset gets a new name) and the client learns it through a define
  * (__ICON_FONT__). The page preloads it, so it downloads alongside the JS.
  * The dev server subsets afresh on every request, so new icons show at once.
  */
@@ -61,7 +61,7 @@ export async function buildIconFont(root: string): Promise<{ bytes: Uint8Array; 
 export async function iconFont(root: string): Promise<{ plugin: Plugin; define: Record<string, string> }> {
     const built = await buildIconFont(root);
     const plugin: Plugin = {
-        name: "wosu-icon-font",
+        name: "kosu-icon-font",
         configureServer(server) {
             server.middlewares.use((req, res, next) => {
                 if (!/\/assets\/fa-solid\.[0-9a-f]+\.woff2$/.test(req.url?.split("?")[0] ?? "")) return next();

@@ -287,7 +287,7 @@ export function calculateDifficulty(beatmap: PlayableBeatmap, rate = 1): StarRat
 
 /**
  * lazer's OsuDifficultyAttributes, from the same strain model as the star
- * rating above (wosu!'s classic aim/speed skills plus lazer's flashlight
+ * rating above (kosu's classic aim/speed skills plus lazer's flashlight
  * skill), with the counts and slider measures the current performance
  * formula reads. Times and windows are rate-adjusted.
  */

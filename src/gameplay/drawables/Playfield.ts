@@ -95,13 +95,13 @@ export class Playfield extends Container {
         this.eventMode = "none";
         const b = o.beatmap;
         const d = b.difficulty;
-        // wosu!'s own skin can change the body's profile (its skin options).
+        // kosu's own skin can change the body's profile (its skin options).
         this.sliderResources = new SliderResources(
             o.renderer,
             b.comboColors,
             b.data.sliderTrackOverride,
             b.data.sliderBorder,
-            o.skin.wosuExtras()?.slider ?? LEGACY_SLIDER_PROFILE
+            o.skin.kosuExtras()?.slider ?? LEGACY_SLIDER_PROFILE
         );
         this.ctx = {
             skin: o.skin,

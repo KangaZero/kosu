@@ -1,6 +1,6 @@
 /**
  * osu!stable's interface sounds (https://osu.ppy.sh/wiki/Skinning/Sounds)
- * mapped onto the lazer UI sample slots wosu! plays them in. A skin that
+ * mapped onto the lazer UI sample slots kosu plays them in. A skin that
  * has one of these replaces lazer's sample in that slot (when skins apply
  * to menus); otherwise lazer's own sample plays.
  */
@@ -58,7 +58,7 @@ export function menuButtonSounds(button: StableMenuButton): { hover: string; cli
 
 const MENU_BUTTONS = ["play", "freeplay", "multiplayer", "edit", "direct", "options", "exit", "back"] as const;
 
-/** Sounds wosu! plays only from a skin (lazer has no sample for them). */
+/** Sounds kosu plays only from a skin (lazer has no sample for them). */
 export const STABLE_SKIN_ONLY_SOUNDS = {
     /** Hovering the osu! cookie. */
     heartbeat: "heartbeat",

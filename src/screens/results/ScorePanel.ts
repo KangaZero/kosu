@@ -239,7 +239,7 @@ export class ScorePanel extends UIComponent {
                     color: Colors.grayC,
                     badge: r.perfect ? "PERFECT" : null,
                 },
-                // lazer's third top statistic. wosu!'s estimate of the osu! formula; "-" when unknown.
+                // lazer's third top statistic. kosu's estimate of the osu! formula; "-" when unknown.
                 {
                     title: "PP",
                     value: r.pp ?? 0,

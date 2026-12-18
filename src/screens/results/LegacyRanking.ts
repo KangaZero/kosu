@@ -374,7 +374,7 @@ export class LegacyRanking extends UIComponent {
         return c;
     }
 
-    /** "123pp", centred, in wosu!'s font with a shadow so it reads on any skin. */
+    /** "123pp", centred, in kosu's font with a shadow so it reads on any skin. */
     private ppLabel(pp: number): Container {
         const c = new Container();
         const t = label(`${Math.round(pp).toLocaleString()}pp`, {

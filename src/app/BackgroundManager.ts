@@ -26,7 +26,7 @@ const SCREEN_CENTRE_FRACTION = 0.5;
 /** Parallax eases toward the pointer with this half-life (ms). */
 const PARALLAX_HALF_LIFE = 120;
 
-/** What a background shows: the default (a skin's or wosu!'s own), or a beatmap's art. */
+/** What a background shows: the default (a skin's or kosu's own), or a beatmap's art. */
 export type BackgroundKey = ArtKey | "default" | `default:${string}`;
 
 class BackgroundLayer extends Container {
@@ -167,7 +167,7 @@ export class BackgroundManager {
         this.setTexture(this.defaultKey(), this.defaultTexture(), false);
     }
 
-    /** A default texture exists: the menu skin's menu-background or wosu!'s own, not the empty placeholder. */
+    /** A default texture exists: the menu skin's menu-background or kosu's own, not the empty placeholder. */
     get hasDefaultTexture(): boolean {
         return this.defaultTexture() !== Texture.EMPTY;
     }

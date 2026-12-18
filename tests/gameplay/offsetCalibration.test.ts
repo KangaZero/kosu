@@ -102,16 +102,16 @@ describe("BeatmapOffsetStore", () => {
             ["bid:2", -3],
             ["bid:2", 0],
         ]);
-        expect(JSON.parse(m.native.getItem("wosu.beatmapOffsets.v1") ?? "null")).toEqual({ "bid:1": 4 });
+        expect(JSON.parse(m.native.getItem("kosu.beatmapOffsets.v1") ?? "null")).toEqual({ "bid:1": 4 });
         expect(new BeatmapOffsetStore(m.storage).get("bid:1")).toBe(4);
     });
 
     it("ignores corrupt storage", () => {
         const store = new BeatmapOffsetStore(
-            memory({ "wosu.beatmapOffsets.v1": '{"a": "x", "b": 900, "c": [1]' }).storage
+            memory({ "kosu.beatmapOffsets.v1": '{"a": "x", "b": 900, "c": [1]' }).storage
         );
         expect(store.get("a")).toBe(0);
-        const store2 = new BeatmapOffsetStore(memory({ "wosu.beatmapOffsets.v1": '{"a": "x", "b": 900}' }).storage);
+        const store2 = new BeatmapOffsetStore(memory({ "kosu.beatmapOffsets.v1": '{"a": "x", "b": 900}' }).storage);
         expect(store2.get("a")).toBe(0);
         expect(store2.get("b")).toBe(50);
     });

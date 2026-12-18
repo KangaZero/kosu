@@ -5,15 +5,15 @@ import { LatestRequest } from "@/core/LatestRequest";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import type { NotificationManager } from "@/overlays/notifications/Notifications";
+import { KosuSkinGenerator } from "@/skin/kosu/generate";
+import { DEFAULT_KOSU_SKIN, type KosuSkinOptions, sanitizeKosuSkin } from "@/skin/kosu/options";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { SkinChain, type SkinLayer } from "@/skin/SkinChain";
 import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "@/skin/SkinImport";
 import type { SkinConfig } from "@/skin/SkinIni";
-import { WosuSkinGenerator } from "@/skin/wosu/generate";
-import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
 import { SkinStore, type StoredSkin } from "@/storage/SkinStore";
 
-/** Where the default skin's hitsounds are (its images are drawn in code: src/skin/wosu). */
+/** Where the default skin's hitsounds are (its images are drawn in code: src/skin/kosu). */
 export const DEFAULT_SKIN_URL = "assets/skins/default/";
 
 /** The fallback combo colours below, in order. */
@@ -24,7 +24,7 @@ const FALLBACK_COMBO_SKY = 0x8bbfde;
 
 /**
  * The colours an imported skin falls back to when its skin.ini has none:
- * what wosu!'s default skin.ini always had, so the wosu! skin options
+ * what kosu's default skin.ini always had, so the kosu skin options
  * (palette, slider border) never leak into other skins.
  */
 const FALLBACK_COLOURS: SkinConfig = {
@@ -37,7 +37,7 @@ const REGENERATE_DELAY = 120;
 
 /** What the skin manager needs from the game (Game satisfies it). */
 export interface SkinHost {
-    readonly settings: { readonly skin: Bindable<string>; readonly wosuSkin: Bindable<Readonly<WosuSkinOptions>> };
+    readonly settings: { readonly skin: Bindable<string>; readonly kosuSkin: Bindable<Readonly<KosuSkinOptions>> };
     readonly notifications: Pick<NotificationManager, "progress" | "error">;
     readonly audio: { readonly context: BaseAudioContext };
     readonly screens: {
@@ -73,7 +73,7 @@ export class SkinManager {
      * cursors do.
      */
     readonly ready = new Promise<void>((resolve) => (this.resolveReady = resolve));
-    /** The selected skin (imported .osk), or null for wosu!'s default. */
+    /** The selected skin (imported .osk), or null for kosu's default. */
     readonly current = new Bindable<LegacySkin | null>(null);
     /** Stored metadata of the selected skin (null = default). */
     readonly currentInfo = new Bindable<StoredSkin | null>(null);
@@ -88,9 +88,9 @@ export class SkinManager {
     private host: SkinHost | null = null;
     /** The selected skin's load; a newer selection supersedes it. */
     private readonly selectRequest = new LatestRequest();
-    private readonly generator = new WosuSkinGenerator();
+    private readonly generator = new KosuSkinGenerator();
     /** Options the default skin is drawn with (set by attach from settings). */
-    private defaultOptions: WosuSkinOptions = DEFAULT_WOSU_SKIN;
+    private defaultOptions: KosuSkinOptions = DEFAULT_KOSU_SKIN;
     private regenerateTimer: ReturnType<typeof setTimeout> | null = null;
     /** The default skin's redraw; a newer option change supersedes it. */
     private readonly regenerateRequest = new LatestRequest();
@@ -115,8 +115,8 @@ export class SkinManager {
     }
 
     /**
-     * Draw the default skin from its options (wosu!'s skin is generated,
-     * not downloaded: src/skin/wosu). Its hitsounds are files the
+     * Draw the default skin from its options (kosu's skin is generated,
+     * not downloaded: src/skin/kosu). Its hitsounds are files the
      * SampleBank loads. Idempotent; a failed load can be retried.
      */
     loadDefault(): Promise<void> {
@@ -133,11 +133,11 @@ export class SkinManager {
         return this.defaultLoad;
     }
 
-    private async readDefault(options: WosuSkinOptions): Promise<LegacySkin> {
+    private async readDefault(options: KosuSkinOptions): Promise<LegacySkin> {
         const t0 = performance.now();
         const packed = await this.generator.generate(options);
         const skin = LegacySkin.fromImages(packed.config, packed.images, packed.extras);
-        if (import.meta.env.DEV) console.debug(`[skins] wosu! skin drawn in ${Math.round(performance.now() - t0)}ms`);
+        if (import.meta.env.DEV) console.debug(`[skins] kosu skin drawn in ${Math.round(performance.now() - t0)}ms`);
         return skin;
     }
 
@@ -181,7 +181,7 @@ export class SkinManager {
         const user = this.current.value;
         if (user) layers.push({ skin: user });
         // Under an imported skin, the default only fills in missing images: its colours stay the
-        // ones every osu! skin fell back to before, whatever the wosu! skin options say.
+        // ones every osu! skin fell back to before, whatever the kosu skin options say.
         const base = this.default;
         layers.push(
             user
@@ -201,11 +201,11 @@ export class SkinManager {
      */
     async attach(host: SkinHost): Promise<void> {
         this.host = host;
-        // The wosu! skin options: read before the default skin is first drawn, then followed live.
-        const options = host.settings.wosuSkin;
-        this.defaultOptions = sanitizeWosuSkin(options.value);
+        // The kosu skin options: read before the default skin is first drawn, then followed live.
+        const options = host.settings.kosuSkin;
+        this.defaultOptions = sanitizeKosuSkin(options.value);
         options.changed.add((v) => {
-            this.defaultOptions = sanitizeWosuSkin(v);
+            this.defaultOptions = sanitizeKosuSkin(v);
             this.scheduleRegenerate();
         });
         try {

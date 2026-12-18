@@ -19,7 +19,7 @@ const BACKGROUND_TOP = 22;
 
 /**
  * lazer-style FPS display (bottom-right): frames drawn per second, then
- * updates per second (lazer's update rate; wosu! updates once per drawn
+ * updates per second (lazer's update rate; kosu updates once per drawn
  * frame), how many frames reached the screen when fewer did, the CPU time
  * of an update + draw and the longest gap between frames. The rate is
  * coloured by how close it is to the limiter's target. Bitmap text, so

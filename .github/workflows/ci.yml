@@ -3,18 +3,21 @@ run-name: Verify (lint, typecheck, test, build)
 
 on:
     push:
-        branches: ["main", "refactor"]
+        branches: ["main"]
     pull_request:
-        branches: ["main", "refactor"]
+        branches: ["main"]
+    # Run it by hand from the Actions tab (on main that redeploys the site).
+    workflow_dispatch:
 
 # Least privilege: the job only reads the repository.
 permissions:
     contents: read
 
-# A newer push to the same branch/PR supersedes the running check.
+# A newer push to the same PR supersedes the running check. Runs on main queue
+# instead: each one deploys, and a deploy cut off halfway helps nobody.
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
-    cancel-in-progress: true
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
     verify:
@@ -61,3 +64,30 @@ jobs:
             - name: Nix package build
               shell: bash
               run: nix build .#default --print-build-logs --no-link
+
+            # main's checked build (dist/ from `just verify`) becomes the site.
+            - name: Upload Pages artifact
+              if: github.ref == 'refs/heads/main'
+              uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+              with:
+                  path: dist
+
+    deploy:
+        # Only main deploys, and only after every check above passed.
+        if: github.ref == 'refs/heads/main'
+        needs: verify
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        # Just this job may publish: Pages write access, plus an OIDC token
+        # (a short-lived signed identity for this run) that deploy-pages shows
+        # GitHub instead of a stored secret.
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - name: Deploy to GitHub Pages
+              id: deployment
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

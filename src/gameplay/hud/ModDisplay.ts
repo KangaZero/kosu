@@ -7,7 +7,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { modIconElement } from "@/skin/modIcons";
 import type { SkinChain } from "@/skin/SkinChain";
 
-/** wosu!'s badges: pill height in HUD units (about lazer's ModIcon at ModDisplay.MOD_ICON_SCALE). */
+/** kosu's badges: pill height in HUD units (about lazer's ModIcon at ModDisplay.MOD_ICON_SCALE). */
 const BADGE_HEIGHT = 24;
 /** lazer's expanded ModDisplay spacing. */
 const BADGE_GAP = 5;
@@ -21,8 +21,8 @@ const PREVIEW_ALPHA = 0.5;
 
 /**
  * The first osu! skin in the chain with this mod's selection-mod image
- * (beatmap skins may provide them), or null: wosu!'s default skin has
- * none, so it keeps wosu!'s own badges.
+ * (beatmap skins may provide them), or null: kosu's default skin has
+ * none, so it keeps kosu's own badges.
  */
 export function skinModIcon(chain: SkinChain, acronym: ModAcronym): SkinTexture | null {
     const name = modIconElement(acronym);
@@ -51,7 +51,7 @@ export function rowLayout(widths: readonly number[], gap: number): { xs: number[
 /**
  * lazer's ModDisplay as a HUD component: the mods in play in a row, in
  * lazer's mod order. Each mod is the skin's selection-mod-* image where an
- * osu! skin has one (osu!stable's gameplay mod icons), else wosu!'s badge
+ * osu! skin has one (osu!stable's gameplay mod icons), else kosu's badge
  * (with a custom rate beside it). Its origin is the row's top-right
  * corner, so it grows leftwards like stable's and lazer's top-right row.
  */

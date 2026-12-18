@@ -6,7 +6,7 @@ import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gamep
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
 import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
-import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
+import { DEFAULT_KOSU_SKIN, type KosuSkinOptions, sanitizeKosuSkin } from "@/skin/kosu/options";
 import { readLegacySettings } from "@/storage/legacy";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { safeLocalStorage } from "@/storage/safeStorage";
@@ -82,7 +82,7 @@ function structuredShape(key: string): ((value: unknown) => boolean) | undefined
     return Object.hasOwn(STRUCTURED_SHAPES, key) ? STRUCTURED_SHAPES[key as keyof typeof STRUCTURED_SHAPES] : undefined;
 }
 
-const STORAGE_KEY = "webosu.settings.v2";
+const STORAGE_KEY = "kosu.settings.v2";
 /** Settings are written this long after the last change (ms), so a dragged slider saves once. */
 const SAVE_DEBOUNCE_MS = 300;
 
@@ -187,7 +187,7 @@ export class GameSettings {
     readonly beatmapSkin = new Bindable(true);
     /** Use a beatmap's own combo and slider colours (lazer's "Beatmap colours"). */
     readonly beatmapColours = new Bindable(true);
-    /** osu!stable's ranking screen when the skin has a ranking-panel (else wosu!'s lazer-style results). */
+    /** osu!stable's ranking screen when the skin has a ranking-panel (else kosu's lazer-style results). */
     readonly skinResultsScreen = new Bindable(true);
     readonly fullscreenOnPlay = new Bindable(false);
 
@@ -221,7 +221,7 @@ export class GameSettings {
     readonly keyBindings = new Bindable<Readonly<Record<string, readonly string[]>>>({});
 
     // Skin / cursor (defaults and ranges are lazer's)
-    /** Selected imported skin's id ('' = wosu!'s default skin); lazer's OsuSetting.Skin. */
+    /** Selected imported skin's id ('' = kosu's default skin); lazer's OsuSetting.Skin. */
     readonly skin = new Bindable<string>("");
     readonly menuCursorSize = new BindableNumber(1, MIN_MENU_CURSOR_SIZE, 2, PERCENT_STEP);
     /** Gameplay cursor size (lazer's GameplayCursorSize). */
@@ -241,8 +241,8 @@ export class GameSettings {
     readonly hardwareCursor = new Bindable(false);
     /** osu!stable-style: the selected skin's cursor, sounds, menu background, glow and mod icons in menus too. */
     readonly skinInMenus = new Bindable(true);
-    /** How wosu!'s own (generated) skin looks: Settings → Skin → wosu! skin. */
-    readonly wosuSkin = new Bindable<Readonly<WosuSkinOptions>>(DEFAULT_WOSU_SKIN);
+    /** How kosu's own (generated) skin looks: Settings → Skin → kosu skin. */
+    readonly kosuSkin = new Bindable<Readonly<KosuSkinOptions>>(DEFAULT_KOSU_SKIN);
 
     // Online
     readonly browseProvider = new Bindable<ProviderId>(DEFAULT_BROWSE);
@@ -308,8 +308,8 @@ export class GameSettings {
             const allowed = enumValues(key);
             if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
             const hasValidShape = structuredShape(key);
-            if (key === "wosuSkin") {
-                b.value = sanitizeWosuSkin(v);
+            if (key === "kosuSkin") {
+                b.value = sanitizeKosuSkin(v);
             } else if (key === "selectedMods") {
                 if (Array.isArray(v)) b.value = sortedMods(sanitizeMods(v.filter(isModAcronym)));
             } else if (hasValidShape) {

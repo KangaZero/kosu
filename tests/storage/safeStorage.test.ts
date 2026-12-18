@@ -23,11 +23,11 @@ describe("SafeStorage with a working native store", () => {
     it("round-trips strings and removes them", () => {
         const native = memoryStorage();
         const storage = new SafeStorage(() => native);
-        storage.setItem("wosu.key", "value");
-        expect(storage.getItem("wosu.key")).toBe("value");
-        expect(native.getItem("wosu.key")).toBe("value");
-        storage.removeItem("wosu.key");
-        expect(storage.getItem("wosu.key")).toBeNull();
+        storage.setItem("kosu.key", "value");
+        expect(storage.getItem("kosu.key")).toBe("value");
+        expect(native.getItem("kosu.key")).toBe("value");
+        storage.removeItem("kosu.key");
+        expect(storage.getItem("kosu.key")).toBeNull();
         expect(storage.isPersistent()).toBe(true);
     });
 

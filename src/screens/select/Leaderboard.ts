@@ -309,7 +309,7 @@ export class LocalLeaderboard extends UIComponent {
         this.disposer.add(game.settings.skinInMenus.bind(regrade));
     }
 
-    /** The imported skin whose small grade images rows use (null = wosu!'s badges). */
+    /** The imported skin whose small grade images rows use (null = kosu's badges). */
     private gradeSkin(): LegacySkin | null {
         return this.game.settings.skinInMenus.value ? this.game.skins.current.value : null;
     }

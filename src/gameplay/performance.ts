@@ -5,7 +5,7 @@
  * difficult-slider nerf for dropped sliders and the speed nerf for a
  * high estimated tapping deviation).
  *
- * The attributes come from wosu!'s own difficulty calculation
+ * The attributes come from kosu's own difficulty calculation
  * (beatmap/difficulty), whose aim and speed skills are the classic strain
  * model rather than the current one, so results are an estimate: close
  * on typical maps, not the official figure.

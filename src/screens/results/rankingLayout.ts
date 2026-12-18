@@ -38,7 +38,7 @@ const GRADE_LETTER_MAX_HEIGHT = 860;
 
 /**
  * Whether a skin's grade image (its visible part, in display units) is a
- * letter that fits wosu!'s accuracy circle: stable's letters are about
+ * letter that fits kosu's accuracy circle: stable's letters are about
  * 370×420, while some skins paint a whole ranking-screen composition
  * into them (meant for stable's position), which would be lost in the
  * circle.
@@ -286,8 +286,8 @@ export interface RankingLayer<S> {
 /**
  * The skin whose stable ranking screen to show: the first layer (beatmap
  * skin, then the selected skin) that provides ranking-panel, never
- * wosu!'s own default skin (which keeps the lazer-style results). null =
- * show wosu!'s results.
+ * kosu's own default skin (which keeps the lazer-style results). null =
+ * show kosu's results.
  */
 export function legacyRankingSource<S extends { texture(name: string): unknown }>(
     layers: readonly RankingLayer<S>[],
@@ -301,7 +301,7 @@ export function legacyRankingSource<S extends { texture(name: string): unknown }
 }
 
 /**
- * The first of `names` an imported skin layer provides (not wosu!'s
+ * The first of `names` an imported skin layer provides (not kosu's
  * default skin), e.g. a grade letter only an imported skin would have.
  */
 export function importedSkinElement<T>(

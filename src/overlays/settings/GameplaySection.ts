@@ -48,7 +48,7 @@ export function gameplaySection(game: Game): SectionDef {
                     }),
                     checkboxRow("Kiai flashes on hit objects", s.kiaiFlash, {
                         description:
-                            "wosu!'s default skin: lazer's default-skin flash on circles every beat of a kiai section. Imported osu! skins always flash like osu!stable.",
+                            "kosu's default skin: lazer's default-skin flash on circles every beat of a kiai section. Imported osu! skins always flash like osu!stable.",
                         keywords: "beat pulse flash kiai",
                     }),
                 ],

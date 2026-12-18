@@ -125,7 +125,7 @@ export class Cursor extends Container {
             // A running play keeps its skin (like its playfield); the switch shows from the next play.
             if (!this.playerChain) this.applySkin();
         });
-        // The default skin was redrawn (wosu! skin options): menus show it at once.
+        // The default skin was redrawn (kosu skin options): menus show it at once.
         skins.defaultChanged.add(() => {
             if (!this.playerChain) this.applySkin();
             this.applyMenuSkin();
@@ -370,7 +370,7 @@ export class Cursor extends Container {
     }
 }
 
-const NO_OS_CURSOR_CLASS = "wosu-no-os-cursor";
+const NO_OS_CURSOR_CLASS = "kosu-no-os-cursor";
 let osCursorShown: boolean | null = null;
 
 /**

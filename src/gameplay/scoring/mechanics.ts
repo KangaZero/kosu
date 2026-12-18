@@ -22,7 +22,7 @@ export type GameplayMechanics = (typeof GAMEPLAY_MECHANICS)[number];
 
 export const GAMEPLAY_MECHANICS = ["lazer", "stable"] as const;
 
-/** wosu! is modelled on lazer, so its mechanics are the default. */
+/** kosu is modelled on lazer, so its mechanics are the default. */
 export const DEFAULT_MECHANICS: GameplayMechanics = "lazer";
 
 /** osu!'s fixed miss window: early clicks within it miss (lazer OsuHitWindows.MISS_WINDOW). */
@@ -34,7 +34,7 @@ export const TAIL_LENIENCY = 36;
 /** lazer Spinner.bonus_spins_gap: spins between clearing and the first bonus spin. */
 export const BONUS_SPINS_GAP = 2;
 
-/** The spin speed (RPM) wosu! requires to clear a spinner at OD 0, 5 and 10 (see spinnerClearRpm). */
+/** The spin speed (RPM) kosu requires to clear a spinner at OD 0, 5 and 10 (see spinnerClearRpm). */
 const CLEAR_RPM_AT_OD_ZERO = 108;
 const CLEAR_RPM_AT_OD_FIVE = 180;
 const CLEAR_RPM_AT_OD_TEN = 270;
@@ -52,13 +52,13 @@ const RPM_PER_HALF_SPIN_PER_SECOND = 30;
 const STABLE_BONUS_HALF_SPINS_GAP = 3;
 
 /**
- * The spin speed (RPM) wosu! requires to clear a spinner, in both
+ * The spin speed (RPM) kosu requires to clear a spinner, in both
  * mechanics: DifficultyRange(OD, 108, 180, 270), i.e. 1.8 / 3 / 4.5 full
  * spins per second at OD 0 / 5 / 10.
  *
  * Players found lazer's own requirement (90/150/225 RPM, the
  * DifficultyRange(OD, 3, 5, 7.5) half spins per second stable and lazer
- * share) far too easy, while wosu!'s original rule, full spins at
+ * share) far too easy, while kosu's original rule, full spins at
  * DifficultyRange(OD, 3, 5, 7.5) × 0.7 per second (126/210/315 RPM), was
  * on the hard side. This sits halfway between the two at every OD:
  * (90 + 126) / 2 = 108, (150 + 210) / 2 = 180, (225 + 315) / 2 = 270, which
@@ -81,7 +81,7 @@ export const MAX_SPIN_RPM = (MAX_SPIN_RAD_PER_MS * MILLISECONDS_PER_MINUTE) / (M
 
 /**
  * lazer Spinner.ApplyDefaultsToSelf: spins needed to clear at `clearRpm`
- * (lazer's own 90/150/225 RPM at OD 0/5/10 by default; wosu! plays with
+ * (lazer's own 90/150/225 RPM at OD 0/5/10 by default; kosu plays with
  * spinnerClearRpm), as whole spins, and the bonus spins available (up to
  * 250/380/430 RPM, after a gap of two spins).
  */
@@ -111,7 +111,7 @@ export function lazerSpinnerSpins(
  * (int)(seconds × DifficultyRange(OD, 3, 5, 7.5)), i.e. 1.5/2.5/3.75 full
  * spins per second (90/150/225 RPM, where lazer's clear RPM range comes
  * from, see lazer's OsuLegacyScoreSimulator). `clearRpm` replaces that
- * speed (wosu! plays with spinnerClearRpm): half spins = seconds × RPM / 30.
+ * speed (kosu plays with spinnerClearRpm): half spins = seconds × RPM / 30.
  */
 export function stableSpinnerHalfSpins(durationMs: number, clearRpm: number): number {
     return Math.trunc((durationMs / MILLISECONDS_PER_SECOND) * (clearRpm / RPM_PER_HALF_SPIN_PER_SECOND));

@@ -1,6 +1,6 @@
+import { type GeneratedSkin, generateKosuSkin, type KosuSkinExtras, type SkinCache } from "@/skin/kosu/elements";
+import type { KosuSkinOptions } from "@/skin/kosu/options";
 import type { SkinConfig } from "@/skin/SkinIni";
-import { type GeneratedSkin, generateWosuSkin, type SkinCache, type WosuSkinExtras } from "@/skin/wosu/elements";
-import type { WosuSkinOptions } from "@/skin/wosu/options";
 
 /** One generated image, ready to upload: premultiplied RGBA bytes. */
 export interface PackedImage {
@@ -14,13 +14,13 @@ export interface PackedImage {
 
 export interface PackedSkin {
     config: SkinConfig;
-    extras: WosuSkinExtras;
+    extras: KosuSkinExtras;
     images: PackedImage[];
 }
 
 export interface GenerateRequest {
     id: number;
-    options: WosuSkinOptions;
+    options: KosuSkinOptions;
 }
 
 type GenerateReply = { id: number; skin: PackedSkin } | { id: number; error: string };
@@ -40,24 +40,24 @@ export function packSkin(skin: GeneratedSkin): PackedSkin {
 }
 
 /**
- * Generates wosu!'s skin from its options, in a worker when the browser
+ * Generates kosu's skin from its options, in a worker when the browser
  * has them (drawing every image takes a few hundred ms; the menus keep
  * running meanwhile), else right here. Requests are answered in order;
  * a newer request doesn't cancel an older one.
  */
-export class WosuSkinGenerator {
+export class KosuSkinGenerator {
     private worker: Worker | null = null;
     private failed = false;
     private nextId = 1;
     private readonly pending = new Map<
         number,
-        { options: WosuSkinOptions; resolve: (s: PackedSkin) => void; reject: (e: Error) => void }
+        { options: KosuSkinOptions; resolve: (s: PackedSkin) => void; reject: (e: Error) => void }
     >();
     private readonly cache: SkinCache = new Map();
 
-    generate(options: WosuSkinOptions): Promise<PackedSkin> {
+    generate(options: KosuSkinOptions): Promise<PackedSkin> {
         const worker = this.ensureWorker();
-        if (!worker) return Promise.resolve(packSkin(generateWosuSkin(options, this.cache)));
+        if (!worker) return Promise.resolve(packSkin(generateKosuSkin(options, this.cache)));
         const id = this.nextId++;
         return new Promise<PackedSkin>((resolve, reject) => {
             this.pending.set(id, { options, resolve, reject });
@@ -72,7 +72,7 @@ export class WosuSkinGenerator {
             return null;
         }
         try {
-            const w = new Worker(new URL("./skinWorker.ts", import.meta.url), { type: "module", name: "wosu-skin" });
+            const w = new Worker(new URL("./skinWorker.ts", import.meta.url), { type: "module", name: "kosu-skin" });
             w.onmessage = (e: MessageEvent<GenerateReply>) => {
                 const p = this.pending.get(e.data.id);
                 if (!p) return;
@@ -91,7 +91,7 @@ export class WosuSkinGenerator {
                 this.pending.clear();
                 for (const p of waiting) {
                     try {
-                        p.resolve(packSkin(generateWosuSkin(p.options, this.cache)));
+                        p.resolve(packSkin(generateKosuSkin(p.options, this.cache)));
                     } catch (err) {
                         p.reject(err instanceof Error ? err : new Error(String(err)));
                     }

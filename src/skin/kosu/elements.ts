@@ -1,9 +1,8 @@
 import { normalizedChannels } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import type { SliderProfile } from "@/graphics/slider/sliderGeometry";
-import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
-import { drawText, glyphWidth, type TextStyle, textWidth } from "@/skin/wosu/font";
-import { comboColours, type SliderBodyStyle, TRAIL_FADE, type WosuSkinOptions } from "@/skin/wosu/options";
+import { drawText, glyphWidth, type TextStyle, textWidth } from "@/skin/kosu/font";
+import { comboColours, type KosuSkinOptions, type SliderBodyStyle, TRAIL_FADE } from "@/skin/kosu/options";
 import {
     around,
     circle,
@@ -15,17 +14,18 @@ import {
     roundRect,
     segmentDistance,
     strokes,
-} from "@/skin/wosu/raster";
+} from "@/skin/kosu/raster";
+import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
 
 /**
- * wosu!'s default skin, drawn from its options: every image an osu! skin
+ * kosu's default skin, drawn from its options: every image an osu! skin
  * would ship (all @2x, at osu!'s standard sizes), the skin.ini it would
  * have, and the two things skin.ini can't say (how slider bodies and the
  * cursor trail look), which the game reads from `extras`.
  *
  * Sizes follow osu! (osu! wiki, Skinning/osu!): at @2x a 256px hitcircle
  * spans one circle diameter, so 2 image px are one osu! pixel of a
- * 128-unit circle. Elements wosu! animates itself (judgements, follow
+ * 128-unit circle. Elements kosu animates itself (judgements, follow
  * circle, reverse arrows, follow points, cursor) keep the sizes the
  * previous default skin had, so they sit where they always did.
  */
@@ -33,7 +33,7 @@ import {
 /** How the game draws slider bodies for this skin (osu! skins can't say this in skin.ini). */
 export type SliderLook = SliderProfile;
 
-export interface WosuSkinExtras {
+export interface KosuSkinExtras {
     slider: SliderLook;
     /** lazer's default cursor trail fade time (ms). */
     trailFade: number;
@@ -43,7 +43,7 @@ export interface GeneratedSkin {
     config: SkinConfig;
     /** Images by osu! element name (without @2x or extension); all are @2x. */
     images: Map<string, Raster>;
-    extras: WosuSkinExtras;
+    extras: KosuSkinExtras;
 }
 
 /** Hit circle canvas: one circle diameter at @2x. */
@@ -62,7 +62,7 @@ const JUDGEMENT = { great: 0x66ccff, ok: 0x9be05a, meh: 0xffcc22, miss: 0xff4455
  */
 export type SkinCache = Map<string, { images: Map<string, Raster>; value: number }>;
 
-export function generateWosuSkin(o: WosuSkinOptions, cache: SkinCache = new Map()): GeneratedSkin {
+export function generateKosuSkin(o: KosuSkinOptions, cache: SkinCache = new Map()): GeneratedSkin {
     const images = new Map<string, Raster>();
     const colours = comboColours(o);
     const accent = o.cursorColour;
@@ -101,8 +101,8 @@ export function generateWosuSkin(o: WosuSkinOptions, cache: SkinCache = new Map(
     for (const key of cache.keys()) if (!used.has(key)) cache.delete(key);
 
     const config: SkinConfig = {
-        name: "wosu!",
-        author: "wosu! contributors",
+        name: "kosu",
+        author: "kosu contributors",
         version: LATEST_SKIN_VERSION,
         comboColours: colours,
         sliderBorder: o.sliderBorder === "accent" ? accent : WHITE,
@@ -158,7 +158,7 @@ const blank = (): Raster => new Raster(2, 2);
  * hitcircle (tinted with the combo colour by the game) and
  * hitcircleoverlay (drawn as is, above it).
  */
-function hitCircles(o: WosuSkinOptions, put: Put): void {
+function hitCircles(o: KosuSkinOptions, put: Put): void {
     switch (o.circleStyle) {
         case "flat": {
             const body = new Raster(S, S);
@@ -255,7 +255,7 @@ function luma(color: number): number {
  * filled with light colours. osu! draws them at 0.8 of circle scale, so a
  * glyph px is 0.4 osu! px of a 128-unit circle.
  */
-function comboNumbers(o: WosuSkinOptions, colours: number[], put: Put): number {
+function comboNumbers(o: KosuSkinOptions, colours: number[], put: Put): number {
     const filled = o.circleStyle === "flat" || o.circleStyle === "glossy";
     const light = filled && colours.reduce((sum, colour) => sum + luma(colour), 0) / colours.length > LIGHT_COMBO_LUMA;
     // A third of the circle's height at numberSize 1.
@@ -291,7 +291,7 @@ function comboNumbers(o: WosuSkinOptions, colours: number[], put: Put): number {
  * approachcircle: a thin ring that lands on the circle's rim at hit time
  * (osu! shrinks it from 4× to 1×), with a faint dark edge for contrast.
  */
-function approachCircle(o: WosuSkinOptions, put: Put): void {
+function approachCircle(o: KosuSkinOptions, put: Put): void {
     const w = o.approachWidth * 2;
     const r = new Raster(S, S);
     const rc = RO + 2 - w / 2;
@@ -304,7 +304,7 @@ function approachCircle(o: WosuSkinOptions, put: Put): void {
 // Sliders
 // ---------------------------------------------------------------------------
 
-function sliderParts(o: WosuSkinOptions, put: Put): void {
+function sliderParts(o: KosuSkinOptions, put: Put): void {
     // Ball: a white ring around a dark centre, readable on any body colour (not tinted).
     const ball = new Raster(S, S);
     if (o.circleStyle === "glossy") {
@@ -320,7 +320,7 @@ function sliderParts(o: WosuSkinOptions, put: Put): void {
     }
     put("sliderb", ball);
 
-    // Follow circle: osu!'s 2.4-diameter tracking area, shown as its edge (wosu! scales it up from the ball).
+    // Follow circle: osu!'s 2.4-diameter tracking area, shown as its edge (kosu scales it up from the ball).
     const F = Math.round(2.4 * S);
     const fc = F / 2;
     const follow = new Raster(F, F);
@@ -345,7 +345,7 @@ function sliderParts(o: WosuSkinOptions, put: Put): void {
 }
 
 /** followpoint: drawn additively by the game, pointing along the path (right = forwards). */
-function followPoints(o: WosuSkinOptions, put: Put): void {
+function followPoints(o: KosuSkinOptions, put: Put): void {
     if (o.followPoints === "off") return;
     if (o.followPoints === "dots") {
         const r = new Raster(24, 24);
@@ -401,7 +401,7 @@ function dot(radius: number, colour: number): Raster {
  * hit300 / hit100 / hit50 / hit0. The game pops them in and fades them
  * out; a judgement 46px tall spans 23 osu! px (a sixth of a circle).
  */
-function judgements(o: WosuSkinOptions, put: Put): void {
+function judgements(o: KosuSkinOptions, put: Put): void {
     const h = 46;
     switch (o.judgements) {
         case "numbers":
@@ -542,7 +542,7 @@ const subtractRing = (sdf: (x: number, y: number) => number, w: number) => (x: n
  * image is 30 units across. cursormiddle (a white centre dot) stays put
  * while the cursor expands on presses.
  */
-function cursor(o: WosuSkinOptions, put: Put): void {
+function cursor(o: KosuSkinOptions, put: Put): void {
     const colour = o.cursorColour;
     let r: Raster;
     if (o.cursorStyle === "dot") {
@@ -610,7 +610,7 @@ function cursor(o: WosuSkinOptions, put: Put): void {
 /**
  * score-0 … score-9, score-dot, score-percent and score-x (score,
  * accuracy and combo). 92px tall with 16px of space on top, like the
- * glyphs wosu!'s HUD layout was tuned for.
+ * glyphs kosu's HUD layout was tuned for.
  */
 function scoreFont(put: Put): number {
     const style: TextStyle = { size: 60, weight: 10 };
@@ -664,7 +664,7 @@ function healthBar(accent: number, put: Put): void {
     put("scorebar-bg", bg);
 
     // The marker: a cyan glow at the fill's end. Skins without one (many new-style skins) show this one
-    // too, so it keeps the exact look wosu!'s marker always had.
+    // too, so it keeps the exact look kosu's marker always had.
     const marker = new Raster(42, 60);
     marker.fill(
         (x, y) => {

@@ -15,7 +15,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
  * at any resolution. `scale` multiplies the component's natural size (in
  * those units), `rotation` is in degrees about the origin.
  *
- * No saved layout means the built-in one (wosu!'s default layout for the
+ * No saved layout means the built-in one (kosu's default layout for the
  * default skin, lazer's legacy layout for imported skins), positioned by
  * HUDOverlay's own rules; the editor captures it into a layout the first
  * time something changes.
@@ -69,7 +69,7 @@ export function anchorLabel(a: Anchor): string {
     return a.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])/g, (_m, c: string) => ` ${c.toLowerCase()}`);
 }
 
-/** Built-in layouts: wosu!'s own (default skin) and lazer's legacy one (imported skins). */
+/** Built-in layouts: kosu's own (default skin) and lazer's legacy one (imported skins). */
 export type LayoutKind = "default" | "legacy";
 
 export type HudComponentType =
@@ -110,7 +110,7 @@ export const HUD_COMPONENTS: readonly HudComponentInfo[] = [
     {
         type: "hitErrorMeter",
         name: "Hit error meter",
-        description: "wosu!'s hit error meter: the timing windows with a tick per hit.",
+        description: "kosu's hit error meter: the timing windows with a tick per hit.",
     },
     { type: "legacyHitErrorMeter", name: "Hit error bar (stable)", description: "osu!stable's hit error bar." },
     { type: "keyCounter", name: "Key overlay", description: "Key and mouse button presses." },
@@ -129,14 +129,13 @@ export const HUD_COMPONENTS: readonly HudComponentInfo[] = [
         type: "performancePoints",
         name: "Performance points (pp)",
         description:
-            "A live estimate of the pp for what you have played so far (osu!standard formula, wosu!'s own difficulty calculation).",
+            "A live estimate of the pp for what you have played so far (osu!standard formula, kosu's own difficulty calculation).",
     },
     { type: "judgementCounter", name: "Judgement counter", description: "How many 300s, 100s, 50s and misses so far." },
     {
         type: "modDisplay",
         name: "Mod display",
-        description:
-            "The mods in play: the skin's selection-mod icons where it has them, otherwise wosu!'s mod badges.",
+        description: "The mods in play: the skin's selection-mod icons where it has them, otherwise kosu's mod badges.",
     },
 ];
 

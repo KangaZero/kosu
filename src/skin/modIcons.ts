@@ -2,7 +2,7 @@ import type { ModAcronym } from "@/gameplay/mods";
 
 /**
  * osu!stable's mod icon images (selection-mod-*.png), by mod. Mods stable
- * never had (Daycore, Difficulty Adjust) have none and keep wosu!'s badge.
+ * never had (Daycore, Difficulty Adjust) have none and keep kosu's badge.
  * Autopilot is "relax2" in stable's naming.
  */
 export const MOD_ICON_ELEMENTS: Readonly<Partial<Record<ModAcronym, string>>> = {
@@ -22,7 +22,7 @@ export const MOD_ICON_ELEMENTS: Readonly<Partial<Record<ModAcronym, string>>> = 
     AT: "selection-mod-autoplay",
 };
 
-/** The selection-mod-* images wosu! reads from a skin (only its own mods' icons get decoded). */
+/** The selection-mod-* images kosu reads from a skin (only its own mods' icons get decoded). */
 export const MOD_ICON_IMAGE_NAMES: readonly string[] = Object.values(MOD_ICON_ELEMENTS);
 
 /** The stable image name of a mod's icon, or null when stable has none. */

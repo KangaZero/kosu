@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
-import { generateWosuSkin, type SkinCache } from "@/skin/wosu/elements";
-import { type GenerateRequest, packSkin } from "@/skin/wosu/generate";
+import { generateKosuSkin, type SkinCache } from "@/skin/kosu/elements";
+import { type GenerateRequest, packSkin } from "@/skin/kosu/generate";
 
 /**
- * Draws wosu!'s skin off the main thread (src/skin/wosu/generate.ts),
+ * Draws kosu's skin off the main thread (src/skin/kosu/generate.ts),
  * remembering what it drew so an option change only redraws what it affects.
  */
 // This module runs as a dedicated worker: `self` is the worker scope, not a Window.
@@ -14,7 +14,7 @@ const cache: SkinCache = new Map();
 self.onmessage = (e: MessageEvent<GenerateRequest>) => {
     const { id, options } = e.data;
     try {
-        const packed = packSkin(generateWosuSkin(options, cache));
+        const packed = packSkin(generateKosuSkin(options, cache));
         self.postMessage(
             { id, skin: packed },
             packed.images.map((i) => i.data.buffer)

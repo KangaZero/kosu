@@ -1,8 +1,8 @@
 import { colorChannels } from "@/core/color";
+import { generateKosuSkin } from "@/skin/kosu/elements";
+import type { KosuSkinOptions } from "@/skin/kosu/options";
+import { encodePng } from "@/skin/kosu/png";
 import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
-import { generateWosuSkin } from "@/skin/wosu/elements";
-import type { WosuSkinOptions } from "@/skin/wosu/options";
-import { encodePng } from "@/skin/wosu/png";
 
 /** The scale a generated @2x image carries. */
 const HIGH_RES_SCALE = 0.5;
@@ -14,7 +14,7 @@ const flag = (enabled: boolean): string => (enabled ? "1" : "0");
 /**
  * A skin.ini for a generated skin's config (what osu! would read from it).
  * A value the config leaves out is written as the default the skin chain
- * uses for it, so osu! shows the skin the way wosu! does.
+ * uses for it, so osu! shows the skin the way kosu does.
  */
 export function skinIniText(config: SkinConfig): string {
     const resolved = { ...SKIN_DEFAULTS, ...config };
@@ -56,8 +56,8 @@ export function skinIniText(config: SkinConfig): string {
  * skin.ini. Hitsounds aren't included (they're files in
  * public/assets/skins/default).
  */
-export function wosuSkinFiles(o: WosuSkinOptions): Record<string, Uint8Array> {
-    const skin = generateWosuSkin(o);
+export function kosuSkinFiles(o: KosuSkinOptions): Record<string, Uint8Array> {
+    const skin = generateKosuSkin(o);
     const out: Record<string, Uint8Array> = {};
     for (const [name, r] of skin.images) {
         out[r.scale === HIGH_RES_SCALE ? `${name}@2x.png` : `${name}.png`] = encodePng(r);

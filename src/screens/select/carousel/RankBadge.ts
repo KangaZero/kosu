@@ -41,8 +41,8 @@ export function smallGradeTexture(skin: LegacySkin | null | undefined, grade: Gr
 }
 
 /**
- * wosu!'s take on lazer's TopLocalRank: the best local grade as a small
- * sheared tag in the grade's colour (wosu!'s footer/wedge shear), with a
+ * kosu's take on lazer's TopLocalRank: the best local grade as a small
+ * sheared tag in the grade's colour (kosu's footer/wedge shear), with a
  * glossy top edge and a soft glow. Silver grades (Hidden / Flashlight)
  * get a brushed-metal sheen; SS ranks a little sparkle. An imported skin's
  * ranking-*-small image replaces it (osu!stable's song select).
@@ -97,7 +97,7 @@ export class RankBadge extends Container {
         const ss = isSsGrade(grade);
         const color = gradeColor(grade);
         const light = lerpColor(color, Colors.white, OUTLINE_LIGHTEN);
-        // Parallelogram leaning like the rest of wosu!'s sheared chrome.
+        // Parallelogram leaning like the rest of kosu's sheared chrome.
         const shape = (x0: number, y0: number, x1: number, y1: number): number[] => {
             const k = (y1 - y0) * SHEAR;
             return [x0 + k, y0, x1, y0, x1 - k, y1, x0, y1];
