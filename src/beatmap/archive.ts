@@ -76,6 +76,13 @@ export interface EntryLocation {
 }
 
 const normalizePath = (s: string): string => s.replace(/\\/g, "/").replace(/^\.?\//, "");
+/** macOS zips add a resource fork per file under this folder ("__MACOSX/Skin/._hitcircle.png"). */
+const MAC_RESOURCE_FORK_FOLDER = "__MACOSX/";
+
+/** An archive's real files: "/"-separated paths, without folder entries or macOS resource forks. */
+export function archiveFilePaths(files: readonly string[]): string[] {
+    return files.map(normalizePath).filter((path) => !path.endsWith("/") && !path.startsWith(MAC_RESOURCE_FORK_FOLDER));
+}
 const basename = (s: string): string => {
     const n = normalizePath(s);
     const i = n.lastIndexOf("/");

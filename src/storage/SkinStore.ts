@@ -8,6 +8,7 @@
  * version) stays untouched.
  */
 import { Signal } from "@/core/Signal";
+import { isRecord } from "@/core/typeHelpers";
 import { type Database, type KeyValueStore, openDatabase, type StoreSchema } from "@/storage/idb";
 
 export interface StoredSkin {
@@ -38,9 +39,17 @@ export function compareSkins(a: StoredSkin, b: StoredSkin): number {
     );
 }
 
-function isStoredSkin(v: unknown): v is StoredSkin {
-    const s = v as StoredSkin;
-    return !!s && typeof s.id === "string" && typeof s.name === "string";
+/** A saved row with every field the store reads (compareSkins sorts by author too). */
+function isStoredSkin(value: unknown): value is StoredSkin {
+    return (
+        isRecord(value) &&
+        typeof value.id === "string" &&
+        typeof value.name === "string" &&
+        typeof value.author === "string" &&
+        typeof value.filename === "string" &&
+        Number.isFinite(value.addedAt) &&
+        Number.isFinite(value.sizeBytes)
+    );
 }
 
 export class SkinStore {
@@ -69,6 +78,7 @@ export class SkinStore {
         try {
             for (const row of await this.rows.getAll()) {
                 if (isStoredSkin(row)) this.byId.set(row.id, row);
+                else console.warn("[skins] skipping a saved skin with missing fields", row);
             }
         } catch (e) {
             console.warn("[skins] load failed", e);

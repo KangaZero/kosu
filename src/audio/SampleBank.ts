@@ -95,7 +95,8 @@ export class SampleBank {
     private readonly fetcher: Fetcher;
     private readonly buffers = new Map<SampleName, AudioBuffer>();
     private loading: Promise<void> | null = null;
-    private preferWav: boolean;
+    /** Try .wav first (no Vorbis decoder); a sample whose .ogg won't decode falls back to .wav either way. */
+    private readonly preferWav: boolean;
 
     constructor(engine: AudioEngine, options: { fetcher?: Fetcher; preferWav?: boolean } = {}) {
         this.engine = engine;
@@ -302,9 +303,7 @@ export class SampleBank {
                 this.buffers.set(spec.name, buffer);
                 return;
             } catch {
-                // Decode failure on .ogg means this browser lacks Vorbis:
-                // prefer .wav for the remaining samples.
-                if (ext === "ogg") this.preferWav = true;
+                // Unreadable, or a format this browser can't decode: try the next one.
             }
         }
     }

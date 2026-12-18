@@ -20,7 +20,7 @@ import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { fitText, label } from "@/ui/text";
 import { type ColorProvider, Colors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
-import { gesture } from "@/ui/UIContext";
+import { onTap } from "@/ui/UIContext";
 
 export const CARD_H = 100;
 const THUMB = 100;
@@ -162,8 +162,8 @@ export class BeatmapCard extends UIComponent {
         this.hitArea = new Rectangle(0, 0, 0, CARD_H);
         this.on("pointerenter", () => this.setHover(true));
         this.on("pointerleave", () => this.setHover(false));
-        this.on("pointertap", (e: FederatedPointerEvent) => {
-            if (gesture.suppressClicks || e.button > 0 || !this.set) return;
+        onTap(this, () => {
+            if (!this.set) return;
             ctx.game.uiSounds.click();
             ctx.onOpen(this.set);
         });

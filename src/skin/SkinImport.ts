@@ -2,7 +2,7 @@
  * Recognising and naming imported skins (lazer's SkinImporter), kept free
  * of Pixi and IndexedDB so it runs headlessly.
  */
-import { OszArchive } from "@/beatmap/archive";
+import { archiveFilePaths, OszArchive } from "@/beatmap/archive";
 import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
 
 /** What an archive holds: a skin, a beatmap set, or neither. */
@@ -26,11 +26,9 @@ export function isImportableFilename(name: string): boolean {
     return /\.(osz|osk|zip)$/i.test(name);
 }
 
-const norm = (f: string): string => f.replace(/\\/g, "/").replace(/^\.?\//, "");
-
 /** skin.ini at the archive root, or inside the single folder an export was zipped in. */
 export function findSkinIni(files: readonly string[]): string | null {
-    const paths = files.map(norm).filter((f) => !f.endsWith("/") && !f.startsWith("__MACOSX/"));
+    const paths = archiveFilePaths(files);
     const root = paths.find((f) => /^skin\.ini$/i.test(f));
     if (root) return root;
     const tops = new Set(paths.filter((f) => f.includes("/")).map((f) => f.split("/")[0]));

@@ -1,4 +1,4 @@
-import type { Container } from "pixi.js";
+import type { Container, FederatedPointerEvent } from "pixi.js";
 import type { UISampleName } from "@/audio/UISounds";
 import type { UIComponent } from "@/ui/UIComponent";
 
@@ -92,3 +92,14 @@ export function uiSounds(): UISoundsLike | null {
 export const gesture = {
     suppressClicks: false,
 };
+
+/**
+ * A click on a plain display object, with UIComponent's rules: the primary
+ * button only, and never the end of a scroll drag.
+ */
+export function onTap(target: Container, handler: (event: FederatedPointerEvent) => void): void {
+    target.on("pointertap", (event: FederatedPointerEvent) => {
+        if (event.button > 0 || gesture.suppressClicks) return;
+        handler(event);
+    });
+}

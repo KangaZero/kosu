@@ -47,7 +47,7 @@ describe("SampleBank", () => {
         expect(bufferTag(ctx.sources[ctx.sources.length - 1])).toBe("1"); // ogg payload
     });
 
-    it("falls back to wav when ogg decoding fails, and prefers wav afterwards", async () => {
+    it("falls back to wav when ogg decoding fails", async () => {
         const { engine, ctx } = makeEngine();
         ctx.decodeOk = (data) => data.byteLength !== 1; // no Vorbis support
         const { fetcher, requested } = fetcherFor(allFiles());

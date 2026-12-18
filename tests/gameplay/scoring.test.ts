@@ -53,8 +53,18 @@ describe("ScoreProcessor (ScoreV1)", () => {
         s.applyNested("tick", false);
         expect(s.combo).toBe(0);
         expect(broke).toBe(1);
-        expect(s.sliderTicksTotal).toBe(2);
-        expect(s.sliderTicksHit).toBe(1);
+        // repeats count as ticks (lazer's LargeTickHit)
+        expect(s.sliderTicksTotal).toBe(3);
+        expect(s.sliderTicksHit).toBe(2);
+    });
+
+    it("a dropped repeat is a missed slider tick, like lazer's LargeTickMiss", () => {
+        // A reverse slider without ticks, let go before its arrow: pp reads this count.
+        const score = make();
+        score.applyNested("head", true);
+        score.applyNested("repeat", false);
+        score.applyNested("tail", false);
+        expect(score.sliderTicksTotal - score.sliderTicksHit).toBe(1);
     });
 
     it("spins score 100, bonus spins 1100 (stable)", () => {

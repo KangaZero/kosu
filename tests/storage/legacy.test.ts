@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryAppDatabase } from "@/storage/idb";
 import { type LegacyData, migrateOnce, normalizeLikedList, normalizeSidList, toSetIds } from "@/storage/legacy";
+import { memoryStorage } from "./memoryStorage";
 
 function legacy(over: Partial<LegacyData> = {}): LegacyData {
     return {
@@ -71,25 +72,11 @@ describe("readLegacyData from localStorage (localforage fallback driver)", () =>
         vi.resetModules();
     });
 
-    function fakeStorage(entries: Record<string, string>): Storage {
-        const keys = Object.keys(entries);
-        return {
-            get length() {
-                return keys.length;
-            },
-            key: (i: number) => keys[i] ?? null,
-            getItem: (k: string) => (k in entries ? entries[k] : null),
-            setItem: () => undefined,
-            removeItem: () => undefined,
-            clear: () => undefined,
-        } as Storage;
-    }
-
     it("decodes JSON values and lfsc-encoded blobs", async () => {
         const osz = btoa("PK\u0003\u0004rest");
         vi.stubGlobal(
             "localStorage",
-            fakeStorage({
+            memoryStorage({
                 "localforage/likedsidset": JSON.stringify([1, 2, 2, 3]),
                 "localforage/videosidset": JSON.stringify(["9"]),
                 "localforage/playhistory1000": JSON.stringify([{ sid: 1, title: "T", grade: "SS" }, null]),
@@ -117,7 +104,7 @@ describe("readLegacyData from localStorage (localforage fallback driver)", () =>
     });
 
     it("is empty and ok when nothing was stored", async () => {
-        vi.stubGlobal("localStorage", fakeStorage({}));
+        vi.stubGlobal("localStorage", memoryStorage({}));
         const mod = await import("@/storage/legacy");
         const data = await mod.readLegacyData();
         expect(data.ok).toBe(true);

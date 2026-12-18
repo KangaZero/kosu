@@ -4,7 +4,7 @@ import { tween } from "@/core/Tweener";
 import type { Choice } from "@/overlays/listing/ListingPager";
 import { label } from "@/ui/text";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
-import { gesture, uiSounds } from "@/ui/UIContext";
+import { onTap, uiSounds } from "@/ui/UIContext";
 
 export interface TabStripStyle {
     size: number;
@@ -83,7 +83,7 @@ export class TabStrip<T> extends UIComponent {
                 if (this.hovered_ === item) this.hovered_ = null;
                 this.paint(item);
             });
-            hit.on("pointertap", () => this.pick(item));
+            onTap(hit, () => this.pick(item));
             this.addChild(hit);
             this.items.push(item);
         }
@@ -106,7 +106,7 @@ export class TabStrip<T> extends UIComponent {
     }
 
     private pick(item: Item<T>): void {
-        if (gesture.suppressClicks || Object.is(item.choice.value, this._value)) return;
+        if (Object.is(item.choice.value, this._value)) return;
         uiSounds()?.click("tab");
         this._value = item.choice.value;
         this.refresh(true);

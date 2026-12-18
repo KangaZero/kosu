@@ -1,12 +1,13 @@
 import { BitmapText, Container, Graphics, Rectangle, Sprite } from "pixi.js";
+import { formatAccuracy } from "@/core/format";
 import { clamp01 } from "@/core/math";
+import { elementAt } from "@/core/typeHelpers";
 import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { ModIcon } from "@/overlays/mods/ModIcon";
 import {
     DEFAULT_DIGIT_WIDTH,
-    formatLegacyAccuracy,
     HIT_COUNT_IMAGES,
     healthGraphPoints,
     type LegacyRankingLayout,
@@ -139,9 +140,12 @@ export class LegacyRanking extends UIComponent {
         counts.forEach((n, i) => {
             const col = Math.floor(i / 3),
                 row = i % 3;
-            const tex = HIT_COUNT_IMAGES[i].map((n) => first(n)).find((t) => !!t) ?? null;
-            if (tex) {
-                const s = skinSprite(tex, L.hitImageScale);
+            const texture =
+                elementAt(HIT_COUNT_IMAGES, i)
+                    .map((name) => first(name))
+                    .find((candidate) => !!candidate) ?? null;
+            if (texture) {
+                const s = skinSprite(texture, L.hitImageScale);
                 s.anchor.set(0.5);
                 s.position.set(L.hitImage.x + col * L.column, L.hitImage.y + row * L.row);
                 this.content.addChild(s);
@@ -161,7 +165,7 @@ export class LegacyRanking extends UIComponent {
             this.content.addChild(s);
         }
         number(`${Math.max(0, r.maxCombo)}x`, L.maxCombo.x, L.maxCombo.y, L.numberHeight);
-        number(formatLegacyAccuracy(r.accuracy), L.accuracy.x, L.accuracy.y, L.numberHeight);
+        number(formatAccuracy(r.accuracy), L.accuracy.x, L.accuracy.y, L.numberHeight);
 
         // --- HP graph ---------------------------------------------------------------
         const graphTex = first("ranking-graph");
@@ -258,13 +262,13 @@ export class LegacyRanking extends UIComponent {
     private healthGraph(): Graphics {
         const g = new Graphics();
         const { points, high } = healthGraphPoints(this.result.healthGraph, this.layout.graphBox);
-        for (let i = 1; i < points.length; i++) {
-            const a = points[i - 1],
-                b = points[i];
-            g.moveTo(a.x, a.y)
-                .lineTo(b.x, b.y)
-                .stroke({ width: 2.5, color: high[i - 1] ? 0x99ff33 : 0xff3333, cap: "round" });
-        }
+        points.forEach((end, index) => {
+            const start = points[index - 1];
+            if (!start) return;
+            g.moveTo(start.x, start.y)
+                .lineTo(end.x, end.y)
+                .stroke({ width: 2.5, color: high[index - 1] ? 0x99ff33 : 0xff3333, cap: "round" });
+        });
         return g;
     }
 
