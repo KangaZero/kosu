@@ -1,0 +1,13 @@
+language js
+
+// Names say what they hold: no 1–2 letter names and no clipped abbreviations.
+// Allowed: coordinate axes (x, y, z), whole words (id, ok), Vitest's `it` and `vi`,
+// and a bare `_` for a value that is deliberately ignored.
+JsIdentifierBinding() as $name where {
+    or {
+        $name <: r"^_?[A-Za-z$][A-Za-z0-9$]?$",
+        $name <: r"^_?(?:arr|btn|buf|cb|cfg|cnt|ctx|cur|curr|def|dst|el|elem|err|evt|ext|fn|idx|img|init|lbl|len|lib|msg|num|obj|objs|opt|opts|pos|prev|pts|req|res|sel|src|str|tex|tmp|txt|val)$"
+    },
+    not $name <: r"^(?:x|y|z|id|ok|it|vi)$",
+    register_diagnostic(span=$name, message="Use a name that says what this holds: no 1–2 letter names or abbreviations.", severity="warn")
+}
