@@ -12,6 +12,12 @@ import { counterText, fitText, label } from "@/ui/text";
 import { Colors, Metrics } from "@/ui/theme";
 import { type TooltipText, UIComponent } from "@/ui/UIComponent";
 
+/** A captioned toolbar button starts its caption this far in (the icon sits before it). */
+const CAPTION_INSET = 48;
+/** The user chip: room after the name, and the widest name before it is trimmed. */
+const USER_CAPTION_GAP = 8;
+const USER_CAPTION_MAX_WIDTH = 140;
+
 /** One toolbar slot: icon (+ optional caption), hover wash, active bar. */
 class ToolbarButton extends UIComponent {
     private readonly hoverBg = new Graphics();
@@ -44,9 +50,12 @@ class ToolbarButton extends UIComponent {
         if (new.target === ToolbarButton) this.sizeToContent();
     }
 
-    /** Fit the caption (or just the icon). Each subclass calls it last in its constructor. */
+    /** Fit the caption (or just the icon). Each subclass calls it last in its constructor (UserButton: its name binding). */
     protected sizeToContent(): void {
-        this.resize(this.caption ? 48 + this.caption.width : Metrics.toolbarHeight + 4, Metrics.toolbarHeight);
+        this.resize(
+            this.caption ? CAPTION_INSET + this.caption.width : Metrics.toolbarHeight + 4,
+            Metrics.toolbarHeight
+        );
     }
 
     protected override onResize(w: number, h: number): void {
@@ -194,14 +203,14 @@ class UserButton extends ToolbarButton {
         this.glyph.visible = false;
         this.avatar = new Avatar(26, game.profile.avatar, { radius: 6 });
         this.addChildAt(this.avatar, 2);
+        this.onActivate = () => game.profileOverlay.toggle();
+        // Immediate: the startup name is trimmed and sized like any later rename (this also sizes the chip).
         this.disposer.add(
             game.profile.name.bind((name) => {
-                if (this.caption) fitText(this.caption, 140, name);
-                this.resize(48 + (this.caption?.width ?? 0) + 8, this._h);
-            })
+                if (this.caption) fitText(this.caption, USER_CAPTION_MAX_WIDTH, name);
+                this.resize(CAPTION_INSET + (this.caption?.width ?? 0) + USER_CAPTION_GAP, Metrics.toolbarHeight);
+            }, true)
         );
-        this.onActivate = () => game.profileOverlay.toggle();
-        this.sizeToContent();
     }
 
     protected override onResize(w: number, h: number): void {

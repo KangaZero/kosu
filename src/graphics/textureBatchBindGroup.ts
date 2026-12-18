@@ -1,6 +1,6 @@
 /**
  * wosu!'s replacement for pixi.js's internal `getTextureBatchBindGroup`
- * (pixi.js 8.22, `lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs`),
+ * (pixi.js 8.23, `lib/rendering/batcher/gpu/getTextureBatchBindGroup.mjs`),
  * swapped in by tools/pixiBindGroupCache.ts (a resolveId hook in
  * vite.config.ts, used by the build and the dev dependency pre-bundle), so
  * no patch has to survive `npm ci`. In dev, edits here only apply after the
@@ -22,8 +22,10 @@
  * - groups unused for UNUSED_MS are swept out when new ones are created.
  * An evicted group stops listening to its textures, so nothing keeps it
  * alive but the batches still holding it. If such a batch uses it again it
- * re-subscribes and rebuilds its key first, so it behaves exactly like
- * pixi's own group (a destroyed slot is nulled, as pixi does).
+ * re-subscribes and re-keys from its current resources first (pixi 8.23 keys
+ * a group eagerly: a stale key would find the old GPU bind group in pixi's
+ * hash). A destroyed resource's slot gets Texture.EMPTY's source or style
+ * instead of pixi's null, so such a draw shows nothing rather than failing.
  *
  * When upgrading pixi.js, diff its getTextureBatchBindGroup.mjs against
  * this file (the hash and the resource layout must stay the same).
@@ -107,23 +109,37 @@ function cachedGroupClass(): GroupCtor {
             }
             // Pixi's handling, minus its warning: the cache (not a live draw) held it.
             this.evict();
-            const resources = this.resources as Record<string, BindResource | null>;
-            for (const k in resources) if (resources[k] === resource) resources[k] = null;
-            this.markDirty();
+            this.replaceDestroyed();
         }
 
         private used(): void {
             this.lastUsed = performance.now();
-            if (this.listening || !this.resources) return;
-            // Evicted but drawn again: follow resource changes again and rebuild the key,
-            // which may be stale if a texture was resized or reuploaded meanwhile.
+            const resources = this.resources;
+            if (this.listening || !resources) return;
+            // Evicted but drawn again: follow resource changes again and re-key from the current
+            // resources, as a texture may have been resized, reuploaded or destroyed meanwhile.
             this.listening = true;
-            for (const k in this.resources) this.resources[k]?.on?.("change", this.onResourceChange, this);
-            this.markDirty();
+            this.replaceDestroyed();
+            for (const index in resources) {
+                const resource = resources[index];
+                if (!resource) continue;
+                resource.on?.("change", this.onResourceChange, this);
+                // Pixi re-keys the slot from the resource's current id and drops the stale GPU entry.
+                super.onResourceChange(resource);
+            }
         }
 
-        private markDirty(): void {
-            (this as unknown as { _dirty: boolean })._dirty = true;
+        /** Slots holding a destroyed resource get Texture.EMPTY's source or style; setResourceUnwatched re-keys them. */
+        private replaceDestroyed(): void {
+            const resources = this.resources;
+            if (!resources) return;
+            for (const index in resources) {
+                const resource = resources[index];
+                if (!resource?.destroyed) continue;
+                const empty =
+                    resource._resourceType === "textureSampler" ? Texture.EMPTY.source.style : Texture.EMPTY.source;
+                this.setResourceUnwatched(empty, Number(index));
+            }
         }
     };
     return groupCtor;
