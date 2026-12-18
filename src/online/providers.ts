@@ -11,7 +11,8 @@
  * cannot be built from a cross-origin resource without CORS.
  */
 
-export type ProviderId = "sayobot" | "mino" | "nerinyan";
+export const PROVIDER_IDS = ["sayobot", "mino", "nerinyan"] as const;
+export type ProviderId = (typeof PROVIDER_IDS)[number];
 export type ListKind = "latest" | "popular" | "random" | "search" | "genre";
 
 export interface OnlineDifficulty {
@@ -93,8 +94,11 @@ export interface Provider {
 
 const SAYO_CDN = "https://cdn.sayobot.cn:25225";
 
+type CoverFormat = "webp" | "jpg";
+export type CoverUrl = `${typeof SAYO_CDN}/beatmaps/${number}/covers/cover.${CoverFormat}`;
+
 /** CORS-enabled cover image (webp; jpg for engines without webp). */
-export function coverUrl(sid: number, format: "webp" | "jpg" = "webp"): string {
+export function coverUrl(sid: number, format: CoverFormat = "webp"): CoverUrl {
     return `${SAYO_CDN}/beatmaps/${sid}/covers/cover.${format}`;
 }
 
@@ -250,7 +254,7 @@ function sayoListRow(r: Json): OnlineSet {
     };
 }
 
-const sayobot: Provider = {
+const sayobot = {
     id: "sayobot",
     name: "SayoBot",
     browse: true,
@@ -324,7 +328,7 @@ const sayobot: Provider = {
             difficulties: diffs,
         };
     },
-};
+} satisfies Provider;
 
 // ---------------------------------------------------------------------------
 // Mino (catboy.best, osu!api-v2 shaped)
@@ -390,7 +394,7 @@ function minoSingle(json: unknown): Json | null {
     return isObj(set) && n(set.id) > 0 ? set : null;
 }
 
-const mino: Provider = {
+const mino = {
     id: "mino",
     name: "Mino",
     browse: true,
@@ -429,13 +433,13 @@ const mino: Provider = {
         const set = minoSingle(json);
         return set ? minoSet(set, true) : null;
     },
-};
+} satisfies Provider;
 
 // ---------------------------------------------------------------------------
 // NeriNyan (downloads only)
 // ---------------------------------------------------------------------------
 
-const nerinyan: Provider = {
+const nerinyan = {
     id: "nerinyan",
     name: "NeriNyan",
     browse: false,
@@ -454,9 +458,10 @@ const nerinyan: Provider = {
     normalizeList: () => [],
     normalizeDifficulties: () => [],
     normalizeSet: () => null,
-};
+} satisfies Provider;
 
-export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = { sayobot, mino, nerinyan };
+/** Keyed by id: the mapped type also checks each provider sits under its own `id`. */
+export const PROVIDERS: { readonly [K in ProviderId]: Provider & { readonly id: K } } = { sayobot, mino, nerinyan };
 
 export const DEFAULT_BROWSE: ProviderId = "sayobot";
 export const DEFAULT_DOWNLOAD: ProviderId = "mino";
@@ -473,22 +478,13 @@ function isProviderId(id: unknown): id is ProviderId {
 }
 
 /**
- * Sanitize stored choices exactly like the old `currentProviders`:
- * missing values take the defaults, a browse choice that can't browse
- * falls back to SayoBot, and an unknown download id falls back to SayoBot.
+ * Sanitize stored choices: a missing or unknown id, or a browse choice
+ * that can't browse, takes the default.
  */
 export function resolveProviders(browseId?: string | null, downloadId?: string | null): ResolvedProviders {
-    let b: string = browseId || DEFAULT_BROWSE;
-    let d: string = downloadId || DEFAULT_DOWNLOAD;
-    if (!isProviderId(b) || !PROVIDERS[b].browse) b = "sayobot";
-    if (!isProviderId(d)) d = "sayobot";
-    const bid = b as ProviderId,
-        did = d as ProviderId;
-    return { browse: PROVIDERS[bid], download: PROVIDERS[did], browseId: bid, downloadId: did };
-}
-
-export function downloadUrl(provider: Provider, sid: number, withVideo: boolean): string {
-    return provider.downloadUrl(sid, withVideo);
+    const b = isProviderId(browseId) && PROVIDERS[browseId].browse ? browseId : DEFAULT_BROWSE;
+    const d = isProviderId(downloadId) ? downloadId : DEFAULT_DOWNLOAD;
+    return { browse: PROVIDERS[b], download: PROVIDERS[d], browseId: b, downloadId: d };
 }
 
 /** Providers selectable for browsing / downloading (settings dropdowns). */

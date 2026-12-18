@@ -4,7 +4,7 @@ import { isRecord } from "@/core/typeHelpers";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
-import type { ProviderId } from "@/online/providers";
+import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
 
 export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
@@ -31,6 +31,8 @@ const ENUM_VALUES = {
     gameplayMechanics: GAMEPLAY_MECHANICS,
     confineMouse: CONFINE_MOUSE_MODES,
     menuBackgroundSource: MENU_BACKGROUND_SOURCES,
+    browseProvider: PROVIDER_IDS,
+    downloadProvider: PROVIDER_IDS,
 } as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
 
 /** Saved JSON that must be an object; anything else (null, a number, an array) is corrupt. */
@@ -171,8 +173,8 @@ export class GameSettings {
     readonly wosuSkin = new Bindable<Readonly<WosuSkinOptions>>(DEFAULT_WOSU_SKIN);
 
     // Online
-    readonly browseProvider = new Bindable<ProviderId>("sayobot");
-    readonly downloadProvider = new Bindable<ProviderId>("mino");
+    readonly browseProvider = new Bindable<ProviderId>(DEFAULT_BROWSE);
+    readonly downloadProvider = new Bindable<ProviderId>(DEFAULT_DOWNLOAD);
 
     // Session state worth remembering
     readonly selectedMods = new Bindable<readonly ModAcronym[]>([]);
