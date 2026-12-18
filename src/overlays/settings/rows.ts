@@ -14,6 +14,9 @@ import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
+/** A text row's font size unless it asks for another. */
+const TEXT_ROW_FONT_SIZE = 13;
+
 /** Horizontal padding inside the settings content column. */
 export const ROW_PAD = 20;
 
@@ -64,7 +67,7 @@ export class SettingsRow extends UIComponent {
         readonly control: UIComponent,
         keywords: string,
         private readonly bindable: Restorable | null,
-        opts: RowOptions = {}
+        opts: RowOptions
     ) {
         super();
         this.keywords = `${keywords} ${opts.keywords ?? ""} ${opts.description ?? ""}`.toLowerCase();
@@ -162,8 +165,8 @@ export class TextBlock extends UIComponent implements Measurable {
 
     constructor(
         content: string,
-        private readonly color: number = Colors.grayC,
-        private readonly size = 13
+        private readonly color: number,
+        private readonly size: number
     ) {
         super();
         this.text = label(content, { size, weight: "500", color, wrap: 300, lineHeight: size + 6 });
@@ -193,7 +196,12 @@ export class NoticeBox extends UIComponent implements Measurable {
     private readonly text: Text;
     private readonly button: Button | null;
 
-    constructor(content: string, color: number, iconName: IconName, action?: { text: string; onClick: () => void }) {
+    constructor(
+        content: string,
+        color: number,
+        iconName: IconName,
+        action: { text: string; onClick: () => void } | undefined
+    ) {
         super();
         this.bg = new Box({ color, alpha: 0.18, radius: 6, border: { width: 1, color, alpha: 0.6 } });
         this.glyph = icon(iconName, 16, color);
@@ -251,7 +259,7 @@ export function dropdownRow<T>(
     caption: string,
     items: DropdownItem<T>[],
     b: Bindable<T>,
-    opts: RowOptions = {}
+    opts: RowOptions
 ): SettingsRow {
     const d = new Dropdown(items, b);
     const words = items.map((i) => i.label).join(" ");
@@ -260,7 +268,7 @@ export function dropdownRow<T>(
     return row;
 }
 
-export function keyBindRow(caption: string, b: Bindable<string>, opts: RowOptions = {}): SettingsRow {
+export function keyBindRow(caption: string, b: Bindable<string>, opts: RowOptions): SettingsRow {
     const btn = new KeyBindButton(caption, b);
     const row = new SettingsRow(btn, `${caption} key binding`, b, opts);
     // A capture left armed would swallow and bind the next key pressed anywhere.
@@ -271,7 +279,7 @@ export function keyBindRow(caption: string, b: Bindable<string>, opts: RowOption
 export function textBoxRow(
     caption: string,
     b: Bindable<string>,
-    opts: RowOptions & { placeholder?: string; maxLength?: number } = {}
+    opts: RowOptions & { placeholder?: string; maxLength?: number }
 ): SettingsRow {
     const box = new TextBox({ placeholder: opts.placeholder, maxLength: opts.maxLength, fontSize: 15 });
     box.setValue(b.value, false);
@@ -287,7 +295,7 @@ export function textBoxRow(
 export function buttonRow(
     text: string,
     onClick: () => void,
-    opts: RowOptions & { color?: number; icon?: IconName } = {}
+    opts: RowOptions & { color?: number; icon?: IconName }
 ): SettingsRow {
     const btn = new Button(text, { color: opts.color ?? Colors.pinkDark, height: 38, icon: opts.icon, fontSize: 14 });
     btn.onActivate = onClick;
@@ -296,9 +304,9 @@ export function buttonRow(
 
 export function textRow(
     content: string,
-    opts: RowOptions & { color?: number; size?: number } = {}
+    opts: RowOptions & { color?: number; size?: number }
 ): { row: SettingsRow; block: TextBlock } {
-    const block = new TextBlock(content, opts.color, opts.size);
+    const block = new TextBlock(content, opts.color ?? Colors.grayC, opts.size ?? TEXT_ROW_FONT_SIZE);
     return { row: new SettingsRow(block, content, null, opts), block };
 }
 
@@ -306,7 +314,7 @@ export function noticeRow(
     content: string,
     color: number,
     iconName: IconName,
-    opts: RowOptions & { action?: { text: string; onClick: () => void } } = {}
+    opts: RowOptions & { action?: { text: string; onClick: () => void } }
 ): SettingsRow {
     return new SettingsRow(new NoticeBox(content, color, iconName, opts.action), content, null, opts);
 }

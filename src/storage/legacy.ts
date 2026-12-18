@@ -259,7 +259,7 @@ export async function migrateOnce(
     kv: KeyValueStore<string, unknown>,
     flag: string,
     apply: (data: LegacyData) => Promise<void> | void,
-    source: LegacySource = readLegacyData
+    source: LegacySource
 ): Promise<boolean> {
     const key = `legacy:${flag}`;
     try {

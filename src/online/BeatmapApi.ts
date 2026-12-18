@@ -108,7 +108,7 @@ export class BeatmapApi {
         private readonly fetchImpl: FetchFn = (i, init) => fetch(i, init)
     ) {}
 
-    async list(kind: ListKind, opts: ListOptions = {}): Promise<ListResult> {
+    async list(kind: ListKind, opts: ListOptions): Promise<ListResult> {
         if (kind === "search") return this.search(opts);
         const browse = this.getProviders().browse;
         const limit = Math.max(1, opts.limit ?? 20);

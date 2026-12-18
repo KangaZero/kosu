@@ -29,7 +29,7 @@ export interface TweenOptions {
 interface TweenPoint {
     x: number;
     y: number;
-    set(x: number, y?: number): void;
+    set(x: number, y: number): void;
 }
 
 /** A display object's points, which the point props below read and write. */
@@ -303,10 +303,10 @@ export class Tweener {
         for (const running of list.slice()) running.finish();
     }
 
-    isTweening<Key extends string = never>(target: Tweenable<NoInfer<Key>> & WeakKey, prop?: Key): boolean {
+    isTweening<Key extends string>(target: Tweenable<NoInfer<Key>> & WeakKey, prop: Key): boolean {
         const list = this.byTarget.get(target);
         if (!list) return false;
-        return list.some((running) => !running.done && !running.cancelled && (!prop || running.hasProp(prop)));
+        return list.some((running) => !running.done && !running.cancelled && running.hasProp(prop));
     }
 
     update(elapsedMs: number): void {
@@ -363,8 +363,8 @@ export const tweener = new Tweener();
 export const tween = <Key extends string>(
     target: Tweenable<NoInfer<Key>> & WeakKey,
     props: Readonly<Record<Key, number>>,
-    options?: TweenOptions
+    options: TweenOptions
 ): Tween => tweener.to(target, props, options);
 
-export const delay = (delayMs: number, callback: () => void, owner?: WeakKey): Tween =>
+export const delay = (delayMs: number, callback: () => void, owner: WeakKey): Tween =>
     tweener.delay(delayMs, callback, owner);

@@ -120,7 +120,7 @@ export function generateSliderEvents(
     tickDistance: number,
     totalDistance: number,
     slides: number,
-    tail: SliderTailMode = "legacy"
+    tail: SliderTailMode
 ): SliderEventDescriptor[] {
     const length = Math.min(MAX_SLIDER_LENGTH, totalDistance);
     const tickDist = Math.min(Math.max(tickDistance, 0), length);

@@ -282,11 +282,7 @@ export class LegacySkin {
      * wosu!'s generated skin (src/skin/wosu): images drawn in code rather
      * than read from files, already premultiplied, uploaded as they are.
      */
-    static fromImages(
-        config: SkinConfig,
-        images: readonly PackedImage[],
-        extras: WosuSkinExtras | null = null
-    ): LegacySkin {
+    static fromImages(config: SkinConfig, images: readonly PackedImage[], extras: WosuSkinExtras | null): LegacySkin {
         const skin = new LegacySkin(config);
         skin.extras = extras;
         for (const i of images) {

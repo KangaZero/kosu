@@ -5,7 +5,7 @@ import type { Grade } from "@/storage/ScoreStore";
 /** Pure helpers for the results screen (kept separate so they're testable). */
 
 /** Strong ease-out (lazer's accuracy circle uses OutPow10). */
-export const easeOutPow = (t: number, p = 6): number => 1 - (1 - clamp01(t)) ** p;
+export const easeOutPow = (t: number, p: number): number => 1 - (1 - clamp01(t)) ** p;
 export const easeOutQuint = (t: number): number => 1 - (1 - clamp01(t)) ** 5;
 
 export interface HitWindows {
@@ -15,7 +15,11 @@ export interface HitWindows {
 }
 
 /** Stable hit windows for the difficulty's OD after EZ/HR or Difficulty Adjust (`settings`). */
-export function hitWindowsFor(od: number, mods: readonly ModAcronym[], settings?: ModSettingsMap): HitWindows {
+export function hitWindowsFor(
+    od: number,
+    mods: readonly ModAcronym[],
+    settings: ModSettingsMap | undefined
+): HitWindows {
     const adj = adjustDifficulty({ cs: 5, ar: 5, od, hp: 5 }, sanitizeMods(mods, settings));
     return { w300: 80 - 6 * adj.od, w100: 140 - 8 * adj.od, w50: 200 - 10 * adj.od };
 }

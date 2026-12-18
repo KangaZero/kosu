@@ -80,7 +80,7 @@ export class ScorePanel extends UIComponent {
         private readonly game: Game,
         private readonly result: ScoreResult,
         selection: Selection,
-        letter: SkinTexture | null = null
+        letter: SkinTexture | null
     ) {
         super();
         const r = result;

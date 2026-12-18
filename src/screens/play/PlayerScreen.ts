@@ -80,17 +80,17 @@ export interface PlayerOptions {
     /** Decoded song, already rate-adjusted for DT/HT/NC/DC. */
     track: MusicTrack;
     /** Retries so far for this beatmap (shown in the pause menu). */
-    retryCount?: number;
+    retryCount: number;
     /** Parsed storyboard (.osb + this difficulty's events), if the map has one. */
-    storyboard?: Storyboard | null;
+    storyboard: Storyboard | null;
     /** The map's own skin elements and hitsounds (owned by the loader). */
-    beatmapSkin?: LegacySkin | null;
+    beatmapSkin: LegacySkin | null;
     /** Watch this replay (lazer's ReplayPlayer) instead of playing; `mods` are the score's. */
-    replay?: ReplayInfo | null;
+    replay: ReplayInfo | null;
     /** Replays: start watching from this song time (a backward seek). */
-    startAt?: number | undefined;
+    startAt: number | undefined;
     /** Replays: the viewer's controls, carried across a backward seek's rebuild. */
-    replayView?: ReplayViewState | null;
+    replayView: ReplayViewState | null;
 }
 
 /** The replay viewer's own state (lazer keeps it on the ReplayPlayer). */
@@ -1461,7 +1461,7 @@ export class PlayerScreen extends Screen {
         const span = b.endTime - b.startTime;
         const time = this.phase === "failed" ? this.failedAtTime : this.clock.frameTime;
         return {
-            retries: this.options.retryCount ?? 0,
+            retries: this.options.retryCount,
             progress: span > 0 ? clamp01((time - b.startTime) / span) * 100 : 0,
             accuracy: this.score.accuracy,
         };

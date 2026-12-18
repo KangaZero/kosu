@@ -144,18 +144,18 @@ export class HealthProcessor {
      * A top-level judgement: a circle, a slider's final judgement or a
      * spinner. `index` is the object's index (for lazer's combo bonus).
      */
-    applyMain(result: HitResult, index = -1): void {
+    applyMain(result: HitResult, index: number): void {
         if (this.mechanics === "stable") {
             this.change(this.mainIncrease(result));
             return;
         }
         // lazer: a slider's own judgement is IgnoreHit / IgnoreMiss (no health
         // of its own, can't fail you when hit), but it carries the combo bonus.
-        const isSlider = index >= 0 && this.o.objects?.[index]?.kind === "slider";
-        if (index >= 0 && this.newCombo[index]) this.comboResult = COMBO_PERFECT;
+        const isSlider = this.o.objects?.[index]?.kind === "slider";
+        if (this.newCombo[index]) this.comboResult = COMBO_PERFECT;
         if (!isSlider) this.trackCombo(result);
         let delta = isSlider ? 0 : this.mainIncrease(result);
-        if (index >= 0 && this.lastInCombo[index] && result !== "miss") {
+        if (this.lastInCombo[index] && result !== "miss") {
             delta += this.comboResult === COMBO_PERFECT ? 0.07 : this.comboResult === COMBO_GOOD ? 0.05 : 0.03;
         }
         this.change(delta, !(isSlider && result !== "miss"));
@@ -187,7 +187,7 @@ export class HealthProcessor {
     }
 
     /** A spinner spin (SmallBonus) or bonus spin (LargeBonus). Bonus results never fail you. */
-    applySpin(bonus = false): void {
+    applySpin(bonus: boolean): void {
         this.change((bonus ? 0.01 : 0.0085) * this.hpMultiplier, false);
     }
 

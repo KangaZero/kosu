@@ -59,8 +59,8 @@ export class LocalProfile {
         return check;
     }
 
-    /** Save a cropped profile picture (`crop` in image pixels; default: centre square). */
-    async setAvatar(image: ImageBitmap, crop: CropRect = cropRect(image.width, image.height)): Promise<void> {
+    /** Save a cropped profile picture (`crop` in image pixels; `cropRect` gives the centre square). */
+    async setAvatar(image: ImageBitmap, crop: CropRect): Promise<void> {
         const blob = await renderCrop(image, crop, AVATAR_SIZE, AVATAR_SIZE, "image/png");
         await (await this.database()).kv.put(blob, AVATAR_KEY);
         this.replace(this.avatar, await textureFromBlob(blob, AVATAR_SIZE));

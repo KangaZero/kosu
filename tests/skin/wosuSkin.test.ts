@@ -211,7 +211,7 @@ describe("generated skin", () => {
 
 describe("slider body profile", () => {
     it("keeps osu!'s profile by default and can use combo-coloured borders and shading", () => {
-        const legacy = sliderLutData([0xff0000], null, null);
+        const legacy = sliderLutData([0xff0000], null, null, LEGACY_SLIDER_PROFILE);
         expect(sliderLutData([0xff0000], null, null, LEGACY_SLIDER_PROFILE).data).toEqual(legacy.data);
         const combo = sliderLutData([0x00ff00], null, 0xffffff, {
             ...LEGACY_SLIDER_PROFILE,

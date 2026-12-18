@@ -254,7 +254,7 @@ class UnstableRateElement extends HudElement<UnstableRateCounter> {
         return this.view.box;
     }
     override update(_dt: number, s: HUDState): void {
-        this.view.set(this.tracker.update(s.hitErrors ?? [], s.rate));
+        this.view.set(this.tracker.update(s.hitErrors, s.rate));
     }
 }
 
@@ -266,12 +266,10 @@ class PerformanceElement extends HudElement<PerformancePointsCounter> {
     }
     override update(dt: number, s: HUDState): void {
         const st = s.stats;
-        if (st) {
-            const key = `${st.great}|${st.ok}|${st.meh}|${st.miss}|${st.maxCombo}|${st.accuracy}|${st.sliderEndsHit}|${st.sliderEndsJudged}|${st.tickMisses}`;
-            if (key !== this.key) {
-                this.key = key;
-                this.view.set(this.env.performance().pp(st));
-            }
+        const key = `${st.great}|${st.ok}|${st.meh}|${st.miss}|${st.maxCombo}|${st.accuracy}|${st.sliderEndsHit}|${st.sliderEndsJudged}|${st.tickMisses}`;
+        if (key !== this.key) {
+            this.key = key;
+            this.view.set(this.env.performance().pp(st));
         }
         this.view.update(dt);
     }
@@ -282,8 +280,8 @@ class JudgementElement extends HudElement<JudgementCounter> {
         return this.view.box;
     }
     override update(_dt: number, s: HUDState): void {
-        const st = s.stats;
-        if (st) this.view.set(st.great, st.ok, st.meh, st.miss);
+        const { great, ok, meh, miss } = s.stats;
+        this.view.set(great, ok, meh, miss);
     }
 }
 

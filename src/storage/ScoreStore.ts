@@ -222,7 +222,7 @@ export class ScoreStore {
     }
 
     /** Persist a new record, with its encoded replay if any; resolves with it (id assigned). */
-    async add(record: ScoreRecord, replay?: Uint8Array): Promise<ScoreRecord> {
+    async add(record: ScoreRecord, replay: Uint8Array | undefined): Promise<ScoreRecord> {
         await this.init();
         const rec: ScoreRecord = { ...record, mods: [...record.mods] };
         delete rec.id;
@@ -258,12 +258,6 @@ export class ScoreStore {
     async best(key: string): Promise<ScoreRecord | null> {
         const list = await this.forBeatmap(key);
         return list.find((r) => r.passed) ?? list[0] ?? null;
-    }
-
-    /** Most recent plays, newest first. */
-    async recent(limit = 50): Promise<ScoreRecord[]> {
-        await this.init();
-        return [...this.records].sort((a, b) => b.date - a.date).slice(0, limit);
     }
 
     async all(): Promise<ScoreRecord[]> {

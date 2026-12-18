@@ -100,7 +100,7 @@ export const Icons = {
 
 export type IconName = keyof typeof Icons;
 
-export function icon(name: IconName, size = 16, color = 0xffffff): Text {
+export function icon(name: IconName, size: number, color = 0xffffff): Text {
     const t = new Text({
         text: Icons[name],
         style: textStyle({

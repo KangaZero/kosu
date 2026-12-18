@@ -447,7 +447,7 @@ export class MusicTrack {
      * ratio) overrides both: lazer's Nightcore at 1.2x keeps its 1.5x pitch
      * and time-stretches the rest, which the worklet does by transposing.
      */
-    async setRate(rate: number, preservePitch = true, pitch?: number): Promise<void> {
+    async setRate(rate: number, preservePitch: boolean, pitch?: number): Promise<void> {
         const r = Number(rate) > 0 && Number.isFinite(Number(rate)) ? Number(rate) : 1;
         if (this.pendingStretch) await this.pendingStretch;
         const wasPlaying = this.pause();

@@ -28,7 +28,7 @@ const REGENERATE_DELAY = 120;
 
 /** What the skin manager needs from the game (Game satisfies it). */
 export interface SkinHost {
-    readonly settings: { readonly skin: Bindable<string>; readonly wosuSkin?: Bindable<Readonly<WosuSkinOptions>> };
+    readonly settings: { readonly skin: Bindable<string>; readonly wosuSkin: Bindable<Readonly<WosuSkinOptions>> };
     readonly notifications: Pick<NotificationManager, "progress" | "error">;
     readonly audio: { readonly context: BaseAudioContext };
     readonly screens: {
@@ -192,13 +192,11 @@ export class SkinManager {
         this.host = host;
         // The wosu! skin options: read before the default skin is first drawn, then followed live.
         const options = host.settings.wosuSkin;
-        if (options) {
-            this.defaultOptions = sanitizeWosuSkin(options.value);
-            options.changed.add((v) => {
-                this.defaultOptions = sanitizeWosuSkin(v);
-                this.scheduleRegenerate();
-            });
-        }
+        this.defaultOptions = sanitizeWosuSkin(options.value);
+        options.changed.add((v) => {
+            this.defaultOptions = sanitizeWosuSkin(v);
+            this.scheduleRegenerate();
+        });
         try {
             await this.store.init();
         } catch (e) {

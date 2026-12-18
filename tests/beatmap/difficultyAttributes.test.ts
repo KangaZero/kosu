@@ -1,9 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { calculateDifficulty, calculateDifficultyAttributes, calculateTimedAttributes } from "@/beatmap/difficulty";
+import { assert, describe, expect, it } from "vitest";
+import {
+    type AttributeOptions,
+    calculateDifficulty,
+    calculateTimedAttributes,
+    type OsuDifficultyAttributes,
+} from "@/beatmap/difficulty";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
+import type { PlayableBeatmap } from "@/beatmap/types";
 import { LivePerformance } from "@/gameplay/hud/livePerformance";
 import { NO_MODS, sanitizeMods } from "@/gameplay/mods";
 
@@ -12,19 +18,29 @@ const osuFile = readdirSync(FIXDIR).find((f) => f.endsWith(".osu"))!;
 const data = parseOsu(readFileSync(join(FIXDIR, osuFile), "utf8"));
 const nomod = buildPlayableBeatmap(data, NO_MODS);
 
+/** The whole map's attributes: the last timed entry. */
+function calculateDifficultyAttributes(
+    beatmap: PlayableBeatmap,
+    options: AttributeOptions = {}
+): OsuDifficultyAttributes {
+    const wholeMap = calculateTimedAttributes(beatmap, options).at(-1);
+    assert.isDefined(wholeMap, "the fixture has hit objects");
+    return wholeMap;
+}
+
 describe("difficulty attributes", () => {
     it("agree with the star rating calculation", () => {
         const classic = calculateDifficulty(nomod);
-        const a = calculateDifficultyAttributes(nomod)!;
+        const a = calculateDifficultyAttributes(nomod);
         expect(a.aimDifficulty).toBeCloseTo(classic.aim, 12);
         expect(a.speedDifficulty).toBeCloseTo(classic.speed, 12);
         expect(a.starRating).toBe(classic.stars);
-        const dt = calculateDifficultyAttributes(buildPlayableBeatmap(data, sanitizeMods(["DT"])), { rate: 1.5 })!;
+        const dt = calculateDifficultyAttributes(buildPlayableBeatmap(data, sanitizeMods(["DT"])), { rate: 1.5 });
         expect(dt.starRating).toBe(calculateDifficulty(buildPlayableBeatmap(data, sanitizeMods(["DT"])), 1.5).stars);
     });
 
     it("count objects and combo like the beatmap", () => {
-        const a = calculateDifficultyAttributes(nomod)!;
+        const a = calculateDifficultyAttributes(nomod);
         const objs = nomod.hitObjects;
         expect(a.hitCircleCount).toBe(objs.filter((h) => h.kind === "circle").length);
         expect(a.sliderCount).toBe(objs.filter((h) => h.kind === "slider").length);
@@ -42,8 +58,8 @@ describe("difficulty attributes", () => {
     });
 
     it("rate-adjust OD and AR (DT: windows ÷ 1.5)", () => {
-        const nm = calculateDifficultyAttributes(nomod)!;
-        const dt = calculateDifficultyAttributes(buildPlayableBeatmap(data, sanitizeMods(["DT"])), { rate: 1.5 })!;
+        const nm = calculateDifficultyAttributes(nomod);
+        const dt = calculateDifficultyAttributes(buildPlayableBeatmap(data, sanitizeMods(["DT"])), { rate: 1.5 });
         expect(nm.overallDifficulty).toBeCloseTo(data.difficulty.overallDifficulty, 9);
         expect(dt.greatHitWindow).toBeCloseTo(nm.greatHitWindow / 1.5, 9);
         expect(dt.overallDifficulty).toBeGreaterThan(nm.overallDifficulty);
@@ -51,21 +67,21 @@ describe("difficulty attributes", () => {
     });
 
     it("add flashlight difficulty with FL (more with HD), and apply Relax / Autopilot", () => {
-        const fl = calculateDifficultyAttributes(nomod, { flashlight: true })!;
-        const hdfl = calculateDifficultyAttributes(nomod, { flashlight: true, hidden: true })!;
+        const fl = calculateDifficultyAttributes(nomod, { flashlight: true });
+        const hdfl = calculateDifficultyAttributes(nomod, { flashlight: true, hidden: true });
         expect(fl.flashlightDifficulty).toBeGreaterThan(0);
         expect(hdfl.flashlightDifficulty).toBeGreaterThan(fl.flashlightDifficulty);
-        const nm = calculateDifficultyAttributes(nomod)!;
-        const rx = calculateDifficultyAttributes(nomod, { relax: true })!;
+        const nm = calculateDifficultyAttributes(nomod);
+        const rx = calculateDifficultyAttributes(nomod, { relax: true });
         expect(rx.speedDifficulty).toBe(0);
         expect(rx.aimDifficulty).toBeCloseTo(nm.aimDifficulty * 0.9, 12);
-        const ap = calculateDifficultyAttributes(nomod, { autopilot: true })!;
+        const ap = calculateDifficultyAttributes(nomod, { autopilot: true });
         expect(ap.aimDifficulty).toBe(0);
         expect(ap.speedDifficulty).toBeCloseTo(nm.speedDifficulty * 0.5, 12);
     });
 
     it("give timed attributes for every prefix of the map, ending with the full map", () => {
-        const timed = calculateTimedAttributes(nomod);
+        const timed = calculateTimedAttributes(nomod, {});
         expect(timed).toHaveLength(nomod.hitObjects.length);
         expect(timed[0].aimDifficulty).toBe(0);
         expect(timed[timed.length - 1]).toEqual(calculateDifficultyAttributes(nomod));

@@ -16,6 +16,7 @@ import { FollowPoints } from "@/gameplay/drawables/FollowPoints";
 import { Judgements } from "@/gameplay/drawables/Judgements";
 import type { GameplayRules } from "@/gameplay/GameplayRules";
 import { SliderResources } from "@/graphics/slider/SliderRenderer";
+import { LEGACY_SLIDER_PROFILE } from "@/graphics/slider/sliderGeometry";
 import type { SkinChain } from "@/skin/SkinChain";
 
 export interface PlayfieldOptions {
@@ -26,17 +27,17 @@ export interface PlayfieldOptions {
     rules: GameplayRules;
     /** Hidden's object fading (off with HD's "Only fade approach circles"). */
     hidden: boolean;
-    /** lazer's IHidesApproachCircles (Hidden); defaults to `hidden`. */
-    hideApproachCircles?: boolean;
+    /** lazer's IHidesApproachCircles (Hidden). */
+    hideApproachCircles: boolean;
     hideNumbers: boolean;
     hideFollowPoints: boolean;
     snakingIn: boolean;
     snakingOut: boolean;
     /** Initial "Kiai flashes on hit objects" value (live via `kiaiFlashes`). */
-    kiaiFlashes?: boolean;
+    kiaiFlashes: boolean;
     /** Initial "Instant fade hit circles" / "Instant fade sliders" values (live via `instafade`). */
-    instafadeCircles?: boolean;
-    instafadeSliders?: boolean;
+    instafadeCircles: boolean;
+    instafadeSliders: boolean;
 }
 
 /** osu!'s playfield size in osu! pixels. */
@@ -80,7 +81,7 @@ export class Playfield extends Container {
             b.comboColors,
             b.data.sliderTrackOverride,
             b.data.sliderBorder,
-            o.skin.wosuExtras()?.slider
+            o.skin.wosuExtras()?.slider ?? LEGACY_SLIDER_PROFILE
         );
         this.ctx = {
             skin: o.skin,
@@ -92,16 +93,16 @@ export class Playfield extends Container {
             preempt: d.preempt,
             fadeIn: d.fadeIn,
             hidden: o.hidden,
-            hideApproachCircles: o.hideApproachCircles ?? o.hidden,
+            hideApproachCircles: o.hideApproachCircles,
             hideNumbers: o.hideNumbers,
             snakingIn: o.snakingIn,
             snakingOut: o.snakingOut,
             pixelsPerUnit: 1,
-            kiaiFlashes: o.kiaiFlashes ?? false,
+            kiaiFlashes: o.kiaiFlashes,
             kiaiFlash: () => 0,
             legacyKiaiFlash: makeLegacyKiaiFlash(b),
-            instafadeCircles: o.instafadeCircles ?? false,
-            instafadeSliders: o.instafadeSliders ?? false,
+            instafadeCircles: o.instafadeCircles,
+            instafadeSliders: o.instafadeSliders,
         };
         const ctx = this.ctx;
         ctx.kiaiFlash = makeKiaiFlash(b, () => ctx.kiaiFlashes);
@@ -118,7 +119,6 @@ export class Playfield extends Container {
                   o.skin.frameDuration(fpFrames.length),
                   d.preempt,
                   d.fadeIn,
-                  d.circleRadius,
                   legacyScale(d.circleRadius, fp),
                   fromDefaultSkin(o.skin, "followpoint", true)
               );

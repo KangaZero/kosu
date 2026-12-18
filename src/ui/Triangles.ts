@@ -7,13 +7,13 @@ export interface TrianglesOptions {
     colorLight: number;
     colorDark: number;
     /** Triangles per 100x100 px. */
-    density?: number;
+    density: number;
     /** Upward speed multiplier. */
-    velocity?: number;
+    velocity: number;
     /** Size multiplier. */
     scale?: number;
     /** Mask to a rounded rect of this radius (null = no mask). */
-    maskRadius?: number | null;
+    maskRadius: number | null;
     seed?: number;
     alpha?: number;
 }
@@ -49,7 +49,7 @@ export class Triangles extends UIComponent {
         });
         this.content.addChild(this.particles);
         this.addChild(this.content);
-        if (opts.maskRadius !== null && opts.maskRadius !== undefined) {
+        if (opts.maskRadius !== null) {
             this.maskG = new Graphics();
             this.addChild(this.maskG);
             this.content.mask = this.maskG;
@@ -71,8 +71,7 @@ export class Triangles extends UIComponent {
             this.maskG.clear();
             drawRoundedRect(this.maskG, 0, 0, w, h, this.opts.maskRadius ?? 0).fill(0xffffff);
         }
-        const density = this.opts.density ?? 1;
-        const target = Math.max(4, Math.min(200, Math.round(((w * h) / 10000) * density * 0.8)));
+        const target = Math.max(4, Math.min(200, Math.round(((w * h) / 10000) * this.opts.density * 0.8)));
         while (this.tris.length < target) this.spawn(true);
         while (this.tris.length > target) {
             const t = this.tris.pop()!;
@@ -104,7 +103,7 @@ export class Triangles extends UIComponent {
 
     update(dt: number): void {
         if (this.paused) return;
-        const v = (this.opts.velocity ?? 1) * dt * 0.012;
+        const v = this.opts.velocity * dt * 0.012;
         const h = this._h;
         for (const t of this.tris) {
             // Bigger triangles move faster (parallax-ish depth cue).

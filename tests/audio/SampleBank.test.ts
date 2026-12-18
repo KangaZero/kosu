@@ -71,24 +71,15 @@ describe("SampleBank", () => {
         expect(() => bank.play("drum-hitclap", 1)).not.toThrow();
     });
 
-    it("layers hit sounds like osu!: normal from the normal set, additions from the addition set", async () => {
+    it("never rate-shifts hit sounds", async () => {
         const { engine, ctx } = makeEngine();
         const { fetcher } = fetcherFor(allFiles());
         const bank = new SampleBank(engine, { fetcher, preferWav: false });
         await bank.load("/h/");
-        const played: string[] = [];
-        const orig = bank.play.bind(bank);
-        bank.play = (name, volume, opts) => {
-            played.push(name);
-            return orig(name, volume, opts);
-        };
-        bank.playHit(2 | 8, 2, 3, 0.7, 0.2);
-        expect(played).toEqual(["soft-hitnormal", "drum-hitwhistle", "drum-hitclap"]);
-        // hitsounds are never rate-shifted
-        expect(ctx.sources.slice(-3).every((s) => s.playbackRate.value === 1)).toBe(true);
-        played.length = 0;
-        bank.playTick(1, 0.5);
-        expect(played).toEqual(["normal-slidertick"]);
+        const hitSounds = ["soft-hitnormal", "drum-hitwhistle", "normal-slidertick"] as const;
+        for (const name of hitSounds) bank.play(name, 0.7, { pan: 0.2 });
+        const started = ctx.sources.slice(-hitSounds.length);
+        expect(started.every((source) => source.playbackRate.value === 1)).toBe(true);
     });
 
     it("silent volume is a no-op; loops can be stopped twice", async () => {

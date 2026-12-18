@@ -399,8 +399,8 @@ export class CirclePiece extends Container {
         this.eventMode = "none";
     }
 
-    /** Idle (approaching) look at opacity `a`, with the kiai flash for song time `time` (if given). */
-    showIdle(a: number, time?: number): void {
+    /** Idle (approaching) look at opacity `a`, with the kiai flash for song time `time`. */
+    showIdle(a: number, time: number): void {
         this.visible = a > 0.001;
         this.alpha = a;
         this.setParts(1, 1, 1, 1);
@@ -413,7 +413,7 @@ export class CirclePiece extends Container {
      * 240ms; the number goes as `numberHit` says. An osu! skin's kiai
      * flash (at song time `time`) fades and swells with the body.
      */
-    showHit(dt: number, time?: number): boolean {
+    showHit(dt: number, time: number): boolean {
         if (dt >= CIRCLE_HIT_FADE) {
             this.visible = false;
             return false;
@@ -441,8 +441,8 @@ export class CirclePiece extends Container {
         return this.visible;
     }
 
-    private setFlash(time: number | undefined, alpha: number, scale: number): void {
-        const k = time === undefined || !this.flash ? 0 : this.flash(time) * alpha;
+    private setFlash(time: number, alpha: number, scale: number): void {
+        const k = this.flash ? this.flash(time) * alpha : 0;
         this.kiai.visible = k > 0.001;
         if (!this.kiai.visible) return;
         this.kiai.alpha = k;

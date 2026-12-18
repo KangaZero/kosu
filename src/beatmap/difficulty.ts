@@ -436,10 +436,7 @@ function comboOf(h: PlayableHitObject): number {
  * counts) are recomputed every `ceil(n / 250)` objects and at the end,
  * which keeps long maps fast; the last entry is the full map's.
  */
-export function calculateTimedAttributes(
-    beatmap: PlayableBeatmap,
-    opts: AttributeOptions = {}
-): OsuDifficultyAttributes[] {
+export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: AttributeOptions): OsuDifficultyAttributes[] {
     const rate = opts.rate ?? 1;
     const hidden = !!opts.hidden;
     const flashlight = !!opts.flashlight;
@@ -532,13 +529,4 @@ export function calculateTimedAttributes(
         });
     }
     return out;
-}
-
-/** The whole map's attributes (the last timed entry). */
-export function calculateDifficultyAttributes(
-    beatmap: PlayableBeatmap,
-    opts: AttributeOptions = {}
-): OsuDifficultyAttributes | null {
-    const timed = calculateTimedAttributes(beatmap, opts);
-    return timed.length ? timed[timed.length - 1] : null;
 }

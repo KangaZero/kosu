@@ -21,11 +21,11 @@ const make = (diff = 4, mods = 1, mechanics: GameplayMechanics = "stable") =>
 describe("ScoreProcessor (ScoreV1)", () => {
     it("uses the combo before the hit for the multiplier", () => {
         const s = make(4, 1);
-        s.applyMain("great", true); // combo 0 → 300
+        s.applyMain("great", true, null); // combo 0 → 300
         expect(s.score).toBe(300);
-        s.applyMain("great", true); // combo 1 → max(0) → 300
+        s.applyMain("great", true, null); // combo 1 → max(0) → 300
         expect(s.score).toBe(600);
-        s.applyMain("great", true); // combo 2 → 300 + 300*1*4/25 = 348
+        s.applyMain("great", true, null); // combo 2 → 300 + 300*1*4/25 = 348
         expect(s.score).toBe(948);
         expect(s.combo).toBe(3);
     });
@@ -34,8 +34,8 @@ describe("ScoreProcessor (ScoreV1)", () => {
         const a = make(5, 1),
             b = make(5, 1.12);
         for (let i = 0; i < 10; i++) {
-            a.applyMain("great", true);
-            b.applyMain("great", true);
+            a.applyMain("great", true, null);
+            b.applyMain("great", true, null);
         }
         expect(b.score).toBeGreaterThan(a.score);
     });
@@ -77,8 +77,8 @@ describe("ScoreProcessor (ScoreV1)", () => {
 
     it("stable: accuracy counts main judgements only", () => {
         const s = make();
-        s.applyMain("great", true);
-        s.applyMain("ok", true);
+        s.applyMain("great", true, null);
+        s.applyMain("ok", true, null);
         s.applyNested("tick", false);
         s.applyNested("tail", false);
         expect(s.accuracy).toBeCloseTo(400 / 600);
@@ -89,7 +89,7 @@ describe("ScoreProcessor (ScoreV1)", () => {
         const s = make(4, 1, "lazer");
         expect(s.accuracy).toBe(1);
         // A slider: late head (100), a hit tick, a missed repeat, a dropped tail.
-        s.applyMain("ok", true);
+        s.applyMain("ok", true, null);
         s.applyNested("tick", true);
         s.applyNested("repeat", false);
         s.applyNested("tail", false);
@@ -97,7 +97,7 @@ describe("ScoreProcessor (ScoreV1)", () => {
         expect([s.count300, s.count100, s.countMiss]).toEqual([0, 1, 0]);
         // Heads are judged through applyMain, never as nested parts.
         const t = make(4, 1, "lazer");
-        t.applyMain("great", true);
+        t.applyMain("great", true, null);
         t.applyNested("tail", true);
         expect(t.accuracy).toBe(1);
         expect(t.grade(false)).toBe("X");
@@ -178,19 +178,19 @@ describe("HealthProcessor", () => {
         const h = new HealthProcessor(base);
         let failed = 0;
         h.failedSignal.add(() => failed++);
-        for (let i = 0; i < 20; i++) h.applyMain("miss");
+        for (let i = 0; i < 20; i++) h.applyMain("miss", i);
         expect(h.failed).toBe(true);
         expect(failed).toBe(1);
 
         const nf = new HealthProcessor({ ...base, noFail: true });
-        for (let i = 0; i < 20; i++) nf.applyMain("miss");
+        for (let i = 0; i < 20; i++) nf.applyMain("miss", i);
         expect(nf.failed).toBe(false);
         expect(nf.hp).toBe(0);
 
         const ez = new HealthProcessor({ ...base, lives: 2 });
         let used = 0;
         ez.lifeUsed.add(() => used++);
-        for (let i = 0; i < 9; i++) ez.applyMain("miss");
+        for (let i = 0; i < 9; i++) ez.applyMain("miss", i);
         expect(used).toBe(1);
         expect(ez.failed).toBe(false);
     });
@@ -258,10 +258,10 @@ describe("HealthProcessor", () => {
         lazer.drain(2000, 1000);
         expect(lazer.hp).toBe(0);
         expect(lazer.failed).toBe(false);
-        lazer.applyMain("great"); // survives: health above zero again
+        lazer.applyMain("great", 0); // survives: health above zero again
         expect(lazer.failed).toBe(false);
         lazer.hp = 0;
-        lazer.applyMain("miss");
+        lazer.applyMain("miss", 1);
         expect(lazer.failed).toBe(true);
     });
 
@@ -289,11 +289,11 @@ describe("HealthProcessor", () => {
 
     it("hits restore health, capped at 1", () => {
         const h = new HealthProcessor(base);
-        h.applyMain("miss");
+        h.applyMain("miss", 0);
         const low = h.hp;
-        h.applyMain("great");
+        h.applyMain("great", 1);
         expect(h.hp).toBeGreaterThan(low);
-        for (let i = 0; i < 100; i++) h.applyMain("great");
+        for (let i = 0; i < 100; i++) h.applyMain("great", 2 + i);
         expect(h.hp).toBe(1);
     });
 });

@@ -224,15 +224,10 @@ export function matchesBinding(e: KeyboardEvent, binding: string): boolean {
 }
 
 /** The first action bound to the event (record order), or null. */
-export function actionFor(e: KeyboardEvent, bindings: Bindings = DEFAULT_BINDINGS): Action | null {
+export function actionFor(e: KeyboardEvent, bindings: Bindings): Action | null {
     const b = bindingFromEvent(e);
     for (const action of ACTIONS) if (bindings[action]?.includes(b)) return action;
     return null;
-}
-
-/** Every action bound to `binding`. */
-export function actionsForBinding(binding: string, bindings: Bindings = DEFAULT_BINDINGS): Action[] {
-    return ACTIONS.filter((a) => bindings[a]?.includes(binding));
 }
 
 /**

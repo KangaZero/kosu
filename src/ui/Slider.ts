@@ -33,7 +33,7 @@ export class Slider extends UIComponent {
     constructor(
         caption: string,
         private readonly bindable: BindableNumber,
-        private readonly opts: SliderOptions = {}
+        private readonly opts: SliderOptions
     ) {
         super();
         this.fullCaption = caption;

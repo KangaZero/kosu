@@ -46,7 +46,7 @@ export class SkipButton extends UIComponent {
     /** 0..1 of the skippable stretch remaining. */
     remaining = 1;
 
-    constructor(private readonly skin: SkinSkip | null = null) {
+    constructor(private readonly skin: SkinSkip | null) {
         super();
         this.caption = label("Skip", { size: 22, weight: "700" });
         this.caption.anchor.set(0, 0.5);

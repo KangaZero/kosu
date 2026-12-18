@@ -38,7 +38,7 @@ export class Raster {
      * (source-over), or with `erase`, remove that much of what's there.
      * `coverage` and `paint` get pixel-centre coordinates.
      */
-    fill(coverage: (x: number, y: number) => number, paint: Paint, alpha = 1, box?: Box, erase = false): void {
+    fill(coverage: (x: number, y: number) => number, paint: Paint, alpha: number, box?: Box, erase = false): void {
         const w = this.width,
             d = this.data;
         const x0 = Math.max(0, Math.floor(box?.x0 ?? 0)),

@@ -67,7 +67,7 @@ class ScoreRow extends UIComponent {
 
     constructor(
         avatar: ReadonlyBindable<Texture | null>,
-        private readonly skin: () => LegacySkin | null = () => null
+        private readonly skin: () => LegacySkin | null
     ) {
         super();
         // Every local score is this device's player.

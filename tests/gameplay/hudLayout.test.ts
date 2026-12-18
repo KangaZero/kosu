@@ -27,7 +27,7 @@ import {
     withOrigin,
 } from "@/gameplay/hud/layout/HudLayout";
 import { HudLayoutStore } from "@/gameplay/hud/layout/HudLayoutStore";
-import { UnstableRateTracker, unstableRate } from "@/gameplay/hud/unstableRate";
+import { UnstableRateTracker } from "@/gameplay/hud/unstableRate";
 import { SafeStorage } from "@/storage/safeStorage";
 import { memoryStorage } from "../storage/memoryStorage";
 
@@ -283,6 +283,10 @@ describe("layout defaults and serialisation", () => {
 });
 
 describe("unstable rate", () => {
+    /** A whole list's unstable rate in one go. */
+    const unstableRate = (errors: readonly number[], rate = 1): number | null =>
+        new UnstableRateTracker().update(errors, rate);
+
     it("is 10 × the population standard deviation of hit errors, in real time", () => {
         expect(unstableRate([])).toBeNull();
         expect(unstableRate([-10, 10])).toBeCloseTo(100, 10);
