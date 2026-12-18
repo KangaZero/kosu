@@ -37,7 +37,7 @@ function makeCtx(states: (CircleState | SliderState)[]): DrawableContext {
     return {
         skin: new SkinChain([{ skin }]),
         beatmap: { comboColors: [0xff0000], controlPoints: { at: () => ({ beatLength: 500, kiai: false }) } } as never,
-        rules: { states, windows: { w50: 150 } } as never,
+        rules: { states, hitWindows: { great: 50, ok: 100, meh: 150 } },
         sliders: {} as never,
         approachLayer: new Container(),
         radius: 32,

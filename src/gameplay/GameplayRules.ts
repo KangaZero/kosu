@@ -152,9 +152,8 @@ export class GameplayRules {
     readonly spun = new Signal<[index: number, bonus: boolean]>();
     readonly hitErrors: number[] = [];
 
-    private readonly w300: number;
-    private readonly w100: number;
-    private readonly w50: number;
+    /** The map's hit windows (adjusted OD). */
+    readonly hitWindows: HitWindows;
     private readonly radius: number;
     private readonly preempt: number;
     /** stable: clicks must land within this of the object (LegacyHitPolicy hittableRange). */
@@ -179,9 +178,7 @@ export class GameplayRules {
         readonly mechanics: GameplayMechanics
     ) {
         const d = beatmap.difficulty;
-        this.w300 = d.window300;
-        this.w100 = d.window100;
-        this.w50 = d.window50;
+        this.hitWindows = d.hitWindows;
         this.radius = d.circleRadius;
         this.preempt = d.preempt;
         // OsuModClassic: autopilot narrows the classic hittable range by 200 ms.
@@ -258,10 +255,6 @@ export class GameplayRules {
         };
     }
 
-    get windows(): HitWindows {
-        return { w300: this.w300, w100: this.w100, w50: this.w50 };
-    }
-
     /** Everything judged? */
     get finished(): boolean {
         return this.firstPending >= this.states.length;
@@ -293,7 +286,7 @@ export class GameplayRules {
             }
             if (!this.headPending(i)) continue;
             // Already past its window: a miss waiting to be swept.
-            if (time > hitObject.time + this.w50) continue;
+            if (time > hitObject.time + this.hitWindows.meh) continue;
             if (!this.inside(hitObject, x, y)) continue;
             this.receivePress(i, time, x, y);
             return;
@@ -315,7 +308,7 @@ export class GameplayRules {
 
     /** Timing judgement for a click, with osu!'s 400 ms miss window for early clicks. */
     private resultFor(error: number): HitResult | null {
-        const r = resultForError(error, this.w300, this.w100, this.w50);
+        const r = resultForError(error, this.hitWindows);
         if (r !== null) return r;
         return Math.abs(error) <= MISS_WINDOW ? "miss" : null;
     }
@@ -515,13 +508,13 @@ export class GameplayRules {
             this.relax &&
             this.inside(h, cursor.x, cursor.y) &&
             i === this.earliestPendingHead() &&
-            time <= h.time + this.w50
+            time <= h.time + this.hitWindows.meh
         ) {
             this.judgeHead(
                 i,
                 time,
                 time - h.time,
-                resultForError(time - h.time, this.w300, this.w100, this.w50) ?? "meh",
+                resultForError(time - h.time, this.hitWindows) ?? "meh",
                 cursor.x,
                 cursor.y
             );
@@ -540,7 +533,7 @@ export class GameplayRules {
         if (
             s.headHit === null &&
             this.relax &&
-            time <= h.time + this.w50 &&
+            time <= h.time + this.hitWindows.meh &&
             this.inside(h, cursor.x, cursor.y) &&
             i === this.earliestPendingHead()
         ) {
@@ -548,7 +541,7 @@ export class GameplayRules {
                 i,
                 time,
                 time - h.time,
-                resultForError(time - h.time, this.w300, this.w100, this.w50) ?? "meh",
+                resultForError(time - h.time, this.hitWindows) ?? "meh",
                 cursor.x,
                 cursor.y
             );
@@ -672,8 +665,16 @@ export class GameplayRules {
             const state = elementAt(this.states, i);
             if (state.result !== null) continue;
             if (state.kind === "circle") {
-                if (time > hitObject.time + this.w50)
-                    this.applyMain(i, "miss", hitObject.time + this.w50, hitObject.x, hitObject.y, null, true);
+                if (time > hitObject.time + this.hitWindows.meh)
+                    this.applyMain(
+                        i,
+                        "miss",
+                        hitObject.time + this.hitWindows.meh,
+                        hitObject.x,
+                        hitObject.y,
+                        null,
+                        true
+                    );
             } else if (state.kind === "slider" && hitObject.kind === "slider") {
                 this.settleSlider(i, hitObject, state, time);
             } else if (state.kind === "spinner" && time >= hitObject.endTime) {
@@ -687,7 +688,7 @@ export class GameplayRules {
     }
 
     private settleSlider(i: number, h: PlayableSlider, s: SliderState, time: number): void {
-        if (s.headHit === null && time > h.time + this.w50) this.missHead(i, h.time + this.w50);
+        if (s.headHit === null && time > h.time + this.hitWindows.meh) this.missHead(i, h.time + this.hitWindows.meh);
         // lazer judges nothing nested before the head (SliderInputManager.TryJudgeNestedObject).
         if (this.mechanics === "stable" || s.headHit !== null) {
             while (s.nextEvent < h.events.length) {

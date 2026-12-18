@@ -450,15 +450,15 @@ export function calculateTimedAttributes(beatmap: PlayableBeatmap, opts: Attribu
     const sliderStrains: number[] = [];
     let maxSliderStrain = 0;
 
-    const great = d.window300 / rate;
+    const great = d.hitWindows.great / rate;
     const preempt = d.preempt / rate;
     const base = {
         approachRate: arForPreempt(preempt),
         overallDifficulty: odForGreatWindow(great),
         drainRate: d.hp,
         greatHitWindow: great,
-        okHitWindow: d.window100 / rate,
-        mehHitWindow: d.window50 / rate,
+        okHitWindow: d.hitWindows.ok / rate,
+        mehHitWindow: d.hitWindows.meh / rate,
     };
     const out: OsuDifficultyAttributes[] = [];
     const stride = Math.max(1, Math.ceil(objs.length / 250));

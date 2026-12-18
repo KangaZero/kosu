@@ -10,6 +10,7 @@
  * Coordinates are osu! pixels (playfield 512x384), times are ms in the
  * song's own timeline (rate mods change the clock, never these values).
  */
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import type { Vec2 } from "@/core/math";
 
 /** A sample set index as .osu files write it (0 inherits the timing point's). */
@@ -264,10 +265,8 @@ export interface DifficultyAttributes {
     preempt: number;
     /** Fade-in duration in ms. */
     fadeIn: number;
-    /** Hit windows (half-widths) in ms. */
-    window300: number;
-    window100: number;
-    window50: number;
+    /** Hit windows in ms, for the adjusted OD. */
+    hitWindows: HitWindows;
     /** Stack offset scale (stackHeight * this = px offset). */
     stackOffset: number;
 }

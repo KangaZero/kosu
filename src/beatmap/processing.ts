@@ -63,7 +63,6 @@ export const DEFAULT_COMBO_COLORS: readonly number[] = [
 
 export function difficultyAttributes(d: { cs: number; ar: number; od: number; hp: number }): DifficultyAttributes {
     const preempt = preemptForAr(d.ar);
-    const windows = hitWindowsForOd(d.od);
     const scale = (1 - (0.7 * (d.cs - 5)) / 5) / 2;
     return {
         cs: d.cs,
@@ -73,9 +72,7 @@ export function difficultyAttributes(d: { cs: number; ar: number; od: number; hp
         circleRadius: 54.4 - 4.48 * d.cs,
         preempt,
         fadeIn: fadeInForPreempt(preempt),
-        window300: windows.w300,
-        window100: windows.w100,
-        window50: windows.w50,
+        hitWindows: hitWindowsForOd(d.od),
         stackOffset: -6.4 * scale,
     };
 }

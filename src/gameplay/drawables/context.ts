@@ -22,7 +22,8 @@ export interface DrawableContext {
     /** The skins in effect (beatmap → selected → default); every element comes from here. */
     readonly skin: SkinChain;
     readonly beatmap: PlayableBeatmap;
-    readonly rules: GameplayRules;
+    /** Only the per-object states and the hit windows: drawables read judgements, never make them. */
+    readonly rules: Pick<GameplayRules, "states" | "hitWindows">;
     readonly sliders: SliderResources;
     /** Approach circles render above every object (lazer's proxy layer). */
     readonly approachLayer: Container;

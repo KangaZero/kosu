@@ -231,5 +231,5 @@ export function effectiveAr(ar: number, rate: number): number {
 }
 
 export function effectiveOd(od: number, rate: number): number {
-    return odForGreatWindow(hitWindowsForOd(od).w300 / rate);
+    return odForGreatWindow(hitWindowsForOd(od).great / rate);
 }

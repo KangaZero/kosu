@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { difficultyRange } from "@/beatmap/difficultyFormulas";
+import { difficultyRange, type HitWindows } from "@/beatmap/difficultyFormulas";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
 import { NO_MODS } from "@/gameplay/mods";
@@ -14,6 +14,9 @@ import {
     spinnerResult,
 } from "@/gameplay/scoring/ScoreProcessor";
 import { makeMap } from "../beatmap/helpers";
+
+/** OD 10's stable windows. */
+const OD_TEN_WINDOWS: HitWindows = { great: 20, ok: 60, meh: 100 };
 
 const make = (diff = 4, mods = 1, mechanics: GameplayMechanics = "stable") =>
     new ScoreProcessor({ difficultyMultiplier: diff, modMultiplier: mods, mechanics });
@@ -148,9 +151,9 @@ describe("ScoreProcessor (ScoreV1)", () => {
         expect(spinnerResult(0.95)).toBe("ok");
         expect(spinnerResult(0.8)).toBe("meh");
         expect(spinnerResult(0.2)).toBe("miss");
-        expect(resultForError(-10, 20, 60, 100)).toBe("great");
-        expect(resultForError(70, 20, 60, 100)).toBe("meh");
-        expect(resultForError(150, 20, 60, 100)).toBeNull();
+        expect(resultForError(-10, OD_TEN_WINDOWS)).toBe("great");
+        expect(resultForError(70, OD_TEN_WINDOWS)).toBe("meh");
+        expect(resultForError(150, OD_TEN_WINDOWS)).toBeNull();
     });
 
     it("difficulty multiplier matches the stable formula", () => {

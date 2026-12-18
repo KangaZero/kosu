@@ -1,3 +1,4 @@
+import type { HitWindows } from "@/beatmap/difficultyFormulas";
 import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import type { ComboEndVariant } from "@/gameplay/scoring/comboEnd";
@@ -7,6 +8,10 @@ import type { Grade } from "@/storage/ScoreStore";
 
 /** Main judgements (circles, slider ends, spinners). */
 export type HitResult = "great" | "ok" | "meh" | "miss";
+/** The results a click's timing can earn; a miss means no click, or one outside every window. */
+export type TimedHitResult = Exclude<HitResult, "miss">;
+/** Timed results, narrowest window first. */
+export const TIMED_HIT_RESULTS: readonly TimedHitResult[] = ["great", "ok", "meh"];
 /** Judged parts of a slider (lazer's nested objects). */
 export type NestedKind = "head" | "tick" | "repeat" | "tail";
 
@@ -220,11 +225,11 @@ export function spinnerResult(progress: number): HitResult {
     return "miss";
 }
 
-/** Judgement for a click at `error` ms from the object's time. */
-export function resultForError(error: number, w300: number, w100: number, w50: number): HitResult | null {
-    const e = Math.abs(error);
-    if (e <= w300) return "great";
-    if (e <= w100) return "ok";
-    if (e <= w50) return "meh";
+/** Judgement for a click at `error` ms from the object's time, or null outside every window. */
+export function resultForError(error: number, windows: HitWindows): TimedHitResult | null {
+    const distance = Math.abs(error);
+    if (distance <= windows.great) return "great";
+    if (distance <= windows.ok) return "ok";
+    if (distance <= windows.meh) return "meh";
     return null;
 }

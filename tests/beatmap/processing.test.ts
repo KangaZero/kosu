@@ -63,9 +63,9 @@ describe("difficulty attributes", () => {
         expect(d.circleRadius).toBeCloseTo(54.4 - 4.48 * 4);
         expect(d.preempt).toBeCloseTo(600);
         expect(d.fadeIn).toBeCloseTo(400);
-        expect(d.window300).toBeCloseTo(32);
-        expect(d.window100).toBeCloseTo(76);
-        expect(d.window50).toBeCloseTo(120);
+        expect(d.hitWindows.great).toBeCloseTo(32);
+        expect(d.hitWindows.ok).toBeCloseTo(76);
+        expect(d.hitWindows.meh).toBeCloseTo(120);
         expect(difficultyAttributes({ cs: 5, ar: 0, od: 0, hp: 0 }).preempt).toBeCloseTo(1800);
         expect(difficultyAttributes({ cs: 5, ar: 5, od: 0, hp: 0 }).stackOffset).toBeCloseTo(-3.2);
     });
