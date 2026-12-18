@@ -1,5 +1,5 @@
 import { formatMultiplier } from "@/core/format";
-import { elementAt } from "@/core/typeHelpers";
+import { elementAt, isOneOf } from "@/core/typeHelpers";
 /**
  * osu!standard mod catalogue, combination rules and per-mod settings.
  *
@@ -559,7 +559,7 @@ export function extendedModInfo(acronym: ModAcronym, settings: ModSettingsMap | 
         const v = Number(settings?.DA?.[changedKey]);
         return `${changedKey.toUpperCase()}${Number(v.toFixed(1))}`;
     }
-    if (!(RATE as readonly string[]).includes(acronym)) return "";
+    if (!isOneOf(RATE, acronym)) return "";
     const v = settings?.[acronym]?.speedChange;
     return typeof v === "number" ? formatMultiplier(v) : "";
 }
@@ -634,7 +634,7 @@ export function rateAdjustMultiplier(speedChange: number): number {
 export function scoreMultiplier(mods: ModSet): number {
     let m = 1;
     for (const a of mods) {
-        if ((RATE as readonly string[]).includes(a)) m *= rateAdjustMultiplier(numberSetting(mods, a, "speedChange"));
+        if (isOneOf(RATE, a)) m *= rateAdjustMultiplier(numberSetting(mods, a, "speedChange"));
         else if (a === "FL" || a === "HD" || a === "HR")
             m *= usesDefaultConfiguration(mods, a) ? modInfo(a).scoreMultiplier : 1;
         else m *= modInfo(a).scoreMultiplier;

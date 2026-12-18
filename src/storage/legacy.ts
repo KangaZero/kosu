@@ -108,6 +108,11 @@ export function toSetIds(list: readonly unknown[]): number[] {
     return out;
 }
 
+/** A stored list of set ids (see toSetIds), or null when it isn't a list. */
+export function parseSetIdList(stored: unknown): number[] | null {
+    return Array.isArray(stored) ? toSetIds(stored) : null;
+}
+
 // ---------------------------------------------------------------------------
 // localforage value decoding
 // ---------------------------------------------------------------------------

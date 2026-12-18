@@ -115,7 +115,7 @@ describe("CollectionStore", () => {
 
     it("ignores a stored filter for a missing collection", async () => {
         const db = createMemoryAppDatabase();
-        await db.kv.put("gone", "collectionFilter");
+        await db.store("kv").put("gone", "collectionFilter");
         const store = new CollectionStore(db);
         await store.init();
         expect(store.filter.value).toBe("");

@@ -1,5 +1,6 @@
 import type { Texture } from "pixi.js";
 import { Bindable } from "@/core/Bindable";
+import { once } from "@/core/once";
 import { textureFromBlob } from "@/graphics/textures";
 import { openFileDialog } from "@/input/PointerLock";
 import type { GameSettings } from "@/settings/Settings";
@@ -35,7 +36,8 @@ export class LocalProfile {
     readonly avatar = new Bindable<Texture | null>(null);
     /** Profile banner, or null for the default. */
     readonly cover = new Bindable<Texture | null>(null);
-    private db: Promise<AppDatabase> | null = null;
+    /** Opens the app database on first use. */
+    private readonly database = once(() => this.dbSource());
 
     constructor(
         private readonly settings: GameSettings,
@@ -46,8 +48,8 @@ export class LocalProfile {
 
     /** Load the stored pictures (the name comes with the settings). */
     async init(): Promise<void> {
-        const db = await this.database();
-        const [avatar, cover] = await Promise.all([db.kv.get(AVATAR_KEY), db.kv.get(COVER_KEY)]);
+        const kv = (await this.database()).store("kv");
+        const [avatar, cover] = await Promise.all([kv.get(AVATAR_KEY), kv.get(COVER_KEY)]);
         if (avatar instanceof Blob) this.replace(this.avatar, await textureFromBlob(avatar, AVATAR_SIZE));
         if (cover instanceof Blob) this.replace(this.cover, await textureFromBlob(cover, COVER_WIDTH));
     }
@@ -62,12 +64,12 @@ export class LocalProfile {
     /** Save a cropped profile picture (`crop` in image pixels; `cropRect` gives the centre square). */
     async setAvatar(image: ImageBitmap, crop: CropRect): Promise<void> {
         const blob = await renderCrop(image, crop, AVATAR_SIZE, AVATAR_SIZE, "image/png");
-        await (await this.database()).kv.put(blob, AVATAR_KEY);
+        await (await this.database()).store("kv").put(blob, AVATAR_KEY);
         this.replace(this.avatar, await textureFromBlob(blob, AVATAR_SIZE));
     }
 
     async removeAvatar(): Promise<void> {
-        await (await this.database()).kv.delete(AVATAR_KEY);
+        await (await this.database()).store("kv").delete(AVATAR_KEY);
         this.replace(this.avatar, null);
     }
 
@@ -75,18 +77,13 @@ export class LocalProfile {
     async setCover(image: ImageBitmap): Promise<void> {
         const crop = cropRect(image.width, image.height, COVER_WIDTH / COVER_HEIGHT);
         const blob = await renderCrop(image, crop, COVER_WIDTH, COVER_HEIGHT, "image/jpeg");
-        await (await this.database()).kv.put(blob, COVER_KEY);
+        await (await this.database()).store("kv").put(blob, COVER_KEY);
         this.replace(this.cover, await textureFromBlob(blob, COVER_WIDTH));
     }
 
     async removeCover(): Promise<void> {
-        await (await this.database()).kv.delete(COVER_KEY);
+        await (await this.database()).store("kv").delete(COVER_KEY);
         this.replace(this.cover, null);
-    }
-
-    private database(): Promise<AppDatabase> {
-        this.db ??= this.dbSource();
-        return this.db;
     }
 
     private replace(b: Bindable<Texture | null>, tex: Texture | null): void {

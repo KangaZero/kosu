@@ -9,6 +9,7 @@
 
 import { Easing } from "@/core/easing";
 import { clamp } from "@/core/math";
+import { isOneOf } from "@/core/typeHelpers";
 
 export type StoryboardLayer = (typeof STORYBOARD_LAYERS)[number];
 export const STORYBOARD_LAYERS = ["Background", "Fail", "Pass", "Foreground", "Overlay"] as const;
@@ -314,7 +315,7 @@ function finishSprite(s: StoryboardSprite): void {
 function parseLayer(v: string | undefined): StoryboardLayer | null {
     if (v === undefined) return null;
     if (/^\d+$/.test(v)) return STORYBOARD_LAYERS[Number(v)] ?? null;
-    return (STORYBOARD_LAYERS as readonly string[]).includes(v) ? (v as StoryboardLayer) : null;
+    return isOneOf(STORYBOARD_LAYERS, v) ? v : null;
 }
 
 function unquote(s: string): string {

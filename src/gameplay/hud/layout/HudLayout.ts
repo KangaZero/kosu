@@ -1,6 +1,6 @@
 import { clamp } from "@/core/math";
 import { scaleToReferenceScreen } from "@/core/referenceScreen";
-import { elementAt } from "@/core/typeHelpers";
+import { elementAt, isOneOf } from "@/core/typeHelpers";
 /**
  * The HUD layout model (lazer's SerialisedDrawableInfo + the skin
  * editor's anchoring maths), free of Pixi so it can be tested.
@@ -534,7 +534,7 @@ function num(v: unknown, fallback: number): number {
 }
 
 function isAnchor(v: unknown): v is Anchor {
-    return typeof v === "string" && (ANCHORS as readonly string[]).includes(v);
+    return isOneOf(ANCHORS, v);
 }
 
 /** Wrap degrees into (-180, 180]. */
