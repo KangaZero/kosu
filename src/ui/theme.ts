@@ -1,3 +1,5 @@
+import type { Grade } from "@/storage/ScoreStore";
+
 /**
  * Visual language, modelled on osu!lazer's OsuColour + OverlayColourProvider.
  * Every component pulls colours/sizes from here so the look can be tuned
@@ -255,7 +257,7 @@ export function statusInfo(approved: number): { label: string; color: number; te
 }
 
 /** Grade colours (lazer). */
-export function gradeColor(grade: string): number {
+export function gradeColor(grade: Grade): number {
     switch (grade) {
         case "XH":
         case "SH":
@@ -276,7 +278,7 @@ export function gradeColor(grade: string): number {
     }
 }
 
-export function gradeLabel(grade: string): string {
+export function gradeLabel(grade: Grade): string {
     switch (grade) {
         case "XH":
         case "X":

@@ -1,5 +1,6 @@
 import { Graphics } from "pixi.js";
 import type { Game } from "@/app/Game";
+import type { UISampleName } from "@/audio/UISounds";
 import { Bindable } from "@/core/Bindable";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
@@ -72,8 +73,8 @@ export abstract class Overlay extends UIComponent {
     }
 
     /** lazer's overlay sounds (null for silence). */
-    protected readonly popInSample: string | null = "UI/overlay-pop-in";
-    protected readonly popOutSample: string | null = "UI/overlay-pop-out";
+    protected readonly popInSample: UISampleName | null = "UI/overlay-pop-in";
+    protected readonly popOutSample: UISampleName | null = "UI/overlay-pop-out";
 
     /** Show animation. */
     protected abstract popIn(): void;

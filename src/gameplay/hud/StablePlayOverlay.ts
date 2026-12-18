@@ -2,6 +2,7 @@ import { Container, Sprite, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
 import { legacyVersion } from "@/gameplay/drawables/context";
 import {
+    COUNTDOWN_ELEMENTS,
     type CountdownElement,
     type CountdownSchedule,
     countdownFrame,
@@ -24,7 +25,6 @@ const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; siz
     count1: { text: "1", color: Colors.blue, size: 0.24 },
     go: { text: "GO!", color: Colors.green, size: 0.2 },
 };
-const ELEMENTS: readonly CountdownElement[] = ["ready", "count3", "count2", "count1", "go"];
 /** A warning arrow at least this tall (in 768-high units) is a full-frame overlay: drawn once, centred. */
 const FULL_FRAME_ARROW = 384;
 
@@ -81,7 +81,7 @@ export class StablePlayOverlay extends Container {
         const v1 = legacyVersion(chain) < 2;
         this.stacked = v1;
         if (schedule) {
-            for (const e of ELEMENTS) {
+            for (const e of COUNTDOWN_ELEMENTS) {
                 const tex = chain.texture(e);
                 let view: Sprite | Text;
                 if (tex) {

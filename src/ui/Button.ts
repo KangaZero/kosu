@@ -1,4 +1,5 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
+import type { UISampleName } from "@/audio/UISounds";
 import { lerpColor } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { Box, drawRoundedRect } from "@/ui/Box";
@@ -20,7 +21,7 @@ export interface ButtonOptions {
     width?: number;
     height?: number;
     /** Sample played when pressed (default: lazer's button-select). */
-    selectSample?: string;
+    selectSample?: UISampleName;
 }
 
 /**

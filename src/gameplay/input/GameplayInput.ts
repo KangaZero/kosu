@@ -3,9 +3,9 @@ import { Signal } from "@/core/Signal";
 import type { GameSettings } from "@/settings/Settings";
 
 /** The four osu! inputs: two keys, two mouse buttons (touches count as M1). */
-export type GameplayButton = "K1" | "K2" | "M1" | "M2";
+export type GameplayButton = (typeof GAMEPLAY_BUTTONS)[number];
 
-export const GAMEPLAY_BUTTONS: readonly GameplayButton[] = ["K1", "K2", "M1", "M2"];
+export const GAMEPLAY_BUTTONS = ["K1", "K2", "M1", "M2"] as const;
 
 /** Longest event-queue delay credited back to a press (guards against bogus timestamps). */
 export const MAX_EVENT_LAG_MS = 100;

@@ -1,32 +1,41 @@
 import type { RendererPreference } from "@/app/App";
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
-import { DEFAULT_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
+import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
 import type { ProviderId } from "@/online/providers";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
 
 export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
+export const HUD_VISIBILITIES = ["always", "hideDuringGameplay", "never"] as const;
 /** lazer's HUDVisibilityMode. */
-export type HudVisibility = "always" | "hideDuringGameplay" | "never";
+export type HudVisibility = (typeof HUD_VISIBILITIES)[number];
 /** lazer: one counter per action (keyboard + mouse combined); stable: K1 K2 M1 M2. */
-export type KeyOverlayStyle = "lazer" | "stable";
+export type KeyOverlayStyle = (typeof KEY_OVERLAY_STYLES)[number];
+export const KEY_OVERLAY_STYLES = ["lazer", "stable"] as const;
 /**
  * lazer's OsuConfineMouseMode. A browser can only confine through pointer
  * lock: the game then draws the cursor and steers its menus itself.
  */
-export type ConfineMouseMode = "never" | "duringGameplay" | "always";
+export type ConfineMouseMode = (typeof CONFINE_MOUSE_MODES)[number];
+export const CONFINE_MOUSE_MODES = ["never", "duringGameplay", "always"] as const;
 /** lazer's BackgroundSource for the main menu (no storyboards in wosu!'s menus). */
-export type MenuBackgroundSource = "skin" | "beatmap";
+export type MenuBackgroundSource = (typeof MENU_BACKGROUND_SOURCES)[number];
+export const MENU_BACKGROUND_SOURCES = ["skin", "beatmap"] as const;
 
 /** String settings restricted to a fixed set of values. */
-const ENUM_VALUES: Record<string, readonly string[]> = {
-    hudVisibility: ["always", "hideDuringGameplay", "never"],
-    keyOverlayStyle: ["lazer", "stable"],
-    gameplayMechanics: ["lazer", "stable"],
-    confineMouse: ["never", "duringGameplay", "always"],
-    menuBackgroundSource: ["skin", "beatmap"],
-};
+const ENUM_VALUES = {
+    hudVisibility: HUD_VISIBILITIES,
+    keyOverlayStyle: KEY_OVERLAY_STYLES,
+    gameplayMechanics: GAMEPLAY_MECHANICS,
+    confineMouse: CONFINE_MOUSE_MODES,
+    menuBackgroundSource: MENU_BACKGROUND_SOURCES,
+} as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
+
+/** The allowed values when `key` is an enum setting. */
+function enumValues(key: string): readonly string[] | undefined {
+    return Object.hasOwn(ENUM_VALUES, key) ? ENUM_VALUES[key as keyof typeof ENUM_VALUES] : undefined;
+}
 
 const STORAGE_KEY = "webosu.settings.v2";
 const LEGACY_KEY = "osugamesettings";
@@ -214,7 +223,8 @@ export class GameSettings {
             const b = this.registry.get(key);
             if (!b || v === undefined || v === null) continue;
             const def = b.defaultValue;
-            if (ENUM_VALUES[key] && !ENUM_VALUES[key].includes(v as string)) continue;
+            const allowed = enumValues(key);
+            if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
             if (key === "wosuSkin") {
                 b.value = sanitizeWosuSkin(v);
             } else if (key === "selectedMods") {
