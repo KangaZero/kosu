@@ -6,6 +6,8 @@ import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
 import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
 import { DEFAULT_WOSU_SKIN, sanitizeWosuSkin, type WosuSkinOptions } from "@/skin/wosu/options";
+import { readLegacySettings } from "@/storage/legacy";
+import { safeLocalStorage } from "@/storage/safeStorage";
 
 export type SongSort = "title" | "artist" | "creator" | "difficulty" | "length" | "bpm" | "dateAdded" | "lastPlayed";
 export const HUD_VISIBILITIES = ["always", "hideDuringGameplay", "never"] as const;
@@ -43,8 +45,27 @@ function enumValues(key: string): readonly string[] | undefined {
     return Object.hasOwn(ENUM_VALUES, key) ? ENUM_VALUES[key as keyof typeof ENUM_VALUES] : undefined;
 }
 
+const isStringList = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((entry) => typeof entry === "string");
+const isNumberList = (value: unknown): value is number[] =>
+    Array.isArray(value) && value.every((entry) => typeof entry === "number");
+
+/**
+ * Settings holding a list or a record, each with the check its shape needs:
+ * `typeof` says "object" for both, so it can't tell them apart.
+ */
+const STRUCTURED_SHAPES = {
+    keyBindings: (value: unknown) => isRecord(value) && Object.values(value).every(isStringList),
+    modSettings: isRecord,
+    bundledSeen: isNumberList,
+} as const satisfies Partial<Record<keyof GameSettings, (value: unknown) => boolean>>;
+
+/** The shape check when `key` is a list or record setting. */
+function structuredShape(key: string): ((value: unknown) => boolean) | undefined {
+    return Object.hasOwn(STRUCTURED_SHAPES, key) ? STRUCTURED_SHAPES[key as keyof typeof STRUCTURED_SHAPES] : undefined;
+}
+
 const STORAGE_KEY = "webosu.settings.v2";
-const LEGACY_KEY = "osugamesettings";
 
 /**
  * Every user preference as a Bindable. UI controls bind to these and game
@@ -198,22 +219,22 @@ export class GameSettings {
 
     /** Load persisted values (or migrate the old site's settings once). */
     load(): void {
-        const raw = storageGet(STORAGE_KEY);
+        const raw = safeLocalStorage.getItem(STORAGE_KEY);
         if (raw) {
             try {
                 this.apply(parseRecord(raw));
                 return;
-            } catch (e) {
-                console.warn("settings: corrupt saved settings, using defaults", e);
+            } catch (error) {
+                console.warn("settings: corrupt saved settings, using defaults", error);
             }
         }
-        const legacy = storageGet(LEGACY_KEY);
+        const legacy = readLegacySettings();
         if (legacy) {
             try {
-                this.apply(migrateLegacySettings(parseRecord(legacy)));
+                this.apply(migrateLegacySettings(legacy));
                 this.saveNow();
-            } catch (e) {
-                console.warn("settings: legacy migration failed", e);
+            } catch (error) {
+                console.warn("settings: legacy migration failed", error);
             }
         }
     }
@@ -229,14 +250,17 @@ export class GameSettings {
             const def = b.defaultValue;
             const allowed = enumValues(key);
             if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
+            const hasValidShape = structuredShape(key);
             if (key === "wosuSkin") {
                 b.value = sanitizeWosuSkin(v);
             } else if (key === "selectedMods") {
                 if (Array.isArray(v)) b.value = sortedMods(sanitizeMods(v.filter(isModAcronym)));
+            } else if (hasValidShape) {
+                if (hasValidShape(v)) b.value = v;
             } else if (typeof def === "number") {
                 const n = Number(v);
                 if (Number.isFinite(n)) b.value = n;
-            } else if (typeof v === typeof def) {
+            } else if (typeof def !== "object" && typeof v === typeof def) {
                 b.value = v;
             }
         }
@@ -272,7 +296,7 @@ export class GameSettings {
     saveNow(): void {
         if (this.saveTimer) clearTimeout(this.saveTimer);
         this.saveTimer = null;
-        storageSet(STORAGE_KEY, JSON.stringify(this.toJSON()));
+        safeLocalStorage.setJson(STORAGE_KEY, this.toJSON());
     }
 }
 
@@ -372,20 +396,4 @@ export function keyCodeToCode(keyCode: number | undefined): string | null {
         40: "ArrowDown",
     };
     return special[keyCode] ?? null;
-}
-
-function storageGet(key: string): string | null {
-    try {
-        return globalThis.localStorage?.getItem(key) ?? null;
-    } catch {
-        return null;
-    }
-}
-
-function storageSet(key: string, value: string): void {
-    try {
-        globalThis.localStorage?.setItem(key, value);
-    } catch {
-        /* private mode: settings live for this session only */
-    }
 }

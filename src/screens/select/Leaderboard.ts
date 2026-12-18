@@ -3,6 +3,7 @@ import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import type { ReadonlyBindable } from "@/core/Bindable";
+import { formatAccuracy } from "@/core/format";
 import { formatNumber } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { sanitizeMods } from "@/gameplay/mods";
@@ -24,6 +25,12 @@ const ROW_HEIGHT = 58;
 const ROW_SPACING = 5;
 const TAB_HEIGHT = 34;
 const MAX_ROWS = 50;
+/** lazer cascades scores in: each row slides in from the left, a little after the one above. */
+const CASCADE_OFFSET_X = 20;
+const CASCADE_DURATION_MS = 400;
+const CASCADE_STAGGER_MS = 40;
+/** Rows past this one start together. */
+const CASCADE_STAGGERED_ROWS = 10;
 
 /** The leaderboard key a saved score would use for this difficulty. */
 export function scoreKeyFor(set: LibrarySet, diff: DifficultySummary): string {
@@ -113,7 +120,7 @@ class ScoreRow extends UIComponent {
         this.grade.text = gradeLabel(r.grade);
         this.player.text = r.player || "Guest";
         this.score.text = formatNumber(r.score);
-        this.stats.text = `${(r.accuracy * 100).toFixed(2)}%  ·  ${formatNumber(r.maxCombo)}x${r.passed ? "" : "  ·  failed"}`;
+        this.stats.text = `${formatAccuracy(r.accuracy)}  ·  ${formatNumber(r.maxCombo)}x${r.passed ? "" : "  ·  failed"}`;
         this.date.text = r.date ? relativeDate(r.date) : "";
         this.mods.setMods(r.mods, r.modSettings);
         this.replayGlyph.visible = !!r.hasReplay;
@@ -276,20 +283,28 @@ export class LocalLeaderboard extends UIComponent {
             this.rows.push(row);
             this.scroll.content.addChild(row);
         }
-        this.rows.forEach((row, i) => {
-            row.visible = i < shown.length;
-            if (row.visible) row.assign(shown[i], i + 1);
+        this.rows.forEach((row, index) => {
+            const score = shown[index];
+            row.visible = score !== undefined;
+            if (score) row.assign(score, index + 1);
         });
         this.countText.text = list.length ? `${list.length} score${list.length === 1 ? "" : "s"}` : "";
         this.empty.visible = !!this.key && list.length === 0;
         this.scroll.scrollTo(0, false);
         this.layoutRows();
         // lazer cascades scores in; a short staggered fade reads the same.
-        shown.forEach((_, i) => {
-            const row = this.rows[i];
+        this.rows.slice(0, shown.length).forEach((row, index) => {
             row.alpha = 0;
-            row.x = -20;
-            tween(row, { alpha: 1, x: 0 }, { duration: 400, delay: Math.min(i, 10) * 40, ease: "OutQuint" });
+            row.x = -CASCADE_OFFSET_X;
+            tween(
+                row,
+                { alpha: 1, x: 0 },
+                {
+                    duration: CASCADE_DURATION_MS,
+                    delay: Math.min(index, CASCADE_STAGGERED_ROWS) * CASCADE_STAGGER_MS,
+                    ease: "OutQuint",
+                }
+            );
         });
         if (this.empty.visible) {
             this.empty.alpha = 0;

@@ -25,6 +25,10 @@ export interface ScoreResult {
     /** osu!stable's combo-end judgements (see scoring/comboEnd): gekis, and katus (hit300k + hit100k). */
     countGeki: number;
     countKatu: number;
+    /**
+     * Slider ticks and repeats hit / total (lazer's LargeTickHit). Scores saved
+     * before 2026-12 counted ticks only; their pp was computed when saved.
+     */
     sliderTicksHit: number;
     sliderTicksTotal: number;
     /** Slider tails hit / total: lazer's "slider end" statistic (lazer mechanics only). */

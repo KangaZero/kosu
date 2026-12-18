@@ -1,38 +1,45 @@
-import type { SkinConfig } from "@/skin/SkinIni";
+import { SKIN_DEFAULTS, type SkinConfig } from "@/skin/SkinIni";
 import { generateWosuSkin } from "@/skin/wosu/elements";
 import type { WosuSkinOptions } from "@/skin/wosu/options";
 import { encodePng } from "@/skin/wosu/png";
 
 const rgb = (c: number): string => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
-const flag = (b: boolean | undefined): string => (b ? "1" : "0");
+const flag = (enabled: boolean): string => (enabled ? "1" : "0");
 
-/** A skin.ini for a generated skin's config (what osu! would read from it). */
-export function skinIniText(c: SkinConfig): string {
+/**
+ * A skin.ini for a generated skin's config (what osu! would read from it).
+ * A value the config leaves out is written as the default the skin chain
+ * uses for it, so osu! shows the skin the way wosu! does.
+ */
+export function skinIniText(config: SkinConfig): string {
+    const resolved = { ...SKIN_DEFAULTS, ...config };
     const lines = [
         "[General]",
-        `Name: ${c.name ?? "wosu!"}`,
-        `Author: ${c.author ?? ""}`,
-        `Version: ${c.version ?? 2.7}`,
-        `AnimationFramerate: ${c.animationFramerate ?? -1}`,
-        `AllowSliderBallTint: ${flag(c.allowSliderBallTint)}`,
-        `SliderBallFlip: ${flag(c.sliderBallFlip)}`,
-        `CursorRotate: ${flag(c.cursorRotate)}`,
-        `CursorExpand: ${flag(c.cursorExpand)}`,
-        `CursorCentre: ${flag(c.cursorCentre)}`,
-        `HitCircleOverlayAboveNumber: ${flag(c.hitCircleOverlayAboveNumber)}`,
+        `Name: ${resolved.name}`,
+        `Author: ${resolved.author}`,
+        `Version: ${resolved.version}`,
+        `AnimationFramerate: ${resolved.animationFramerate}`,
+        `AllowSliderBallTint: ${flag(resolved.allowSliderBallTint)}`,
+        `SliderBallFlip: ${flag(resolved.sliderBallFlip)}`,
+        `CursorRotate: ${flag(resolved.cursorRotate)}`,
+        `CursorExpand: ${flag(resolved.cursorExpand)}`,
+        `CursorCentre: ${flag(resolved.cursorCentre)}`,
+        `HitCircleOverlayAboveNumber: ${flag(resolved.hitCircleOverlayAboveNumber)}`,
         "",
         "[Colours]",
-        ...(c.comboColours ?? []).map((col, i) => `Combo${i + 1}: ${rgb(col)}`),
-        ...(c.sliderBorder !== undefined ? [`SliderBorder: ${rgb(c.sliderBorder)}`] : []),
-        ...(c.sliderTrackOverride !== undefined ? [`SliderTrackOverride: ${rgb(c.sliderTrackOverride)}`] : []),
+        ...resolved.comboColours.map((colour, index) => `Combo${index + 1}: ${rgb(colour)}`),
+        ...(resolved.sliderBorder !== undefined ? [`SliderBorder: ${rgb(resolved.sliderBorder)}`] : []),
+        ...(resolved.sliderTrackOverride !== undefined
+            ? [`SliderTrackOverride: ${rgb(resolved.sliderTrackOverride)}`]
+            : []),
         "",
         "[Fonts]",
-        `HitCirclePrefix: ${c.hitCirclePrefix ?? "default"}`,
-        `HitCircleOverlap: ${c.hitCircleOverlap ?? 0}`,
-        `ScorePrefix: ${c.scorePrefix ?? "score"}`,
-        `ScoreOverlap: ${c.scoreOverlap ?? 0}`,
-        `ComboPrefix: ${c.comboPrefix ?? "score"}`,
-        `ComboOverlap: ${c.comboOverlap ?? 0}`,
+        `HitCirclePrefix: ${resolved.hitCirclePrefix}`,
+        `HitCircleOverlap: ${resolved.hitCircleOverlap}`,
+        `ScorePrefix: ${resolved.scorePrefix}`,
+        `ScoreOverlap: ${resolved.scoreOverlap}`,
+        `ComboPrefix: ${resolved.comboPrefix}`,
+        `ComboOverlap: ${resolved.comboOverlap}`,
         "",
     ];
     return lines.join("\n");

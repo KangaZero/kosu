@@ -1,5 +1,6 @@
 import { Container } from "pixi.js";
 import { Easing, type EasingFn } from "@/core/easing";
+import { formatAccuracy } from "@/core/format";
 import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import type { SkinChain } from "@/skin/SkinChain";
 
@@ -34,11 +35,6 @@ class Rolling {
         this.shown = this.from + (this.to - this.from) * this.easing(t);
         return this.shown;
     }
-}
-
-/** lazer's FormatAccuracy: floored (never rounded up) to 0.01%. */
-export function formatAccuracy(acc: number): string {
-    return `${(Math.floor(acc * 10000 + 1e-6) / 100).toFixed(2)}%`;
 }
 
 /**

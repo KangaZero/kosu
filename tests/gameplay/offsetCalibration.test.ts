@@ -10,6 +10,8 @@ import {
     trackOffset,
 } from "@/gameplay/offsetCalibration";
 import { BeatmapOffsetStore } from "@/storage/BeatmapOffsets";
+import { SafeStorage } from "@/storage/safeStorage";
+import { memoryStorage } from "../storage/memoryStorage";
 
 const hits = (n: number, v: number) => new Array<number>(n).fill(v);
 
@@ -80,16 +82,8 @@ describe("offset calibration", () => {
 
 describe("BeatmapOffsetStore", () => {
     function memory(initial: Record<string, string> = {}) {
-        const data = { ...initial };
-        return {
-            data,
-            storage: {
-                getItem: (k: string) => data[k] ?? null,
-                setItem: (k: string, v: string) => {
-                    data[k] = v;
-                },
-            },
-        };
+        const native = memoryStorage(initial);
+        return { native, storage: new SafeStorage(() => native) };
     }
 
     it("persists non-zero offsets per beatmap and notifies", () => {
@@ -108,7 +102,7 @@ describe("BeatmapOffsetStore", () => {
             ["bid:2", -3],
             ["bid:2", 0],
         ]);
-        expect(JSON.parse(Object.values(m.data)[0])).toEqual({ "bid:1": 4 });
+        expect(JSON.parse(m.native.getItem("wosu.beatmapOffsets.v1") ?? "null")).toEqual({ "bid:1": 4 });
         expect(new BeatmapOffsetStore(m.storage).get("bid:1")).toBe(4);
     });
 

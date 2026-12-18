@@ -503,20 +503,27 @@ export function cloneLayout(l: HudLayout): HudLayout {
     return { version: 1, kind: l.kind, elements: l.elements.map((e) => ({ ...e })) };
 }
 
-const round = (v: number) => Math.round(v * 1e4) / 1e4;
+/** Saved positions keep 4 decimals: far finer than a pixel, and stable across saves. */
+const SAVED_PRECISION = 1e4;
+const roundForSaving = (value: number): number => Math.round(value * SAVED_PRECISION) / SAVED_PRECISION;
 
-export function serialiseLayout(l: HudLayout): string {
-    return JSON.stringify({
+/** The layout as saved: a plain copy with positions rounded. */
+export function toSavedLayout(layout: HudLayout): HudLayout {
+    return {
         version: 1,
-        kind: l.kind,
-        elements: l.elements.map((e) => ({
-            ...e,
-            x: round(e.x),
-            y: round(e.y),
-            scale: round(e.scale),
-            rotation: round(e.rotation),
+        kind: layout.kind,
+        elements: layout.elements.map((element) => ({
+            ...element,
+            x: roundForSaving(element.x),
+            y: roundForSaving(element.y),
+            scale: roundForSaving(element.scale),
+            rotation: roundForSaving(element.rotation),
         })),
-    });
+    };
+}
+
+export function serialiseLayout(layout: HudLayout): string {
+    return JSON.stringify(toSavedLayout(layout));
 }
 
 function num(v: unknown, fallback: number): number {

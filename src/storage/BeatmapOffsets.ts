@@ -5,10 +5,24 @@
  * starts); last plays live for the session, like lazer's reference score.
  */
 import { Signal } from "@/core/Signal";
+import { isRecord } from "@/core/typeHelpers";
 import { clampBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibration";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
+import { type SafeStorage, safeLocalStorage } from "@/storage/safeStorage";
 
 const STORAGE_KEY = "wosu.beatmapOffsets.v1";
+
+/** Saved offsets: finite, non-zero numbers only (clamped); anything else is dropped. */
+function parseOffsets(raw: unknown): Record<string, number> | null {
+    if (!isRecord(raw)) return null;
+    const offsets: Record<string, number> = {};
+    for (const [key, offset] of Object.entries(raw)) {
+        if (typeof offset === "number" && Number.isFinite(offset) && offset !== 0) {
+            offsets[key] = clampBeatmapOffset(offset);
+        }
+    }
+    return offsets;
+}
 
 export class BeatmapOffsetStore {
     /** An offset changed (key = beatmapKeyOf). */
@@ -18,24 +32,11 @@ export class BeatmapOffsetStore {
     private offsets: Record<string, number> | null = null;
     private readonly lastPlays = new Map<string, PlayTiming | null>();
 
-    constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = safeStorage()) {}
+    constructor(private readonly storage: Pick<SafeStorage, "getJson" | "setJson"> = safeLocalStorage) {}
 
     private load(): Record<string, number> {
-        if (this.offsets) return this.offsets;
-        let parsed: Record<string, number> = {};
-        try {
-            const raw = this.storage?.getItem(STORAGE_KEY);
-            const v: unknown = raw ? JSON.parse(raw) : null;
-            if (v && typeof v === "object" && !Array.isArray(v)) {
-                for (const [k, n] of Object.entries(v as Record<string, unknown>)) {
-                    if (typeof n === "number" && Number.isFinite(n) && n !== 0) parsed[k] = clampBeatmapOffset(n);
-                }
-            }
-        } catch {
-            parsed = {};
-        }
-        this.offsets = parsed;
-        return parsed;
+        this.offsets ??= this.storage.getJson(STORAGE_KEY, {}, parseOffsets);
+        return this.offsets;
     }
 
     get(key: string): number {
@@ -43,17 +44,13 @@ export class BeatmapOffsetStore {
     }
 
     set(key: string, value: number): void {
-        const v = clampBeatmapOffset(value);
-        const all = this.load();
-        if ((all[key] ?? 0) === v) return;
-        if (v === 0) delete all[key];
-        else all[key] = v;
-        try {
-            this.storage?.setItem(STORAGE_KEY, JSON.stringify(all));
-        } catch {
-            /* private mode: kept for this session */
-        }
-        this.changed.emit(key, v);
+        const offset = clampBeatmapOffset(value);
+        const offsets = this.load();
+        if ((offsets[key] ?? 0) === offset) return;
+        if (offset === 0) delete offsets[key];
+        else offsets[key] = offset;
+        this.storage.setJson(STORAGE_KEY, offsets);
+        this.changed.emit(key, offset);
     }
 
     /** The difficulty's last play timing this session (null: too few hits / not timed). */
@@ -64,14 +61,6 @@ export class BeatmapOffsetStore {
     recordPlay(key: string, play: PlayTiming | null): void {
         this.lastPlays.set(key, play);
         this.played.emit(key);
-    }
-}
-
-function safeStorage(): Storage | null {
-    try {
-        return globalThis.localStorage ?? null;
-    } catch {
-        return null;
     }
 }
 

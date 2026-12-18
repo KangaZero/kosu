@@ -31,6 +31,8 @@ function contextConstructor(): AudioContextCtor | null {
     return g.AudioContext ?? g.webkitAudioContext ?? null;
 }
 
+/** getByteFrequencyData's loudest bin. */
+const MAX_FREQUENCY_BIN = 255;
 const clamp01 = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
 
 interface Graph {
@@ -252,10 +254,11 @@ export class AudioEngine {
         }
         const data = g.freqData;
         g.analyser.getByteFrequencyData(data);
-        const avg = (range: [number, number]): number => {
+        const avg = ([start, end]: [number, number]): number => {
             let sum = 0;
-            for (let i = range[0]; i < range[1]; i++) sum += data[i];
-            return sum / ((range[1] - range[0]) * 255);
+            // A band past the analyser's bins reads as silence.
+            for (let bin = start; bin < end; bin++) sum += data[bin] ?? 0;
+            return sum / ((end - start) * MAX_FREQUENCY_BIN);
         };
         l.bass = avg(g.bands.bass);
         l.mid = avg(g.bands.mid);
@@ -274,11 +277,10 @@ export class AudioEngine {
         } catch {
             /* already gone */
         }
-        try {
-            void g.context.close();
-        } catch {
-            /* ignore */
-        }
+        // A promise: try/catch can't see its rejection (closing twice rejects).
+        g.context.close().catch(() => {
+            /* already closed */
+        });
     }
 
     /** iOS only unlocks output after something is started inside the gesture. */
@@ -307,11 +309,9 @@ export class AudioEngine {
             if (doc.hidden || !this.wasUnlocked) return;
             const state = ctx.state as string;
             if (state === "suspended" || state === "interrupted") {
-                try {
-                    void ctx.resume();
-                } catch {
-                    /* ignore */
-                }
+                ctx.resume().catch(() => {
+                    /* still blocked: the next gesture's unlock resumes it */
+                });
             }
         };
         doc.addEventListener("visibilitychange", onVisible);

@@ -58,6 +58,18 @@ describe("legacy skins and the chain", () => {
         expect(skin.config.name).toBe("Nested");
     });
 
+    it("finds that folder in a macOS zip too (resource forks under __MACOSX/ aren't a second folder)", async () => {
+        const skin = await LegacySkin.load(
+            files({
+                "My Skin/skin.ini": "[General]\nName: Zipped on a Mac",
+                "__MACOSX/My Skin/._skin.ini": "",
+            }),
+            null,
+            { textures: false }
+        );
+        expect(skin.config.name).toBe("Zipped on a Mac");
+    });
+
     it("reads font glyphs from subfolders (ScorePrefix: fonts\\score) but elements only from the root", async () => {
         const read: string[] = [];
         const src: SkinFiles = {
