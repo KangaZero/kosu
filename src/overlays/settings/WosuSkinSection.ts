@@ -5,6 +5,7 @@ import { downloadBlob } from "@/core/download";
 import { formatMultiplier } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
+import { PERCENT_PER_UNIT } from "@/core/units";
 import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { WosuSkinPreview } from "@/overlays/settings/WosuSkinPreview";
@@ -32,6 +33,9 @@ import { Colors } from "@/ui/theme";
 /** The presets, then "custom" once any option differs from all of them. */
 const PRESET_CHOICES = [...PRESET_IDS, "custom"] as const;
 type PresetChoice = (typeof PRESET_CHOICES)[number];
+
+/** Deflate level (0–9) for exported skin files other than PNGs; PNGs are stored as they are, already compressed. */
+const EXPORT_DEFLATE_LEVEL = 6;
 
 /**
  * Settings → Skin → wosu! skin: the options wosu!'s generated default
@@ -85,7 +89,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             const files = wosuSkinFiles(opts.value);
             const zip: Zippable = {};
             for (const [name, bytes] of Object.entries(files))
-                zip[name] = [bytes, { level: name.endsWith(".png") ? 0 : 6 }];
+                zip[name] = [bytes, { level: name.endsWith(".png") ? 0 : EXPORT_DEFLATE_LEVEL }];
             downloadBlob(
                 new Blob([zipSync(zip) as Uint8Array<ArrayBuffer>], { type: "application/x-osu-skin" }),
                 `wosu! (${matchPreset(opts.value) ?? "custom"}).osk`
@@ -184,7 +188,7 @@ export function wosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             field("sliderBorder"),
             { ...when, keywords: "wosu skin slider border edge colour color" }
         ),
-        sliderRow("Slider border width", number("sliderBorderWidth"), (v) => `${Math.round(v * 100)}%`, {
+        sliderRow("Slider border width", number("sliderBorderWidth"), (v) => `${Math.round(v * PERCENT_PER_UNIT)}%`, {
             ...when,
             keywords: "wosu skin slider border width thick",
         }),

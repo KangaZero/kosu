@@ -5,6 +5,8 @@ import { BeatmapCard, CARD_H, type CardContext } from "@/overlays/listing/Beatma
 
 const GAP = 10;
 const MIN_CARD_W = 380;
+/** On very narrow screens the grid may shrink to this fraction of the minimum card width rather than overflow. */
+const NARROW_GRID_FRACTION = 0.6;
 /** Rows built beyond each edge of the viewport (smooth scrolling, early loads). */
 const OVERSCAN_ROWS = 1;
 
@@ -56,7 +58,7 @@ export class CardGrid {
 
     /** Fit columns to `width` (cards stretch to fill the row). */
     layout(width: number, pad: number): void {
-        const avail = Math.max(MIN_CARD_W * 0.6, width - pad * 2);
+        const avail = Math.max(MIN_CARD_W * NARROW_GRID_FRACTION, width - pad * 2);
         const cols = Math.max(1, Math.floor((avail + GAP) / (MIN_CARD_W + GAP)));
         const cardW = Math.floor((avail - GAP * (cols - 1)) / cols);
         const changed = cols !== this.cols || cardW !== this.cardW;

@@ -11,6 +11,7 @@ import type { Game } from "@/app/Game";
 import { lerpColor } from "@/core/color";
 import { formatCompactNumber, formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
+import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
 import { StarPill, Statistic, StatusPill } from "@/overlays/listing/drawing";
 import type { ListingController } from "@/overlays/listing/ListingController";
@@ -29,6 +30,77 @@ const HEADER_H = 190;
 const ACTIONS_H = 66;
 const ROW_H = 44;
 const RADIUS = 10;
+
+/** Difficulty row: star pill height (px) and the width reserved for it before the name (px). */
+const STAR_PILL_HEIGHT = 20;
+const STAR_COLUMN_WIDTH = 78;
+/** Difficulty row background: inset from the row's top and bottom (px) and corner radius (px). */
+const ROW_BACKGROUND_INSET = 2;
+const ROW_BACKGROUND_RADIUS = 6;
+/** Difficulty row hover: background alpha (0–1) and how far its colour moves from light1 toward white (0–1). */
+const ROW_HOVER_ALPHA = 0.08;
+const ROW_HOVER_WHITEN = 0.5;
+/** Difficulty row text: right padding, gap between length/BPM and the attributes, gap after the name, and the name's minimum width, px. */
+const ROW_RIGHT_PADDING = 12;
+const ROW_ATTRIBUTES_GAP = 18;
+const ROW_NAME_GAP = 12;
+const ROW_NAME_MIN_WIDTH = 40;
+/** Spinner after a difficulty's name while it opens: radius and gap from the name, px. */
+const ROW_SPINNER_RADIUS = 8;
+const ROW_SPINNER_GAP = 8;
+
+/** Header status pill height and label size, px. */
+const STATUS_PILL_HEIGHT = 20;
+const STATUS_PILL_TEXT_SIZE = 11;
+/** Font size of the header statistics, px, and the gap between them, px. */
+const STATISTIC_SIZE = 13;
+const STATISTIC_GAP = 16;
+/** Header rows, as the distance from the header's bottom edge up to each row, px. */
+const STATUS_PILL_ABOVE_HEADER_BOTTOM = 100;
+const TITLE_ABOVE_HEADER_BOTTOM = 76;
+const ARTIST_ABOVE_HEADER_BOTTOM = 44;
+const MAPPED_BY_ABOVE_HEADER_BOTTOM = 22;
+const STATS_ABOVE_HEADER_BOTTOM = 14;
+/** Widest the "mapped by" line may get, as a fraction of the card width. */
+const MAPPED_BY_MAX_WIDTH_FRACTION = 0.55;
+/** Size of the round close button in the header corner, px. */
+const CLOSE_BUTTON_SIZE = 32;
+
+/** Action row: size of the round preview / favourite buttons and width of the download / play button, px. */
+const ACTION_BUTTON_SIZE = 42;
+const DOWNLOAD_BUTTON_WIDTH = 190;
+/** Action row: x of the favourite and download / play buttons past the left padding, and the gap before the summary, px. */
+const FAVOURITE_BUTTON_OFFSET = 52;
+const DOWNLOAD_BUTTON_OFFSET = 106;
+const SUMMARY_GAP = 20;
+/** Preview button glyph size (px) and disc alpha (0–1). */
+const PREVIEW_ICON_SIZE = 15;
+const PREVIEW_DISC_ALPHA = 0.4;
+
+/** Difficulty list area, px below the action row: caption top, list top, and the "can't load" message top. */
+const CAPTION_TOP = 4;
+const LIST_TOP = 26;
+const LIST_MESSAGE_TOP = 34;
+/** The list reaches this far past the padding on both sides, px. */
+const LIST_BLEED = 10;
+/** Blank space under the last difficulty, px. */
+const LIST_BOTTOM_PADDING = 8;
+/** List spinner: radius and stroke width (px), and its top below the list top (px). */
+const LIST_SPINNER_RADIUS = 14;
+const LIST_SPINNER_THICKNESS = 3;
+const LIST_SPINNER_TOP = 20;
+/** Rows the list makes room for while the difficulties load. */
+const PLACEHOLDER_ROW_COUNT = 3;
+
+/** Card sizing, px: total screen margin kept around the card horizontally and vertically, and the room reserved for the list's caption and padding when capping its height. */
+const CARD_HORIZONTAL_MARGIN = 40;
+const CARD_VERTICAL_MARGIN = 80;
+const LIST_CHROME_RESERVE = 40;
+/** Card height, px: space for the caption above the list and padding below it. */
+const LIST_CAPTION_SPACE = 30;
+const CARD_BOTTOM_PADDING = 12;
+/** Card scale the open animation grows from. */
+const OPEN_START_SCALE = 0.95;
 
 let headerShade: FillGradient | null = null;
 function shadeGradient(): FillGradient {
@@ -50,11 +122,11 @@ const fmt = (v: number | undefined): string => (v === undefined ? "-" : String(M
 /** One difficulty: star pill, name, length/BPM and CS/AR/OD/HP. Click to play. */
 class DifficultyRow extends UIComponent {
     private readonly bg = new Graphics();
-    private readonly star = new StarPill(20);
+    private readonly star = new StarPill(STAR_PILL_HEIGHT);
     private readonly versionText: Text;
     private readonly info: Text;
     private readonly attrs: Text;
-    private readonly spinner = new LoadingSpinner(8, 0xffffff, 2);
+    private readonly spinner = new LoadingSpinner(ROW_SPINNER_RADIUS, Colors.white, 2);
 
     constructor(
         readonly diff: OnlineDifficulty,
@@ -64,7 +136,7 @@ class DifficultyRow extends UIComponent {
         this.bg.alpha = 0;
         this.star.setStars(diff.stars);
         this.versionText = label(diff.version, { size: 14, weight: "700" });
-        this.info = label(`${formatTime(diff.length * 1000)}  ·  ${Math.round(diff.bpm)} bpm`, {
+        this.info = label(`${formatTime(diff.length * MILLISECONDS_PER_SECOND)}  ·  ${Math.round(diff.bpm)} bpm`, {
             size: 12,
             weight: "600",
             color: colors.light2,
@@ -88,20 +160,20 @@ class DifficultyRow extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.bg
             .clear()
-            .roundRect(0, 2, w, h - 4, 6)
-            .fill(0xffffff);
-        this.star.position.set(10, (h - 20) / 2);
-        const nameX = 10 + 78;
-        this.attrs.position.set(w - 12 - this.attrs.width, (h - this.attrs.height) / 2);
-        this.info.position.set(this.attrs.x - 18 - this.info.width, (h - this.info.height) / 2);
-        fitText(this.versionText, Math.max(40, this.info.x - nameX - 12), this.diff.version);
+            .roundRect(0, ROW_BACKGROUND_INSET, w, h - ROW_BACKGROUND_INSET * 2, ROW_BACKGROUND_RADIUS)
+            .fill(Colors.white);
+        this.star.position.set(10, (h - STAR_PILL_HEIGHT) / 2);
+        const nameX = 10 + STAR_COLUMN_WIDTH;
+        this.attrs.position.set(w - ROW_RIGHT_PADDING - this.attrs.width, (h - this.attrs.height) / 2);
+        this.info.position.set(this.attrs.x - ROW_ATTRIBUTES_GAP - this.info.width, (h - this.info.height) / 2);
+        fitText(this.versionText, Math.max(ROW_NAME_MIN_WIDTH, this.info.x - nameX - ROW_NAME_GAP), this.diff.version);
         this.versionText.position.set(nameX, (h - this.versionText.height) / 2);
-        this.spinner.position.set(nameX + this.versionText.width + 8, h / 2 - 8);
+        this.spinner.position.set(nameX + this.versionText.width + ROW_SPINNER_GAP, h / 2 - ROW_SPINNER_RADIUS);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tween(this.bg, { alpha: hovered ? 0.08 : 0 }, { duration: 150 });
-        this.bg.tint = lerpColor(this.colors.light1, 0xffffff, 0.5);
+        tween(this.bg, { alpha: hovered ? ROW_HOVER_ALPHA : 0 }, { duration: 150 });
+        this.bg.tint = lerpColor(this.colors.light1, Colors.white, ROW_HOVER_WHITEN);
     }
 }
 
@@ -121,9 +193,9 @@ export class DetailsPanel extends UIComponent {
     private readonly title: Text;
     private readonly artist: Text;
     private readonly mappedBy: Text;
-    private readonly statusPill = new StatusPill(20, 11);
-    private readonly favStat = new Statistic("heart", 13);
-    private readonly playStat = new Statistic("play", 13);
+    private readonly statusPill = new StatusPill(STATUS_PILL_HEIGHT, STATUS_PILL_TEXT_SIZE);
+    private readonly favStat = new Statistic("heart", STATISTIC_SIZE);
+    private readonly playStat = new Statistic("play", STATISTIC_SIZE);
     private readonly previewButton: PreviewButton;
     private readonly favButton: IconButton;
     private readonly downloadButton: Button;
@@ -131,7 +203,7 @@ export class DetailsPanel extends UIComponent {
     private readonly summary: Text;
     private readonly listCaption: Text;
     private readonly list = new ScrollContainer();
-    private readonly listSpinner = new LoadingSpinner(14, 0xffffff, 3);
+    private readonly listSpinner = new LoadingSpinner(LIST_SPINNER_RADIUS, Colors.white, LIST_SPINNER_THICKNESS);
     private readonly listMessage: Text;
     private rows: DifficultyRow[] = [];
     private set: OnlineSet | null = null;
@@ -156,15 +228,20 @@ export class DetailsPanel extends UIComponent {
         this.title = label("", { size: 26, weight: "700", shadow: true });
         this.artist = label("", { size: 17, weight: "600", shadow: true });
         this.mappedBy = label("", { size: 13, weight: "600", color: Colors.grayD, shadow: true });
-        this.closeButton = new IconButton("close", { size: 32, iconSize: 14, circle: true });
+        this.closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, iconSize: 14, circle: true });
         this.closeButton.onActivate = () => this.close();
-        this.previewButton = new PreviewButton(21, 15, 0.4, colors.highlight1);
+        this.previewButton = new PreviewButton(
+            ACTION_BUTTON_SIZE / 2,
+            PREVIEW_ICON_SIZE,
+            PREVIEW_DISC_ALPHA,
+            colors.highlight1
+        );
         this.previewButton.onActivate = () => this.set && controller.togglePreview(this.set);
-        this.favButton = new IconButton("heart", { size: 42, iconSize: 17, circle: true });
+        this.favButton = new IconButton("heart", { size: ACTION_BUTTON_SIZE, iconSize: 17, circle: true });
         this.favButton.onActivate = () => this.set && controller.toggleFavourite(this.set.sid);
         this.downloadButton = new Button("download", {
             color: Colors.blueDarker,
-            width: 190,
+            width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
             triangles: game.skin.tex("triangle"),
@@ -172,7 +249,7 @@ export class DetailsPanel extends UIComponent {
         this.downloadButton.onActivate = () => this.set && void controller.download(this.set);
         this.playButton = new Button("play", {
             color: Colors.pink,
-            width: 190,
+            width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
             icon: "play",
@@ -187,7 +264,7 @@ export class DetailsPanel extends UIComponent {
             letterSpacing: 1,
         });
         this.listMessage = label("", { size: 13, weight: "600", color: colors.light3 });
-        this.list.padBottom = 8;
+        this.list.padBottom = LIST_BOTTOM_PADDING;
         this.listMessage.eventMode = "static";
         this.listMessage.cursor = "pointer";
         this.listMessage.on("pointertap", (e: FederatedPointerEvent) => {
@@ -255,7 +332,7 @@ export class DetailsPanel extends UIComponent {
         this.backdrop.alpha = 0;
         tween(this.backdrop, { alpha: 1 }, { duration: 250 });
         this.card.alpha = 0;
-        this.card.scale.set(0.95);
+        this.card.scale.set(OPEN_START_SCALE);
         tween(this.card, { alpha: 1, scale: 1 }, { duration: 400, ease: "OutQuint" });
     }
 
@@ -311,7 +388,7 @@ export class DetailsPanel extends UIComponent {
         const lengths = (diffs ?? []).map((d) => d.length);
         const bpm = set.bpm ?? diffs?.at(-1)?.bpm;
         const parts: string[] = [];
-        if (lengths.length) parts.push(`length ${formatTime(Math.max(...lengths) * 1000)}`);
+        if (lengths.length) parts.push(`length ${formatTime(Math.max(...lengths) * MILLISECONDS_PER_SECOND)}`);
         if (bpm) parts.push(`${Math.round(bpm)} bpm`);
         if (diffs) parts.push(`${diffs.length} difficult${diffs.length === 1 ? "y" : "ies"}`);
         if (set.source) parts.push(set.source);
@@ -329,7 +406,7 @@ export class DetailsPanel extends UIComponent {
         this.favStat.set(
             formatCompactNumber((set.favouriteCount ?? 0) + (fav ? 1 : 0)),
             "heart",
-            fav ? Colors.pink : 0xffffff
+            fav ? Colors.pink : Colors.white
         );
         this.previewButton.setState(this.controller.previewState(set.sid));
         const st = this.controller.status(set.sid);
@@ -339,7 +416,9 @@ export class DetailsPanel extends UIComponent {
         let caption = "download";
         if (st.phase === "queued") caption = "queued…";
         else if (st.phase === "downloading")
-            caption = Number.isFinite(st.progress) ? `downloading ${Math.floor(st.progress * 100)}%` : "downloading…";
+            caption = Number.isFinite(st.progress)
+                ? `downloading ${Math.floor(st.progress * PERCENT_PER_UNIT)}%`
+                : "downloading…";
         else if (st.phase === "importing") caption = "importing…";
         if (caption !== this.lastCaption) {
             this.lastCaption = caption;
@@ -365,13 +444,16 @@ export class DetailsPanel extends UIComponent {
         this.backdrop.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0.6 });
         const set = this.set;
         if (!set) return;
-        const cw = Math.min(MAX_W, w - 40);
+        const cw = Math.min(MAX_W, w - CARD_HORIZONTAL_MARGIN);
         this.cardW = cw;
         const listH = Math.max(
             ROW_H * 2,
-            Math.min((this.diffs?.length ?? 3) * ROW_H, h - 80 - HEADER_H - ACTIONS_H - 40)
+            Math.min(
+                (this.diffs?.length ?? PLACEHOLDER_ROW_COUNT) * ROW_H,
+                h - CARD_VERTICAL_MARGIN - HEADER_H - ACTIONS_H - LIST_CHROME_RESERVE
+            )
         );
-        const ch = HEADER_H + ACTIONS_H + 30 + listH + 12;
+        const ch = HEADER_H + ACTIONS_H + LIST_CAPTION_SPACE + listH + CARD_BOTTOM_PADDING;
         this.card.pivot.set(cw / 2, ch / 2);
         this.card.position.set(w / 2, h / 2);
         this.card.hitArea = new Rectangle(0, 0, cw, ch);
@@ -379,28 +461,29 @@ export class DetailsPanel extends UIComponent {
         this.drawCover();
 
         const pad = 24;
-        this.closeButton.position.set(cw - 32 - 10, 10);
-        this.statusPill.position.set(pad, HEADER_H - 100);
+        this.closeButton.position.set(cw - CLOSE_BUTTON_SIZE - 10, 10);
+        this.statusPill.position.set(pad, HEADER_H - STATUS_PILL_ABOVE_HEADER_BOTTOM);
         fitText(this.title, cw - pad * 2, set.title || set.titleUnicode || "unknown title");
-        this.title.position.set(pad, HEADER_H - 76);
+        this.title.position.set(pad, HEADER_H - TITLE_ABOVE_HEADER_BOTTOM);
         fitText(this.artist, cw - pad * 2, set.artist || set.artistUnicode || "unknown artist");
-        this.artist.position.set(pad, HEADER_H - 44);
-        fitText(this.mappedBy, cw * 0.55, `mapped by ${set.creator || "unknown"}`);
-        this.mappedBy.position.set(pad, HEADER_H - 22);
+        this.artist.position.set(pad, HEADER_H - ARTIST_ABOVE_HEADER_BOTTOM);
+        fitText(this.mappedBy, cw * MAPPED_BY_MAX_WIDTH_FRACTION, `mapped by ${set.creator || "unknown"}`);
+        this.mappedBy.position.set(pad, HEADER_H - MAPPED_BY_ABOVE_HEADER_BOTTOM);
         this.layoutStats();
 
-        const ay = HEADER_H + (ACTIONS_H - 42) / 2;
+        const ay = HEADER_H + (ACTIONS_H - ACTION_BUTTON_SIZE) / 2;
         this.previewButton.position.set(pad, ay);
-        this.favButton.position.set(pad + 52, ay);
-        this.downloadButton.position.set(pad + 106, ay + 1);
-        this.playButton.position.set(pad + 106, ay + 1);
-        fitText(this.summary, cw - (pad + 106 + 190 + 20) - pad, this.summaryText);
-        this.summary.position.set(pad + 106 + 190 + 20, HEADER_H + (ACTIONS_H - this.summary.height) / 2);
+        this.favButton.position.set(pad + FAVOURITE_BUTTON_OFFSET, ay);
+        this.downloadButton.position.set(pad + DOWNLOAD_BUTTON_OFFSET, ay + 1);
+        this.playButton.position.set(pad + DOWNLOAD_BUTTON_OFFSET, ay + 1);
+        const summaryX = pad + DOWNLOAD_BUTTON_OFFSET + DOWNLOAD_BUTTON_WIDTH + SUMMARY_GAP;
+        fitText(this.summary, cw - summaryX - pad, this.summaryText);
+        this.summary.position.set(summaryX, HEADER_H + (ACTIONS_H - this.summary.height) / 2);
 
         const ly = HEADER_H + ACTIONS_H;
-        this.listCaption.position.set(pad, ly + 4);
-        this.list.position.set(pad - 10, ly + 26);
-        this.list.resize(cw - pad * 2 + 20, listH);
+        this.listCaption.position.set(pad, ly + CAPTION_TOP);
+        this.list.position.set(pad - LIST_BLEED, ly + LIST_TOP);
+        this.list.resize(cw - pad * 2 + LIST_BLEED * 2, listH);
         let y = 0;
         for (const r of this.rows) {
             r.resize(cw - pad * 2 + 10, ROW_H);
@@ -408,8 +491,8 @@ export class DetailsPanel extends UIComponent {
             y += ROW_H;
         }
         this.list.contentHeight = y;
-        this.listSpinner.position.set(cw / 2 - 14, ly + 26 + 20);
-        this.listMessage.position.set(pad, ly + 34);
+        this.listSpinner.position.set(cw / 2 - LIST_SPINNER_RADIUS, ly + LIST_TOP + LIST_SPINNER_TOP);
+        this.listMessage.position.set(pad, ly + LIST_MESSAGE_TOP);
     }
 
     private drawCover(): void {
@@ -425,8 +508,8 @@ export class DetailsPanel extends UIComponent {
         for (const s of [this.playStat, this.favStat]) {
             if (!s.visible) continue;
             x -= s.statWidth;
-            s.position.set(x, HEADER_H - 14);
-            x -= 16;
+            s.position.set(x, HEADER_H - STATS_ABOVE_HEADER_BOTTOM);
+            x -= STATISTIC_GAP;
         }
     }
 }

@@ -1,10 +1,22 @@
 /** Small shared visuals for listing cards and the details panel. */
 import { Container, Graphics, type Text } from "pixi.js";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { OnlineDifficulty } from "@/online/providers";
 import { Icons, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { label } from "@/ui/text";
-import { starColor, starTextColor, statusInfo } from "@/ui/theme";
+import { Colors, starColor, starTextColor, statusInfo } from "@/ui/theme";
+
+/** Font size of the star glyph inside a star rating pill, px. */
+const STAR_ICON_SIZE = 10;
+
+/** Ruleset glyph at the start of a difficulty spectrum: size (px), alpha (0–1), and gap (px) before the first dot. */
+const RULESET_ICON_SIZE = 12;
+const RULESET_ICON_ALPHA = 0.9;
+const RULESET_ICON_GAP = 4;
+
+/** Gap between a statistic's icon and its value, px. */
+const STATISTIC_ICON_GAP = 4;
 
 /** Ranked-status pill (lazer's BeatmapSetOnlineStatusPill). */
 export class StatusPill extends Container {
@@ -19,7 +31,7 @@ export class StatusPill extends Container {
     ) {
         super();
         this.text = label("", { size, weight: "800", letterSpacing: 0.6 });
-        this.text.anchor.set(0.5);
+        this.text.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.bg, this.text);
     }
 
@@ -48,9 +60,9 @@ export class StarPill extends Container {
 
     constructor(private readonly pillHeight: number) {
         super();
-        this.star = icon("star", 10, 0xffffff);
+        this.star = icon("star", STAR_ICON_SIZE, Colors.white);
         this.value = label("", { size: 12, weight: "700" });
-        this.value.anchor.set(0, 0.5);
+        this.value.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.bg, this.star, this.value);
     }
 
@@ -87,8 +99,8 @@ export function drawDifficultySpectrum(
     cy: number,
     diffs: readonly OnlineDifficulty[] | null
 ): number {
-    drawRulesetIcon(g, x + 6, cy, 12, 0xffffff, 0.9);
-    let cx = x + 16;
+    drawRulesetIcon(g, x + RULESET_ICON_SIZE / 2, cy, RULESET_ICON_SIZE, Colors.white, RULESET_ICON_ALPHA);
+    let cx = x + (RULESET_ICON_SIZE + RULESET_ICON_GAP);
     countText.visible = false;
     if (!diffs?.length) return cx - x;
     if (diffs.length > MAX_DOTS) {
@@ -111,10 +123,10 @@ export class Statistic extends Container {
 
     constructor(iconName: "heart" | "play" | "clock" | "music", size = 12) {
         super();
-        this.glyph = icon(iconName, size - 2, 0xffffff);
-        this.glyph.anchor.set(0, 0.5);
+        this.glyph = icon(iconName, size - 2, Colors.white);
+        this.glyph.anchor.set(0, ANCHOR_CENTRE);
         this.value = label("", { size, weight: "600" });
-        this.value.anchor.set(0, 0.5);
+        this.value.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.glyph, this.value);
     }
 
@@ -122,10 +134,10 @@ export class Statistic extends Container {
         if (glyph) this.glyph.text = Icons[glyph];
         this.glyph.tint = tint;
         this.value.text = value;
-        this.value.position.set(this.glyph.width + 4, 0);
+        this.value.position.set(this.glyph.width + STATISTIC_ICON_GAP, 0);
     }
 
     get statWidth(): number {
-        return this.glyph.width + 4 + this.value.width;
+        return this.glyph.width + STATISTIC_ICON_GAP + this.value.width;
     }
 }

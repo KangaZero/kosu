@@ -4,6 +4,7 @@ import { Bindable } from "@/core/Bindable";
 import { formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
 import { Avatar } from "@/ui/Avatar";
 import { type IconName, icon } from "@/ui/icons";
@@ -12,11 +13,57 @@ import { counterText, fitText, label } from "@/ui/text";
 import { Colors, Metrics } from "@/ui/theme";
 import { type TooltipText, UIComponent } from "@/ui/UIComponent";
 
-/** A captioned toolbar button starts its caption this far in (the icon sits before it). */
-const CAPTION_INSET = 48;
 /** The user chip: room after the name, and the widest name before it is trimmed. */
 const USER_CAPTION_GAP = 8;
 const USER_CAPTION_MAX_WIDTH = 140;
+/** Toolbar button icon size, px. */
+const ICON_SIZE = 17;
+/** An icon-only button is this much wider than the toolbar is tall, px. */
+const ICON_BUTTON_EXTRA_WIDTH = 4;
+/** A captioned button's icon centre and caption left edge, from the button's left, px. */
+const CAPTIONED_ICON_CENTRE_X = 22;
+const CAPTION_LEFT = 38;
+/** Space after a captioned button's caption, px. */
+const CAPTION_RIGHT_PADDING = 10;
+/** A captioned button's width besides its caption: the icon room before it plus the padding after. */
+const CAPTION_EXTRA_WIDTH = CAPTION_LEFT + CAPTION_RIGHT_PADDING;
+/** The active bar along the bottom: inset from each side, and its height, px. */
+const ACTIVE_BAR_INSET = 4;
+const ACTIVE_BAR_HEIGHT = 3;
+/** Hover wash: its 0–1 alpha, and how long it takes to fade in and out, ms. */
+const HOVER_WASH_ALPHA = 0.1;
+const HOVER_IN_DURATION = 100;
+const HOVER_OUT_DURATION = 400;
+/** Pressing shrinks the icon to this scale; the press and the springy release take this long, ms. */
+const PRESSED_SCALE = 0.85;
+const PRESS_DURATION = 150;
+const RELEASE_DURATION = 600;
+/** Unread counts above this show as "<this>+". */
+const MAX_BADGE_COUNT = 99;
+/** Scale the unread badge pops in from. */
+const BADGE_POP_SCALE = 1.4;
+/** Unread badge pill height (and minimum width, so one digit sits in a circle), px. */
+const BADGE_HEIGHT = 16;
+/** Horizontal room the badge keeps around its count, px. */
+const BADGE_TEXT_PADDING = 8;
+/** Badge's horizontal offset from the button's centre, px. */
+const BADGE_OFFSET_X = 6;
+/** Ruleset glyph size, px. */
+const RULESET_ICON_SIZE = 19;
+/** Clock: width, text left edge, and the top of the time and running-time lines, px. */
+const CLOCK_WIDTH = 80;
+const CLOCK_TEXT_LEFT = 8;
+const CLOCK_TIME_TOP = 5;
+const CLOCK_RUNNING_TOP = 22;
+/** How often the clock text refreshes, ms. */
+const CLOCK_REFRESH_INTERVAL = 500;
+/** User chip avatar size, px. */
+const AVATAR_SIZE = 26;
+/** Toolbar fill. */
+const BACKGROUND_COLOR = 0x1a1a1f;
+/** The fade-down shadow under the toolbar: 0–1 alpha and height, px. */
+const SHADOW_ALPHA = 0.5;
+const SHADOW_HEIGHT = 40;
 
 /** One toolbar slot: icon (+ optional caption), hover wash, active bar. */
 class ToolbarButton extends UIComponent {
@@ -34,11 +81,11 @@ class ToolbarButton extends UIComponent {
         super();
         this.hoverBg.alpha = 0;
         this.activeBar.alpha = 0;
-        this.glyph = icon(iconName, 17, 0xffffff);
+        this.glyph = icon(iconName, ICON_SIZE, Colors.white);
         this.caption = captionText !== null ? label(captionText, { size: 14, weight: "600" }) : null;
         this.addChild(this.hoverBg, this.activeBar, this.glyph);
         if (this.caption) {
-            this.caption.anchor.set(0, 0.5);
+            this.caption.anchor.set(0, ANCHOR_CENTRE);
             this.addChild(this.caption);
         }
         this.tooltip = tooltip;
@@ -53,34 +100,38 @@ class ToolbarButton extends UIComponent {
     /** Fit the caption (or just the icon). Each subclass calls it last in its constructor (UserButton: its name binding). */
     protected sizeToContent(): void {
         this.resize(
-            this.caption ? CAPTION_INSET + this.caption.width : Metrics.toolbarHeight + 4,
+            this.caption ? CAPTION_EXTRA_WIDTH + this.caption.width : Metrics.toolbarHeight + ICON_BUTTON_EXTRA_WIDTH,
             Metrics.toolbarHeight
         );
     }
 
     protected override onResize(w: number, h: number): void {
-        this.hoverBg.clear().rect(0, 0, w, h).fill(0xffffff);
+        this.hoverBg.clear().rect(0, 0, w, h).fill(Colors.white);
         this.activeBar
             .clear()
-            .rect(4, h - 3, w - 8, 3)
+            .rect(ACTIVE_BAR_INSET, h - ACTIVE_BAR_HEIGHT, w - ACTIVE_BAR_INSET * 2, ACTIVE_BAR_HEIGHT)
             .fill(Colors.pink);
         if (this.caption) {
-            this.glyph.position.set(22, h / 2);
-            this.caption.position.set(38, h / 2);
+            this.glyph.position.set(CAPTIONED_ICON_CENTRE_X, h / 2);
+            this.caption.position.set(CAPTION_LEFT, h / 2);
         } else {
             this.glyph.position.set(w / 2, h / 2);
         }
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tween(this.hoverBg, { alpha: hovered ? 0.1 : 0 }, { duration: hovered ? 100 : 400 });
+        tween(
+            this.hoverBg,
+            { alpha: hovered ? HOVER_WASH_ALPHA : 0 },
+            { duration: hovered ? HOVER_IN_DURATION : HOVER_OUT_DURATION }
+        );
     }
 
     protected override onPressChange(pressed: boolean): void {
         tween(
             this.glyph,
-            { scale: pressed ? 0.85 : 1 },
-            { duration: pressed ? 150 : 600, ease: pressed ? "OutQuint" : "OutElastic" }
+            { scale: pressed ? PRESSED_SCALE : 1 },
+            { duration: pressed ? PRESS_DURATION : RELEASE_DURATION, ease: pressed ? "OutQuint" : "OutElastic" }
         );
     }
 }
@@ -98,16 +149,16 @@ class NotificationButton extends ToolbarButton {
             game.notificationOverlay.state
         );
         this.count = counterText("", { size: 10 });
-        this.count.anchor.set(0.5);
+        this.count.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.badge, this.count);
         this.onActivate = () => game.notificationOverlay.toggle();
         this.disposer.add(
             game.notifications.unread.bind((n) => {
-                this.count.text = n > 99 ? "99+" : String(n);
+                this.count.text = n > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(n);
                 const show = n > 0;
                 this.badge.visible = this.count.visible = show;
                 if (show) {
-                    this.badge.scale.set(1.4);
+                    this.badge.scale.set(BADGE_POP_SCALE);
                     tween(this.badge, { scale: 1 }, { duration: 500, ease: "OutElastic" });
                 }
                 this.drawBadge();
@@ -117,15 +168,15 @@ class NotificationButton extends ToolbarButton {
     }
 
     private drawBadge(): void {
-        const w = Math.max(16, this.count.width + 8);
-        const x = this._w / 2 + 6,
+        const badgeWidth = Math.max(BADGE_HEIGHT, this.count.width + BADGE_TEXT_PADDING);
+        const x = this._w / 2 + BADGE_OFFSET_X,
             y = 9;
         this.badge
             .clear()
-            .roundRect(-w / 2, -8, w, 16, 8)
+            .roundRect(-badgeWidth / 2, -BADGE_HEIGHT / 2, badgeWidth, BADGE_HEIGHT, BADGE_HEIGHT / 2)
             .fill(Colors.red);
-        this.badge.position.set(x + w / 2 - 6, y);
-        this.count.position.set(x + w / 2 - 6, y);
+        this.badge.position.set(x + badgeWidth / 2 - BADGE_OFFSET_X, y);
+        this.count.position.set(x + badgeWidth / 2 - BADGE_OFFSET_X, y);
     }
 
     protected override onResize(w: number, h: number): void {
@@ -144,7 +195,7 @@ class RulesetButton extends ToolbarButton {
     constructor() {
         super("circle", "osu!standard", null, new Bindable(true));
         this.glyph.visible = false;
-        drawRulesetIcon(this.mark, 0, 0, 19);
+        drawRulesetIcon(this.mark, 0, 0, RULESET_ICON_SIZE);
         this.addChild(this.mark);
         this.sizeToContent();
     }
@@ -157,8 +208,8 @@ class RulesetButton extends ToolbarButton {
     protected override onPressChange(pressed: boolean): void {
         tween(
             this.mark,
-            { scale: pressed ? 0.85 : 1 },
-            { duration: pressed ? 150 : 600, ease: pressed ? "OutQuint" : "OutElastic" }
+            { scale: pressed ? PRESSED_SCALE : 1 },
+            { duration: pressed ? PRESS_DURATION : RELEASE_DURATION, ease: pressed ? "OutQuint" : "OutElastic" }
         );
     }
 }
@@ -174,18 +225,18 @@ class ToolbarClock extends UIComponent {
         this.timeText = counterText("00:00:00", { size: 14 });
         this.runningText = counterText("", { size: 10, light: true, color: Colors.grayA });
         this.addChild(this.timeText, this.runningText);
-        this.resize(80, Metrics.toolbarHeight);
+        this.resize(CLOCK_WIDTH, Metrics.toolbarHeight);
         this.onFrame((dt) => this.tick(dt));
     }
 
     protected override onResize(_w: number, _h: number): void {
-        this.timeText.position.set(8, 5);
-        this.runningText.position.set(8, 22);
+        this.timeText.position.set(CLOCK_TEXT_LEFT, CLOCK_TIME_TOP);
+        this.runningText.position.set(CLOCK_TEXT_LEFT, CLOCK_RUNNING_TOP);
     }
 
     private tick(dt: number): void {
         this.accum += dt;
-        if (this.accum < 500) return;
+        if (this.accum < CLOCK_REFRESH_INTERVAL) return;
         this.accum = 0;
         const d = new Date();
         const p = (n: number) => String(n).padStart(2, "0");
@@ -201,21 +252,21 @@ class UserButton extends ToolbarButton {
     constructor(game: Game) {
         super("user", "your profile", game.profile.name.value, game.profileOverlay.state);
         this.glyph.visible = false;
-        this.avatar = new Avatar(26, game.profile.avatar, { radius: 6 });
+        this.avatar = new Avatar(AVATAR_SIZE, game.profile.avatar, { radius: 6 });
         this.addChildAt(this.avatar, 2);
         this.onActivate = () => game.profileOverlay.toggle();
         // Immediate: the startup name is trimmed and sized like any later rename (this also sizes the chip).
         this.disposer.add(
             game.profile.name.bind((name) => {
                 if (this.caption) fitText(this.caption, USER_CAPTION_MAX_WIDTH, name);
-                this.resize(CAPTION_INSET + (this.caption?.width ?? 0) + USER_CAPTION_GAP, Metrics.toolbarHeight);
+                this.resize(CAPTION_EXTRA_WIDTH + (this.caption?.width ?? 0) + USER_CAPTION_GAP, Metrics.toolbarHeight);
             }, true)
         );
     }
 
     protected override onResize(w: number, h: number): void {
         super.onResize(w, h);
-        this.avatar.position.set(22 - 13, h / 2 - 13);
+        this.avatar.position.set(CAPTIONED_ICON_CENTRE_X - AVATAR_SIZE / 2, h / 2 - AVATAR_SIZE / 2);
     }
 }
 
@@ -238,8 +289,8 @@ export class Toolbar extends UIComponent {
     constructor(game: Game) {
         super();
         this.shadow = new Sprite(game.skin.tex("fadeDown"));
-        this.shadow.tint = 0x000000;
-        this.shadow.alpha = 0.5;
+        this.shadow.tint = Colors.black;
+        this.shadow.alpha = SHADOW_ALPHA;
         this.addChild(this.shadow, this.bg, this.left, this.right);
         this.eventMode = "passive";
 
@@ -289,10 +340,10 @@ export class Toolbar extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().rect(0, 0, w, h).fill(0x1a1a1f);
+        this.bg.clear().rect(0, 0, w, h).fill(BACKGROUND_COLOR);
         this.shadow.position.set(0, h);
         this.shadow.width = w;
-        this.shadow.height = 40;
+        this.shadow.height = SHADOW_HEIGHT;
         let x = 0;
         for (const b of this.leftButtons) {
             b.x = x;

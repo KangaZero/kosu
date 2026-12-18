@@ -15,6 +15,7 @@ import {
     toggleMod,
     withModSetting,
 } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { MOD_COLUMN_SPAN, ModColumn } from "@/overlays/mods/ModColumn";
 import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "@/overlays/mods/ModCustomisationPanel";
@@ -23,7 +24,7 @@ import { ModPanel, modColors } from "@/overlays/mods/ModPanel";
 import { BackButton } from "@/ui/Button";
 import { drawSheared, ShearedButton } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { Metrics, SHEAR } from "@/ui/theme";
+import { Colors, Metrics, SHEAR } from "@/ui/theme";
 import { tweenTint } from "@/ui/UIComponent";
 
 const HEADER = 78;
@@ -35,6 +36,47 @@ const COLUMN_FOOTER_GAP = 14;
 const CATEGORIES: ModCategory[] = ["reduction", "increase", "automation", "conversion"];
 /** lazer's sequential hotkeys: one keyboard row per column. */
 const HOTKEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
+/** Opacity (0–1) of the dimming backdrop behind the overlay. */
+const BACKDROP_ALPHA = 0.5;
+/** Column tint behind the expanded customisation panel (lazer's Gray(0.5)), and its tween duration (ms). */
+const DIMMED_COLUMN_TINT = 0x808080;
+const COLUMN_DIM_DURATION = 400;
+/** Screen width (px) below which the narrow side margin applies, then the narrow and wide side margins (px). */
+const NARROW_LAYOUT_MAX_WIDTH = 1000;
+const NARROW_MARGIN = 24;
+const WIDE_MARGIN = 50;
+/** Header text tops (px), below the toolbar offset. */
+const TITLE_TOP = 12;
+const DESCRIPTION_TOP = 48;
+/** Least gap (px) between the description and the multiplier; closer than this, the description hides. */
+const DESCRIPTION_MULTIPLIER_GAP = 20;
+/** Gap (px) the customisation panel keeps from the header above and the footer below. */
+const CUSTOMISATION_MARGIN = 15;
+/** Least x (px) of the customisation panel's left edge. */
+const CUSTOMISATION_MIN_LEFT = 16;
+/** Horizontal space (px) kept free beside the column group, both sides together. */
+const COLUMN_GROUP_HORIZONTAL_PADDING = 32;
+/** Smallest scale the column group shrinks to. */
+const MIN_COLUMN_SCALE = 0.3;
+/** The columns stack only when that scales them more than this factor larger than side by side. */
+const STACK_PREFERENCE_RATIO = 1.15;
+/** x (px) of the deselect-all button in the footer. */
+const DESELECT_BUTTON_X = 170;
+/** Distance (px) the columns slide up from when popping in, and down by when popping out. */
+const COLUMN_SLIDE_DISTANCE = 120;
+/** Delay (ms) between successive columns popping in. */
+const COLUMN_STAGGER_DELAY = 40;
+/** Multiplier pill layout (px): box corner radius, value pill corner radius, inset from the right and top, caption indent past the lean. */
+const MULTIPLIER_CORNER_RADIUS = 8;
+const VALUE_PILL_CORNER_RADIUS = 6;
+const VALUE_PILL_RIGHT_INSET = 6;
+const VALUE_PILL_TOP = 5;
+const CAPTION_INDENT = 12;
+/** Multipliers above / below these read as an increase / reduction and get that tint; in between stays white. */
+const MULTIPLIER_INCREASE_THRESHOLD = 1.0001;
+const MULTIPLIER_REDUCTION_THRESHOLD = 0.9999;
+/** Duration (ms) of the multiplier value's tint change. */
+const VALUE_TINT_DURATION = 200;
 
 /**
  * lazer's ModSelectOverlay: slides up over song select with a header,
@@ -71,7 +113,7 @@ export class ModSelectOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.backdropAlpha = 0.5;
+        this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("Mod Select", { size: 26, weight: "700" });
         this.description = label(
             "Mods provide different ways to enjoy gameplay. Some have an effect on the score you can achieve. Others are just for fun.",
@@ -120,7 +162,7 @@ export class ModSelectOverlay extends Overlay {
             const open = state !== "collapsed";
             this.customisationBlocker.eventMode = open ? "static" : "none";
             // lazer fades the columns to Gray(0.5) behind the expanded panel.
-            tweenTint(this.columnLayer, open ? 0x808080 : 0xffffff, 400);
+            tweenTint(this.columnLayer, open ? DIMMED_COLUMN_TINT : Colors.white, COLUMN_DIM_DURATION);
         };
         this.customisationBlocker.eventMode = "none";
         this.customisationBlocker.on("pointertap", () => (this.customisation.state = "collapsed"));
@@ -166,21 +208,25 @@ export class ModSelectOverlay extends Overlay {
 
     protected layout(w: number, h: number): void {
         const top = this.game.toolbarOffset;
-        const margin = w < 1000 ? 24 : 50;
+        const margin = w < NARROW_LAYOUT_MAX_WIDTH ? NARROW_MARGIN : WIDE_MARGIN;
         this.headerBg
             .clear()
             .rect(0, top, w, HEADER)
             .fill(modColors.background6)
             .rect(0, top + HEADER, w, 2)
             .fill({ color: 0x000000, alpha: 0.3 });
-        this.title.position.set(margin, top + 12);
-        this.description.position.set(margin, top + 48);
+        this.title.position.set(margin, top + TITLE_TOP);
+        this.description.position.set(margin, top + DESCRIPTION_TOP);
         this.multiplier.position.set(w - margin - this.multiplier.w, top + (HEADER - this.multiplier.h) / 2);
-        this.description.visible = this.description.x + this.description.width < this.multiplier.x - 20;
+        this.description.visible =
+            this.description.x + this.description.width < this.multiplier.x - DESCRIPTION_MULTIPLIER_GAP;
         // lazer's aboveColumnsContent: the customisation panel hangs from the top right.
-        const panelTop = top + HEADER + 15;
-        this.customisation.position.set(Math.max(16, w - margin - CUSTOMISATION_PANEL_WIDTH), panelTop);
-        this.customisation.setMaxHeight(h - FOOTER - 15 - panelTop);
+        const panelTop = top + HEADER + CUSTOMISATION_MARGIN;
+        this.customisation.position.set(
+            Math.max(CUSTOMISATION_MIN_LEFT, w - margin - CUSTOMISATION_PANEL_WIDTH),
+            panelTop
+        );
+        this.customisation.setMaxHeight(h - FOOTER - CUSTOMISATION_MARGIN - panelTop);
         this.customisationBlocker.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0 });
         this.customisationBlocker.hitArea = new Rectangle(0, 0, w, h);
 
@@ -204,13 +250,17 @@ export class ModSelectOverlay extends Overlay {
         const stackWidth = (s: number) => MOD_COLUMN_SPAN + (elementAt(heights, n - 1) + behind / s) * SHEAR;
         const fit = (width: (s: number) => number, contentH: number) => {
             let sc = Math.min(1, availH / contentH);
-            for (let k = 0; k < 2; k++) sc = Math.max(0.3, Math.min(1, (w - 32) / width(sc), availH / contentH));
+            for (let k = 0; k < 2; k++)
+                sc = Math.max(
+                    MIN_COLUMN_SCALE,
+                    Math.min(1, (w - COLUMN_GROUP_HORIZONTAL_PADDING) / width(sc), availH / contentH)
+                );
             return sc;
         };
         const wideScale = fit(wideWidth, colH);
         const stackScale = fit(stackWidth, stackH);
         this.columnY.length = 0;
-        if (stackScale > wideScale * 1.15) {
+        if (stackScale > wideScale * STACK_PREFERENCE_RATIO) {
             const ext = behind / stackScale;
             const stackW = stackWidth(stackScale);
             let y = 0;
@@ -249,7 +299,7 @@ export class ModSelectOverlay extends Overlay {
             .rect(0, h - FOOTER - 2, w, 2)
             .fill({ color: 0x000000, alpha: 0.3 });
         this.back.position.set(0, h - FOOTER);
-        this.deselect.position.set(170, h - FOOTER + (FOOTER - this.deselect.h) / 2);
+        this.deselect.position.set(DESELECT_BUTTON_X, h - FOOTER + (FOOTER - this.deselect.h) / 2);
     }
 
     protected popIn(): void {
@@ -264,9 +314,13 @@ export class ModSelectOverlay extends Overlay {
         tween(this.footerLayer, { y: 0 }, { duration: 400, ease: "OutQuint" });
         this.columnLayer.alpha = 1;
         this.columns.forEach((c, i) => {
-            c.y = elementAt(this.columnY, i) + 120;
+            c.y = elementAt(this.columnY, i) + COLUMN_SLIDE_DISTANCE;
             c.alpha = 0;
-            tween(c, { y: elementAt(this.columnY, i), alpha: 1 }, { duration: 500, delay: i * 40, ease: "OutQuint" });
+            tween(
+                c,
+                { y: elementAt(this.columnY, i), alpha: 1 },
+                { duration: 500, delay: i * COLUMN_STAGGER_DELAY, ease: "OutQuint" }
+            );
         });
     }
 
@@ -276,7 +330,7 @@ export class ModSelectOverlay extends Overlay {
         this.customisation.state = "collapsed";
         tween(this.customisation, { alpha: 0 }, { duration: 300, ease: "OutQuint" });
         this.columns.forEach((c, i) => {
-            tween(c, { y: elementAt(this.columnY, i) + 120 }, { duration: 300, ease: "OutQuint" });
+            tween(c, { y: elementAt(this.columnY, i) + COLUMN_SLIDE_DISTANCE }, { duration: 300, ease: "OutQuint" });
         });
         await tween(this.columnLayer, { alpha: 0 }, { duration: 250, ease: "OutQuint" }).finished;
     }
@@ -319,21 +373,33 @@ class MultiplierDisplay extends Container {
     constructor() {
         super();
         this.caption = label("Score Multiplier", { size: 14, weight: "700", color: 0xffffff });
-        this.caption.anchor.set(0, 0.5);
+        this.caption.anchor.set(0, ANCHOR_CENTRE);
         this.value = label("1.00x", { size: 16, weight: "800", color: 0xffffff });
-        this.value.anchor.set(0.5);
-        drawSheared(this.bg, 0, 0, this.w, this.h, 8).fill(modColors.background4);
+        this.value.anchor.set(ANCHOR_CENTRE);
+        drawSheared(this.bg, 0, 0, this.w, this.h, MULTIPLIER_CORNER_RADIUS).fill(modColors.background4);
         const pw = 82;
-        drawSheared(this.pill, this.w - pw - 6, 5, pw, this.h - 10, 6).fill(modColors.background6);
-        this.caption.position.set(this.h * SHEAR + 12, this.h / 2);
-        this.value.position.set(this.w - pw / 2 - 6 - 2, this.h / 2);
+        drawSheared(
+            this.pill,
+            this.w - pw - VALUE_PILL_RIGHT_INSET,
+            VALUE_PILL_TOP,
+            pw,
+            this.h - 2 * VALUE_PILL_TOP,
+            VALUE_PILL_CORNER_RADIUS
+        ).fill(modColors.background6);
+        this.caption.position.set(this.h * SHEAR + CAPTION_INDENT, this.h / 2);
+        this.value.position.set(this.w - pw / 2 - VALUE_PILL_RIGHT_INSET - 2, this.h / 2);
         this.addChild(this.bg, this.pill, this.caption, this.value);
         this.eventMode = "none";
     }
 
     setValue(m: number): void {
         this.value.text = formatMultiplier(m);
-        const color = m > 1.0001 ? modCategoryColor("increase") : m < 0.9999 ? modCategoryColor("reduction") : 0xffffff;
-        tweenTint(this.value, color, 200);
+        const color =
+            m > MULTIPLIER_INCREASE_THRESHOLD
+                ? modCategoryColor("increase")
+                : m < MULTIPLIER_REDUCTION_THRESHOLD
+                  ? modCategoryColor("reduction")
+                  : Colors.white;
+        tweenTint(this.value, color, VALUE_TINT_DURATION);
     }
 }

@@ -1,5 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
 import type { ModCategory, ModInfo } from "@/gameplay/mods";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "@/overlays/mods/ModPanel";
 import { drawSheared } from "@/ui/ShearedButton";
@@ -13,6 +14,8 @@ const HEADER = 40;
 const PAD = 10;
 const SPACING = 7;
 const RADIUS = 10;
+/** Indent (px) of the header title from the header's leaning left edge. */
+const TITLE_INDENT = 16;
 
 const TITLES: Record<ModCategory, string> = {
     reduction: "Difficulty Reduction",
@@ -39,7 +42,7 @@ export class ModColumn extends UIComponent {
         super();
         this.title = label(TITLES[category], { size: 16, weight: "700", color: 0xffffff });
         this.title.tint = modColors.background6;
-        this.title.anchor.set(0, 0.5);
+        this.title.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.bg, this.header, this.title);
         this.panels = mods.map((m) => new ModPanel(m));
         for (const p of this.panels) this.addChild(p);
@@ -81,7 +84,7 @@ export class ModColumn extends UIComponent {
                 RADIUS
             )
             .fill(color);
-        this.title.position.set(this.edgeX(HEADER / 2) + 16, HEADER / 2);
+        this.title.position.set(this.edgeX(HEADER / 2) + TITLE_INDENT, HEADER / 2);
         const pw = MOD_COLUMN_SPAN - PAD * 2 + MOD_PANEL_HEIGHT * SHEAR;
         let y = HEADER + PAD;
         for (const p of this.panels) {

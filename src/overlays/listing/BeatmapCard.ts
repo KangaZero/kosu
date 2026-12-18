@@ -33,6 +33,59 @@ const TEXT_X = THUMB + PAD;
 /** Visible this long before covers/difficulties load (skips fast scroll-bys). */
 const LOAD_DELAY = 120;
 
+/** Status pill height and label size, px. */
+const STATUS_PILL_HEIGHT = 18;
+const STATUS_PILL_TEXT_SIZE = 10;
+
+/** Radius of the spinner shown over the download button while busy, px. */
+const DOWNLOAD_SPINNER_RADIUS = 7;
+/** Vertical centre of the download button (the bottom half of the card), as a fraction of the card height. */
+const DOWNLOAD_BUTTON_CENTRE_FRACTION = 0.75;
+
+/** Thumbnail preview button: radius (px), glyph size (px) and disc alpha (0–1). */
+const PREVIEW_BUTTON_RADIUS = 22;
+const PREVIEW_ICON_SIZE = 18;
+const PREVIEW_DISC_ALPHA = 0.35;
+/** Alpha (0–1) of the black dim over the thumbnail while the preview button shows. */
+const THUMB_DIM_ALPHA = 0.4;
+
+/** "Has video" pill before the status pill: size (px), film glyph size (px) and gap to the status pill (px). */
+const VIDEO_PILL_WIDTH = 24;
+const VIDEO_PILL_HEIGHT = 18;
+const VIDEO_ICON_SIZE = 9;
+const VIDEO_PILL_GAP = 5;
+
+/** Cover tint at rest and while hovered (dimmed so the text stays legible). */
+const COVER_TINT_IDLE = 0x707070;
+const COVER_TINT_HOVERED = 0xa0a0a0;
+/** Hover transitions, ms: the cover tint, and the buttons / preview / thumbnail dim fades. */
+const COVER_TINT_DURATION = 300;
+const HOVER_FADE_DURATION = 200;
+
+/** Text rows over the cover: top of the title, artist and mapper lines, px from the card top. */
+const TITLE_Y = 6;
+const ARTIST_Y = 31;
+const MAPPER_Y = 54;
+/** Space kept between the title and the statistics, px. */
+const TITLE_STATS_GAP = 8;
+/** Space between "mapped by" and the mapper's name, px. */
+const MAPPED_BY_GAP = 4;
+/** Vertical centre of the statistics row, px from the card top. */
+const STATS_CENTRE_Y = 15;
+
+/** Distance from the card's bottom edge up to the centre of the status / spectrum row, px. */
+const BOTTOM_ROW_INSET = 17;
+/** Space between the status pill and the difficulty spectrum, px. */
+const SPECTRUM_GAP = 8;
+
+/** Download progress bar: height (px) and distance of its top from the card's bottom edge (px). */
+const PROGRESS_BAR_HEIGHT = 3;
+const PROGRESS_BAR_BOTTOM_INSET = 5;
+/** Indeterminate progress pulse: mid alpha, swing either side (0–1), and ms per radian of the sine. */
+const PULSE_ALPHA_MID = 0.45;
+const PULSE_ALPHA_SWING = 0.35;
+const PULSE_MS_PER_RADIAN = 180;
+
 export interface CardContext {
     game: Game;
     controller: ListingController;
@@ -86,7 +139,7 @@ export class BeatmapCard extends UIComponent {
     private readonly mapper: Text;
     private readonly favStat = new Statistic("heart");
     private readonly playStat = new Statistic("play");
-    private readonly statusPill = new StatusPill(18, 10);
+    private readonly statusPill = new StatusPill(STATUS_PILL_HEIGHT, STATUS_PILL_TEXT_SIZE);
     private readonly videoPill = new Container();
     private readonly spectrumBox = new Container();
     private readonly spectrum = new Graphics();
@@ -95,7 +148,7 @@ export class BeatmapCard extends UIComponent {
     private readonly buttons = new Container();
     private readonly favButton: IconButton;
     private readonly dlButton: IconButton;
-    private readonly dlSpinner = new LoadingSpinner(7, 0xffffff, 2);
+    private readonly dlSpinner = new LoadingSpinner(DOWNLOAD_SPINNER_RADIUS, Colors.white, 2);
     private coverTex: Texture | null = null;
     private diffs: OnlineDifficulty[] | null = null;
     private expand = 0;
@@ -112,7 +165,12 @@ export class BeatmapCard extends UIComponent {
     constructor(private readonly ctx: CardContext) {
         super();
         const c = ctx.colors;
-        this.previewButton = new PreviewButton(22, 18, 0.35, c.highlight1);
+        this.previewButton = new PreviewButton(
+            PREVIEW_BUTTON_RADIUS,
+            PREVIEW_ICON_SIZE,
+            PREVIEW_DISC_ALPHA,
+            c.highlight1
+        );
         this.previewButton.alpha = 0;
         this.previewButton.onActivate = () => this.set && ctx.controller.togglePreview(this.set);
         this.title = label("", { size: 19, weight: "700" });
@@ -121,9 +179,11 @@ export class BeatmapCard extends UIComponent {
         this.mapper = label("", { size: 13, weight: "700" });
         this.spectrumCount = label("", { size: 12, weight: "700" });
         this.spectrumBox.addChild(this.spectrum, this.spectrumCount);
-        const film = new Graphics().roundRect(0, 0, 24, 18, 9).fill({ color: 0x000000, alpha: 0.5 });
-        const filmIcon = icon("film", 9, 0xffffff);
-        filmIcon.position.set(12, 9);
+        const film = new Graphics()
+            .roundRect(0, 0, VIDEO_PILL_WIDTH, VIDEO_PILL_HEIGHT, VIDEO_PILL_HEIGHT / 2)
+            .fill({ color: 0x000000, alpha: 0.5 });
+        const filmIcon = icon("film", VIDEO_ICON_SIZE, Colors.white);
+        filmIcon.position.set(VIDEO_PILL_WIDTH / 2, VIDEO_PILL_HEIGHT / 2);
         this.videoPill.addChild(film, filmIcon);
 
         this.favButton = new IconButton("heart", { size: BUTTONS_W, iconSize: 12 });
@@ -157,7 +217,7 @@ export class BeatmapCard extends UIComponent {
             this.spectrumBox,
             this.progressBar
         );
-        this.coverG.tint = 0x707070;
+        this.coverG.tint = COVER_TINT_IDLE;
         this.eventMode = "static";
         this.cursor = "pointer";
         this.hitArea = new Rectangle(0, 0, 0, CARD_H);
@@ -260,7 +320,7 @@ export class BeatmapCard extends UIComponent {
         this.favButton.active = fav;
         this.favButton.tooltip = fav ? "unfavourite" : "favourite";
         const favCount = (set.favouriteCount ?? 0) + (fav ? 1 : 0);
-        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? Colors.pink : 0xffffff);
+        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? Colors.pink : Colors.white);
 
         const preview = ctl.previewState(set.sid);
         this.previewButton.setState(preview);
@@ -324,7 +384,10 @@ export class BeatmapCard extends UIComponent {
         this.favButton.resize(BUTTONS_W, h / 2);
         this.dlButton.resize(BUTTONS_W, h / 2);
         this.dlButton.y = h / 2;
-        this.dlSpinner.position.set(BUTTONS_W / 2 - 7, h * 0.75 - 7);
+        this.dlSpinner.position.set(
+            BUTTONS_W / 2 - DOWNLOAD_SPINNER_RADIUS,
+            h * DOWNLOAD_BUTTON_CENTRE_FRACTION - DOWNLOAD_SPINNER_RADIUS
+        );
         this.drawContent();
         if (this.set) this.layoutText(this.set);
     }
@@ -337,8 +400,8 @@ export class BeatmapCard extends UIComponent {
         const g = this.thumb.clear();
         g.roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(this.ctx.colors.background1);
         if (this.coverTex) fillCover(g, this.coverTex, 0, 0, THUMB, CARD_H, RADIUS);
-        this.thumbDim.clear().roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(0x000000);
-        this.previewButton.position.set(THUMB / 2 - 22, CARD_H / 2 - 22);
+        this.thumbDim.clear().roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(Colors.black);
+        this.previewButton.position.set(THUMB / 2 - PREVIEW_BUTTON_RADIUS, CARD_H / 2 - PREVIEW_BUTTON_RADIUS);
     }
 
     private drawContent(): void {
@@ -356,26 +419,30 @@ export class BeatmapCard extends UIComponent {
 
     private layoutText(set: OnlineSet): void {
         const textW = this._w - TEXT_X - PAD - BUTTONS_W;
-        fitText(this.title, textW - this.statsWidth() - 8, set.title || set.titleUnicode || "unknown title");
+        fitText(
+            this.title,
+            textW - this.statsWidth() - TITLE_STATS_GAP,
+            set.title || set.titleUnicode || "unknown title"
+        );
         fitText(this.artist, textW, `by ${set.artist || set.artistUnicode || "unknown artist"}`);
-        this.title.position.set(TEXT_X, 6);
-        this.artist.position.set(TEXT_X, 31);
-        this.mappedBy.position.set(TEXT_X, 54);
-        fitText(this.mapper, textW - this.mappedBy.width - 4, set.creator || "unknown");
-        this.mapper.position.set(TEXT_X + this.mappedBy.width + 4, 54);
+        this.title.position.set(TEXT_X, TITLE_Y);
+        this.artist.position.set(TEXT_X, ARTIST_Y);
+        this.mappedBy.position.set(TEXT_X, MAPPER_Y);
+        fitText(this.mapper, textW - this.mappedBy.width - MAPPED_BY_GAP, set.creator || "unknown");
+        this.mapper.position.set(TEXT_X + this.mappedBy.width + MAPPED_BY_GAP, MAPPER_Y);
         let x = TEXT_X;
-        const cy = CARD_H - 17;
+        const bottomRowCentreY = CARD_H - BOTTOM_ROW_INSET;
         if (this.videoPill.visible) {
-            this.videoPill.position.set(x, cy - 9);
-            x += 24 + 5;
+            this.videoPill.position.set(x, bottomRowCentreY - VIDEO_PILL_HEIGHT / 2);
+            x += VIDEO_PILL_WIDTH + VIDEO_PILL_GAP;
         }
-        this.statusPill.position.set(x, cy - 9);
-        this.spectrumBox.x = x + this.statusPill.pillWidth + 8;
+        this.statusPill.position.set(x, bottomRowCentreY - STATUS_PILL_HEIGHT / 2);
+        this.spectrumBox.x = x + this.statusPill.pillWidth + SPECTRUM_GAP;
     }
 
     private drawSpectrum(): void {
         this.spectrum.clear();
-        drawDifficultySpectrum(this.spectrum, this.spectrumCount, 0, CARD_H - 17, this.diffs);
+        drawDifficultySpectrum(this.spectrum, this.spectrumCount, 0, CARD_H - BOTTOM_ROW_INSET, this.diffs);
     }
 
     private statsWidth(): number {
@@ -390,7 +457,7 @@ export class BeatmapCard extends UIComponent {
         for (const s of [this.playStat, this.favStat]) {
             if (!s.visible) continue;
             x -= s.statWidth;
-            s.position.set(x, 15);
+            s.position.set(x, STATS_CENTRE_Y);
             x -= 10;
         }
     }
@@ -401,17 +468,17 @@ export class BeatmapCard extends UIComponent {
         if (p.phase !== "downloading" && p.phase !== "importing" && p.phase !== "queued") return;
         const x = TEXT_X,
             w = this.contentWidth - TEXT_X - PAD,
-            y = CARD_H - 5,
-            h = 3;
-        g.roundRect(x, y, w, h, 1.5).fill({ color: 0x000000, alpha: 0.4 });
+            y = CARD_H - PROGRESS_BAR_BOTTOM_INSET,
+            h = PROGRESS_BAR_HEIGHT;
+        g.roundRect(x, y, w, h, h / 2).fill({ color: 0x000000, alpha: 0.4 });
         if (p.phase === "downloading" && Number.isFinite(p.progress)) {
-            g.roundRect(x, y, Math.max(h, w * p.progress), h, 1.5).fill(this.ctx.colors.highlight1);
+            g.roundRect(x, y, Math.max(h, w * p.progress), h, h / 2).fill(this.ctx.colors.highlight1);
         } else {
             // Queued / importing / unknown size: pulse the whole bar.
-            const a = 0.45 + 0.35 * Math.sin(this.pulse / 180);
-            g.roundRect(x, y, w, h, 1.5).fill({
+            const pulseAlpha = PULSE_ALPHA_MID + PULSE_ALPHA_SWING * Math.sin(this.pulse / PULSE_MS_PER_RADIAN);
+            g.roundRect(x, y, w, h, h / 2).fill({
                 color: p.phase === "importing" ? Colors.yellow : this.ctx.colors.highlight1,
-                alpha: a,
+                alpha: pulseAlpha,
             });
         }
     }
@@ -444,16 +511,16 @@ export class BeatmapCard extends UIComponent {
                 }
             );
         }
-        tween(this.buttons, { alpha: on ? 1 : 0 }, { duration: instant ? 0 : 200 });
+        tween(this.buttons, { alpha: on ? 1 : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
         this.buttons.eventMode = on ? "passive" : "none";
-        tweenTint(this.coverG, on ? 0xa0a0a0 : 0x707070, instant ? 0 : 300);
+        tweenTint(this.coverG, on ? COVER_TINT_HOVERED : COVER_TINT_IDLE, instant ? 0 : COVER_TINT_DURATION);
         this.syncPreviewVisibility(instant);
     }
 
     private syncPreviewVisibility(instant = false): void {
         const show = this.isHovered || this.previewing;
-        tween(this.previewButton, { alpha: show ? 1 : 0 }, { duration: instant ? 0 : 200 });
-        tween(this.thumbDim, { alpha: show ? 0.4 : 0 }, { duration: instant ? 0 : 200 });
+        tween(this.previewButton, { alpha: show ? 1 : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
+        tween(this.thumbDim, { alpha: show ? THUMB_DIM_ALPHA : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
         this.previewButton.eventMode = show ? "static" : "none";
     }
 }

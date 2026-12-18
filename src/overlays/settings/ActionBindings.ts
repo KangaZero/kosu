@@ -4,6 +4,7 @@ import { Bindable } from "@/core/Bindable";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import {
     type Action,
     BINDING_SECTIONS,
@@ -17,7 +18,7 @@ import {
     overridesFor,
     resolveBindings,
 } from "@/input/bindings";
-import { buttonRow, SettingsRow } from "@/overlays/settings/rows";
+import { buttonRow, INITIAL_CONTROL_WIDTH, SettingsRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
@@ -30,6 +31,25 @@ const SLOT_GAP = 6;
 const SLOT_MIN_W = 46;
 const SLOT_MAX_W = 120;
 
+/** Horizontal space (px) a slot adds around its label when sizing itself. */
+const SLOT_LABEL_PADDING = 20;
+/** Space (px) kept free around a label squeezed into the widest slot. */
+const SLOT_LABEL_FIT_MARGIN = 12;
+/** A slot's inset from the top and bottom of its row (px). */
+const SLOT_VERTICAL_INSET = 3;
+/** Slot background alpha (0–1) at rest and while hovered. */
+const SLOT_IDLE_ALPHA = 0.5;
+const SLOT_HOVER_ALPHA = 0.7;
+/** Label alpha (0–1) on an empty slot that isn't listening. */
+const EMPTY_SLOT_LABEL_ALPHA = 0.45;
+/** Scale the label pops to when listening stops, before springing back to 1. */
+const RELEASE_POP_SCALE = 1.2;
+/** Height (px) of a key-binding row's control. */
+const BINDING_CONTROL_HEIGHT = 36;
+/** The action caption's minimum width and its gap before the leftmost slot (px). */
+const CAPTION_MIN_WIDTH = 40;
+const CAPTION_SLOT_GAP = 8;
+
 /**
  * One key combination of an action (lazer's KeyButton): click, then press
  * the new combination (modifiers + key, or the middle / side mouse
@@ -37,7 +57,7 @@ const SLOT_MAX_W = 120;
  * clears the slot.
  */
 class BindingSlot extends UIComponent {
-    private readonly box = new Box({ color: 0x000000, alpha: 0.5, radius: 5 });
+    private readonly box = new Box({ color: 0x000000, alpha: SLOT_IDLE_ALPHA, radius: 5 });
     private readonly text: Text;
     binding: string | null = null;
     listening = false;
@@ -47,7 +67,7 @@ class BindingSlot extends UIComponent {
     constructor() {
         super();
         this.text = label("", { size: 13, weight: "700" });
-        this.text.anchor.set(0.5);
+        this.text.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.box, this.text);
         this.makeInteractive();
         this.on("rightclick", (e: FederatedPointerEvent) => {
@@ -59,7 +79,7 @@ class BindingSlot extends UIComponent {
 
     /** Width this slot wants for its label. */
     get preferredWidth(): number {
-        return clamp(this.text.width + 20, SLOT_MIN_W, SLOT_MAX_W);
+        return clamp(this.text.width + SLOT_LABEL_PADDING, SLOT_MIN_W, SLOT_MAX_W);
     }
 
     setBinding(binding: string | null): void {
@@ -73,7 +93,7 @@ class BindingSlot extends UIComponent {
         this.box.setBorder(on ? { width: 2, color: Colors.yellow } : undefined);
         this.refresh();
         if (!on) {
-            this.text.scale.set(1.2);
+            this.text.scale.set(RELEASE_POP_SCALE);
             tween(this.text, { scale: 1 }, { duration: 300, ease: "OutElastic" });
         }
     }
@@ -81,8 +101,8 @@ class BindingSlot extends UIComponent {
     private refresh(): void {
         const t = this.listening ? "press a key…" : this.binding ? bindingLabel(this.binding) : "+";
         this.text.text = t;
-        fitText(this.text, SLOT_MAX_W - 12, t);
-        this.text.alpha = this.binding || this.listening ? 1 : 0.45;
+        fitText(this.text, SLOT_MAX_W - SLOT_LABEL_FIT_MARGIN, t);
+        this.text.alpha = this.binding || this.listening ? 1 : EMPTY_SLOT_LABEL_ALPHA;
     }
 
     protected override onResize(w: number, h: number): void {
@@ -91,7 +111,7 @@ class BindingSlot extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        this.box.alpha = hovered ? 0.7 : 0.5;
+        this.box.alpha = hovered ? SLOT_HOVER_ALPHA : SLOT_IDLE_ALPHA;
     }
 
     protected override onClick(): void {
@@ -112,7 +132,7 @@ export class ActionBindControl extends UIComponent {
     ) {
         super();
         this.caption = label(captionOf(action), { size: 15, weight: "500" });
-        this.caption.anchor.set(0, 0.5);
+        this.caption.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.caption);
         for (let i = 0; i < MAX_BINDINGS_PER_ACTION; i++) {
             const slot = new BindingSlot();
@@ -122,7 +142,7 @@ export class ActionBindControl extends UIComponent {
             this.addChild(slot);
         }
         this.disposer.add(game.settings.keyBindings.bind(() => this.refresh(), true));
-        this.resize(300, 36);
+        this.resize(INITIAL_CONTROL_WIDTH, BINDING_CONTROL_HEIGHT);
     }
 
     private refresh(): void {
@@ -197,12 +217,12 @@ export class ActionBindControl extends UIComponent {
             if (!s.visible) continue;
             const sw = s.preferredWidth;
             x -= sw;
-            s.resize(sw, h - 6);
-            s.position.set(x, 3);
+            s.resize(sw, h - SLOT_VERTICAL_INSET * 2);
+            s.position.set(x, SLOT_VERTICAL_INSET);
             x -= SLOT_GAP;
         }
         this.caption.position.set(0, h / 2);
-        fitText(this.caption, Math.max(40, x - 8), captionOf(this.action));
+        fitText(this.caption, Math.max(CAPTION_MIN_WIDTH, x - CAPTION_SLOT_GAP), captionOf(this.action));
     }
 
     override destroy(options?: Parameters<UIComponent["destroy"]>[0]): void {

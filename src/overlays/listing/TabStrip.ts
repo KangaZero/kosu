@@ -6,6 +6,9 @@ import { label } from "@/ui/text";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap, uiSounds } from "@/ui/UIContext";
 
+/** How long an item's text takes to change colour (idle / hover / active), ms. */
+const TINT_DURATION = 150;
+
 export interface TabStripStyle {
     size: number;
     weight: "500" | "600" | "700";
@@ -116,7 +119,7 @@ export class TabStrip<T> extends UIComponent {
     private paint(item: Item<T>): void {
         const s = this.style;
         const color = Object.is(item.choice.value, this._value) ? s.active : this.hovered_ === item ? s.hover : s.idle;
-        tweenTint(item.text, color, 150);
+        tweenTint(item.text, color, TINT_DURATION);
     }
 
     protected override onResize(w: number): void {

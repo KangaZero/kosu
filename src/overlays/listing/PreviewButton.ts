@@ -9,6 +9,25 @@ export type PreviewState = "idle" | "loading" | "playing";
 
 /** Ring thickness relative to its radius (lazer's CircularProgress InnerRadius = 0.2). */
 const RING_THICKNESS = 0.2;
+/** Re-sync the displayed ring to the clip when they drift further apart than this (0–1 of the clip). */
+const PROGRESS_RESYNC_DRIFT = 0.03;
+/** The ring only redraws when progress crosses one of this many steps per full sweep. */
+const RING_REDRAW_STEPS = 2000;
+
+/** Loading spinner: ms per radian of rotation, radius and stroke width relative to the icon size, and arc length in half turns (π radians). */
+const SPINNER_MS_PER_RADIAN = 300;
+const SPINNER_RADIUS_SCALE = 0.42;
+const SPINNER_STROKE_SCALE = 0.16;
+const SPINNER_ARC_HALF_TURNS = 1.4;
+
+/** Glyph scale while hovered and while pressed. */
+const HOVERED_GLYPH_SCALE = 1.15;
+const PRESSED_GLYPH_SCALE = 0.9;
+/** Disc alpha added on hover (0–1, capped at opaque). */
+const HOVER_DISC_ALPHA_BOOST = 0.25;
+/** Glyph scale transitions, ms: shrinking on press, springing back on release. */
+const PRESS_DURATION = 200;
+const RELEASE_DURATION = 500;
 
 /**
  * Audio preview toggle (lazer's PlayButton + the CircularProgress in
@@ -38,7 +57,7 @@ export class PreviewButton extends UIComponent {
         private readonly ringColor: number
     ) {
         super();
-        this.glyph = icon("play", iconSize, 0xffffff);
+        this.glyph = icon("play", iconSize, Colors.white);
         this.spinner.alpha = 0;
         this.addChild(this.disc, this.ring, this.glyph, this.spinner);
         this.makeInteractive();
@@ -89,7 +108,7 @@ export class PreviewButton extends UIComponent {
         const p = clamp01(progress);
         if (Number.isFinite(durationMs) && durationMs > 0) {
             this.shown += dt / durationMs;
-            if (Math.abs(p - this.shown) > 0.03 || p >= 1) this.shown = p;
+            if (Math.abs(p - this.shown) > PROGRESS_RESYNC_DRIFT || p >= 1) this.shown = p;
         } else {
             this.shown = p;
         }
@@ -98,7 +117,7 @@ export class PreviewButton extends UIComponent {
     }
 
     private drawRing(p: number): void {
-        const key = Math.round(p * 2000);
+        const key = Math.round(p * RING_REDRAW_STEPS);
         if (key === this.lastDrawn) return;
         this.lastDrawn = key;
         const g = this.ring.clear();
@@ -120,16 +139,16 @@ export class PreviewButton extends UIComponent {
     }
 
     private drawSpinner(dt: number): void {
-        this.spin += dt / 300;
+        this.spin += dt / SPINNER_MS_PER_RADIAN;
         const c = this.radius;
-        const r = this.iconSize * 0.42;
+        const r = this.iconSize * SPINNER_RADIUS_SCALE;
         const a0 = this.spin;
-        const a1 = a0 + Math.PI * 1.4;
+        const a1 = a0 + Math.PI * SPINNER_ARC_HALF_TURNS;
         this.spinner
             .clear()
             .moveTo(c + Math.cos(a0) * r, c + Math.sin(a0) * r)
             .arc(c, c, r, a0, a1)
-            .stroke({ width: Math.max(2, this.iconSize * 0.16), color: 0xffffff, cap: "round" });
+            .stroke({ width: Math.max(2, this.iconSize * SPINNER_STROKE_SCALE), color: Colors.white, cap: "round" });
     }
 
     private layoutGlyph(): void {
@@ -149,16 +168,20 @@ export class PreviewButton extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         // lazer's OsuHoverContainer turns the icon yellow on hover.
-        this.glyph.tint = hovered ? Colors.yellow : 0xffffff;
-        tween(this.glyph, { scale: hovered ? 1.15 : 1 }, { duration: 300, ease: "OutQuint" });
-        tween(this.disc, { alpha: hovered ? Math.min(1, this.discAlpha + 0.25) : this.discAlpha }, { duration: 200 });
+        this.glyph.tint = hovered ? Colors.yellow : Colors.white;
+        tween(this.glyph, { scale: hovered ? HOVERED_GLYPH_SCALE : 1 }, { duration: 300, ease: "OutQuint" });
+        tween(
+            this.disc,
+            { alpha: hovered ? Math.min(1, this.discAlpha + HOVER_DISC_ALPHA_BOOST) : this.discAlpha },
+            { duration: 200 }
+        );
     }
 
     protected override onPressChange(pressed: boolean): void {
         tween(
             this.glyph,
-            { scale: pressed ? 0.9 : this.hovered ? 1.15 : 1 },
-            { duration: pressed ? 200 : 500, ease: pressed ? "OutQuint" : "OutElastic" }
+            { scale: pressed ? PRESSED_GLYPH_SCALE : this.hovered ? HOVERED_GLYPH_SCALE : 1 },
+            { duration: pressed ? PRESS_DURATION : RELEASE_DURATION, ease: pressed ? "OutQuint" : "OutElastic" }
         );
     }
 }

@@ -6,6 +6,11 @@ import type { DownloadTask } from "@/online/Downloader";
 import { type CoverUrl, coverUrl, type OnlineDifficulty, type OnlineSet } from "@/online/providers";
 import type { PreviewState } from "@/overlays/listing/PreviewButton";
 
+/** Give up on an import started elsewhere after this long, so its card stops spinning, ms. */
+const IMPORT_TIMEOUT = 30000;
+/** After a preview stops on close, wait this long before resuming menu music, ms. */
+const RESUME_MUSIC_DELAY = 350;
+
 export type DownloadPhase = "none" | "queued" | "downloading" | "importing" | "local";
 
 export interface DownloadStatus {
@@ -78,7 +83,7 @@ export class ListingController {
                 // Imports started elsewhere may fail silently: don't spin forever.
                 setTimeout(() => {
                     if (this.importing.delete(sid)) this.changed.emit(sid);
-                }, 30000);
+                }, IMPORT_TIMEOUT);
             }
             this.changed.emit(sid);
         });
@@ -225,7 +230,7 @@ export class ListingController {
             const sel = this.game.selection.value;
             if (music.loopFromPreview && sel) void music.playSet(sel.set, { fromPreview: true });
             else void music.next();
-        }, 350);
+        }, RESUME_MUSIC_DELAY);
     }
 
     // ------------------------------------------------------------------
