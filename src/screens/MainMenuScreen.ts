@@ -13,6 +13,10 @@ import { uiSounds } from "@/ui/UIContext";
 type MenuState = "initial" | "top" | "play" | "exit";
 
 const IDLE_RETURN_MS = 12000;
+/** How long the background's blur takes to settle. */
+const BACKGROUND_BLUR_MS = 800;
+/** Online covers are small (900×250), so they are shown blurred, as osu! does. */
+const ONLINE_COVER_BLUR = 0.35;
 
 /** Ordering for lazer's visible-state ranges (ButtonSystemState). */
 const STATE_ORDER: Record<MenuState, number> = { exit: 0, initial: 1, top: 2, play: 3 };
@@ -174,11 +178,6 @@ export class MainMenuScreen extends Screen {
         this.eventMode = "passive";
 
         this.disposer.add(g.music.current.bind((n) => this.onTrack(n), true));
-        this.disposer.add(
-            g.settings.menuBackgroundSource.bind(() => {
-                if (this.isCurrent) this.showBackground(g.music.current.value);
-            })
-        );
         // skin.ini MenuGlow: lazer's logo visualiser and side flash colour.
         this.disposer.add(
             menuSkin.bind((skin) => {
@@ -206,20 +205,26 @@ export class MainMenuScreen extends Screen {
         tween(this.ticker, { alpha: 0 }, { duration: 1000, delay: 5000 });
     }
 
-    /** lazer's BackgroundSource: the skin's background (menu-background, else wosu!'s), or the track's beatmap. */
-    private showBackground(n: NowPlaying | null): void {
-        const bg = this.game.background;
-        if (this.game.settings.menuBackgroundSource.value === "skin") {
-            bg.setDefault();
-            bg.setBlur(0, 800);
-        } else if (n?.kind === "library") {
-            void this.game.setBackgroundForSet(n.set);
-            bg.setBlur(0, 800);
-        } else if (n) {
-            // Online covers are small (900×250), so blur them like osu! does.
-            void this.game.setBackgroundForOnline(n.sid);
-            bg.setBlur(0.35, 800);
-        }
+    /**
+     * wosu!'s default background (or the menu skin's menu-background). The
+     * playing beatmap's stands in only when there is none: decided once the
+     * default has loaded or failed to.
+     */
+    private showBackground(nowPlaying: NowPlaying | null): void {
+        void this.game.skin.loadBackground().then(() => {
+            if (!this.isCurrent && this.stack) return;
+            const background = this.game.background;
+            if (background.hasDefaultTexture) {
+                background.setDefault();
+                background.setBlur(0, BACKGROUND_BLUR_MS);
+            } else if (nowPlaying?.kind === "library") {
+                void this.game.setBackgroundForSet(nowPlaying.set);
+                background.setBlur(0, BACKGROUND_BLUR_MS);
+            } else if (nowPlaying) {
+                void this.game.setBackgroundForOnline(nowPlaying.sid);
+                background.setBlur(ONLINE_COVER_BLUR, BACKGROUND_BLUR_MS);
+            }
+        });
     }
 
     private onLogo(): void {

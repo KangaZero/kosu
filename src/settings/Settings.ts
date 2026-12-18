@@ -20,9 +20,6 @@ export const KEY_OVERLAY_STYLES = ["lazer", "stable"] as const;
  */
 export type ConfineMouseMode = (typeof CONFINE_MOUSE_MODES)[number];
 export const CONFINE_MOUSE_MODES = ["never", "duringGameplay", "always"] as const;
-/** lazer's BackgroundSource for the main menu (no storyboards in wosu!'s menus). */
-export type MenuBackgroundSource = (typeof MENU_BACKGROUND_SOURCES)[number];
-export const MENU_BACKGROUND_SOURCES = ["skin", "beatmap"] as const;
 
 /** String settings restricted to a fixed set of values. */
 const ENUM_VALUES = {
@@ -30,7 +27,6 @@ const ENUM_VALUES = {
     keyOverlayStyle: KEY_OVERLAY_STYLES,
     gameplayMechanics: GAMEPLAY_MECHANICS,
     confineMouse: CONFINE_MOUSE_MODES,
-    menuBackgroundSource: MENU_BACKGROUND_SOURCES,
     browseProvider: PROVIDER_IDS,
     downloadProvider: PROVIDER_IDS,
 } as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
@@ -167,8 +163,6 @@ export class GameSettings {
     readonly hardwareCursor = new Bindable(false);
     /** osu!stable-style: the selected skin's cursor, sounds, menu background, glow and mod icons in menus too. */
     readonly skinInMenus = new Bindable(true);
-    /** lazer's MenuBackgroundSource (wosu! defaults to the playing beatmap's background). */
-    readonly menuBackgroundSource = new Bindable<MenuBackgroundSource>("beatmap");
     /** How wosu!'s own (generated) skin looks: Settings → Skin → wosu! skin. */
     readonly wosuSkin = new Bindable<Readonly<WosuSkinOptions>>(DEFAULT_WOSU_SKIN);
 
