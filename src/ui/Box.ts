@@ -1,5 +1,6 @@
 import { FillGradient, Graphics } from "pixi.js";
 import { cssRgba } from "@/core/color";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export interface BoxOptions {
@@ -26,7 +27,7 @@ export class Box extends UIComponent {
         super();
         this.opts = opts;
         this.addChild(this.g);
-        this.g.tint = opts.gradientTo === undefined ? (opts.color ?? 0xffffff) : 0xffffff;
+        this.g.tint = opts.gradientTo === undefined ? (opts.color ?? Colors.white) : Colors.white;
         this.g.alpha = opts.alpha ?? 1;
         this.resize(w, h);
     }
@@ -70,14 +71,14 @@ export class Box extends UIComponent {
                 start: { x: 0, y: 0 },
                 end: { x: 0, y: 1 },
                 colorStops: [
-                    { offset: 0, color: cssRgba(o.color ?? 0xffffff, 1) },
+                    { offset: 0, color: cssRgba(o.color ?? Colors.white, 1) },
                     { offset: 1, color: cssRgba(o.gradientTo, o.gradientAlphaTo ?? 1) },
                 ],
                 textureSpace: "local",
             });
             g.fill(grad);
         } else {
-            g.fill(0xffffff);
+            g.fill(Colors.white);
         }
         if (o.border && o.border.width > 0) {
             const bw = o.border.width;

@@ -1,5 +1,9 @@
 import { type Graphics, Matrix, type Texture } from "pixi.js";
 import { type BoxOptions, drawRoundedRect } from "@/ui/Box";
+import { Colors } from "@/ui/theme";
+
+/** Crop focal point when `alignX` / `alignY` aren't given: the centre (0–1 per axis). */
+const CENTRE_ALIGN = 0.5;
 
 export interface CoverFillOptions {
     /** Multiplied with the texture (dims/tints the image). */
@@ -30,14 +34,14 @@ export function fillCover(
 ): Graphics {
     if (w <= 0 || h <= 0 || tex.width <= 0 || tex.height <= 0) return g;
     const s = Math.max(w / tex.width, h / tex.height);
-    const dx = x + (w - tex.width * s) * (o.alignX ?? 0.5);
-    const dy = y + (h - tex.height * s) * (o.alignY ?? 0.5);
+    const dx = x + (w - tex.width * s) * (o.alignX ?? CENTRE_ALIGN);
+    const dy = y + (h - tex.height * s) * (o.alignY ?? CENTRE_ALIGN);
     drawRoundedRect(g, x, y, w, h, Math.min(radius, w / 2, h / 2), o.corners ?? "all");
     return g.fill({
         texture: tex,
         matrix: new Matrix(s, 0, 0, s, dx, dy),
         textureSpace: "global",
-        color: o.color ?? 0xffffff,
+        color: o.color ?? Colors.white,
         alpha: o.alpha ?? 1,
     });
 }

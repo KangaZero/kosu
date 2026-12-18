@@ -13,6 +13,7 @@ import type { BeatmapData, PlayableBeatmap } from "@/beatmap/types";
 import { clamp01 } from "@/core/math";
 import { tween, tweener } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
+import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import { comboColor } from "@/gameplay/drawables/context";
 import { Playfield } from "@/gameplay/drawables/Playfield";
 import { SmokeLayer } from "@/gameplay/drawables/Smoke";
@@ -53,6 +54,7 @@ import { scoreResultOf, submitScore } from "@/gameplay/scoreSubmission";
 import { HealthProcessor } from "@/gameplay/scoring/HealthProcessor";
 import { difficultyMultiplier, ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import { lookaheadMs, TimedSounds } from "@/gameplay/TimedSounds";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { type Action, actionLabel } from "@/input/bindings";
 import { wheelSteps } from "@/overlays/VolumeOverlay";
 import { FAIL_DURATION, FailAnimation } from "@/screens/play/FailAnimation";
@@ -121,6 +123,43 @@ const SPIN_SOUND_MIN_RPM = 30;
 const FLASHLIGHT_INTRO_LEAD_MS = 2000;
 /** lazer's BREAK_FADE_DURATION: the flashlight shrinks this long after a break ends. */
 const BREAK_FADE_MS = 325;
+/** The intro starts at least this long before the first object starts appearing (ms)... */
+const INTRO_LEAD = 1500;
+/** ...and at least this long before the map's countdown (ms). */
+const COUNTDOWN_INTRO_LEAD = 500;
+/** Skipping lands this long before the first object starts appearing (ms)... */
+const SKIP_TARGET_LEAD = 1000;
+/** ...or this long before the map's countdown, whichever is earlier (ms). */
+const SKIP_COUNTDOWN_LEAD = 100;
+/** Skip is offered until this long before its target (ms). */
+const SKIP_CUTOFF = 500;
+/** Breaking a combo of at least this plays the combo-break sound. */
+const COMBO_BREAK_SOUND_MIN = 20;
+/** Background fades (ms): a changed dim / blur setting, entering gameplay, and a break starting or ending. */
+const SETTING_BACKGROUND_FADE = 400;
+const ENTER_BACKGROUND_FADE = 800;
+const BREAK_BACKGROUND_FADE = 600;
+/** The hold-for-menu button's gap from the right and bottom edges (px). */
+const HOLD_BUTTON_RIGHT_MARGIN = 16;
+const HOLD_BUTTON_BOTTOM_MARGIN = 64;
+/** Screen fades (ms): in on entering, out when results cover gameplay, out on exiting. */
+const ENTER_FADE_DURATION = 400;
+const SUSPEND_FADE_DURATION = 300;
+const EXIT_FADE_DURATION = 250;
+/** The clock starts this long after entering (ms). */
+const START_DELAY = 400;
+/** During a break the background dim is lifted by this fraction (0–1). */
+const BREAK_DIM_LIFT = 0.35;
+/** Particle warm-up: the second smoke point's time (ms) and position (px), and the trail's second position (px). */
+const WARM_UP_SMOKE_TIME = 16;
+const WARM_UP_SMOKE_POSITION = 40;
+const WARM_UP_TRAIL_POSITION = 200;
+/** The offset toast's top edge (px). */
+const OFFSET_TOAST_TOP = 64;
+/** A fail darkens the background to this fraction of its remaining brightness. */
+const FAIL_BACKGROUND_BRIGHTNESS = 0.3;
+/** Played stars round to hundredths (as song select's modAdjustedStars does). */
+const STAR_ROUNDING_FACTOR = 100;
 
 /** The parts build() makes for one play. They exist all together or not at all (see PlayerScreen.session). */
 interface PlaySession {
@@ -351,8 +390,16 @@ export class PlayerScreen extends Screen {
             o.data.general.countdown,
             o.data.general.countdownOffset
         );
-        const start = Math.min(0, -leadIn, first.time - preempt - 1500, countdown ? countdown.start - 500 : 0);
-        this.skipTarget = Math.min(first.time - preempt - 1000, countdown ? countdown.start - 100 : Infinity);
+        const start = Math.min(
+            0,
+            -leadIn,
+            first.time - preempt - INTRO_LEAD,
+            countdown ? countdown.start - COUNTDOWN_INTRO_LEAD : 0
+        );
+        this.skipTarget = Math.min(
+            first.time - preempt - SKIP_TARGET_LEAD,
+            countdown ? countdown.start - SKIP_COUNTDOWN_LEAD : Infinity
+        );
         this.playStart = first.time - preempt;
         const clock = new GameplayClock(o.track, start);
 
@@ -606,7 +653,7 @@ export class PlayerScreen extends Screen {
             if (bonus) this.play.hitsounds.spinnerBonus(elementAt(objects, index));
         });
         this.play.score.comboBroken.add((previous) => {
-            if (previous >= 20) this.play.hitsounds.comboBreak();
+            if (previous >= COMBO_BREAK_SOUND_MIN) this.play.hitsounds.comboBreak();
         });
         this.play.score.comboIncreased.add((combo) => this.play.bursts.onCombo(combo));
         this.play.health.failedSignal.add(() => this.startFail());
@@ -652,8 +699,8 @@ export class PlayerScreen extends Screen {
             () => window.removeEventListener("wheel", wheel)
         );
         const s = this.game.settings;
-        this.offs.push(s.backgroundDim.bind(() => this.applyBackground(400)));
-        this.offs.push(s.backgroundBlur.bind(() => this.applyBackground(400)));
+        this.offs.push(s.backgroundDim.bind(() => this.applyBackground(SETTING_BACKGROUND_FADE)));
+        this.offs.push(s.backgroundBlur.bind(() => this.applyBackground(SETTING_BACKGROUND_FADE)));
         this.offs.push(s.kiaiFlash.bind((v) => (this.play.playfield.kiaiFlashes = v)));
         const instafade = () => this.play.playfield.setInstafade(s.instafadeCircles.value, s.instafadeSliders.value);
         this.offs.push(s.instafadeCircles.bind(instafade), s.instafadeSliders.bind(instafade));
@@ -700,9 +747,12 @@ export class PlayerScreen extends Screen {
         this.play.menu.resize(w, h);
         this.play.skip.layout(w, h);
         this.play.stablePlay.layout(w, h);
-        this.play.holdButton.position.set(w - this.play.holdButton.w - 16, h - this.play.holdButton.h - 64);
+        this.play.holdButton.position.set(
+            w - this.play.holdButton.w - HOLD_BUTTON_RIGHT_MARGIN,
+            h - this.play.holdButton.h - HOLD_BUTTON_BOTTOM_MARGIN
+        );
         this.failAnimation.layout(w, h);
-        this.retryFade.clear().rect(0, 0, w, h).fill(0x000000);
+        this.retryFade.clear().rect(0, 0, w, h).fill(Colors.black);
         this.flashlight?.resize(w, h);
         this.replayViewer?.layout(w, h);
     }
@@ -723,7 +773,7 @@ export class PlayerScreen extends Screen {
         // Gameplay keys must never be swallowed as text by a stray focused text box.
         this.game.textInput.blur();
         this.alpha = 0;
-        this.fadeIn(400);
+        this.fadeIn(ENTER_FADE_DURATION);
         // lazer's Player has no background parallax (the loader already turned it off).
         this.game.background.suppressParallax(this);
         this.background?.show();
@@ -732,13 +782,13 @@ export class PlayerScreen extends Screen {
         cursor.useSkin(this.play.skinChain);
         cursor.external = true;
         this.game.updateCursorVisibility();
-        this.applyBackground(800);
+        this.applyBackground(ENTER_BACKGROUND_FADE);
     }
 
     private applyBackground(duration: number): void {
         const s = this.game.settings;
         const bg = this.game.background;
-        const breakLift = this.dimInBreak * 0.35;
+        const breakLift = this.dimInBreak * BREAK_DIM_LIFT;
         bg.setDim(Math.max(0, s.backgroundDim.value * (1 - breakLift)), duration);
         bg.setBlur(s.backgroundBlur.value, duration);
     }
@@ -753,7 +803,7 @@ export class PlayerScreen extends Screen {
     override onSuspending(): void {
         // Results are pushed on top: the music plays on, gameplay stops.
         this.releaseGameplay();
-        this.fadeOut(300);
+        this.fadeOut(SUSPEND_FADE_DURATION);
     }
 
     override onExiting(): number {
@@ -763,8 +813,8 @@ export class PlayerScreen extends Screen {
             beatmapOffsets().recordPlay(offsetKeyFor(this.options.selection.set, this.options.selection.diff), timing);
         this.releaseGameplay();
         if (this._exitReason?.kind !== "completed") this.play.clock.pause();
-        this.fadeOut(250);
-        return 250;
+        this.fadeOut(EXIT_FADE_DURATION);
+        return EXIT_FADE_DURATION;
     }
 
     /** Stop input, sounds and cursor control. Idempotent: suspend, exit and destroy all call it. */
@@ -793,7 +843,7 @@ export class PlayerScreen extends Screen {
     override update(dt: number): void {
         if (!this.session || this.destroyed) return;
         this.sinceEnter += dt;
-        if (this.phase === "loading" && this.sinceEnter > 400) this.begin();
+        if (this.phase === "loading" && this.sinceEnter > START_DELAY) this.begin();
         // Before the clock starts everything still draws, frozen at the start time.
         const time = this.phase === "loading" ? this.play.clock.frameTime : this.play.clock.tick(dt);
         const cursor = this.updateCursor(time, dt);
@@ -915,14 +965,14 @@ export class PlayerScreen extends Screen {
         const holder = new Container();
         const smoke = new SmokeLayer(this.play.skinChain);
         smoke.input(0, true, 0, 0);
-        smoke.input(16, true, 40, 40);
-        smoke.draw(16);
+        smoke.input(WARM_UP_SMOKE_TIME, true, WARM_UP_SMOKE_POSITION, WARM_UP_SMOKE_POSITION);
+        smoke.draw(WARM_UP_SMOKE_TIME);
         holder.addChild(smoke);
         const trailSkin = resolveCursorSkin(this.play.skinChain, this.game.skins.default).trail;
         if (trailSkin) {
             const trail = new CursorTrail(trailSkin);
             trail.addPosition(0, 0);
-            trail.addPosition(200, 200);
+            trail.addPosition(WARM_UP_TRAIL_POSITION, WARM_UP_TRAIL_POSITION);
             trail.tick(0);
             holder.addChild(trail);
         }
@@ -1059,7 +1109,7 @@ export class PlayerScreen extends Screen {
      */
     private updateHorizon(time: number, dt: number): void {
         const ahead = lookaheadMs(dt);
-        this.horizon.context = this.game.audio.context.currentTime + ahead / 1000;
+        this.horizon.context = this.game.audio.context.currentTime + ahead / MILLISECONDS_PER_SECOND;
         this.horizon.song = time + (Number(this.options.track.userOffsetMs) || 0) + ahead * this.play.clock.rate;
     }
 
@@ -1136,12 +1186,12 @@ export class PlayerScreen extends Screen {
         const target = this.play.hud.isBreak(time) && this.phase === "playing" ? 1 : 0;
         if (target !== this.dimInBreak) {
             this.dimInBreak = target;
-            this.applyBackground(600);
+            this.applyBackground(BREAK_BACKGROUND_FADE);
         }
     }
 
     private updateSkip(time: number, dt: number): void {
-        const can = this.phase === "playing" && time < this.skipTarget - 500;
+        const can = this.phase === "playing" && time < this.skipTarget - SKIP_CUTOFF;
         this.play.skip.available = can;
         if (can)
             this.play.skip.remaining = clamp01(
@@ -1186,14 +1236,14 @@ export class PlayerScreen extends Screen {
     private showOffsetToast(warning: string | null): void {
         if (!this.offsetToast) {
             this.offsetToast = label("", { size: 16, weight: "700", shadow: true });
-            this.offsetToast.anchor.set(0.5, 0);
+            this.offsetToast.anchor.set(ANCHOR_CENTRE, 0);
             this.root.addChild(this.offsetToast);
         }
         const t = this.offsetToast;
         const v = beatmapOffsets().get(offsetKeyFor(this.options.selection.set, this.options.selection.diff));
         t.text = warning ?? `Beatmap offset: ${formatBeatmapOffset(v)}`;
-        t.tint = warning ? Colors.yellow : 0xffffff;
-        t.position.set(this._w / 2, 64);
+        t.tint = warning ? Colors.yellow : Colors.white;
+        t.position.set(this._w / 2, OFFSET_TOAST_TOP);
         tweener.kill(t, ["alpha"]);
         t.alpha = 1;
         tween(t, { alpha: 0 }, { duration: 600, delay: 1400 });
@@ -1322,7 +1372,7 @@ export class PlayerScreen extends Screen {
         const time = this.phase === "failed" ? this.failedAtTime : this.play.clock.frameTime;
         return {
             retries: this.options.retryCount,
-            progress: span > 0 ? clamp01((time - b.startTime) / span) * 100 : 0,
+            progress: span > 0 ? clamp01((time - b.startTime) / span) * PERCENT_PER_UNIT : 0,
             accuracy: this.play.score.accuracy,
         };
     }
@@ -1402,7 +1452,7 @@ export class PlayerScreen extends Screen {
         // greys out over a background darkened to 30% (lazer's FailAnimationContainer).
         this.failAnimation.start(this._w, this._h);
         const s = this.game.settings;
-        this.game.background.setDim(1 - (1 - s.backgroundDim.value) * 0.3, 60);
+        this.game.background.setDim(1 - (1 - s.backgroundDim.value) * FAIL_BACKGROUND_BRIGHTNESS, 60);
     }
 
     /** Back during the fail animation jumps to its end: the retry/quit menu at once (lazer). */
@@ -1529,7 +1579,7 @@ export class PlayerScreen extends Screen {
                 buildPlayableBeatmap(this.options.data, relevant),
                 playbackRate(relevant)
             ).stars;
-            return nomod > 0 ? Math.round(base * (played / nomod) * 100) / 100 : base;
+            return nomod > 0 ? Math.round(base * (played / nomod) * STAR_ROUNDING_FACTOR) / STAR_ROUNDING_FACTOR : base;
         } catch {
             return base;
         }

@@ -93,73 +93,103 @@ const SCHEME_HUE: Record<ColorScheme, number> = {
     plum: 320,
 };
 
+/** One overlay tone: HSL saturation and lightness, each 0–1, applied to the scheme's hue. */
+interface ToneLevels {
+    readonly saturation: number;
+    readonly lightness: number;
+}
+
+/** Saturation and lightness of each overlay tone, like lazer's OverlayColourProvider. */
+const OVERLAY_TONES = {
+    highlight1: { saturation: 1, lightness: 0.7 },
+    content1: { saturation: 0.4, lightness: 1 },
+    content2: { saturation: 0.4, lightness: 0.9 },
+    light1: { saturation: 0.4, lightness: 0.8 },
+    light2: { saturation: 0.4, lightness: 0.75 },
+    light3: { saturation: 0.4, lightness: 0.7 },
+    light4: { saturation: 0.4, lightness: 0.5 },
+    dark1: { saturation: 0.2, lightness: 0.35 },
+    dark2: { saturation: 0.2, lightness: 0.3 },
+    dark3: { saturation: 0.2, lightness: 0.25 },
+    dark4: { saturation: 0.2, lightness: 0.2 },
+    dark5: { saturation: 0.2, lightness: 0.15 },
+    dark6: { saturation: 0.2, lightness: 0.1 },
+    foreground1: { saturation: 0.1, lightness: 0.6 },
+    background1: { saturation: 0.1, lightness: 0.4 },
+    background2: { saturation: 0.1, lightness: 0.3 },
+    background3: { saturation: 0.1, lightness: 0.25 },
+    background4: { saturation: 0.1, lightness: 0.2 },
+    background5: { saturation: 0.1, lightness: 0.15 },
+    background6: { saturation: 0.1, lightness: 0.1 },
+} satisfies Record<string, ToneLevels>;
+
 export class ColorProvider {
     readonly hue: number;
     constructor(scheme: ColorScheme) {
         this.hue = SCHEME_HUE[scheme];
     }
-    private c(s: number, l: number): number {
-        return hslColor(this.hue, s, l);
+    private toneColor({ saturation, lightness }: ToneLevels): number {
+        return hslColor(this.hue, saturation, lightness);
     }
     get highlight1() {
-        return this.c(1, 0.7);
+        return this.toneColor(OVERLAY_TONES.highlight1);
     }
     get content1() {
-        return this.c(0.4, 1);
+        return this.toneColor(OVERLAY_TONES.content1);
     }
     get content2() {
-        return this.c(0.4, 0.9);
+        return this.toneColor(OVERLAY_TONES.content2);
     }
     get light1() {
-        return this.c(0.4, 0.8);
+        return this.toneColor(OVERLAY_TONES.light1);
     }
     get light2() {
-        return this.c(0.4, 0.75);
+        return this.toneColor(OVERLAY_TONES.light2);
     }
     get light3() {
-        return this.c(0.4, 0.7);
+        return this.toneColor(OVERLAY_TONES.light3);
     }
     get light4() {
-        return this.c(0.4, 0.5);
+        return this.toneColor(OVERLAY_TONES.light4);
     }
     get dark1() {
-        return this.c(0.2, 0.35);
+        return this.toneColor(OVERLAY_TONES.dark1);
     }
     get dark2() {
-        return this.c(0.2, 0.3);
+        return this.toneColor(OVERLAY_TONES.dark2);
     }
     get dark3() {
-        return this.c(0.2, 0.25);
+        return this.toneColor(OVERLAY_TONES.dark3);
     }
     get dark4() {
-        return this.c(0.2, 0.2);
+        return this.toneColor(OVERLAY_TONES.dark4);
     }
     get dark5() {
-        return this.c(0.2, 0.15);
+        return this.toneColor(OVERLAY_TONES.dark5);
     }
     get dark6() {
-        return this.c(0.2, 0.1);
+        return this.toneColor(OVERLAY_TONES.dark6);
     }
     get foreground1() {
-        return this.c(0.1, 0.6);
+        return this.toneColor(OVERLAY_TONES.foreground1);
     }
     get background1() {
-        return this.c(0.1, 0.4);
+        return this.toneColor(OVERLAY_TONES.background1);
     }
     get background2() {
-        return this.c(0.1, 0.3);
+        return this.toneColor(OVERLAY_TONES.background2);
     }
     get background3() {
-        return this.c(0.1, 0.25);
+        return this.toneColor(OVERLAY_TONES.background3);
     }
     get background4() {
-        return this.c(0.1, 0.2);
+        return this.toneColor(OVERLAY_TONES.background4);
     }
     get background5() {
-        return this.c(0.1, 0.15);
+        return this.toneColor(OVERLAY_TONES.background5);
     }
     get background6() {
-        return this.c(0.1, 0.1);
+        return this.toneColor(OVERLAY_TONES.background6);
     }
 }
 
@@ -182,8 +212,9 @@ export const Metrics = {
     footerHeight: 50,
 } as const;
 
+// biome-ignore-start lint/style/noMagicNumbers: a data table, not tunable values.
 /** Star rating → difficulty colour (lazer's spectrum, simplified stops). */
-const STAR_STOPS: [number, number][] = [
+const STAR_STOPS: readonly (readonly [stars: number, colour: number])[] = [
     [0.1, 0xaaaaaa],
     [0.1, 0x4290fb],
     [1.25, 0x4fc0ff],
@@ -197,10 +228,15 @@ const STAR_STOPS: [number, number][] = [
     [7.7, 0x18158e],
     [9.0, 0x000000],
 ];
+// biome-ignore-end lint/style/noMagicNumbers: end of the star spectrum table.
+
+/** Star colour for a missing or non-finite rating. */
+const UNKNOWN_STARS_COLOR = 0x999999;
 
 export function starColor(stars: number | null): number {
-    if (stars === null || !Number.isFinite(stars)) return 0x999999;
-    if (stars < 0.1) return 0xaaaaaa;
+    if (stars === null || !Number.isFinite(stars)) return UNKNOWN_STARS_COLOR;
+    const [lowestStars, lowestColor] = elementAt(STAR_STOPS, 0);
+    if (stars < lowestStars) return lowestColor;
     for (let index = 1; index < STAR_STOPS.length; index++) {
         const [fromStars, fromColor] = elementAt(STAR_STOPS, index - 1);
         const [toStars, toColor] = elementAt(STAR_STOPS, index);
@@ -209,13 +245,17 @@ export function starColor(stars: number | null): number {
             return lerpColor(fromColor, toColor, progress);
         }
     }
-    return 0x000000;
+    const [, highestColor] = elementAt(STAR_STOPS, STAR_STOPS.length - 1);
+    return highestColor;
 }
+
+/** Star rating from which the star-colour background is dark enough to need light (yellow) text. */
+const LIGHT_TEXT_MIN_STARS = 6.5;
 
 /** Text colour that stays readable on a star-colour background. */
 export function starTextColor(stars: number | null): number {
-    if (stars !== null && stars >= 6.5) return Colors.yellow;
-    return 0x000000;
+    if (stars !== null && stars >= LIGHT_TEXT_MIN_STARS) return Colors.yellow;
+    return Colors.black;
 }
 
 /** Ranked-status pill colours (osu! web). */
@@ -240,25 +280,34 @@ export function statusInfo(approved: number): { label: string; color: number; te
     }
 }
 
+/** Grade colours (lazer): XH/SH silver, X/S gold, then A, B, C, D and failed (F). */
+const SILVER_GRADE_COLOR = 0xe0e0e0;
+const GOLD_GRADE_COLOR = 0xffcc22;
+const GRADE_A_COLOR = 0x88da20;
+const GRADE_B_COLOR = 0x66ccff;
+const GRADE_C_COLOR = 0xff8e5d;
+const GRADE_D_COLOR = 0xff5a5a;
+const FAILED_GRADE_COLOR = 0xed1121;
+
 /** Grade colours (lazer). */
 export function gradeColor(grade: Grade): number {
     switch (grade) {
         case "XH":
         case "SH":
-            return 0xe0e0e0;
+            return SILVER_GRADE_COLOR;
         case "X":
         case "S":
-            return 0xffcc22;
+            return GOLD_GRADE_COLOR;
         case "A":
-            return 0x88da20;
+            return GRADE_A_COLOR;
         case "B":
-            return 0x66ccff;
+            return GRADE_B_COLOR;
         case "C":
-            return 0xff8e5d;
+            return GRADE_C_COLOR;
         case "D":
-            return 0xff5a5a;
+            return GRADE_D_COLOR;
         default:
-            return 0xed1121;
+            return FAILED_GRADE_COLOR;
     }
 }
 

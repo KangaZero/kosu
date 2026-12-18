@@ -1,4 +1,5 @@
 import { Text } from "pixi.js";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textStyle } from "@/ui/text";
 import { Fonts } from "@/ui/theme";
 
@@ -111,7 +112,7 @@ export function icon(name: IconName, size: number, color = 0xffffff): Text {
             align: "center",
         }),
     });
-    t.anchor.set(0.5);
+    t.anchor.set(ANCHOR_CENTRE);
     t.eventMode = "none";
     return t;
 }

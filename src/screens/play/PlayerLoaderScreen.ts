@@ -14,6 +14,7 @@ import { tween, tweener } from "@/core/Tweener";
 import { audioPitch, type ModSet, playbackRate, preservesPitch, sortedMods, withSettings } from "@/gameplay/mods";
 import { trackOffset } from "@/gameplay/offsetCalibration";
 import type { ReplayInfo } from "@/gameplay/replay/Replay";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
@@ -41,6 +42,52 @@ const PANEL_W = 270;
 const PANEL_PAD = 25;
 const CONTENT_OUT = 300;
 const colours = new ColorProvider("purple");
+/** The mod icons under the metadata: height and gap (px). */
+const MOD_ICON_HEIGHT = 26;
+const MOD_ICON_GAP = 4;
+/** The loading spinner over the thumbnail: radius and arc thickness (px). */
+const SPINNER_RADIUS = 16;
+const SPINNER_THICKNESS = 4;
+/** Fade for previewing a changed background dim or blur (ms). */
+const PREVIEW_FADE_DURATION = 200;
+/** Source / mapper grid: a value's widest fit and the row pitch (px). */
+const METADATA_VALUE_MAX_WIDTH = 260;
+const METADATA_ROW_HEIGHT = 22;
+/** The song preview fades out over this long before the rate is set up (ms). */
+const PREVIEW_FADE_OUT_DURATION = 250;
+/** Title, artist and difficulty lines may run this much wider than the thumbnail (px). */
+const METADATA_EXTRA_WIDTH = 260;
+/** Gap under the difficulty name (px). */
+const VERSION_GAP = 5;
+/** The star-rating pill: height and total horizontal padding around its text (px). */
+const STAR_PILL_HEIGHT = 20;
+const STAR_PILL_PADDING = 16;
+/** Gaps above and below the source / mapper grid (px). */
+const METADATA_LINES_TOP_GAP = 40;
+const METADATA_LINES_BOTTOM_GAP = 20;
+/** The thumbnail's backing until the beatmap art loads. */
+const THUMB_PLACEHOLDER_COLOR = 0x2a2a35;
+/** The settings panel shows only on screens at least this wide (px). */
+const MIN_WIDTH_FOR_PANEL = 760;
+/** Total space kept clear around the metadata vertically and horizontally when it scales down (px). */
+const METADATA_VERTICAL_MARGIN = 40;
+const METADATA_HORIZONTAL_MARGIN = 20;
+/** While loading, the background dims at most this much and blurs at least this much (0–1), fading over this long (ms). */
+const LOADER_MAX_DIM = 0.6;
+const LOADER_MIN_BLUR = 0.25;
+const LOADER_BACKGROUND_FADE_DURATION = 600;
+/** contentIn: the metadata starts at this scale. */
+const CONTENT_START_SCALE = 0.7;
+/** The Player is only built once the loader has shown this long (ms), so a still-loading skin is noticed. */
+const PREPARE_DELAY = 300;
+/** The thumbnail's loading shade takes this long to fade fully in or out (ms). */
+const THUMB_SHADE_FADE_DURATION = 300;
+/** Below this opacity (0–1) the spinner stops drawing. */
+const MIN_VISIBLE_ALPHA = 0.01;
+/** A retry's fade back into the loader (ms). */
+const RETRY_FADE_IN_DURATION = 200;
+/** The beatmap skin is destroyed this long after the loader exits (ms). */
+const SKIN_DESTROY_DELAY = 1000;
 
 /**
  * lazer's PlayerLoader: the beatmap's metadata centred over its dimmed
@@ -66,7 +113,7 @@ export class PlayerLoaderScreen extends Screen {
     private starText!: Text;
     private readonly starPill = new Graphics();
     private readonly lines = new Container();
-    private readonly modRow = new ModIconRow(26, 4);
+    private readonly modRow = new ModIconRow(MOD_ICON_HEIGHT, MOD_ICON_GAP);
     private panel!: SettingsPanel;
     private thumbTexture: Texture | null = null;
     private stars: number | null = null;
@@ -112,8 +159,8 @@ export class PlayerLoaderScreen extends Screen {
         this.stars = diff.stars;
         this.starText = label(`★ ${formatStars(diff.stars)}`, { size: 13, weight: "800" });
         this.starText.tint = starTextColor(diff.stars);
-        for (const t of [this.title, this.artist, this.version, this.starText]) t.anchor.set(0.5, 0);
-        this.spinner = new LoadingSpinner(16, 0xffffff, 4);
+        for (const t of [this.title, this.artist, this.version, this.starText]) t.anchor.set(ANCHOR_CENTRE, 0);
+        this.spinner = new LoadingSpinner(SPINNER_RADIUS, Colors.white, SPINNER_THICKNESS);
         this.buildLines(set.source, set.creator);
         this.modRow.setMods(sortedMods(this.mods), this.mods.settings);
         this.meta.addChild(
@@ -145,8 +192,8 @@ export class PlayerLoaderScreen extends Screen {
         // settings while its visual settings are hovered); gameplay applies them as they are.
         const preview = () => {
             if (this.isCurrent) {
-                g.background.setDim(g.settings.backgroundDim.value, 200);
-                g.background.setBlur(g.settings.backgroundBlur.value, 200);
+                g.background.setDim(g.settings.backgroundDim.value, PREVIEW_FADE_DURATION);
+                g.background.setBlur(g.settings.backgroundBlur.value, PREVIEW_FADE_DURATION);
             }
         };
         this.disposer.add(g.settings.backgroundDim.bind(preview));
@@ -177,7 +224,7 @@ export class PlayerLoaderScreen extends Screen {
         const cells = rows.map(([k, v]) => {
             const key = label(k, { size: 16, weight: "500", color: Colors.grayA, shadow: true });
             const value = label(v, { size: 16, weight: "700", shadow: true });
-            fitText(value, 260, v);
+            fitText(value, METADATA_VALUE_MAX_WIDTH, v);
             key.anchor.set(1, 0);
             return { key, value };
         });
@@ -186,8 +233,8 @@ export class PlayerLoaderScreen extends Screen {
         const valueW = Math.max(...cells.map((c) => c.value.width));
         const left = -(keyW + 10 + valueW) / 2;
         cells.forEach(({ key, value }, i) => {
-            key.position.set(left + keyW, i * 22);
-            value.position.set(left + keyW + 10, i * 22);
+            key.position.set(left + keyW, i * METADATA_ROW_HEIGHT);
+            value.position.set(left + keyW + 10, i * METADATA_ROW_HEIGHT);
             this.lines.addChild(key, value);
         });
     }
@@ -220,7 +267,7 @@ export class PlayerLoaderScreen extends Screen {
             this.track = track;
             if (this.cancelled) return this.handBackTrack();
             // Fade the preview out while the rate (and time-stretch worklet) is prepared.
-            await track.fadeTo(0, 250);
+            await track.fadeTo(0, PREVIEW_FADE_OUT_DURATION);
             if (this.cancelled) return this.handBackTrack();
             track.pause();
             await track.setRate(playbackRate(this.mods), preservesPitch(this.mods), audioPitch(this.mods));
@@ -292,7 +339,7 @@ export class PlayerLoaderScreen extends Screen {
 
     /** Stack the metadata top to bottom around x = 0 (lazer's vertical fill flow). */
     private layoutMeta(): void {
-        const maxW = THUMB_W + 260;
+        const maxW = THUMB_W + METADATA_EXTRA_WIDTH;
         fitText(this.title, maxW, this.selection.set.titleUnicode || this.selection.set.title);
         fitText(this.artist, maxW, this.selection.set.artistUnicode || this.selection.set.artist);
         fitText(this.version, maxW, this.selection.diff.version);
@@ -302,21 +349,21 @@ export class PlayerLoaderScreen extends Screen {
         this.artist.position.set(0, y);
         y += this.artist.height + 10;
         this.drawThumb(y);
-        this.spinner.position.set(-16, y + THUMB_H / 2 - 16);
+        this.spinner.position.set(-SPINNER_RADIUS, y + THUMB_H / 2 - SPINNER_RADIUS);
         y += THUMB_H + 10;
         this.version.position.set(0, y);
-        y += this.version.height + 5;
-        const pillW = this.starText.width + 16;
+        y += this.version.height + VERSION_GAP;
+        const pillW = this.starText.width + STAR_PILL_PADDING;
         this.starPill
             .clear()
-            .roundRect(-pillW / 2, y, pillW, 20, 10)
+            .roundRect(-pillW / 2, y, pillW, STAR_PILL_HEIGHT, 10)
             .fill(starColor(this.stars));
         this.starText.position.set(0, y + 2);
-        y += 20 + 40;
+        y += STAR_PILL_HEIGHT + METADATA_LINES_TOP_GAP;
         this.lines.position.set(0, y);
-        y += this.lines.height + 20;
+        y += this.lines.height + METADATA_LINES_BOTTOM_GAP;
         this.modRow.position.set(-this.modRow.rowWidth / 2, y);
-        y += this.modRow.rowWidth > 0 ? 26 : 0;
+        y += this.modRow.rowWidth > 0 ? MOD_ICON_HEIGHT : 0;
         this.metaH = y;
     }
 
@@ -328,13 +375,13 @@ export class PlayerLoaderScreen extends Screen {
         this.thumb.clear();
         if (this.thumbTexture)
             this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(coverFill(this.thumbTexture, x, y, THUMB_W, THUMB_H));
-        else this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(0x2a2a35);
+        else this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(THUMB_PLACEHOLDER_COLOR);
         // lazer's LoadingLayer(dimBackground: true) over the thumbnail.
         this.thumbShade.clear().roundRect(x, y, THUMB_W, THUMB_H, 10).fill({ color: 0x000000, alpha: 0.5 });
     }
 
     protected override onResize(w: number, h: number): void {
-        const showPanel = w >= 760;
+        const showPanel = w >= MIN_WIDTH_FOR_PANEL;
         this.panel.visible = showPanel;
         const panelH = this.panel.preferredHeight;
         this.panel.resize(PANEL_W, panelH);
@@ -342,9 +389,13 @@ export class PlayerLoaderScreen extends Screen {
         this.panel.position.set(w - PANEL_W - PANEL_PAD, Math.max(PANEL_PAD, h / 2 - panelH / 2));
         // Centred on screen like lazer, unless the panel would overlap it.
         const reserved = showPanel ? PANEL_W + PANEL_PAD * 2 : 0;
-        const metaW = THUMB_W + 260;
+        const metaW = THUMB_W + METADATA_EXTRA_WIDTH;
         const cx = w / 2 + metaW / 2 > w - reserved ? (w - reserved) / 2 : w / 2;
-        const scale = Math.min(1, (h - 40) / Math.max(1, this.metaH), (w - reserved - 20) / metaW);
+        const scale = Math.min(
+            1,
+            (h - METADATA_VERTICAL_MARGIN) / Math.max(1, this.metaH),
+            (w - reserved - METADATA_HORIZONTAL_MARGIN) / metaW
+        );
         this.content.position.set(cx, h / 2);
         this.meta.scale.set(scale);
         this.meta.position.set(0, (-this.metaH * scale) / 2);
@@ -354,8 +405,8 @@ export class PlayerLoaderScreen extends Screen {
         const g = this.game;
         const bg = g.background;
         void g.setBackgroundForSet(this.selection.set);
-        bg.setDim(Math.min(0.6, g.settings.backgroundDim.value), 600);
-        bg.setBlur(Math.max(0.25, g.settings.backgroundBlur.value), 600);
+        bg.setDim(Math.min(LOADER_MAX_DIM, g.settings.backgroundDim.value), LOADER_BACKGROUND_FADE_DURATION);
+        bg.setBlur(Math.max(LOADER_MIN_BLUR, g.settings.backgroundBlur.value), LOADER_BACKGROUND_FADE_DURATION);
         // No parallax from here on: the background must not drift between loader and gameplay.
         bg.suppressParallax(this);
         this.contentIn();
@@ -364,7 +415,7 @@ export class PlayerLoaderScreen extends Screen {
     /** lazer's contentIn: content scales 0.7 → 1 and fades in; the side panel slides in from the right. */
     private contentIn(): void {
         this.content.alpha = 0;
-        this.content.scale.set(0.7);
+        this.content.scale.set(CONTENT_START_SCALE);
         tween(this.content, { alpha: 1 }, { duration: 500, ease: "OutQuint" });
         tween(this.content, { scale: 1 }, { duration: 650, ease: "OutQuint" });
         const px = this.panel.x;
@@ -386,16 +437,17 @@ export class PlayerLoaderScreen extends Screen {
         if (!this.isCurrent || this.pushed || this.cancelled) return;
         this.shownFor += dt;
         // Wait for a selected skin that's still loading (e.g. right after startup).
-        if (this.ready && !this.player && this.shownFor > 300 && !this.game.skins.loading.value) this.preparePlayer();
+        if (this.ready && !this.player && this.shownFor > PREPARE_DELAY && !this.game.skins.loading.value)
+            this.preparePlayer();
         // Storyboard images decode while this screen covers everything.
         const loaded = !!this.player && this.player.assetsReady;
         const busy = this.panel.visible && this.panel.isPointerOver(this.game.input.pointer);
         if (loaded && this.shownFor >= MIN_DISPLAY && !busy && !this.panel.dragging) this.startPlayer();
         this.thumbShade.alpha = loaded
-            ? Math.max(0, this.thumbShade.alpha - dt / 300)
-            : Math.min(1, this.thumbShade.alpha + dt / 300);
+            ? Math.max(0, this.thumbShade.alpha - dt / THUMB_SHADE_FADE_DURATION)
+            : Math.min(1, this.thumbShade.alpha + dt / THUMB_SHADE_FADE_DURATION);
         this.spinner.alpha = this.thumbShade.alpha;
-        this.spinner.visible = this.spinner.alpha > 0.01;
+        this.spinner.visible = this.spinner.alpha > MIN_VISIBLE_ALPHA;
     }
 
     /** Build, lay out and draw the Player offscreen while this screen still covers everything. */
@@ -457,10 +509,16 @@ export class PlayerLoaderScreen extends Screen {
             }
             // lazer's Restart(): the loader shows again, so settings (offset!) can be changed first.
             this.visible = true;
-            this.fadeIn(200);
+            this.fadeIn(RETRY_FADE_IN_DURATION);
             const bg = this.game.background;
-            bg.setDim(Math.min(0.6, this.game.settings.backgroundDim.value), 600);
-            bg.setBlur(Math.max(0.25, this.game.settings.backgroundBlur.value), 600);
+            bg.setDim(
+                Math.min(LOADER_MAX_DIM, this.game.settings.backgroundDim.value),
+                LOADER_BACKGROUND_FADE_DURATION
+            );
+            bg.setBlur(
+                Math.max(LOADER_MIN_BLUR, this.game.settings.backgroundBlur.value),
+                LOADER_BACKGROUND_FADE_DURATION
+            );
             this.shownFor = 0;
             tweener.kill(this.content);
             tweener.kill(this.panel);
@@ -485,7 +543,7 @@ export class PlayerLoaderScreen extends Screen {
         // Shared by every retry; gone with this screen.
         const skin = this.beatmapSkin;
         this.beatmapSkin = null;
-        if (skin) setTimeout(() => skin.destroy(), 1000);
+        if (skin) setTimeout(() => skin.destroy(), SKIN_DESTROY_DELAY);
         this.game.background.releaseParallax(this);
         this.handBackTrack();
         this.contentOut();
@@ -527,6 +585,14 @@ interface GroupDef {
 const HEADER_H = 30;
 const ROW_SPACING = 15;
 const GROUP_SPACING = 20;
+/** Padding inside a settings group, around its header and rows (px). */
+const GROUP_PADDING = 10;
+/** Gap between a group's header band and its first row (px). */
+const HEADER_GAP = 5;
+/** A settings group's corner radius (px). */
+const GROUP_CORNER_RADIUS = 5;
+/** The hit area's height until the first layout (px). */
+const INITIAL_PANEL_HEIGHT = 300;
 
 /**
  * lazer's player settings (PlayerSettingsGroup / SettingsToolboxGroup):
@@ -582,7 +648,7 @@ class SettingsPanel extends UIComponent {
             this.groups.push({ def, bg, header });
         }
         this.eventMode = "static";
-        this.hitArea = new Rectangle(0, 0, PANEL_W, 300);
+        this.hitArea = new Rectangle(0, 0, PANEL_W, INITIAL_PANEL_HEIGHT);
     }
 
     /** Re-laid out when the calibration block appears (lazer's autosizing groups). */
@@ -590,7 +656,7 @@ class SettingsPanel extends UIComponent {
 
     private offsetControl(loader: PlayerLoaderScreen): BeatmapOffsetControl {
         const c = new BeatmapOffsetControl(loader.offsetKey);
-        c.resize(PANEL_W - 20, c.preferredHeight);
+        c.resize(PANEL_W - GROUP_PADDING * 2, c.preferredHeight);
         c.onHeightChange = () => this.onHeightChange?.();
         this.offsetSliders.push(c);
         return c;
@@ -601,7 +667,12 @@ class SettingsPanel extends UIComponent {
     get preferredHeight(): number {
         let h = 0;
         for (const { def } of this.groups) {
-            h += HEADER_H + 5 + def.rows.reduce((a, r) => a + r.h, 0) + ROW_SPACING * (def.rows.length - 1) + 10;
+            h +=
+                HEADER_H +
+                HEADER_GAP +
+                def.rows.reduce((a, r) => a + r.h, 0) +
+                ROW_SPACING * (def.rows.length - 1) +
+                GROUP_PADDING;
         }
         return h + GROUP_SPACING * (this.groups.length - 1);
     }
@@ -624,18 +695,18 @@ class SettingsPanel extends UIComponent {
         let y = 0;
         for (const { def, bg, header } of this.groups) {
             const top = y;
-            header.position.set(10, y + (HEADER_H - header.height) / 2);
-            y += HEADER_H + 5;
+            header.position.set(GROUP_PADDING, y + (HEADER_H - header.height) / 2);
+            y += HEADER_H + HEADER_GAP;
             def.rows.forEach((r, i) => {
-                r.resize(w - 20, r.h);
-                r.position.set(10, y);
+                r.resize(w - GROUP_PADDING * 2, r.h);
+                r.position.set(GROUP_PADDING, y);
                 y += r.h + (i < def.rows.length - 1 ? ROW_SPACING : 0);
             });
-            y += 10;
+            y += GROUP_PADDING;
             bg.clear()
-                .roundRect(0, top, w, y - top, 5)
+                .roundRect(0, top, w, y - top, GROUP_CORNER_RADIUS)
                 .fill({ color: colours.background5, alpha: 0.75 })
-                .roundRect(0, top, w, HEADER_H, 5)
+                .roundRect(0, top, w, HEADER_H, GROUP_CORNER_RADIUS)
                 .fill({ color: 0x000000, alpha: 0.15 });
             y += GROUP_SPACING;
         }

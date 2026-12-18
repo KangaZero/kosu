@@ -1,6 +1,9 @@
 import { BitmapText, Text, TextStyle, type TextStyleAlign, type TextStyleFontWeight } from "pixi.js";
 import { partitionPoint } from "@/core/search";
-import { Fonts } from "@/ui/theme";
+import { Colors, Fonts } from "@/ui/theme";
+
+/** Text size when `size` isn't given, px. */
+const DEFAULT_FONT_SIZE = 16;
 
 export interface TextOptions {
     size?: number;
@@ -40,10 +43,10 @@ export function textStyle(o: TextOptions): TextStyle {
     if (!s) {
         s = new TextStyle({
             fontFamily: o.font ?? Fonts.ui,
-            fontSize: o.size ?? 16,
+            fontSize: o.size ?? DEFAULT_FONT_SIZE,
             fontWeight: o.weight ?? "500",
             fontStyle: o.italic ? "italic" : "normal",
-            fill: o.color ?? 0xffffff,
+            fill: o.color ?? Colors.white,
             align: o.align ?? "left",
             wordWrap: o.wrap !== undefined,
             wordWrapWidth: o.wrap ?? 0,
@@ -74,8 +77,8 @@ export function counterText(
         text: content,
         style: {
             fontFamily: o.light ? `${Fonts.numeric}-Light` : Fonts.numeric,
-            fontSize: o.size ?? 16,
-            fill: o.color ?? 0xffffff,
+            fontSize: o.size ?? DEFAULT_FONT_SIZE,
+            fill: o.color ?? Colors.white,
             align: o.align ?? "left",
         },
     });

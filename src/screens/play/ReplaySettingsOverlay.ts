@@ -2,6 +2,7 @@ import { type BitmapText, Container, type FederatedPointerEvent, Graphics, Recta
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { formatTime } from "@/core/format";
 import { clamp, damp } from "@/core/math";
+import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import {
     formatReplaySpeed,
     REPLAY_SPEED_DEFAULT,
@@ -36,6 +37,51 @@ const KEEP_MARGIN = 40;
 const TAB_W = 26;
 const TAB_H = 64;
 const colours = new ColorProvider("purple");
+/** The seek bar's height and its top within the transport block (px). */
+const SEEK_BAR_HEIGHT = 18;
+const SEEK_BAR_TOP = 16;
+/** Progress changes smaller than this (0–1) skip the seek bar's redraw. */
+const SEEK_REDRAW_THRESHOLD = 1e-4;
+/** The seek bar's track thickness and playhead nub radius, hovered (or dragged) and at rest (px). */
+const TRACK_HOVER_THICKNESS = 6;
+const TRACK_THICKNESS = 4;
+const NUB_HOVER_RADIUS = 7;
+const NUB_RADIUS = 5;
+/** The edge tab: icon size, extra width hanging off the screen edge, corner radius (px). */
+const TAB_ICON_SIZE = 13;
+const TAB_OVERHANG = 8;
+const TAB_CORNER_RADIUS = 6;
+/** The edge tab's opacity (0–1) hovered and at rest. */
+const TAB_HOVER_ALPHA = 0.95;
+const TAB_ALPHA = 0.8;
+/** Transport block: its height, the buttons' top, the gap between them, and the button sizes (px). */
+const TRANSPORT_HEIGHT = 92;
+const TRANSPORT_BUTTONS_TOP = 40;
+const TRANSPORT_BUTTON_GAP = 16;
+const PLAY_BUTTON_SIZE = 44;
+const SEEK_BUTTON_SIZE = 36;
+/** Gap between a group's header band and its first row (px). */
+const HEADER_GAP = 5;
+/** A settings group's corner radius (px). */
+const GROUP_CORNER_RADIUS = 5;
+/** The close button's size and its gap from the panel's right edge (px). */
+const CLOSE_BUTTON_SIZE = 24;
+const CLOSE_BUTTON_RIGHT_MARGIN = 4;
+/** The panel's top stays at least this far below the screen top and its bottom this far above the bottom (px). */
+const PANEL_MIN_TOP = 90;
+const PANEL_BOTTOM_MARGIN = 140;
+/** The tab's top, this far below the panel's (px). */
+const TAB_TOP_OFFSET = 8;
+/** The panel draws while revealed past this (0–1); the tab draws until the panel is revealed this far. */
+const MIN_VISIBLE_REVEAL = 0.01;
+const TAB_HIDDEN_REVEAL = 0.99;
+/** The pointer only keeps the panel open once it is revealed past this (0–1). */
+const KEEP_OPEN_REVEAL = 0.5;
+/** Reveal half-lives (ms): sliding in, and sliding out. */
+const SHOW_HALF_LIFE = 50;
+const HIDE_HALF_LIFE = 90;
+/** The reveal snaps to its target once this close (0–1). */
+const REVEAL_SNAP = 0.002;
 
 /** What the panel shows each frame. */
 export interface ReplayPlaybackState {
@@ -66,13 +112,13 @@ class ReplaySeekBar extends UIComponent {
         this.makeInteractive({ sounds: false });
         this.cursor = "pointer";
         this.on("pointerdown", this.onDown, this);
-        this.resize(PANEL_W - PAD * 2, 18);
+        this.resize(PANEL_W - PAD * 2, SEEK_BAR_HEIGHT);
     }
 
     set value(next: number) {
         if (this.dragging) return;
         const v = clamp(Number.isFinite(next) ? next : 0, 0, 1);
-        if (Math.abs(v - this.progress) < 1e-4) return;
+        if (Math.abs(v - this.progress) < SEEK_REDRAW_THRESHOLD) return;
         this.progress = v;
         this.draw();
     }
@@ -88,7 +134,7 @@ class ReplaySeekBar extends UIComponent {
     private draw(): void {
         const w = this._w,
             h = this._h;
-        const t = this.hovered || this.dragging ? 6 : 4;
+        const t = this.hovered || this.dragging ? TRACK_HOVER_THICKNESS : TRACK_THICKNESS;
         const y = h / 2;
         const x = this.progress * w;
         this.g
@@ -97,8 +143,8 @@ class ReplaySeekBar extends UIComponent {
             .fill({ color: 0xffffff, alpha: 0.2 })
             .roundRect(0, y - t / 2, Math.max(t, x), t, t / 2)
             .fill(colours.highlight1)
-            .circle(x, y, this.hovered || this.dragging ? 7 : 5)
-            .fill(0xffffff);
+            .circle(x, y, this.hovered || this.dragging ? NUB_HOVER_RADIUS : NUB_RADIUS)
+            .fill(Colors.white);
     }
 
     private fractionAt(e: FederatedPointerEvent): number {
@@ -137,20 +183,20 @@ class ReplaySeekBar extends UIComponent {
 /** The tab on the right edge that opens the panel while it is hidden. */
 class SettingsTab extends UIComponent {
     private readonly bg = new Graphics();
-    private readonly glyph = icon("sliders", 13, 0xffffff);
+    private readonly glyph = icon("sliders", TAB_ICON_SIZE, Colors.white);
 
     constructor() {
         super();
         this.addChild(this.bg, this.glyph);
         this.makeInteractive({ sounds: "button" });
-        this.resize(TAB_W + 8, TAB_H);
+        this.resize(TAB_W + TAB_OVERHANG, TAB_H);
     }
 
     protected override onResize(w: number, h: number): void {
         this.bg
             .clear()
-            .roundRect(0, 0, w, h, 6)
-            .fill({ color: colours.background5, alpha: this.hovered ? 0.95 : 0.8 });
+            .roundRect(0, 0, w, h, TAB_CORNER_RADIUS)
+            .fill({ color: colours.background5, alpha: this.hovered ? TAB_HOVER_ALPHA : TAB_ALPHA });
         this.glyph.position.set(TAB_W / 2 + 1, h / 2);
     }
 
@@ -188,10 +234,10 @@ export class ReplaySettingsOverlay extends UIComponent {
     private readonly seekBar = new ReplaySeekBar();
     private readonly timeText: BitmapText;
     private readonly lengthText: BitmapText;
-    private readonly back = new IconButton("anglesLeft", { size: 36, circle: true });
-    private readonly playPause = new IconButton("pause", { size: 44, circle: true, iconSize: 20 });
-    private readonly forward = new IconButton("anglesRight", { size: 36, circle: true });
-    private readonly closeButton = new IconButton("close", { size: 24, circle: true, iconSize: 12 });
+    private readonly back = new IconButton("anglesLeft", { size: SEEK_BUTTON_SIZE, circle: true });
+    private readonly playPause = new IconButton("pause", { size: PLAY_BUTTON_SIZE, circle: true, iconSize: 20 });
+    private readonly forward = new IconButton("anglesRight", { size: SEEK_BUTTON_SIZE, circle: true });
+    private readonly closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, circle: true, iconSize: 12 });
     private readonly transport = new UIComponent();
     private readonly speedSlider: Slider;
     private readonly sliders: Slider[] = [];
@@ -208,7 +254,7 @@ export class ReplaySettingsOverlay extends UIComponent {
         this.lengthText = counterText("0:00", { size: 12, color: Colors.grayA });
         this.lengthText.anchor.set(1, 0);
         this.seekBar.onSeek = (f) => this.onSeek?.(seekTimeAt(f, this.range.start, this.range.end));
-        const secs = Math.round(seekStep / 1000);
+        const secs = Math.round(seekStep / MILLISECONDS_PER_SECOND);
         this.back.tooltip = `Seek back ${secs}s`;
         this.forward.tooltip = `Seek forward ${secs}s`;
         this.playPause.tooltip = "Pause / resume";
@@ -216,7 +262,7 @@ export class ReplaySettingsOverlay extends UIComponent {
         this.forward.onActivate = () => this.onSeekBy?.(seekStep);
         this.playPause.onActivate = () => this.onTogglePause?.();
         this.transport.addChild(this.back, this.playPause, this.forward, this.timeText, this.lengthText, this.seekBar);
-        this.transport.resize(PANEL_W - PAD * 2, 92);
+        this.transport.resize(PANEL_W - PAD * 2, TRANSPORT_HEIGHT);
         this.layoutTransport();
         this.speedSlider = this.slider("Playback speed", this.speed, formatReplaySpeed);
         // "Show HUD" maps onto lazer's HUD visibility mode (off = Never).
@@ -269,12 +315,14 @@ export class ReplaySettingsOverlay extends UIComponent {
         const w = this.transport.w;
         this.timeText.position.set(0, 0);
         this.lengthText.position.set(w, 0);
-        this.seekBar.resize(w, 18);
-        this.seekBar.position.set(0, 16);
-        const cy = 40 + 22;
-        this.playPause.position.set(w / 2 - 22, cy - 22);
-        this.back.position.set(w / 2 - 22 - 16 - 36, cy - 18);
-        this.forward.position.set(w / 2 + 22 + 16, cy - 18);
+        this.seekBar.resize(w, SEEK_BAR_HEIGHT);
+        this.seekBar.position.set(0, SEEK_BAR_TOP);
+        const playRadius = PLAY_BUTTON_SIZE / 2;
+        const seekRadius = SEEK_BUTTON_SIZE / 2;
+        const centreY = TRANSPORT_BUTTONS_TOP + playRadius;
+        this.playPause.position.set(w / 2 - playRadius, centreY - playRadius);
+        this.back.position.set(w / 2 - playRadius - TRANSPORT_BUTTON_GAP - SEEK_BUTTON_SIZE, centreY - seekRadius);
+        this.forward.position.set(w / 2 + playRadius + TRANSPORT_BUTTON_GAP, centreY - seekRadius);
     }
 
     private layoutPanel(): void {
@@ -283,23 +331,26 @@ export class ReplaySettingsOverlay extends UIComponent {
         for (const g of this.groups) {
             const top = y;
             g.header.position.set(PAD, y + (HEADER_H - g.header.height) / 2);
-            y += HEADER_H + 5;
+            y += HEADER_H + HEADER_GAP;
             g.rows.forEach((r, i) => {
                 r.resize(w - PAD * 2, r.h);
                 r.position.set(PAD, y);
                 y += r.h + (i < g.rows.length - 1 ? ROW_SPACING : 0);
             });
-            y += 10;
+            y += PAD;
             g.bg
                 .clear()
-                .roundRect(0, top, w, y - top, 5)
+                .roundRect(0, top, w, y - top, GROUP_CORNER_RADIUS)
                 .fill({ color: colours.background5, alpha: 0.85 })
-                .roundRect(0, top, w, HEADER_H, 5)
+                .roundRect(0, top, w, HEADER_H, GROUP_CORNER_RADIUS)
                 .fill({ color: 0x000000, alpha: 0.15 });
             y += GROUP_SPACING;
         }
         this.panelH = y - GROUP_SPACING;
-        this.closeButton.position.set(w - 24 - 4, (HEADER_H - 24) / 2);
+        this.closeButton.position.set(
+            w - CLOSE_BUTTON_SIZE - CLOSE_BUTTON_RIGHT_MARGIN,
+            (HEADER_H - CLOSE_BUTTON_SIZE) / 2
+        );
         this.panel.hitArea = new Rectangle(0, 0, w, this.panelH);
         this.panel.eventMode = "static";
     }
@@ -311,7 +362,7 @@ export class ReplaySettingsOverlay extends UIComponent {
 
     /** The panel is (at least partly) on screen. */
     get open(): boolean {
-        return this.reveal > 0.01;
+        return this.reveal > MIN_VISIBLE_REVEAL;
     }
 
     /** Something in the panel is being dragged (keep it shown). */
@@ -326,28 +377,32 @@ export class ReplaySettingsOverlay extends UIComponent {
     private place(): void {
         const w = this._w,
             h = this._h;
-        const top = clamp(h / 2 - this.panelH / 2, 90, Math.max(90, h - this.panelH - 140));
+        const top = clamp(
+            h / 2 - this.panelH / 2,
+            PANEL_MIN_TOP,
+            Math.max(PANEL_MIN_TOP, h - this.panelH - PANEL_BOTTOM_MARGIN)
+        );
         this.panel.position.set(w - (PANEL_W + MARGIN) * this.reveal, top);
         this.panel.alpha = this.reveal;
-        this.panel.visible = this.reveal > 0.01;
-        this.tab.position.set(w - (TAB_W + 2) * (1 - this.reveal), top + 8);
+        this.panel.visible = this.reveal > MIN_VISIBLE_REVEAL;
+        this.tab.position.set(w - (TAB_W + 2) * (1 - this.reveal), top + TAB_TOP_OFFSET);
         this.tab.alpha = 1 - this.reveal;
-        this.tab.visible = this.reveal < 0.99;
+        this.tab.visible = this.reveal < TAB_HIDDEN_REVEAL;
     }
 
     update(dt: number, s: ReplayPlaybackState): void {
         const p = s.pointer;
         const atEdge = p.x >= this._w - REVEAL_EDGE && p.x <= this._w + 1;
         const overPanel =
-            this.reveal > 0.5 &&
+            this.reveal > KEEP_OPEN_REVEAL &&
             p.x >= this.panel.x - KEEP_MARGIN &&
             p.y >= this.panel.y - KEEP_MARGIN &&
             p.y <= this.panel.y + this.panelH + KEEP_MARGIN;
         const want = this.pinned.value || atEdge || overPanel || this.busy;
         const target = want ? 1 : 0;
         // Out quickly, back a little slower (lazer's 300 ms OutQuint-ish slide).
-        this.reveal = damp(this.reveal, target, want ? 50 : 90, dt);
-        if (Math.abs(this.reveal - target) < 0.002) this.reveal = target;
+        this.reveal = damp(this.reveal, target, want ? SHOW_HALF_LIFE : HIDE_HALF_LIFE, dt);
+        if (Math.abs(this.reveal - target) < REVEAL_SNAP) this.reveal = target;
         this.place();
         if (!this.panel.visible) return;
         this.range = { start: s.start, end: s.end };

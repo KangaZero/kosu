@@ -2,10 +2,19 @@ import { Graphics, type Text } from "pixi.js";
 import type { Bindable } from "@/core/Bindable";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { fitText, label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
+
+/** Checkbox size until its owner resizes it, px. */
+const INITIAL_WIDTH = 300;
+const INITIAL_HEIGHT = 34;
+/** Highest fill progress the elastic toggle ease may overshoot to; above 1 stretches the nub past full width. */
+const MAX_FILL_OVERSHOOT = 1.15;
+/** Duration of the nub's colour change on hover and unhover, ms. */
+const HOVER_TINT_DURATION = 200;
 
 /**
  * osu!lazer's OsuCheckbox: label on the left, a pill "nub" on the right
@@ -27,13 +36,13 @@ export class Checkbox extends UIComponent {
         super();
         this.fullLabel = caption;
         this.text = label(caption, { size: 15, weight: "500" });
-        this.text.anchor.set(0, 0.5);
+        this.text.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.text, this.nubFill, this.nub);
         this.makeInteractive({ sounds: false });
         this.unbind = bindable.bind((v) => this.animate(v, true), false);
         this.fillProgress = bindable.value ? 1 : 0;
         this.disposer.add(() => this.unbind());
-        this.resize(300, 34);
+        this.resize(INITIAL_WIDTH, INITIAL_HEIGHT);
     }
 
     protected override onResize(w: number, h: number): void {
@@ -58,7 +67,7 @@ export class Checkbox extends UIComponent {
         this.nubFill
             .clear()
             .roundRect(x, y, w, nubH, nubH / 2)
-            .fill(0xffffff);
+            .fill(Colors.white);
         this.nubFill.alpha = this.fillProgress;
         this.nubFill.tint = this.accent;
     }
@@ -77,7 +86,7 @@ export class Checkbox extends UIComponent {
                 duration: 400,
                 ease: "OutElastic",
                 onUpdate: () => {
-                    this.fillProgress = clamp(proxy.p, 0, 1.15);
+                    this.fillProgress = clamp(proxy.p, 0, MAX_FILL_OVERSHOOT);
                     this.drawNub();
                 },
             }
@@ -85,7 +94,7 @@ export class Checkbox extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.nub, hovered ? Colors.pinkLighter : this.accent, 200);
+        tweenTint(this.nub, hovered ? Colors.pinkLighter : this.accent, HOVER_TINT_DURATION);
     }
 
     protected override onClick(): void {

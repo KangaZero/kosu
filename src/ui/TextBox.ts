@@ -10,6 +10,35 @@ import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { type TextSink, uiContext, uiSounds } from "@/ui/UIContext";
 
+/** Text size when `fontSize` isn't given, px. */
+const DEFAULT_FONT_SIZE = 16;
+/** Background alpha when `alpha` isn't given. */
+const DEFAULT_BACKGROUND_ALPHA = 0.5;
+/** How much hovering raises the background alpha. */
+const HOVER_ALPHA_BOOST = 0.15;
+/** Text box size until its owner resizes it, px. */
+const INITIAL_WIDTH = 300;
+const INITIAL_HEIGHT = 40;
+/** Space between the box's edges and its text, px. */
+const TEXT_PADDING = 12;
+/** Space kept right of the text when the box shows an icon, px. */
+const ICON_TEXT_RIGHT_PADDING = 34;
+/** Icon centre's distance from the box's right edge, px. */
+const ICON_RIGHT_INSET = 18;
+/** Room kept right of the caret when scrolling it into view, px. */
+const CARET_SCROLL_MARGIN = 4;
+/** Caret and selection height beyond the font size, px. */
+const CARET_EXTRA_HEIGHT = 6;
+/** The caret blinks: shown for this long, then dimmed for as long, ms. */
+const CARET_BLINK_HALF_PERIOD = 500;
+/** Caret alpha during the dim half of a blink. */
+const CARET_DIM_ALPHA = 0.15;
+/** Presses closer than this in time and distance count as one multi-click, ms and px. */
+const MULTI_CLICK_INTERVAL = 400;
+const MULTI_CLICK_DISTANCE = 6;
+/** Clicks in a row that select the whole line (a triple click). */
+const SELECT_ALL_CLICK_COUNT = 3;
+
 export interface TextBoxOptions {
     placeholder?: string | undefined;
     fontSize?: number;
@@ -62,8 +91,12 @@ export class TextBox extends UIComponent implements TextSink {
 
     constructor(private readonly opts: TextBoxOptions) {
         super();
-        this.fontSize = opts.fontSize ?? 16;
-        this.bg = new Box({ color: opts.color ?? 0x000000, alpha: opts.alpha ?? 0.5, radius: 5 });
+        this.fontSize = opts.fontSize ?? DEFAULT_FONT_SIZE;
+        this.bg = new Box({
+            color: opts.color ?? Colors.black,
+            alpha: opts.alpha ?? DEFAULT_BACKGROUND_ALPHA,
+            radius: 5,
+        });
         this.display = label("", { size: this.fontSize, weight: "500" });
         this.placeholderText = label(opts.placeholder ?? "", {
             size: this.fontSize,
@@ -82,7 +115,7 @@ export class TextBox extends UIComponent implements TextSink {
         this.makeInteractive({ sounds: false });
         this.on("pointerdown", this.onPointerDown, this);
         this.onFrame((dt) => this.tick(dt));
-        this.resize(300, 40);
+        this.resize(INITIAL_WIDTH, INITIAL_HEIGHT);
     }
 
     get value(): string {
@@ -185,11 +218,11 @@ export class TextBox extends UIComponent implements TextSink {
     // ------------------------------------------------------------------
 
     private get textLeft(): number {
-        return 12;
+        return TEXT_PADDING;
     }
 
     private get textRight(): number {
-        return this._w - (this.iconText ? 34 : 12);
+        return this._w - (this.iconText ? ICON_TEXT_RIGHT_PADDING : TEXT_PADDING);
     }
 
     protected override onResize(w: number, h: number): void {
@@ -199,10 +232,10 @@ export class TextBox extends UIComponent implements TextSink {
         this.clipMask
             .clear()
             .rect(0, 0, Math.max(0, this.textRight - this.textLeft), h)
-            .fill(0xffffff);
+            .fill(Colors.white);
         this.display.y = ty;
         this.placeholderText.position.set(this.textLeft, ty);
-        if (this.iconText) this.iconText.position.set(w - 18, h / 2);
+        if (this.iconText) this.iconText.position.set(w - ICON_RIGHT_INSET, h / 2);
         this.render();
     }
 
@@ -218,15 +251,19 @@ export class TextBox extends UIComponent implements TextSink {
         const caretX = this.measure(this._value.slice(0, this.caretPos));
         const visibleW = this.textRight - this.textLeft;
         // Scroll so the caret stays visible.
-        if (caretX - this.scrollX > visibleW - 4) this.scrollX = caretX - visibleW + 4;
+        if (caretX - this.scrollX > visibleW - CARET_SCROLL_MARGIN)
+            this.scrollX = caretX - visibleW + CARET_SCROLL_MARGIN;
         if (caretX - this.scrollX < 0) this.scrollX = Math.max(0, caretX);
-        this.scrollX = Math.max(0, Math.min(this.scrollX, Math.max(0, this.display.width - visibleW + 4)));
+        this.scrollX = Math.max(
+            0,
+            Math.min(this.scrollX, Math.max(0, this.display.width - visibleW + CARET_SCROLL_MARGIN))
+        );
         this.inner.x = -this.scrollX;
-        const ch = this.fontSize + 6;
+        const ch = this.fontSize + CARET_EXTRA_HEIGHT;
         this.caret
             .clear()
             .rect(caretX, (h - ch) / 2, 2, ch)
-            .fill(0xffffff);
+            .fill(Colors.white);
         this.selection.clear();
         if (this.focusedState && this.anchor !== this.caretPos) {
             const a = Math.min(this.caretPos, this.anchor);
@@ -245,7 +282,12 @@ export class TextBox extends UIComponent implements TextSink {
             return;
         }
         this.blinkClock += dt;
-        this.caret.alpha = this.anchor !== this.caretPos ? 0 : Math.floor(this.blinkClock / 500) % 2 === 0 ? 1 : 0.15;
+        this.caret.alpha =
+            this.anchor !== this.caretPos
+                ? 0
+                : Math.floor(this.blinkClock / CARET_BLINK_HALF_PERIOD) % 2 === 0
+                  ? 1
+                  : CARET_DIM_ALPHA;
     }
 
     private indexAt(localX: number): number {
@@ -269,10 +311,12 @@ export class TextBox extends UIComponent implements TextSink {
         const idx = this.indexAt(local.x);
         const now = performance.now();
         this.clickCount =
-            now - this.lastDownAt < 400 && Math.abs(local.x - this.lastDownX) < 6 ? this.clickCount + 1 : 1;
+            now - this.lastDownAt < MULTI_CLICK_INTERVAL && Math.abs(local.x - this.lastDownX) < MULTI_CLICK_DISTANCE
+                ? this.clickCount + 1
+                : 1;
         this.lastDownAt = now;
         this.lastDownX = local.x;
-        if (this.clickCount >= 3) {
+        if (this.clickCount >= SELECT_ALL_CLICK_COUNT) {
             this.dragUnit = [0, this._value.length];
             this.select(0, this._value.length);
         } else if (this.clickCount === 2) {
@@ -304,10 +348,10 @@ export class TextBox extends UIComponent implements TextSink {
         }
         // Word/line granularity, like native double-click-drag.
         if (idx < unit[0]) {
-            const w = this.clickCount >= 3 ? 0 : this.wordAt(idx)[0];
+            const w = this.clickCount >= SELECT_ALL_CLICK_COUNT ? 0 : this.wordAt(idx)[0];
             this.select(unit[1], w);
         } else if (idx > unit[1]) {
-            const w = this.clickCount >= 3 ? this._value.length : this.wordAt(idx)[1];
+            const w = this.clickCount >= SELECT_ALL_CLICK_COUNT ? this._value.length : this.wordAt(idx)[1];
             this.select(unit[0], w);
         } else {
             this.select(unit[0], unit[1]);
@@ -343,8 +387,9 @@ export class TextBox extends UIComponent implements TextSink {
         const isWord = (c: string) => /[\p{L}\p{N}_]/u.test(c);
         // Prefer the character after the caret, else the one before it.
         const at = i < v.length ? i : v.length - 1;
-        const kind = isWord(v.charAt(at)) ? 1 : v.charAt(at) === " " ? 2 : 3;
-        const same = (c: string) => (kind === 1 ? isWord(c) : kind === 2 ? c === " " : !isWord(c) && c !== " ");
+        const kind = isWord(v.charAt(at)) ? "word" : v.charAt(at) === " " ? "space" : "other";
+        const same = (c: string) =>
+            kind === "word" ? isWord(c) : kind === "space" ? c === " " : !isWord(c) && c !== " ";
         let a = at,
             b = at + 1;
         while (a > 0 && same(v.charAt(a - 1))) a--;
@@ -356,7 +401,11 @@ export class TextBox extends UIComponent implements TextSink {
         if (!this.focusedState)
             tween(
                 this.bg.g,
-                { alpha: hovered ? (this.opts.alpha ?? 0.5) + 0.15 : (this.opts.alpha ?? 0.5) },
+                {
+                    alpha: hovered
+                        ? (this.opts.alpha ?? DEFAULT_BACKGROUND_ALPHA) + HOVER_ALPHA_BOOST
+                        : (this.opts.alpha ?? DEFAULT_BACKGROUND_ALPHA),
+                },
                 { duration: 200 }
             );
     }
