@@ -334,7 +334,6 @@ export class PlayerLoaderScreen extends Screen {
     }
 
     protected override onResize(w: number, h: number): void {
-        if (!this.panel) return;
         const showPanel = w >= 760;
         this.panel.visible = showPanel;
         const panelH = this.panel.preferredHeight;

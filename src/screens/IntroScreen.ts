@@ -84,7 +84,6 @@ export class IntroScreen extends Screen {
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
-        if (!this.logo) return;
         this.logo.position.set(w / 2, h / 2 - 20);
         this.logo.setDiameter(Math.min(h * 0.42, w * 0.4, 360));
         this.hint.position.set(w / 2, h / 2 + this.logo.diameter / 2 + 50);

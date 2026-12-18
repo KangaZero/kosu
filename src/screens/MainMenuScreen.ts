@@ -195,7 +195,7 @@ export class MainMenuScreen extends Screen {
     // ------------------------------------------------------------------
 
     private onTrack(n: NowPlaying | null): void {
-        if (!this.isCurrent && this.stack) return;
+        if (!this.isCurrent) return;
         if (!n) return;
         this.showBackground(n);
         this.tickerTitle.text = n.title;
@@ -215,7 +215,7 @@ export class MainMenuScreen extends Screen {
      */
     private showBackground(nowPlaying: NowPlaying | null): void {
         void this.game.skin.loadBackground().then(() => {
-            if (!this.isCurrent && this.stack) return;
+            if (!this.isCurrent) return;
             const background = this.game.background;
             if (background.hasDefaultTexture) {
                 background.setDefault();
@@ -327,7 +327,6 @@ export class MainMenuScreen extends Screen {
 
     /** Size-dependent layout (on resize). Button positions are per-frame, see layoutFlow. */
     private layout(): void {
-        if (!this.logo) return;
         const w = this._w,
             h = this._h;
         // lazer's DrawSizePreservingFillContainer: 1024×768 target, minimum strategy.

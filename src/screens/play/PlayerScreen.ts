@@ -122,6 +122,36 @@ const FLASHLIGHT_INTRO_LEAD_MS = 2000;
 /** lazer's BREAK_FADE_DURATION: the flashlight shrinks this long after a break ends. */
 const BREAK_FADE_MS = 325;
 
+/** The parts build() makes for one play. They exist all together or not at all (see PlayerScreen.session). */
+interface PlaySession {
+    readonly beatmap: PlayableBeatmap;
+    readonly score: ScoreProcessor;
+    readonly health: HealthProcessor;
+    readonly rules: GameplayRules;
+    /** Feeds the rules (sub-stepped frames, presses, resumes); see RulesDriver. */
+    readonly driver: RulesDriver;
+    readonly clock: GameplayClock;
+    readonly input: GameplayInput;
+    readonly hitsounds: HitsoundPlayer;
+    /** Look-ahead scheduled sounds locked to the music (slider ticks/ends, Nightcore, storyboard samples). */
+    readonly timed: TimedSounds;
+    readonly playfield: Playfield;
+    /** Cursor smoke, under the hit objects (lazer's SmokeContainer). */
+    readonly smoke: SmokeLayer;
+    readonly hud: HUDOverlay;
+    /** stable's countdown, section pass / fail and break warning arrows. */
+    readonly stablePlay: StablePlayOverlay;
+    /** wosu!'s pause / fail menu, or stable's when the skin draws one. */
+    readonly menu: GameplayMenu | LegacyGameplayMenu;
+    readonly skip: SkipButton;
+    readonly resume: ResumeOverlay;
+    readonly holdButton: HoldForMenuButton;
+    /** osu!stable's combo bursts (skins with comboburst art), between the background and the playfield. */
+    readonly bursts: ComboBursts;
+    /** The skins in effect for this play (beatmap → selected → default). */
+    readonly skinChain: SkinChain;
+}
+
 /**
  * The gameplay screen (lazer's Player). Judgement lives in GameplayRules;
  * this screen feeds it input with exact timestamps, renders the playfield
@@ -138,29 +168,12 @@ export class PlayerScreen extends Screen {
     override allowOverlays = false;
     private _exitReason: PlayerExit | null = null;
 
-    private beatmap!: PlayableBeatmap;
-    private score!: ScoreProcessor;
-    private health!: HealthProcessor;
-    private rules!: GameplayRules;
-    private clock!: GameplayClock;
-    private input!: GameplayInput;
-    private hitsounds!: HitsoundPlayer;
-    /** Look-ahead scheduled sounds locked to the music (slider ticks/ends, Nightcore, storyboard samples). */
-    private timed!: TimedSounds;
     /** This frame's look-ahead: context time (s) and the music's song time (ms) it reaches. */
     private horizon = { context: 0, song: 0 };
-    private playfield!: Playfield;
-    private hud!: HUDOverlay;
-    /** osu!stable's combo bursts (skins with comboburst art), between the background and the playfield. */
-    private bursts!: ComboBursts;
     /** The Nightcore mod's beat (with the selected skin's nightcore samples). */
     private nightcore: NightcoreBeats | null = null;
-    /** Cursor smoke, under the hit objects (lazer's SmokeContainer). */
-    private smoke!: SmokeLayer;
     private auto: AutoPlayer | null = null;
     private mode: InputMode = "normal";
-    /** Feeds the rules (sub-stepped frames, presses, resumes); see RulesDriver. */
-    private driver!: RulesDriver;
     /** Records a real play's input (not Autoplay, not a replay). */
     private recorder: ReplayRecorder | null = null;
     /** The replay being watched. */
@@ -182,11 +195,6 @@ export class PlayerScreen extends Screen {
     /** SD / PF "Restart on fail" tripped: retry at the end of this frame. */
     private restartPending = false;
     private readonly retryFade = new Graphics();
-    /** wosu!'s pause / fail menu, or stable's when the skin draws one. */
-    private menu!: GameplayMenu | LegacyGameplayMenu;
-    private skip!: SkipButton;
-    /** stable's countdown, section pass / fail and break warning arrows. */
-    private stablePlay!: StablePlayOverlay;
     /** The skin's pause-loop while the pause menu is up, and its volume. */
     private pauseLoop: LoopHandle | null = null;
     private pauseLoopVolume = 0;
@@ -194,8 +202,6 @@ export class PlayerScreen extends Screen {
     private failSound: SoundHandle | null = null;
     /** The skin was switched during this play: the pause-loop of the play's skin stays quiet from then on. */
     private skinSoundsOff = false;
-    private resume!: ResumeOverlay;
-    private holdButton!: HoldForMenuButton;
 
     private phase: Phase = "loading";
     private sinceEnter = 0;
@@ -219,9 +225,10 @@ export class PlayerScreen extends Screen {
     private readonly offs: (() => void)[] = [];
     private dimInBreak = 0;
     private released = false;
-    private built = false;
-    /** The skins in effect for this play (beatmap → selected → default). */
-    skinChain!: SkinChain;
+    /** build() has run (or thrown part-way); it never runs twice. */
+    private buildStarted = false;
+    /** Everything build() makes, set once it all exists: null before then, and after a build that threw. */
+    private session: PlaySession | null = null;
     /** Backing, video and storyboard in the background layer (null until built). */
     private background: PlayBackground | null = null;
     /** Gameplay time from which lazer counts the user as playing (first object's approach). */
@@ -230,6 +237,12 @@ export class PlayerScreen extends Screen {
 
     constructor(readonly options: PlayerOptions) {
         super();
+    }
+
+    /** The built play. Only for code that runs after build(): it throws if that order is ever broken. */
+    private get play(): PlaySession {
+        if (!this.session) throw new Error("PlayerScreen used before build() finished");
+        return this.session;
     }
 
     /** How this Player ended; null while it runs. */
@@ -260,8 +273,8 @@ export class PlayerScreen extends Screen {
     }
 
     private build(): void {
-        if (this.built) return;
-        this.built = true;
+        if (this.buildStarted) return;
+        this.buildStarted = true;
         const g = this.game;
         const o = this.options;
         const mods = o.mods;
@@ -281,7 +294,6 @@ export class PlayerScreen extends Screen {
             },
             useConfig: set.beatmapColours.value,
         });
-        this.skinChain = chain;
         const data = {
             ...raw,
             comboColors: chain.config("comboColours").slice(),
@@ -291,11 +303,10 @@ export class PlayerScreen extends Screen {
         // A replay judges with the mechanics its score was set with.
         const mechanics = o.replay?.mechanics ?? g.settings.gameplayMechanics.value;
         const beatmap = buildPlayableBeatmap(data, mods, playableOptions(mechanics));
-        this.beatmap = beatmap;
         const d = o.data.difficulty;
         const objectCount = beatmap.hitObjects.length;
         const breakTime = beatmap.breaks.reduce((t, b) => t + Math.max(0, b.endTime - b.startTime), 0);
-        this.score = new ScoreProcessor({
+        const score = new ScoreProcessor({
             difficultyMultiplier: difficultyMultiplier(
                 { hp: d.hpDrainRate, cs: d.circleSize, od: d.overallDifficulty },
                 objectCount,
@@ -305,7 +316,7 @@ export class PlayerScreen extends Screen {
             mechanics,
         });
         const noFail = mods.has("NF") || this.mode === "autoplay" || this.mode === "relax" || this.mode === "autopilot";
-        this.health = new HealthProcessor({
+        const health = new HealthProcessor({
             hpDifficulty: beatmap.difficulty.hp,
             breaks: beatmap.breaks,
             drainStart: beatmap.startTime,
@@ -316,15 +327,15 @@ export class PlayerScreen extends Screen {
             objects: beatmap.hitObjects,
             od: beatmap.difficulty.od,
         });
-        this.rules = new GameplayRules(beatmap, mods, this.score, this.health, mechanics);
+        const rules = new GameplayRules(beatmap, mods, score, health, mechanics);
         const auto = this.mode === "autoplay" || this.mode === "autopilot" ? new AutoPlayer(beatmap) : null;
         this.auto = auto;
-        this.driver = new RulesDriver(this.rules, this.mode, auto);
+        const driver = new RulesDriver(rules, this.mode, auto);
         if (this.mode === "autoplay" && auto) {
             const autoplayKeys = new AutoplayKeys(auto.presses);
             this.autoplayKeys = autoplayKeys;
-            this.driver.beforeStep = (time) =>
-                autoplayKeys.advance(time, (autoPress) => this.rules.press(autoPress.time, autoPress.x, autoPress.y));
+            driver.beforeStep = (time) =>
+                autoplayKeys.advance(time, (autoPress) => rules.press(autoPress.time, autoPress.x, autoPress.y));
         } else if (o.replay) this.replay = new ReplayPlayback(o.replay.events);
         else this.recorder = new ReplayRecorder();
 
@@ -343,31 +354,28 @@ export class PlayerScreen extends Screen {
         const start = Math.min(0, -leadIn, first.time - preempt - 1500, countdown ? countdown.start - 500 : 0);
         this.skipTarget = Math.min(first.time - preempt - 1000, countdown ? countdown.start - 100 : Infinity);
         this.playStart = first.time - preempt;
-        this.clock = new GameplayClock(o.track, start);
+        const clock = new GameplayClock(o.track, start);
 
-        this.input = new GameplayInput(g.app, g.settings, () => this.clock.now, {
+        const input = new GameplayInput(g.app, g.settings, () => clock.now, {
             x: g.input.pointer.x,
             y: g.input.pointer.y,
         });
-        this.input.relative = g.input.pointerLock;
+        // Registered now, so a build that throws later still removes its window listeners.
+        this.offs.push(() => input.dispose());
+        input.relative = g.input.pointerLock;
         // Presses are judged at their event timestamps (a busy frame doesn't make them late).
-        this.input.timing = this.clock;
+        input.timing = clock;
         // Presses on these buttons are theirs (Pixi hit-tests a locked pointer at its virtual cursor too).
-        this.input.ignorePointer = (x, y) => {
-            const onHold = this.holdButton.containsPoint(x, y);
-            const onSkip =
-                this.skip.available &&
-                x >= this.skip.x &&
-                y >= this.skip.y &&
-                x <= this.skip.x + this.skip.w &&
-                y <= this.skip.y + this.skip.h;
+        input.ignorePointer = (x, y) => {
+            const onHold = holdButton.containsPoint(x, y);
+            const onSkip = skip.available && x >= skip.x && y >= skip.y && x <= skip.x + skip.w && y <= skip.y + skip.h;
             return onHold || onSkip;
         };
-        this.hitsounds = new HitsoundPlayer(g.samples, beatmap, o.beatmapSkin ?? null, g.skins.current.value);
-        this.timed = new TimedSounds(o.track, () => g.audio.context.currentTime);
-        this.hitsounds.scheduled = this.timed;
-        this.hitsounds.useBeatmapSamples = g.settings.beatmapHitsounds.value;
-        this.hitsounds.spinnerFrequencyModulate = chain.config("spinnerFrequencyModulate");
+        const hitsounds = new HitsoundPlayer(g.samples, beatmap, o.beatmapSkin ?? null, g.skins.current.value);
+        const timed = new TimedSounds(o.track, () => g.audio.context.currentTime);
+        hitsounds.scheduled = timed;
+        hitsounds.useBeatmapSamples = g.settings.beatmapHitsounds.value;
+        hitsounds.spinnerFrequencyModulate = chain.config("spinnerFrequencyModulate");
         // Nightcore's beat comes from the selected skin only, never a beatmap's (osu! wiki, Skinning/Sounds);
         // wosu!'s default skin has no nightcore samples, so it stays silent there.
         const userSkin = g.skins.current.value;
@@ -377,16 +385,16 @@ export class PlayerScreen extends Screen {
                 nightcorePlaysHats(raw.difficulty.sliderTickRate),
                 (name, at) => {
                     const buf = userSkin.sample(name);
-                    if (buf) this.timed.play(`nc:${name}:${at}`, at, (when) => g.samples.playBuffer(buf, 1, { when }));
+                    if (buf) timed.play(`nc:${name}:${at}`, at, (when) => g.samples.playBuffer(buf, 1, { when }));
                 }
             );
         }
 
-        this.playfield = new Playfield({
+        const playfield = new Playfield({
             renderer: g.app.renderer,
             skin: chain,
             beatmap,
-            rules: this.rules,
+            rules: rules,
             // HD's "Only fade approach circles" keeps the objects' normal fading.
             hidden: mods.has("HD") && !hiddenSettings(mods).onlyFadeApproachCircles,
             hideApproachCircles: mods.has("HD"),
@@ -398,18 +406,18 @@ export class PlayerScreen extends Screen {
             instafadeCircles: g.settings.instafadeCircles.value,
             instafadeSliders: g.settings.instafadeSliders.value,
         });
-        this.playfield.judgements.hideGreat = g.settings.hideGreat.value;
-        this.playfield.judgements.hitLighting = g.settings.hitLighting.value;
-        this.smoke = new SmokeLayer(chain);
+        playfield.judgements.hideGreat = g.settings.hideGreat.value;
+        playfield.judgements.hitLighting = g.settings.hitLighting.value;
+        const smoke = new SmokeLayer(chain);
         // SpinnerFadePlayfield's black sits under everything on the playfield's layer.
-        this.fieldWrap.addChild(this.playfield.spinnerFade, this.smoke, this.playfield);
+        this.fieldWrap.addChild(playfield.spinnerFade, smoke, playfield);
 
         if (mods.has("FL")) {
             this.flashlight = new Flashlight(flashlightSettings(mods));
             this.flashlightLayer.addChild(this.flashlight);
         }
 
-        this.hud = new HUDOverlay(chain, beatmap, g.settings, {
+        const hud = new HUDOverlay(chain, beatmap, g.settings, {
             canFail: !noFail,
             // lazer's legacy HUD layout comes with an imported skin; wosu!'s default keeps its own.
             legacyLayout: g.skins.current.value !== null,
@@ -434,8 +442,8 @@ export class PlayerScreen extends Screen {
                 mods: sortedMods(mods),
             }),
         });
-        this.stablePlay = new StablePlayOverlay(chain, countdown, beatmap.breaks);
-        this.stablePlay.playSample = (names) => this.playSkinSample(names);
+        const stablePlay = new StablePlayOverlay(chain, countdown, beatmap.breaks);
+        stablePlay.playSample = (names) => this.playSkinSample(names);
         // The gameplay leaderboard lists this difficulty's local scores (lazer's solo leaderboard provider).
         const { set: lbSet, diff: lbDiff } = o.selection;
         void g.scores
@@ -448,54 +456,51 @@ export class PlayerScreen extends Screen {
                 })
             )
             .then((list) => {
-                if (!this.destroyed) this.hud.setLeaderboardScores(list);
+                if (!this.destroyed) hud.setLeaderboardScores(list);
             })
             .catch((e) => console.warn("[leaderboard] scores unavailable", e));
         // Local scores are all this device's player: their picture in the avatar tiles (not on Autoplay's entry).
-        this.avatarOff = g.profile.avatar.bind(
-            (t) => this.hud.leaderboard.setAvatar(t, this.mode !== "autoplay"),
-            true
-        );
-        this.menu = LegacyGameplayMenu.available(chain)
+        this.avatarOff = g.profile.avatar.bind((t) => hud.leaderboard.setAvatar(t, this.mode !== "autoplay"), true);
+        const menu = LegacyGameplayMenu.available(chain)
             ? new LegacyGameplayMenu(chain, (names) => this.playSkinSample(names))
             : new GameplayMenu(g.skin.tex("triangle"));
         const skipFrames = chain.frames("play-skip");
-        this.skip = new SkipButton(
+        const skip = new SkipButton(
             skipFrames.length ? { frames: skipFrames, frameDuration: chain.frameDuration(skipFrames.length) } : null
         );
-        this.skip.onActivate = () => this.doSkip();
-        this.resume = new ResumeOverlay();
-        this.holdButton = new HoldForMenuButton();
-        this.offs.push(this.game.settings.holdToConfirmMs.bind((v) => (this.holdButton.holdMs = v), true));
-        this.holdButton.onHeld = () => this.pause();
+        skip.onActivate = () => this.doSkip();
+        const resume = new ResumeOverlay();
+        const holdButton = new HoldForMenuButton();
+        this.offs.push(this.game.settings.holdToConfirmMs.bind((v) => (holdButton.holdMs = v), true));
+        holdButton.onHeld = () => this.pause();
         this.retryFade.alpha = 0;
         this.failContent.addChild(
             this.failAnimation.backing,
             this.fieldWrap,
             this.flashlightLayer,
-            this.stablePlay,
-            this.hud,
-            this.stablePlay.arrowLayer
+            stablePlay,
+            hud,
+            stablePlay.arrowLayer
         );
         // A beatmap's comboburst sounds play with "Beatmap hitsounds" on (like its other samples).
         const burstSounds = comboBurstSounds([
             set.beatmapHitsounds.value ? o.beatmapSkin : null,
             g.skins.current.value,
         ]);
-        this.bursts = new ComboBursts(chain, burstSounds, (buf) => g.samples.playBuffer(buf, 1));
-        this.failContent.addChildAt(this.bursts, this.failContent.getChildIndex(this.fieldWrap));
-        this.offs.push(set.comboBursts.bind((v) => (this.bursts.enabled = v), true));
+        const bursts = new ComboBursts(chain, burstSounds, (buf) => g.samples.playBuffer(buf, 1));
+        this.failContent.addChildAt(bursts, this.failContent.getChildIndex(this.fieldWrap));
+        this.offs.push(set.comboBursts.bind((v) => (bursts.enabled = v), true));
         if (o.replay) {
             const { set, diff } = o.selection;
             const viewer = new ReplayViewer(
                 {
-                    clock: this.clock,
+                    clock: clock,
                     track: o.track,
                     mods,
                     endTime: beatmap.endTime,
                     watching: () => this.phase === "playing",
                     released: () => this.released,
-                    stopSounds: () => this.hitsounds.stopAll(),
+                    stopSounds: () => hitsounds.stopAll(),
                     restartAt: (time) => this.restart(true, time),
                 },
                 {
@@ -508,19 +513,32 @@ export class PlayerScreen extends Screen {
             this.replayViewer = viewer;
             this.failContent.addChild(viewer.indicator);
         }
-        this.root.addChild(
-            this.failContent,
-            this.failAnimation.flash,
-            this.skip,
-            this.holdButton,
-            this.resume,
-            this.menu,
-            this.retryFade
-        );
-        if (this.replayViewer) this.root.addChildAt(this.replayViewer.overlay, this.root.getChildIndex(this.resume));
+        this.root.addChild(this.failContent, this.failAnimation.flash, skip, holdButton, resume, menu, this.retryFade);
+        if (this.replayViewer) this.root.addChildAt(this.replayViewer.overlay, this.root.getChildIndex(resume));
         this.addChild(this.root);
         this.eventMode = "passive";
 
+        this.session = {
+            beatmap,
+            score,
+            health,
+            rules,
+            driver,
+            clock,
+            input,
+            hitsounds,
+            timed,
+            playfield,
+            smoke,
+            hud,
+            stablePlay,
+            menu,
+            skip,
+            resume,
+            holdButton,
+            bursts,
+            skinChain: chain,
+        };
         this.wireEvents();
         // Video and storyboard sit in the background layer (dimmed with it); the storyboard's
         // foreground goes just above the playfield.
@@ -536,26 +554,28 @@ export class PlayerScreen extends Screen {
     }
 
     private wireEvents(): void {
-        const rules = this.rules;
-        const objects = this.beatmap.hitObjects;
+        const rules = this.play.rules;
+        const objects = this.play.beatmap.hitObjects;
         rules.objectJudged.add((info) => {
             const hitObject = elementAt(objects, info.index);
             this.lastJudgementTime = Math.max(this.lastJudgementTime, info.time);
-            this.playfield.judgements.add(
+            this.play.playfield.judgements.add(
                 info.result,
                 info.x,
                 info.y,
                 info.time,
-                comboColor(this.playfield.ctx, hitObject),
+                comboColor(this.play.playfield.ctx, hitObject),
                 info.variant
             );
             const hit = info.result !== "miss" && !this.catchingUp;
             // Autoplay's circles were scheduled ahead (scheduleNested): kept on a hit, called off on a miss.
-            if (this.timed.settle(`${info.index}:c`, hit) || !hit) return;
+            if (this.play.timed.settle(`${info.index}:c`, hit) || !hit) return;
             // Autoplay's hits stay on the music (like the sounds below); the player's play at once.
             if (hitObject.kind === "circle" && this.mode === "autoplay")
-                this.timed.play(`${info.index}:c`, hitObject.time, (when) => this.hitsounds.hit(hitObject, when));
-            else if (hitObject.kind === "circle" || hitObject.kind === "spinner") this.hitsounds.hit(hitObject);
+                this.play.timed.play(`${info.index}:c`, hitObject.time, (when) =>
+                    this.play.hitsounds.hit(hitObject, when)
+                );
+            else if (hitObject.kind === "circle" || hitObject.kind === "spinner") this.play.hitsounds.hit(hitObject);
         });
         rules.nestedJudged.add((index, event, hit) => {
             // lazer's slider end isn't an objectJudged (its judgement was the head's); its tail is the last.
@@ -564,49 +584,50 @@ export class PlayerScreen extends Screen {
             if (slider.kind !== "slider") return;
             const key = `${index}:${slider.events.indexOf(event)}`;
             // A look-ahead sound (scheduleNested) stays on a hit and is called off on a miss.
-            if (this.timed.settle(key, hit && !this.catchingUp) || !hit || this.catchingUp) return;
+            if (this.play.timed.settle(key, hit && !this.catchingUp) || !hit || this.catchingUp) return;
             // The head is the player's own hit: at once. The rest (and Autoplay's heads) at the
             // music's moment for them (lazer's tail is judged up to 36 ms early), or at once if past.
-            if (event.kind === "head" && this.mode !== "autoplay") this.hitsounds.sliderEdge(slider, 0, slider.x);
+            if (event.kind === "head" && this.mode !== "autoplay") this.play.hitsounds.sliderEdge(slider, 0, slider.x);
             else
-                this.timed.play(key, nestedSoundTime(slider, event), (when) =>
-                    this.hitsounds.nested(slider, event, when)
+                this.play.timed.play(key, nestedSoundTime(slider, event), (when) =>
+                    this.play.hitsounds.nested(slider, event, when)
                 );
         });
-        rules.headHit.add((_i, _t, error) => this.hud.onHit(error));
+        rules.headHit.add((_i, _t, error) => this.play.hud.onHit(error));
         // lazer's HealthDisplay flashes on every successful judgement (ticks and spins too).
         rules.objectJudged.add((info) => {
-            if (info.result !== "miss") this.hud.onJudgement();
+            if (info.result !== "miss") this.play.hud.onJudgement();
         });
         rules.nestedJudged.add((_i, _e, hit) => {
-            if (hit) this.hud.onJudgement();
+            if (hit) this.play.hud.onJudgement();
         });
-        rules.spun.add(() => this.hud.onJudgement());
+        rules.spun.add(() => this.play.hud.onJudgement());
         rules.spun.add((index, bonus) => {
-            if (bonus) this.hitsounds.spinnerBonus(elementAt(objects, index));
+            if (bonus) this.play.hitsounds.spinnerBonus(elementAt(objects, index));
         });
-        this.score.comboBroken.add((previous) => {
-            if (previous >= 20) this.hitsounds.comboBreak();
+        this.play.score.comboBroken.add((previous) => {
+            if (previous >= 20) this.play.hitsounds.comboBreak();
         });
-        this.score.comboIncreased.add((combo) => this.bursts.onCombo(combo));
-        this.health.failedSignal.add(() => this.startFail());
-        this.input.pressed.add((time, x, y, button) => {
+        this.play.score.comboIncreased.add((combo) => this.play.bursts.onCombo(combo));
+        this.play.health.failedSignal.add(() => this.startFail());
+        this.play.input.pressed.add((time, x, y, button) => {
             // Only a real play takes presses: Autoplay and replays ignore the user's
             // (the driver also drops Relax's, but they're recorded for the key overlay).
             if (this.phase !== "playing" || !this.recorder) return;
             const p = this.toPlayfield(x, y);
             const e = this.recorder.press(time, p.x, p.y, button);
-            this.driver.press(e.time, e.x, e.y);
+            this.play.driver.press(e.time, e.x, e.y);
         });
-        this.input.anyPress.add((x, y) => {
+        this.play.input.anyPress.add((x, y) => {
             // Not a click on settings opened over the resume cursor.
-            if (this.phase === "resuming" && this.resume.hits(x, y) && !this.game.overlays.anyOpen) this.finishResume();
+            if (this.phase === "resuming" && this.play.resume.hits(x, y) && !this.game.overlays.anyOpen)
+                this.finishResume();
         });
 
         const blur = () => {
             if (this.phase === "playing" && this.mode !== "autoplay" && !this.replay) this.pause();
-            this.input.releaseAll();
-            this.hud.holdingForHud = false;
+            this.play.input.releaseAll();
+            this.play.hud.holdingForHud = false;
         };
         const visibility = () => {
             if (document.visibilityState === "hidden") blur();
@@ -633,11 +654,11 @@ export class PlayerScreen extends Screen {
         const s = this.game.settings;
         this.offs.push(s.backgroundDim.bind(() => this.applyBackground(400)));
         this.offs.push(s.backgroundBlur.bind(() => this.applyBackground(400)));
-        this.offs.push(s.kiaiFlash.bind((v) => (this.playfield.kiaiFlashes = v)));
-        const instafade = () => this.playfield.setInstafade(s.instafadeCircles.value, s.instafadeSliders.value);
+        this.offs.push(s.kiaiFlash.bind((v) => (this.play.playfield.kiaiFlashes = v)));
+        const instafade = () => this.play.playfield.setInstafade(s.instafadeCircles.value, s.instafadeSliders.value);
         this.offs.push(s.instafadeCircles.bind(instafade), s.instafadeSliders.bind(instafade));
         const hitObjects = () =>
-            this.playfield.setHitObjectOptions({
+            this.play.playfield.setHitObjectOptions({
                 snakingIn: s.snakingIn.value,
                 snakingOut: s.snakingOut.value,
                 hideNumbers: s.hideNumbers.value,
@@ -649,8 +670,8 @@ export class PlayerScreen extends Screen {
             s.hideNumbers.bind(hitObjects),
             s.hideFollowPoints.bind(hitObjects)
         );
-        this.offs.push(s.hitLighting.bind((v) => (this.playfield.judgements.hitLighting = v)));
-        this.offs.push(s.hideGreat.bind((v) => (this.playfield.judgements.hideGreat = v)));
+        this.offs.push(s.hitLighting.bind((v) => (this.play.playfield.judgements.hitLighting = v)));
+        this.offs.push(s.hideGreat.bind((v) => (this.play.playfield.judgements.hideGreat = v)));
         // Switching skins silences the old skin's failsound and pause music (they'd otherwise play on).
         this.offs.push(
             this.game.skins.current.bind(() => {
@@ -659,7 +680,7 @@ export class PlayerScreen extends Screen {
                 this.stopPauseLoop(LEAVE_FADE_MS);
             })
         );
-        this.offs.push(s.beatmapHitsounds.bind((v) => (this.hitsounds.useBeatmapSamples = v)));
+        this.offs.push(s.beatmapHitsounds.bind((v) => (this.play.hitsounds.useBeatmapSamples = v)));
     }
 
     // ------------------------------------------------------------------
@@ -667,19 +688,19 @@ export class PlayerScreen extends Screen {
     // ------------------------------------------------------------------
 
     protected override onResize(w: number, h: number): void {
-        if (!this.playfield) return;
+        if (!this.session) return;
         const { scale, x, y } = playfieldFrame(w, h);
         this.view = { scale, x, y };
         this.fieldWrap.scale.set(scale);
         this.fieldWrap.position.set(x, y);
-        this.playfield.setPixelsPerUnit(scale * this.game.app.uiScale * this.game.app.renderer.resolution);
-        this.hud.layout(w, h);
-        this.bursts.layout(w, h);
+        this.play.playfield.setPixelsPerUnit(scale * this.game.app.uiScale * this.game.app.renderer.resolution);
+        this.play.hud.layout(w, h);
+        this.play.bursts.layout(w, h);
         this.background?.layout(w, h);
-        this.menu.resize(w, h);
-        this.skip.layout(w, h);
-        this.stablePlay.layout(w, h);
-        this.holdButton.position.set(w - this.holdButton.w - 16, h - this.holdButton.h - 64);
+        this.play.menu.resize(w, h);
+        this.play.skip.layout(w, h);
+        this.play.stablePlay.layout(w, h);
+        this.play.holdButton.position.set(w - this.play.holdButton.w - 16, h - this.play.holdButton.h - 64);
         this.failAnimation.layout(w, h);
         this.retryFade.clear().rect(0, 0, w, h).fill(0x000000);
         this.flashlight?.resize(w, h);
@@ -708,7 +729,7 @@ export class PlayerScreen extends Screen {
         this.background?.show();
         const cursor = this.game.cursor;
         // The gameplay cursor follows this play's skins (beatmap skin included).
-        cursor.useSkin(this.skinChain);
+        cursor.useSkin(this.play.skinChain);
         cursor.external = true;
         this.game.updateCursorVisibility();
         this.applyBackground(800);
@@ -724,8 +745,8 @@ export class PlayerScreen extends Screen {
 
     private begin(): void {
         this.phase = "playing";
-        this.input.enabled = this.mode !== "autoplay" && !this.replay;
-        this.clock.start();
+        this.play.input.enabled = this.mode !== "autoplay" && !this.replay;
+        this.play.clock.start();
         this.replayViewer?.start();
     }
 
@@ -741,7 +762,7 @@ export class PlayerScreen extends Screen {
         if (timing && this.phase !== "loading")
             beatmapOffsets().recordPlay(offsetKeyFor(this.options.selection.set, this.options.selection.diff), timing);
         this.releaseGameplay();
-        if (this._exitReason?.kind !== "completed") this.clock?.pause();
+        if (this._exitReason?.kind !== "completed") this.play.clock.pause();
         this.fadeOut(250);
         return 250;
     }
@@ -751,8 +772,7 @@ export class PlayerScreen extends Screen {
         if (this.released) return;
         this.released = true;
         this.root.interactiveChildren = true;
-        this.input?.dispose();
-        this.hitsounds?.stopAll();
+        this.session?.hitsounds.stopAll();
         this.stopPauseLoop(LEAVE_FADE_MS);
         this.stopFailSound();
         for (const off of this.offs) off();
@@ -771,32 +791,36 @@ export class PlayerScreen extends Screen {
     // ------------------------------------------------------------------
 
     override update(dt: number): void {
-        if (!this.playfield || this.destroyed) return;
+        if (!this.session || this.destroyed) return;
         this.sinceEnter += dt;
         if (this.phase === "loading" && this.sinceEnter > 400) this.begin();
         // Before the clock starts everything still draws, frozen at the start time.
-        const time = this.phase === "loading" ? this.clock.frameTime : this.clock.tick(dt);
+        const time = this.phase === "loading" ? this.play.clock.frameTime : this.play.clock.tick(dt);
         const cursor = this.updateCursor(time, dt);
         this.updateCursorParticles(time, cursor.held);
-        this.timed.sync();
+        this.play.timed.sync();
 
         if (this.phase === "playing") {
             this.updateHorizon(time, dt);
             this.scheduleNested(time);
             this.feedRules(time, cursor);
             this.updateLoops(time);
-            this.bursts.update(dt);
+            this.play.bursts.update(dt);
             this.nightcore?.update(this.horizon.song);
             this.sampleHealth(time);
-            if (this.rules.finished && time >= this.lastJudgementTime + RESULTS_DELAY && time >= this.beatmap.endTime)
+            if (
+                this.play.rules.finished &&
+                time >= this.lastJudgementTime + RESULTS_DELAY &&
+                time >= this.play.beatmap.endTime
+            )
                 this.complete();
         }
         this.updateSmoke(time, cursor);
         this.renderState(time, dt);
         this.updateSkip(time, dt);
-        this.holdButton.visible = this.phase === "playing" || this.phase === "resuming";
-        if (this.holdButton.visible)
-            this.holdButton.update(dt, this.input, this.game.input.lastPointerKind.value === "touch");
+        this.play.holdButton.visible = this.phase === "playing" || this.phase === "resuming";
+        if (this.play.holdButton.visible)
+            this.play.holdButton.update(dt, this.play.input, this.game.input.lastPointerKind.value === "touch");
         this.updateFlashlight(cursor, time);
         this.replayViewer?.update(
             dt,
@@ -804,7 +828,7 @@ export class PlayerScreen extends Screen {
             this.phase === "playing" || this.phase === "loading",
             this.game.input.pointer
         );
-        this.resume.update(dt, this._w, this._h, this.input.x, this.input.y);
+        this.play.resume.update(dt, this._w, this._h, this.play.input.x, this.play.input.y);
         if (this.restartPending) {
             // Outside the judgement loop that raised the fail.
             this.restartPending = false;
@@ -820,35 +844,38 @@ export class PlayerScreen extends Screen {
     private renderState(time: number, dt: number): void {
         // A fail holds the playfield, storyboard and stable's overlay at the moment of the fail.
         const shownTime = this.phase === "failed" ? this.failedAtTime : time;
-        this.playfield.update(shownTime);
+        this.play.playfield.update(shownTime);
         this.background?.update({
             time,
             storyboardTime: shownTime,
             videoRunning: this.phase === "playing" || this.phase === "completed",
             playing: this.phase === "playing",
-            rate: this.clock.rate,
-            sounds: { timed: this.timed, until: this.horizon.song },
+            rate: this.play.clock.rate,
+            sounds: { timed: this.play.timed, until: this.horizon.song },
         });
         this.updateBreakDim(time);
-        this.hud.update(dt, {
+        this.play.hud.update(dt, {
             time,
             // The mods' rate: a replay's playback speed doesn't change the song's length.
             rate: playbackRate(this.options.mods),
-            score: this.score.score,
-            accuracy: this.score.accuracy,
-            combo: this.score.combo,
-            maxCombo: this.score.maxCombo,
-            hp: this.health.hp,
-            grade: this.score.grade(this.options.mods.has("HD") || this.options.mods.has("FL")),
+            score: this.play.score.score,
+            accuracy: this.play.score.accuracy,
+            combo: this.play.score.combo,
+            maxCombo: this.play.score.maxCombo,
+            hp: this.play.health.hp,
+            grade: this.play.score.grade(this.options.mods.has("HD") || this.options.mods.has("FL")),
             down: this.keysDown,
             counts: this.keyCounts,
             // lazer's localUserPlaying (breaks and the intro count as "not playing").
             playing:
-                this.phase === "playing" && time >= this.playStart && !this.hud.isBreak(time) && !this.rules.finished,
+                this.phase === "playing" &&
+                time >= this.playStart &&
+                !this.play.hud.isBreak(time) &&
+                !this.play.rules.finished,
             stats: this.liveStats(),
-            hitErrors: this.rules.hitErrors,
+            hitErrors: this.play.rules.hitErrors,
         });
-        this.stablePlay.update(shownTime, this.health.hp);
+        this.play.stablePlay.update(shownTime, this.play.health.hp);
     }
 
     /**
@@ -859,15 +886,15 @@ export class PlayerScreen extends Screen {
      */
     private warmUp(): void {
         const r = this.game.app.renderer;
-        this.renderState(this.clock.frameTime, 0);
-        this.skip.update(0);
-        const restoreHud = this.hud.revealForWarmUp();
+        this.renderState(this.play.clock.frameTime, 0);
+        this.play.skip.update(0);
+        const restoreHud = this.play.hud.revealForWarmUp();
         // Drawn into the screen's own target, not a texture: WebGPU pipelines are
         // per target (format, MSAA, stencil), so only these are the ones gameplay
         // uses. The loader's frame, drawn after this in the same tick, replaces it.
         const render = (container: Container): void => r.render({ container, clear: true });
         try {
-            this.playfield.warmUp(() => render(this.root));
+            this.play.playfield.warmUp(() => render(this.root));
             this.warmUpParticles(render);
         } catch (e) {
             console.warn("player warm-up failed", e);
@@ -875,7 +902,7 @@ export class PlayerScreen extends Screen {
             restoreHud();
         }
         // Back to the real start state.
-        this.renderState(this.clock.frameTime, 0);
+        this.renderState(this.play.clock.frameTime, 0);
     }
 
     /**
@@ -886,12 +913,12 @@ export class PlayerScreen extends Screen {
     private warmUpParticles(render: (c: Container) => void): void {
         // Under a parent: a render's root container doesn't apply its own blend mode.
         const holder = new Container();
-        const smoke = new SmokeLayer(this.skinChain);
+        const smoke = new SmokeLayer(this.play.skinChain);
         smoke.input(0, true, 0, 0);
         smoke.input(16, true, 40, 40);
         smoke.draw(16);
         holder.addChild(smoke);
-        const trailSkin = resolveCursorSkin(this.skinChain, this.game.skins.default).trail;
+        const trailSkin = resolveCursorSkin(this.play.skinChain, this.game.skins.default).trail;
         if (trailSkin) {
             const trail = new CursorTrail(trailSkin);
             trail.addPosition(0, 0);
@@ -918,10 +945,10 @@ export class PlayerScreen extends Screen {
     private updateCursor(time: number, _dt: number): { x: number; y: number; held: boolean } {
         const c = this.game.cursor;
         // lazer swaps to the menu cursor once the pause / fail menu is up; autoplay keeps the user's cursor visible.
-        c.gameplayActive = this.phase !== "paused" && !(this.phase === "failed" && this.menu.shown);
+        c.gameplayActive = this.phase !== "paused" && !(this.phase === "failed" && this.play.menu.shown);
         c.replayLoaded = this.mode === "autoplay" || !!this.replay;
         c.playfieldScale = this.view.scale;
-        c.circleSize = this.beatmap.difficulty.cs;
+        c.circleSize = this.play.beatmap.difficulty.cs;
         const down = this.keysDown;
         c.setDownCount(+down.K1 + +down.K2 + +down.M1 + +down.M2);
         // A replay moves the gameplay cursor along its frames (the menus keep the user's).
@@ -936,12 +963,12 @@ export class PlayerScreen extends Screen {
             const a = this.auto.cursorAt(time);
             const sp = this.toScreen(a.x, a.y);
             c.moveTo(sp.x, sp.y);
-            const held = this.mode === "autoplay" ? a.held : this.input.held;
+            const held = this.mode === "autoplay" ? a.held : this.play.input.held;
             return { x: a.x, y: a.y, held };
         }
-        c.moveTo(this.input.x, this.input.y, true);
-        const p = this.toPlayfield(this.input.x, this.input.y);
-        return { x: p.x, y: p.y, held: this.input.held };
+        c.moveTo(this.play.input.x, this.play.input.y, true);
+        const p = this.toPlayfield(this.play.input.x, this.play.input.y);
+        return { x: p.x, y: p.y, held: this.play.input.held };
     }
 
     /**
@@ -954,38 +981,38 @@ export class PlayerScreen extends Screen {
         const down = this.keysDown;
         const playing = this.phase === "playing";
         let kiai = false;
-        const controlPoints = this.beatmap.controlPoints;
+        const controlPoints = this.play.beatmap.controlPoints;
         if (playing && controlPoints.at(time).kiai) {
-            const objects = this.beatmap.hitObjects;
+            const objects = this.play.beatmap.hitObjects;
             for (let index = this.loopStart; index < objects.length && !kiai; index++) {
                 const hitObject = elementAt(objects, index);
                 if (hitObject.time > time) break;
                 if (time > hitObject.endTime || !controlPoints.at(hitObject.time).kiai) continue;
-                const state = elementAt(this.rules.states, index);
+                const state = elementAt(this.play.rules.states, index);
                 if (state.kind === "slider") kiai = state.tracking;
                 else if (state.kind === "spinner") kiai = held && state.result === null;
             }
         }
         particles.state = {
             kiai,
-            breakTime: playing && this.hud.isBreak(time),
+            breakTime: playing && this.play.hud.isBreak(time),
             left: down.K1 || down.M1,
             right: down.K2 || down.M2,
             running: playing || this.phase === "completed",
-            rate: this.clock.rate,
+            rate: this.play.clock.rate,
         };
     }
 
     /** Held gameplay buttons as shown (key overlay, cursor): Autoplay's, the replay's or the user's. */
     private get keysDown(): Readonly<Record<GameplayButton, boolean>> {
         if (this.autoplayKeys) return this.autoplayKeys.down;
-        return this.replay ? this.replay.down : this.input.down;
+        return this.replay ? this.replay.down : this.play.input.down;
     }
 
     /** Presses per gameplay button for the key overlay, from the same source as `keysDown`. */
     private get keyCounts(): Readonly<Record<GameplayButton, number>> {
         if (this.autoplayKeys) return this.autoplayKeys.counts;
-        return this.replay ? this.replay.counts : this.input.counts;
+        return this.replay ? this.replay.counts : this.play.input.counts;
     }
 
     /**
@@ -997,7 +1024,7 @@ export class PlayerScreen extends Screen {
         if (this.replay) {
             // A seek catches up many events in one frame: judge them without a burst of hitsounds.
             this.catchingUp = time - this.lastFedTime > CATCH_UP_MS;
-            this.replay.advance(time, (e) => this.driver.apply(e));
+            this.replay.advance(time, (e) => this.play.driver.apply(e));
             this.catchingUp = false;
             this.lastFedTime = time;
         } else if (this.recorder) {
@@ -1005,11 +1032,11 @@ export class PlayerScreen extends Screen {
                 time,
                 cursor.x,
                 cursor.y,
-                buttonMask(this.input.down) | (this.input.smoke ? SMOKE_BIT : 0)
+                buttonMask(this.play.input.down) | (this.play.input.smoke ? SMOKE_BIT : 0)
             );
-            if (f) this.driver.apply(f);
+            if (f) this.play.driver.apply(f);
         } else {
-            this.driver.step(time, cursor);
+            this.play.driver.step(time, cursor);
         }
     }
 
@@ -1019,9 +1046,9 @@ export class PlayerScreen extends Screen {
      * A press also ripples the cursor, like every osu! action in lazer.
      */
     private updateSmoke(time: number, cursor: { x: number; y: number }): void {
-        const on = this.replay ? this.replay.smoke : this.mode !== "autoplay" && this.input.smoke;
-        if (this.smoke.input(time, on, cursor.x, cursor.y)) this.game.cursor.gameplay.ripple();
-        this.smoke.draw(time);
+        const on = this.replay ? this.replay.smoke : this.mode !== "autoplay" && this.play.input.smoke;
+        if (this.play.smoke.input(time, on, cursor.x, cursor.y)) this.game.cursor.gameplay.ripple();
+        this.play.smoke.draw(time);
     }
 
     /**
@@ -1033,7 +1060,7 @@ export class PlayerScreen extends Screen {
     private updateHorizon(time: number, dt: number): void {
         const ahead = lookaheadMs(dt);
         this.horizon.context = this.game.audio.context.currentTime + ahead / 1000;
-        this.horizon.song = time + (Number(this.options.track.userOffsetMs) || 0) + ahead * this.clock.rate;
+        this.horizon.song = time + (Number(this.options.track.userOffsetMs) || 0) + ahead * this.play.clock.rate;
     }
 
     /**
@@ -1043,21 +1070,21 @@ export class PlayerScreen extends Screen {
      * off on a miss (a slider let go in the last few ms may still tick).
      */
     private scheduleNested(time: number): void {
-        const objects = this.beatmap.hitObjects;
+        const objects = this.play.beatmap.hitObjects;
         const autoplay = this.mode === "autoplay";
         for (let index = this.loopStart; index < objects.length; index++) {
             const hitObject = elementAt(objects, index);
             if (hitObject.time - SOUND_WINDOW_MS > time) break;
-            const state = elementAt(this.rules.states, index);
+            const state = elementAt(this.play.rules.states, index);
             // Autoplay's own hits are certain, so they're scheduled too (its presses are frame-driven).
             if (autoplay && state.result === null && hitObject.time > time - SOUND_WINDOW_MS) {
                 if (hitObject.kind === "circle")
-                    this.timed.schedule(`${index}:c`, hitObject.time, this.horizon.context, (when) =>
-                        this.hitsounds.hit(hitObject, when)
+                    this.play.timed.schedule(`${index}:c`, hitObject.time, this.horizon.context, (when) =>
+                        this.play.hitsounds.hit(hitObject, when)
                     );
                 else if (hitObject.kind === "slider" && state.kind === "slider" && state.headHit === null) {
-                    this.timed.schedule(`${index}:0`, hitObject.time, this.horizon.context, (when) =>
-                        this.hitsounds.sliderEdge(hitObject, 0, hitObject.x, when)
+                    this.play.timed.schedule(`${index}:0`, hitObject.time, this.horizon.context, (when) =>
+                        this.play.hitsounds.sliderEdge(hitObject, 0, hitObject.x, when)
                     );
                 }
             }
@@ -1066,11 +1093,11 @@ export class PlayerScreen extends Screen {
             for (let eventIndex = Math.max(1, state.nextEvent); eventIndex < hitObject.events.length; eventIndex++) {
                 const event = elementAt(hitObject.events, eventIndex);
                 if (event.time > time + SOUND_WINDOW_MS) break;
-                this.timed.schedule(
+                this.play.timed.schedule(
                     `${index}:${eventIndex}`,
                     nestedSoundTime(hitObject, event),
                     this.horizon.context,
-                    (when) => this.hitsounds.nested(hitObject, event, when)
+                    (when) => this.play.hitsounds.nested(hitObject, event, when)
                 );
             }
         }
@@ -1078,19 +1105,19 @@ export class PlayerScreen extends Screen {
 
     /** Slider slide and spinner spin loops follow the tracking state. */
     private updateLoops(time: number): void {
-        const objects = this.beatmap.hitObjects;
+        const objects = this.play.beatmap.hitObjects;
         while (this.loopStart < objects.length && elementAt(objects, this.loopStart).endTime < time - SOUND_WINDOW_MS)
             this.loopStart++;
         for (let index = this.loopStart; index < objects.length; index++) {
             const hitObject = elementAt(objects, index);
             if (hitObject.time - SOUND_WINDOW_MS > time) break;
-            const state = elementAt(this.rules.states, index);
+            const state = elementAt(this.play.rules.states, index);
             const during = time >= hitObject.time && time < hitObject.endTime;
             if (hitObject.kind === "slider" && state.kind === "slider") {
-                this.hitsounds.setSliding(hitObject, state.tracking && during);
+                this.play.hitsounds.setSliding(hitObject, state.tracking && during);
             } else if (state.kind === "spinner") {
                 const spinning = during && state.rpm > SPIN_SOUND_MIN_RPM;
-                this.hitsounds.setSpinning(
+                this.play.hitsounds.setSpinning(
                     hitObject,
                     spinning,
                     state.required > 0 ? state.progress / state.required : 1
@@ -1100,13 +1127,13 @@ export class PlayerScreen extends Screen {
     }
 
     private sampleHealth(time: number): void {
-        if (time < this.beatmap.startTime || time < this.nextHealthSample) return;
-        this.healthGraph.push([time, this.health.hp]);
+        if (time < this.play.beatmap.startTime || time < this.nextHealthSample) return;
+        this.healthGraph.push([time, this.play.health.hp]);
         this.nextHealthSample = time + HEALTH_SAMPLE_MS;
     }
 
     private updateBreakDim(time: number): void {
-        const target = this.hud.isBreak(time) && this.phase === "playing" ? 1 : 0;
+        const target = this.play.hud.isBreak(time) && this.phase === "playing" ? 1 : 0;
         if (target !== this.dimInBreak) {
             this.dimInBreak = target;
             this.applyBackground(600);
@@ -1115,19 +1142,19 @@ export class PlayerScreen extends Screen {
 
     private updateSkip(time: number, dt: number): void {
         const can = this.phase === "playing" && time < this.skipTarget - 500;
-        this.skip.available = can;
+        this.play.skip.available = can;
         if (can)
-            this.skip.remaining = clamp01(
-                (this.skipTarget - time) / Math.max(1, this.skipTarget - this.clock.startTime)
+            this.play.skip.remaining = clamp01(
+                (this.skipTarget - time) / Math.max(1, this.skipTarget - this.play.clock.startTime)
             );
-        this.skip.update(dt);
+        this.play.skip.update(dt);
     }
 
     private doSkip(): void {
-        if (!this.skip.available) return;
+        if (!this.play.skip.available) return;
         this.game.uiSounds.click();
-        this.clock.seek(this.skipTarget);
-        this.stablePlay.seeked();
+        this.play.clock.seek(this.skipTarget);
+        this.play.stablePlay.seeked();
     }
 
     // ------------------------------------------------------------------
@@ -1141,11 +1168,11 @@ export class PlayerScreen extends Screen {
      */
     private adjustBeatmapOffset(step: number): void {
         if (this.options.replay) return;
-        const time = this.clock.frameTime;
+        const time = this.play.clock.frameTime;
         const quiet =
             this.phase === "paused" ||
             this.phase === "loading" ||
-            (this.phase === "playing" && (time < this.playStart || this.hud.isBreak(time)));
+            (this.phase === "playing" && (time < this.playStart || this.play.hud.isBreak(time)));
         const store = beatmapOffsets();
         const key = offsetKeyFor(this.options.selection.set, this.options.selection.diff);
         if (quiet) store.set(key, store.get(key) + step);
@@ -1185,13 +1212,13 @@ export class PlayerScreen extends Screen {
         const dt = Number.isNaN(this.flashlightTime) ? 0 : time - this.flashlightTime;
         this.flashlightTime = time;
         const introBreakEnd = this.firstObjectTime - FLASHLIGHT_INTRO_LEAD_MS + BREAK_FADE_MS;
-        const inBreak = this.hud.isBreak(time) || time < introBreakEnd || this.rules.finished;
+        const inBreak = this.play.hud.isBreak(time) || time < introBreakEnd || this.play.rules.finished;
         fl.update(
             dt,
             {
                 cursorX: cursor.x,
                 cursorY: cursor.y,
-                combo: this.score.combo,
+                combo: this.play.score.combo,
                 inBreak,
                 sliderTracking: this.sliderTracked(time),
             },
@@ -1202,12 +1229,12 @@ export class PlayerScreen extends Screen {
 
     /** A started slider is being held right now (OsuFlashlight.OnSliderTrackingChange). */
     private sliderTracked(time: number): boolean {
-        const objects = this.beatmap.hitObjects;
+        const objects = this.play.beatmap.hitObjects;
         for (let index = this.loopStart; index < objects.length; index++) {
             const hitObject = elementAt(objects, index);
             if (hitObject.time > time) break;
             if (hitObject.kind !== "slider" || time >= hitObject.endTime) continue;
-            const state = elementAt(this.rules.states, index);
+            const state = elementAt(this.play.rules.states, index);
             if (state.kind === "slider" && state.tracking) return true;
         }
         return false;
@@ -1220,14 +1247,14 @@ export class PlayerScreen extends Screen {
     pause(): void {
         if (this.phase !== "playing" && this.phase !== "resuming") return;
         this.phase = "paused";
-        this.clock.pause();
-        this.hitsounds.stopAll();
-        this.input.enabled = false;
-        this.input.releaseAll();
-        this.resume.hide();
-        this.pausedCursor = { x: this.input.x, y: this.input.y };
+        this.play.clock.pause();
+        this.play.hitsounds.stopAll();
+        this.play.input.enabled = false;
+        this.play.input.releaseAll();
+        this.play.resume.hide();
+        this.pausedCursor = { x: this.play.input.x, y: this.play.input.y };
         this.allowOverlays = true;
-        this.menu.show({
+        this.play.menu.show({
             title: "paused",
             description: "you're not going to do what i think you're going to do, are ya?",
             entries: [
@@ -1246,7 +1273,7 @@ export class PlayerScreen extends Screen {
      * wosu!'s default skin has none.
      */
     private updatePauseLoop(dt: number): void {
-        const want = this.phase === "paused" && this.menu.shown && !this.released && !this.skinSoundsOff;
+        const want = this.phase === "paused" && this.play.menu.shown && !this.released && !this.skinSoundsOff;
         if (want && !this.pauseLoop) {
             const buf = this.skinSample("pause-loop");
             if (!buf) return;
@@ -1273,7 +1300,7 @@ export class PlayerScreen extends Screen {
     /** A skin sound: the map's own (with beatmap hitsounds on), else the skins in the chain. */
     private skinSample(name: string): AudioBuffer | null | undefined {
         const fromMap = this.game.settings.beatmapHitsounds.value ? this.options.beatmapSkin?.sample(name) : undefined;
-        return fromMap !== undefined ? fromMap : this.skinChain.sample(name);
+        return fromMap !== undefined ? fromMap : this.play.skinChain.sample(name);
     }
 
     /** Play the first of `names` a skin has (a deliberately blank one stays silent); false when none has any. */
@@ -1290,49 +1317,49 @@ export class PlayerScreen extends Screen {
 
     /** lazer's play info under the menu buttons. */
     private menuInfo(): { retries: number; progress: number; accuracy: number } {
-        const b = this.beatmap;
+        const b = this.play.beatmap;
         const span = b.endTime - b.startTime;
-        const time = this.phase === "failed" ? this.failedAtTime : this.clock.frameTime;
+        const time = this.phase === "failed" ? this.failedAtTime : this.play.clock.frameTime;
         return {
             retries: this.options.retryCount,
             progress: span > 0 ? clamp01((time - b.startTime) / span) * 100 : 0,
-            accuracy: this.score.accuracy,
+            accuracy: this.play.score.accuracy,
         };
     }
 
     private continuePlay(): void {
         if (this.phase !== "paused") return;
-        this.menu.hide();
+        this.play.menu.hide();
         // Still paused until the cursor is clicked: overlays stay allowed until then.
         this.game.overlays.hideAll();
         const needsAim =
             this.mode !== "autoplay" &&
             this.mode !== "autopilot" &&
             !this.replay &&
-            this.clock.frameTime > this.playStart;
+            this.play.clock.frameTime > this.playStart;
         if (!needsAim) {
             this.finishResume();
             return;
         }
         this.phase = "resuming";
-        this.resume.show(
+        this.play.resume.show(
             this.pausedCursor.x,
             this.pausedCursor.y,
-            this.beatmap.difficulty.circleRadius * this.view.scale
+            this.play.beatmap.difficulty.circleRadius * this.view.scale
         );
     }
 
     private finishResume(): void {
-        this.resume.hide();
+        this.play.resume.hide();
         this.phase = "playing";
         this.allowOverlays = false;
         this.game.overlays.hideAll();
         this.replayViewer?.resumed();
         // A replay's own pauses are among its events; pausing while watching changes nothing.
-        if (this.recorder) this.driver.apply(this.recorder.resume(this.clock.frameTime));
-        else if (!this.replay) this.driver.resume();
-        this.input.enabled = this.mode !== "autoplay" && !this.replay;
-        this.clock.resume();
+        if (this.recorder) this.play.driver.apply(this.recorder.resume(this.play.clock.frameTime));
+        else if (!this.replay) this.play.driver.resume();
+        this.play.input.enabled = this.mode !== "autoplay" && !this.replay;
+        this.play.clock.resume();
     }
 
     // ------------------------------------------------------------------
@@ -1345,32 +1372,32 @@ export class PlayerScreen extends Screen {
             // lazer's Player.onFail: a fail override with RestartOnFail (SD / PF
             // "Restart on fail") restarts at once (quick restart), with no fail animation.
             this.phase = "failed";
-            this.failedAtTime = this.clock.frameTime;
-            this.input.enabled = false;
-            this.hitsounds.stopAll();
-            this.clock.freeze();
+            this.failedAtTime = this.play.clock.frameTime;
+            this.play.input.enabled = false;
+            this.play.hitsounds.stopAll();
+            this.play.clock.freeze();
             this.restartPending = true;
             return;
         }
         this.phase = "failed";
-        this.failedAtTime = this.clock.frameTime;
+        this.failedAtTime = this.play.clock.frameTime;
         this.game.overlays.hideAll();
         // Not playing any more: settings may be opened over the fail animation and menu.
         this.allowOverlays = true;
-        this.menu.hide();
-        this.input.enabled = false;
-        this.hitsounds.stopAll();
-        this.clock.freeze();
+        this.play.menu.hide();
+        this.play.input.enabled = false;
+        this.play.hitsounds.stopAll();
+        this.play.clock.freeze();
         this.options.track.failSlowdown(FAIL_DURATION);
         this.background?.fail();
         // A skin (or the map, with beatmap hitsounds on) may bring its own failsound.
         const fromMap = this.game.settings.beatmapHitsounds.value
             ? this.options.beatmapSkin?.sample("failsound")
             : undefined;
-        const own = fromMap !== undefined ? fromMap : this.skinChain.sample("failsound");
+        const own = fromMap !== undefined ? fromMap : this.play.skinChain.sample("failsound");
         if (own) this.failSound = this.game.samples.playStoppable(own, 1);
         else if (own === undefined) this.failSound = this.game.uiSounds.playStoppable("Gameplay/failsound");
-        this.menu.visible = false;
+        this.play.menu.visible = false;
         // A red flash, then the gameplay becomes a black card that shrinks, tilts and
         // greys out over a background darkened to 30% (lazer's FailAnimationContainer).
         this.failAnimation.start(this._w, this._h);
@@ -1388,10 +1415,10 @@ export class PlayerScreen extends Screen {
     private updateFail(dt: number): void {
         // lazer's FailAnimation: objects drop away, everything fades to grey.
         const progress = this.failAnimation.update(dt);
-        this.playfield.failDrop(progress);
-        this.hud.alpha = 1 - progress;
-        if (progress >= 1 && !this.menu.shown) {
-            this.menu.show({
+        this.play.playfield.failDrop(progress);
+        this.play.hud.alpha = 1 - progress;
+        if (progress >= 1 && !this.play.menu.shown) {
+            this.play.menu.show({
                 title: "failed",
                 description: "you're dead, try again?",
                 entries: [
@@ -1409,18 +1436,18 @@ export class PlayerScreen extends Screen {
         if (this.phase !== "playing") return;
         this.phase = "completed";
         this._exitReason = { kind: "completed" };
-        this.input.enabled = false;
-        this.hitsounds.stopAll();
+        this.play.input.enabled = false;
+        this.play.hitsounds.stopAll();
         // lazer: results of a replay show that score, and nothing new is saved.
         const watched = this.options.replay;
-        this.healthGraph.push([this.beatmap.endTime, this.health.hp]);
+        this.healthGraph.push([this.play.beatmap.endTime, this.play.health.hp]);
         const result = scoreResultOf({
             set: this.options.selection.set,
             difficulty: this.options.selection.diff,
             mods: this.options.mods,
-            beatmap: this.beatmap,
-            score: this.score,
-            hitErrors: this.rules.hitErrors,
+            beatmap: this.play.beatmap,
+            score: this.play.score,
+            hitErrors: this.play.rules.hitErrors,
             healthGraph: this.healthGraph,
             player: watched ? watched.player : this.game.profile.name.value,
             date: watched ? watched.date : Date.now(),
@@ -1433,7 +1460,7 @@ export class PlayerScreen extends Screen {
                       events: this.recorder.events,
                       mods: result.mods,
                       modSettings: result.modSettings,
-                      mechanics: this.rules.mechanics,
+                      mechanics: this.play.rules.mechanics,
                       player: result.player,
                       date: result.date,
                   }
@@ -1455,7 +1482,7 @@ export class PlayerScreen extends Screen {
                         result.grade
                     ),
                     // The play's skins: a skin's ranking screen and grade letters.
-                    skin: this.skinChain,
+                    skin: this.play.skinChain,
                     // Back through the loader beneath (lazer's Player.Restart from results).
                     onRetry: (quick) => this.restartFromResults(quick),
                 })
@@ -1465,7 +1492,7 @@ export class PlayerScreen extends Screen {
 
     /** The judgements so far, as the pp calculator takes them. */
     private liveStats(): LiveScoreStats {
-        const s = this.score;
+        const s = this.play.score;
         return {
             great: s.count300,
             ok: s.count100,
@@ -1482,7 +1509,7 @@ export class PlayerScreen extends Screen {
     /** The play's pp (an estimate, see gameplay/performance), or null if it can't be worked out. */
     private finalPerformance(): number | null {
         try {
-            const pp = this.hud.performance.pp(this.liveStats());
+            const pp = this.play.hud.performance.pp(this.liveStats());
             return Number.isFinite(pp) ? pp : null;
         } catch (e) {
             console.warn("pp calculation failed", e);
@@ -1525,7 +1552,7 @@ export class PlayerScreen extends Screen {
     private restart(quick: boolean, replayStartAt: number | null): void {
         if (this._exitReason) return;
         this._exitReason = { kind: "retry", quick, replay: this.replayViewer?.restartFrom(replayStartAt) ?? null };
-        this.menu.hide();
+        this.play.menu.hide();
         this.exit();
     }
 
@@ -1538,10 +1565,11 @@ export class PlayerScreen extends Screen {
 
     /** The play's timing for the loader's offset calibration (null: not the player's own timed play). */
     get playTiming(): PlayTiming | null {
-        if (!this.rules || this.options.replay || this.mode === "autoplay" || this.mode === "relax") return null;
+        const session = this.session;
+        if (!session || this.options.replay || this.mode === "autoplay" || this.mode === "relax") return null;
         return {
-            hitErrors: this.rules.hitErrors,
-            rate: this.clock?.rate ?? 1,
+            hitErrors: session.rules.hitErrors,
+            rate: session.clock.rate,
             offset: beatmapOffsets().get(offsetKeyFor(this.options.selection.set, this.options.selection.diff)),
         };
     }
@@ -1549,7 +1577,7 @@ export class PlayerScreen extends Screen {
     private quit(): void {
         if (this._exitReason) return;
         this._exitReason = { kind: "quit" };
-        this.menu.hide();
+        this.play.menu.hide();
         this.game.uiSounds.back();
         this.exit();
     }
@@ -1559,9 +1587,9 @@ export class PlayerScreen extends Screen {
     // ------------------------------------------------------------------
 
     override onKey(e: KeyboardEvent, action: Action | null): boolean {
-        if (this.menu.shown && this.menu.onKey(e, action)) return true;
+        if (this.play.menu.shown && this.play.menu.onKey(e, action)) return true;
         if (this.phase === "resuming" || this.phase === "playing") {
-            if (this.input.keyDown(e)) return true;
+            if (this.play.input.keyDown(e)) return true;
         }
         const is = (a: Action) => this.game.input.matches(e, a);
         if (is("quickRetry") || is("quickExit")) {
@@ -1571,7 +1599,7 @@ export class PlayerScreen extends Screen {
         }
         if (is("toggleInGameInterface")) {
             // lazer's ToggleInGameInterface: cycles the (persisted) HUD visibility mode.
-            const mode = this.hud.cycleVisibilityMode();
+            const mode = this.play.hud.cycleVisibilityMode();
             const names = { always: "Always", hideDuringGameplay: "Hide during gameplay", never: "Never" } as const;
             this.game.notifications.info(`HUD visibility: ${names[mode]}`);
             return true;
@@ -1579,7 +1607,7 @@ export class PlayerScreen extends Screen {
         if (is("toggleInGameLeaderboard")) {
             // lazer's ToggleInGameLeaderboard (persisted, like the setting).
             if (!e.repeat) {
-                const on = this.hud.toggleLeaderboard();
+                const on = this.play.hud.toggleLeaderboard();
                 this.game.notifications.info(`Gameplay leaderboard: ${on ? "enabled" : "disabled"}`);
             }
             return true;
@@ -1588,15 +1616,15 @@ export class PlayerScreen extends Screen {
             this.adjustBeatmapOffset(is("increaseOffset") ? 1 : -1);
             return true;
         }
-        if (this.replayViewer?.onKey(e, is, this.skip.available)) return true;
+        if (this.replayViewer?.onKey(e, is, this.play.skip.available)) return true;
         if (e.key === "Control") {
             // lazer's HoldForHUD.
-            this.hud.holdingForHud = true;
+            this.play.hud.holdingForHud = true;
             return false;
         }
         if (is("back")) {
             if (this.phase === "playing" || this.phase === "resuming") this.pause();
-            else if (this.phase === "failed" && !this.menu.shown) this.skipFailAnimation();
+            else if (this.phase === "failed" && !this.play.menu.shown) this.skipFailAnimation();
             return true;
         }
         if (is("pauseGameplay")) {
@@ -1611,8 +1639,8 @@ export class PlayerScreen extends Screen {
     }
 
     override onKeyUp(e: KeyboardEvent): void {
-        this.input?.keyUp(e);
-        if (e.key === "Control" && this.hud) this.hud.holdingForHud = false;
+        this.play.input.keyUp(e);
+        if (e.key === "Control") this.play.hud.holdingForHud = false;
         if (this.holdAction && this.game.input.releases(e, this.holdAction)) this.holdAction = null;
     }
 

@@ -16,7 +16,8 @@ import { UIComponent } from "@/ui/UIComponent";
  */
 export abstract class Screen extends UIComponent {
     game!: Game;
-    stack!: ScreenStack;
+    /** The stack this screen is on; null until pushed (a prepared player waits off the stack). */
+    stack: ScreenStack | null = null;
 
     /** Hide the toolbar while this screen is current. */
     readonly hideToolbar: boolean = false;
@@ -40,7 +41,10 @@ export abstract class Screen extends UIComponent {
         return this.stack?.current === this;
     }
 
-    /** Called once before first entering, with the game wired up. */
+    /**
+     * Called once before first entering, with the game wired up. The stack runs it before the
+     * screen's first resize, update or transition, so fields set here may be declared with `!:`.
+     */
     load(): void {}
 
     onEntering(_previous: Screen | null): void {
@@ -73,11 +77,16 @@ export abstract class Screen extends UIComponent {
     onKeyUp(_e: KeyboardEvent): void {}
 
     push(screen: Screen): void {
-        this.stack.push(screen);
+        this.requireStack().push(screen);
     }
 
     exit(): void {
-        this.stack.exit(this);
+        this.requireStack().exit(this);
+    }
+
+    private requireStack(): ScreenStack {
+        if (!this.stack) throw new Error(`${this.constructor.name} is not on a screen stack`);
+        return this.stack;
     }
 
     /** @internal */
