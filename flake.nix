@@ -79,7 +79,7 @@
               #   stages = [ "pre-commit" ];
               # };
               #
-              # Pre-push: the full CI gate (lint, typecheck, test, build). It
+              # Pre-push: the full CI gate (lint, typecheck, test, build, audit). It
               # repeats the pre-commit checks on purpose: a commit made with
               # --no-verify, or amended afterwards, is still caught here.
               verify = justGate "verify" "pre-push";
@@ -133,7 +133,41 @@
       );
 
       devShells = forEachSystem (
-        system: pkgs: {
+        system: pkgs:
+        let
+          # The browser builds of the Playwright release package.json pins.
+          playwrightBrowsers = pkgs.playwright-driver.browsers.override {
+            withFirefox = false;
+            withWebkit = false;
+          };
+
+          # The browser `just e2e` (Playwright) and `just fuzz` (Bombadil) drive.
+          # Bombadil starts it with flags of its own and has no option to add
+          # any, so this wrapper adds them. Bombadil accepts it only under the
+          # real executable's name, so it stays off PATH (as OFFLINE_CHROME)
+          # rather than pass for the plain browser there.
+          offlineChrome = pkgs.writeShellApplication {
+            name = "chrome-headless-shell";
+            text = ''
+              # Headless never needs a display. Under WSLg one makes ANGLE ask
+              # Vulkan for a Wayland surface, the GPU process dies, and the page
+              # loses WebGL.
+              unset WAYLAND_DISPLAY DISPLAY
+              shells=("${playwrightBrowsers}"/chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell)
+              if [[ ! -x "''${shells[0]}" ]]; then
+                echo "OFFLINE_CHROME: no chrome-headless-shell in ${playwrightBrowsers}" >&2
+                exit 1
+              fi
+              # Nothing but loopback resolves, where the dev server runs: random
+              # clicks on "download" must not reach the public beatmap mirrors,
+              # and replies that change from run to run would make tests flaky
+              # and fuzz traces impossible to reproduce.
+              exec "''${shells[0]}" \
+                --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost" "$@"
+            '';
+          };
+        in
+        {
           default = pkgs.mkShell {
             # shellHook = installs the git pre-commit hook defined above.
             inherit (self.checks.${system}.pre-commit-check) shellHook;
@@ -153,6 +187,16 @@
               # pkgs.ffmpeg-headless
             ]
             ++ self.checks.${system}.pre-commit-check.enabledPackages;
+
+            # Playwright drives nixpkgs' Chromium: the browsers it downloads
+            # itself are linked for FHS distros and don't start on NixOS.
+            # Browser builds belong to one Playwright release, so package.json
+            # pins `playwright` to exactly playwright-driver's version.
+            env = {
+              PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
+              PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+              OFFLINE_CHROME = pkgs.lib.getExe offlineChrome;
+            };
           };
         }
       );

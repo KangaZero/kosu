@@ -5,7 +5,7 @@ import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
-import type { GameplayMenuContent, MenuElement } from "@/screens/play/GameplayMenu";
+import { GAMEPLAY_MENU_LABEL, type GameplayMenuContent, type MenuElement } from "@/screens/play/GameplayMenu";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { SkinChain } from "@/skin/SkinChain";
@@ -69,6 +69,7 @@ export class LegacyGameplayMenu extends UIComponent {
         private readonly playSample: SkinSamplePlayer
     ) {
         super();
+        this.label = GAMEPLAY_MENU_LABEL;
         const pauseArrow = chain.texture("arrow-pause");
         const arrowTexture = pauseArrow ?? chain.texture("play-warningarrow");
         this.arrowTex = arrowTexture;

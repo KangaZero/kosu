@@ -41,8 +41,12 @@ export class App {
      */
     readonly frame = new Signal<[dt: number]>();
 
-    /** `static` so capture-phase listeners on it (the tap guard's) run. */
-    readonly root = new Container({ label: "root", eventMode: "static" });
+    /**
+     * Left passive on purpose: under a `static` ancestor Pixi hit-tests every
+     * descendant as interactive, so any plain Graphics drawn over a button
+     * (a fade, a dim) would take its presses.
+     */
+    readonly root = new Container({ label: "root" });
     readonly backgroundLayer = new Container({ label: "background" });
     readonly screenLayer = new Container({ label: "screens" });
     readonly overlayLayer = new Container({ label: "overlays" });
