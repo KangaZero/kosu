@@ -9,9 +9,9 @@ export type ProgressState = "active" | "completed" | "failed" | "cancelled";
 export interface NotificationOptions {
     kind?: NotificationKind;
     text: string;
-    title?: string;
+    title?: string | undefined;
     icon?: IconName;
-    onClick?: () => void;
+    onClick?: (() => void) | undefined;
     onCancel?: () => void;
     /** Toast lifetime in ms (progress toasts stay until finished). */
     duration?: number;

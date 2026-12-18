@@ -22,7 +22,7 @@ export interface TrailSkin {
     /** CursorTrailRotate: parts follow the cursor's spin. */
     rotate: boolean;
     /** Fade time (ms) of lazer's default trail, when wosu!'s skin sets one (its trail length option). */
-    fade?: number;
+    fade?: number | undefined;
 }
 
 /** Everything the gameplay cursor reads from the skins in effect. */

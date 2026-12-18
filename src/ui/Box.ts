@@ -8,7 +8,7 @@ export interface BoxOptions {
     /** Vertical gradient: second colour at the bottom. */
     gradientTo?: number;
     gradientAlphaTo?: number;
-    border?: { width: number; color: number; alpha?: number };
+    border?: { width: number; color: number; alpha?: number } | undefined;
     /** Only round the left/right side (pill-shaped toolbars, wedge panels). */
     corners?: "all" | "left" | "right" | "top" | "bottom" | "none";
 }

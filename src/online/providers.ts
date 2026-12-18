@@ -23,19 +23,19 @@ export interface OnlineDifficulty {
     /** Drain/total length in seconds. */
     length: number;
     bpm: number;
-    cs?: number;
-    ar?: number;
-    od?: number;
-    hp?: number;
-    maxCombo?: number;
+    cs?: number | undefined;
+    ar?: number | undefined;
+    od?: number | undefined;
+    hp?: number | undefined;
+    maxCombo?: number | undefined;
 }
 
 export interface OnlineSet {
     sid: number;
     title: string;
-    titleUnicode?: string;
+    titleUnicode?: string | undefined;
     artist: string;
-    artistUnicode?: string;
+    artistUnicode?: string | undefined;
     creator: string;
     /** Ranked status: 4 loved, 3 qualified, 2 approved, 1 ranked, 0 pending, -1 WIP, -2 graveyard. */
     approved: number;
@@ -43,12 +43,12 @@ export interface OnlineSet {
     modes: number;
     video: boolean;
     playCount: number;
-    favouriteCount?: number;
-    genreId?: number;
-    languageId?: number;
-    bpm?: number;
-    source?: string;
-    tags?: string;
+    favouriteCount?: number | undefined;
+    genreId?: number | undefined;
+    languageId?: number | undefined;
+    bpm?: number | undefined;
+    source?: string | undefined;
+    tags?: string | undefined;
     difficulties?: OnlineDifficulty[];
 }
 

@@ -25,7 +25,7 @@ export interface ManageCollectionsOptions {
      * Opened from a context menu's "New collection…": focus the new
      * collection box; these difficulties join the collection created.
      */
-    addOnCreate?: { keys: string[]; label: string };
+    addOnCreate?: { keys: string[]; label: string } | undefined;
 }
 
 /** lazer's DeleteButton: red slab with a trash icon at the row's right end. */

@@ -20,7 +20,7 @@ export type ProviderSource = () => { browse: Provider; download: Provider };
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 export interface ListOptions {
-    offset?: number;
+    offset?: number | undefined;
     limit?: number;
     keyword?: string;
     genre?: number | null;

@@ -50,7 +50,7 @@ export type ReplayEvent = ReplayFrame | ReplayPress | ReplayResume;
 export interface ReplayInfo {
     events: readonly ReplayEvent[];
     mods: ModAcronym[];
-    modSettings?: ModSettingsMap;
+    modSettings?: ModSettingsMap | undefined;
     mechanics: GameplayMechanics;
     player: string;
     date: number;

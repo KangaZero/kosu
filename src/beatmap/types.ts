@@ -305,5 +305,5 @@ export interface DifficultySummary {
     /** Star rating if known (online lookup or estimate); null when unknown. */
     stars: number | null;
     /** Where `stars` came from: computed locally, or the mirror's official value. */
-    starSource?: "local" | "online";
+    starSource?: "local" | "online" | undefined;
 }

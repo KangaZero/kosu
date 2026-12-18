@@ -118,7 +118,7 @@ export interface UIPlayOptions {
      * osu!stable sounds to prefer from the menu skin, replacing the slot's
      * own mapping (STABLE_UI_SOUNDS); [] plays lazer's sample only.
      */
-    skin?: readonly string[];
+    skin?: readonly string[] | undefined;
 }
 
 /** lazer's HoverSampleSet: which hover/select pair an element uses. */

@@ -88,7 +88,7 @@ export interface PlayerOptions {
     /** Watch this replay (lazer's ReplayPlayer) instead of playing; `mods` are the score's. */
     replay?: ReplayInfo | null;
     /** Replays: start watching from this song time (a backward seek). */
-    startAt?: number;
+    startAt?: number | undefined;
     /** Replays: the viewer's controls, carried across a backward seek's rebuild. */
     replayView?: ReplayViewState | null;
 }

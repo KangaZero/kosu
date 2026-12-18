@@ -123,7 +123,7 @@ class ListRow extends UIComponent {
             selected?: boolean;
             dim?: boolean;
             leading?: IconName;
-            tooltip?: string;
+            tooltip?: string | undefined;
             icons?: { name: IconName; tooltip: string; onClick: () => void; active?: boolean }[];
         } = {}
     ) {
@@ -192,8 +192,8 @@ interface DragState {
     pointer: Point;
     /** Scaling: the box corner (component units) that stays put, and where the dragged one started (area px). */
     fixed?: Point;
-    fixedArea?: Point;
-    handleArea?: Point;
+    fixedArea?: Point | undefined;
+    handleArea?: Point | undefined;
     moved: boolean;
 }
 
