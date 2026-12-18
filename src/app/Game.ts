@@ -223,7 +223,7 @@ export class Game {
         this.fps = new FpsCounter(app.loop.stats);
 
         const tapGuard = new TapGuard();
-        tapGuard.watch(app.root);
+        tapGuard.watch(window);
         installUIContext({
             popupLayer: app.popupLayer,
             popups: {

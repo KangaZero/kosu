@@ -36,6 +36,11 @@ export interface GameplayMenuContent {
 
 /** lazer's GameplayMenuOverlay constants. */
 const TRANSITION_DURATION = 200;
+/**
+ * Pixi label of both gameplay menus (this and LegacyGameplayMenu), so tools
+ * and the browser tests find them with `getChildByLabel`.
+ */
+export const GAMEPLAY_MENU_LABEL = "gameplay menu";
 const BUTTON_HEIGHT = 80;
 const BUTTON_SPACING = 2;
 const SIDE_PADDING = 50;
@@ -69,6 +74,7 @@ export class GameplayMenu extends UIComponent {
 
     constructor(private readonly triangles: Texture) {
         super();
+        this.label = GAMEPLAY_MENU_LABEL;
         this.title = label("", { size: 48, weight: "600", letterSpacing: 5, color: Colors.yellow });
         this.description = label("", { size: 18, weight: "500", color: Colors.grayC });
         this.title.anchor.set(ANCHOR_CENTRE);
@@ -271,6 +277,8 @@ class DialogButton extends UIComponent {
         triangles: Texture
     ) {
         super();
+        // Its caption: tools and the browser tests find a button by what it says.
+        this.label = text;
         const ramp = rampTexture();
         this.glowL = new Sprite(ramp);
         this.glowM = new Sprite(Texture.WHITE);

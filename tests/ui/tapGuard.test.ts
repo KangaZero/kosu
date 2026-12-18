@@ -1,4 +1,4 @@
-import { Container, EventBoundary, FederatedPointerEvent } from "pixi.js";
+import { EventBoundary, FederatedPointerEvent } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import { TapGuard } from "@/ui/TapGuard";
 
@@ -11,11 +11,16 @@ function pointerEvent(pointerId: number): FederatedPointerEvent {
     return event;
 }
 
-function watchedGuard(): { guard: TapGuard; root: Container } {
-    const root = new Container({ eventMode: "static" });
+/** A DOM pointerdown, as the browser dispatches it on `window`. */
+function domPointerDown(pointerId: number): Event {
+    return Object.assign(new Event("pointerdown"), { pointerId });
+}
+
+function watchedGuard(): { guard: TapGuard; target: EventTarget } {
+    const target = new EventTarget();
     const guard = new TapGuard();
-    guard.watch(root);
-    return { guard, root };
+    guard.watch(target);
+    return { guard, target };
 }
 
 describe("TapGuard", () => {
@@ -27,17 +32,17 @@ describe("TapGuard", () => {
     });
 
     it("keeps swallowing until the claimed pointer presses again", () => {
-        const { guard, root } = watchedGuard();
+        const { guard, target } = watchedGuard();
         guard.claim(MOUSE);
         expect(guard.swallows(pointerEvent(MOUSE))).toBe(true);
-        root.emit("pointerdowncapture", pointerEvent(MOUSE));
+        target.dispatchEvent(domPointerDown(MOUSE));
         expect(guard.swallows(pointerEvent(MOUSE))).toBe(false);
     });
 
     it("tracks each pointer on its own", () => {
-        const { guard, root } = watchedGuard();
+        const { guard, target } = watchedGuard();
         guard.claim(FINGER);
-        root.emit("pointerdowncapture", pointerEvent(MOUSE));
+        target.dispatchEvent(domPointerDown(MOUSE));
         expect(guard.swallows(pointerEvent(FINGER))).toBe(true);
         expect(guard.swallows(pointerEvent(MOUSE))).toBe(false);
     });
