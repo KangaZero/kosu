@@ -1,7 +1,7 @@
 // Convert a TrueType/OpenType font to WOFF2 (same glyphs and tables, Brotli-packed):
 //   node tools/woff2.mjs public/assets/fonts/Exo2.ttf   → public/assets/fonts/Exo2.woff2
 // The UI font (Exo 2) ships as WOFF2: ~300 KB per style as TTF, ~110 KB as WOFF2.
-// fontverter comes with the subset-font devDependency (tools/iconFont.ts).
+// fontverter is a devDependency of its own: pnpm does not expose subset-font's copy.
 import fs from "node:fs";
 import fontverter from "fontverter";
 
