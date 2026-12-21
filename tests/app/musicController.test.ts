@@ -33,6 +33,9 @@ const PREVIEW_TIME_MS = 56_222;
 const STREAMED_TO_MS = 56_722;
 /** A seek target inside the song. */
 const SEEK_TO_MS = 30_000;
+/** The stub song's length (s), and a PreviewTime past its end (ms). */
+const SONG_SECONDS = 90;
+const PAST_THE_END_MS = 120_000;
 /** Rate mods: NC (pitch follows the speed), DT (pitch kept), and NC at a custom speed (keeps NC's pitch). */
 const NIGHTCORE: MusicRate = { rate: 1.5, pitch: 1.5 };
 const DOUBLE_TIME: MusicRate = { rate: 1.5, pitch: 1 };
@@ -267,6 +270,25 @@ describe("MusicController streaming while decoding", () => {
         await music.playSet(set, { fromPreview: true });
         expect(FakeAudioElement.created).toHaveLength(0);
         expect(music.currentTrack).not.toBeNull();
+    });
+
+    it("starts the decoded track at lazer's fallback point when the stream started past the end", async () => {
+        const { music, set, context } = await setUp(
+            { duration: SONG_SECONDS },
+            FIXTURE_OSU.replace(/^PreviewTime:.*$/m, `PreviewTime: ${PAST_THE_END_MS}`)
+        );
+        const decodes = holdDecodes(context);
+        const playing = music.playSet(set, { fromPreview: true });
+        await vi.waitFor(() => expect(FakeAudioElement.created).toHaveLength(1));
+        const stream = elementAt(FakeAudioElement.created, 0);
+        await vi.waitFor(() => expect(stream.paused).toBe(false));
+        // Like a browser: started past the end, it plays straight into the end.
+        stream.ended = true;
+        stream.emit("ended");
+
+        decodes.release();
+        await playing;
+        expect(startedFromMs(context)).toBeCloseTo(previewPointMs(-1, SONG_SECONDS * MILLISECONDS_PER_SECOND));
     });
 });
 

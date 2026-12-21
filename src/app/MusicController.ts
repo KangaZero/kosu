@@ -198,14 +198,15 @@ export class MusicController {
             this.dropStream(stream);
             this.replaceTrack(track, set.key);
             if (!stream) this.loadTimeline(set, signal);
+            // Where the stream got to. Past the end (it started from a PreviewTime beyond it), it carries nothing over.
+            const streamedMs = handover !== null && handover.positionMs < track.duration ? handover.positionMs : null;
+            const start = streamedMs ?? (options.fromPreview ? previewPointMs(set.previewTime, track.duration) : 0);
             if (handover && !handover.playing) {
                 // Paused while it streamed: the track waits there, paused.
-                track.seek(handover.positionMs);
+                track.seek(start);
                 this.playingState.value = false;
                 return;
             }
-            const start =
-                handover?.positionMs ?? (options.fromPreview ? previewPointMs(set.previewTime, track.duration) : 0);
             if (handover?.audible) track.playFrom(start, HANDOVER_FADE_MS, handover.outputLagMs);
             else track.playFrom(start, fadeInMs);
             this.playingState.value = true;
