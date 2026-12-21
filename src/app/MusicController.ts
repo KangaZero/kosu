@@ -15,8 +15,8 @@ import { coverUrl, type OnlineSet, previewUrl } from "@/online/providers";
 const STOP_FADE_MS = 300;
 const PAUSE_FADE_MS = 200;
 const REPLACE_FADE_MS = 250;
-/** Playing from the preview point fades in over this long (ms). */
-const PREVIEW_FADE_IN_MS = 600;
+/** Playing from the preview point fades in as fast as the replaced track fades out: an even crossfade. */
+const PREVIEW_FADE_IN_MS = REPLACE_FADE_MS;
 /** Without a preview time, the preview point is this far into the song (fraction of its length). */
 const FALLBACK_PREVIEW_POSITION = 0.4;
 /** Previous restarts the song instead once it has played this long (ms), like osu!. */
