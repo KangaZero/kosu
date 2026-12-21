@@ -47,15 +47,6 @@ const BAR_LEFT_INSET = BAR_RIGHT_GAP + BAR_WIDTH;
 /** Content alpha at the start of a refresh flash. */
 const FLASH_ALPHA = 0.6;
 
-export interface ScrollContainerOptions {
-    /**
-     * Lean of a parallelogram viewport (horizontal offset per pixel of
-     * height, e.g. lazer's 0.2 SHEAR): the mask and the scrollbar follow
-     * the slanted edges. 0 (default) is a plain rectangle.
-     */
-    shear?: number;
-}
-
 /**
  * Vertical scroller modelled on osu-framework's ScrollContainer:
  * eased wheel scrolling, 1:1 dragging (mouse or touch) with fling
@@ -87,11 +78,9 @@ export class ScrollContainer extends UIComponent {
     padBottom = 0;
     /** Pixels per wheel notch. */
     wheelStep = 80;
-    private readonly shear: number;
 
-    constructor(opts: ScrollContainerOptions = {}) {
+    constructor() {
         super();
-        this.shear = opts.shear ?? 0;
         this.addChild(this.content, this.maskG, this.bar);
         this.content.mask = this.maskG;
         this.bar.alpha = 0;
@@ -149,16 +138,7 @@ export class ScrollContainer extends UIComponent {
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
         (this.hitArea as Rectangle).height = h;
-        if (this.shear > 0) {
-            // Top edge spans [h·shear, w], bottom edge [0, w − h·shear].
-            const s = h * this.shear;
-            this.maskG
-                .clear()
-                .poly([s, 0, w, 0, w - s, h, 0, h])
-                .fill(Colors.white);
-        } else {
-            this.maskG.clear().rect(0, 0, w, h).fill(Colors.white);
-        }
+        this.maskG.clear().rect(0, 0, w, h).fill(Colors.white);
         this.target = clamp(this.target, 0, this.maxScroll);
     }
 
@@ -276,25 +256,10 @@ export class ScrollContainer extends UIComponent {
         const barH = Math.max(MIN_BAR_HEIGHT, (h * h) / total);
         const t = clamp(this.current / max, 0, 1);
         const y = t * (h - barH);
-        if (this.shear > 0) {
-            // Slanted bar hugging the leaning right edge (x = w − y·shear).
-            const k = this.shear,
-                w = this._w;
-            const y0 = y + BAR_END_INSET,
-                y1 = y + barH - BAR_END_INSET;
-            const pts = [
-                { x: w - y0 * k - BAR_LEFT_INSET, y: y0 },
-                { x: w - y0 * k - BAR_RIGHT_GAP, y: y0 },
-                { x: w - y1 * k - BAR_RIGHT_GAP, y: y1 },
-                { x: w - y1 * k - BAR_LEFT_INSET, y: y1 },
-            ];
-            this.bar.clear().roundShape(pts, 2).fill(KangaColors.strokeFrom);
-        } else {
-            this.bar
-                .clear()
-                .roundRect(this._w - BAR_LEFT_INSET, y + BAR_END_INSET, BAR_WIDTH, barH - BAR_END_INSET * 2, 2)
-                .fill(KangaColors.strokeFrom);
-        }
+        this.bar
+            .clear()
+            .roundRect(this._w - BAR_LEFT_INSET, y + BAR_END_INSET, BAR_WIDTH, barH - BAR_END_INSET * 2, 2)
+            .fill(KangaColors.strokeFrom);
     }
 
     protected override onHoverChange(): void {

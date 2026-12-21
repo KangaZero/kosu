@@ -12,18 +12,10 @@ import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "@/gameplay
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { effectiveAr, effectiveOd } from "@/screens/select/filter";
 import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
-import {
-    coverFill,
-    EDGE_HIDE,
-    formatBpm,
-    formatLength,
-    shadeGradient,
-    WEDGE_RADIUS,
-    wedgeShade,
-} from "@/screens/select/visuals";
+import { coverFill, EDGE_HIDE, formatBpm, formatLength, wedgeCardGradient } from "@/screens/select/visuals";
 import { type IconName, icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
-import { Colors, SelectColors, SHEAR, starColor, starTextColor } from "@/ui/theme";
+import { Colors, KangaColors, Metrics, SelectColors, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const WEDGE_HEIGHT = 210;
@@ -31,10 +23,10 @@ const HARDER = SelectColors.harder;
 const EASIER = SelectColors.easier;
 /** Width until song select's first layout gives the real one (px). */
 const INITIAL_WIDTH = 640;
-/** Wedge fill until the beatmap art loads (or when there is none). */
-const PLACEHOLDER_COLOR = SelectColors.wedgePlaceholder;
-/** Bottom opacity (0–1) of the top-to-bottom darkening over the art. */
-const BOTTOM_SHADE_ALPHA = 0.3;
+/** How far the card runs past the screen's left edge, so the slide-in from the left never shows its end (px). */
+const LEFT_OVERHANG = 60;
+/** Width of the card's outline (px). */
+const BORDER_WIDTH = 1;
 /** On a set change the content fades in sliding left from this far right (px). */
 const CONTENT_SLIDE_DISTANCE = 16;
 /** Fraction of the wedge's width left of the attribute bars, which the title block shares. */
@@ -88,7 +80,7 @@ interface Bar {
 }
 
 /**
- * lazer's BeatmapInfoWedge: a sheared card showing the selected
+ * lazer's BeatmapInfoWedge: a kosu card showing the selected
  * difficulty over its background, plus attribute bars that reflect the
  * active mods (red = harder, blue = easier than the map's base values).
  */
@@ -115,23 +107,29 @@ export class BeatmapInfoWedge extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.version = label("", { size: 16, weight: "700", italic: true, color: Colors.yellowLight, shadow: true });
-        this.title = label("", { size: 28, weight: "700", italic: true, shadow: true });
-        this.artist = label("", { size: 18, weight: "600", italic: true, shadow: true });
-        this.mapper = label("", { size: 13, weight: "500", color: Colors.grayD, shadow: true });
+        this.version = label("", {
+            size: 16,
+            weight: "700",
+            italic: true,
+            color: KangaColors.strokeFrom,
+            shadow: true,
+        });
+        this.title = label("", { size: 28, weight: "700", italic: true, color: KangaColors.foreground, shadow: true });
+        this.artist = label("", { size: 18, weight: "600", italic: true, color: KangaColors.muted, shadow: true });
+        this.mapper = label("", { size: 13, weight: "500", color: KangaColors.muted, shadow: true });
         this.starText = label("", { size: 13, weight: "800", color: Colors.white });
         this.starText.anchor.set(ANCHOR_CENTRE);
         this.content.addChild(this.version, this.title, this.artist, this.mapper, this.starPill, this.starText);
         const statIcons: IconName[] = ["clock", "music", "circle", "sliders"];
         for (const name of statIcons) {
-            const glyph = icon(name, STAT_ICON_SIZE, Colors.yellow);
-            const text = label("", { size: 14, weight: "600", shadow: true });
+            const glyph = icon(name, STAT_ICON_SIZE, KangaColors.strokeTo);
+            const text = label("", { size: 14, weight: "600", color: KangaColors.foreground, shadow: true });
             text.anchor.set(0, ANCHOR_CENTRE);
             this.content.addChild(glyph, text);
             this.stats.push({ glyph, text });
         }
         for (const cap of ["CS", "HP", "OD", "AR", "★"]) {
-            const caption = label(cap, { size: 12, weight: "700", color: Colors.grayD, shadow: true });
+            const caption = label(cap, { size: 12, weight: "700", color: KangaColors.muted, shadow: true });
             caption.anchor.set(0, ANCHOR_CENTRE);
             const value = label("", { size: 12, weight: "700", shadow: true });
             value.anchor.set(1, ANCHOR_CENTRE);
@@ -175,39 +173,34 @@ export class BeatmapInfoWedge extends UIComponent {
         this.refresh();
     }
 
-    private get shear(): number {
-        return this._h * SHEAR;
-    }
-
     /**
      * Pinned to the top-left corner (under the toolbar): the top and left
-     * edges run past the screen edge (EDGE_HIDE), so only the free
-     * bottom-right corner is rounded. The right edge leans with the
-     * global SHEAR, parallel to the filter control's left edge.
+     * edges run past the screen edge (EDGE_HIDE, LEFT_OVERHANG), so only
+     * the free bottom-right corner is rounded. The card gradient covers
+     * the beatmap art (or a plain card until it loads), with a 1 px border
+     * along the visible edges.
      */
     private drawShape(): void {
-        const w = this._w,
-            h = this._h,
-            s = this.shear;
-        const g = this.shape;
-        const top = -EDGE_HIDE,
-            left = -60;
-        const pts = [
-            { x: left, y: top, radius: 0 },
-            { x: w + s + EDGE_HIDE * SHEAR, y: top, radius: 0 },
-            { x: w, y: h, radius: WEDGE_RADIUS },
-            { x: left, y: h, radius: 0 },
-        ];
-        const fullW = w + s + EDGE_HIDE * SHEAR - left,
-            fullH = h - top;
-        g.clear();
-        if (this.texture) g.roundShape(pts, 0).fill(coverFill(this.texture, left, top, fullW, fullH));
-        else g.roundShape(pts, 0).fill(PLACEHOLDER_COLOR);
-        // Light shading: the art stays bright, text keeps its shadows.
-        g.roundShape(pts, 0).fill(wedgeShade());
-        g.roundShape(pts, 0).fill(shadeGradient(0, BOTTOM_SHADE_ALPHA, true));
-        const accent = this.diff ? starColor(this.stars) : Colors.gray6;
-        g.roundShape(pts, 0).stroke({ width: 3, color: accent, alpha: 0.9 });
+        const width = this._w,
+            height = this._h;
+        const left = -LEFT_OVERHANG,
+            top = -EDGE_HIDE;
+        const graphics = this.shape.clear();
+        const outline = (inset: number): Graphics =>
+            graphics.roundShape(
+                [
+                    { x: left, y: top, radius: 0 },
+                    { x: width - inset, y: top, radius: 0 },
+                    { x: width - inset, y: height - inset, radius: Metrics.cornerRadius },
+                    { x: left, y: height - inset, radius: 0 },
+                ],
+                0
+            );
+        const fullWidth = width - left,
+            fullHeight = height - top;
+        outline(0).fill(this.texture ? coverFill(this.texture, left, top, fullWidth, fullHeight) : KangaColors.card);
+        outline(0).fill(wedgeCardGradient());
+        outline(BORDER_WIDTH / 2).stroke({ width: BORDER_WIDTH, color: KangaColors.border });
     }
 
     /** Recompute the mod-adjusted rating when the beatmap or rating mods change. */
@@ -264,7 +257,7 @@ export class BeatmapInfoWedge extends UIComponent {
             x += STAT_TEXT_INDENT + st.text.width + STAT_GAP;
         });
 
-        // Star pill at the top-right (inside the shear).
+        // Star pill at the top-right.
         const stars = this.stars;
         this.starText.text = `★ ${formatStars(stars)}`;
         this.starText.tint = starTextColor(stars);
@@ -308,19 +301,19 @@ export class BeatmapInfoWedge extends UIComponent {
             /** Fill width for a 0–1 share of the bar, never narrower than a round dot. */
             const fillWidth = (share: number): number => Math.max(MIN_BAR_FILL_WIDTH, barW * share);
             g.clear();
-            barShape(barW).fill({ color: Colors.black, alpha: 0.4 });
+            barShape(barW).fill(KangaColors.background);
             const baseT = clamp01(base / max);
             const effT = clamp01(eff / max);
-            const color = isStars ? starColor(this.stars) : Colors.white;
+            const color = isStars ? starColor(this.stars) : KangaColors.foreground;
             if (Math.abs(eff - base) < UNCHANGED_TOLERANCE) {
                 if (baseT > 0) barShape(fillWidth(baseT)).fill(color);
-                bar.value.tint = Colors.white;
+                bar.value.tint = KangaColors.foreground;
             } else if (eff > base) {
                 barShape(fillWidth(effT)).fill(HARDER);
-                if (baseT > 0) barShape(fillWidth(baseT)).fill(Colors.white);
+                if (baseT > 0) barShape(fillWidth(baseT)).fill(KangaColors.foreground);
                 bar.value.tint = HARDER;
             } else {
-                if (baseT > 0) barShape(fillWidth(baseT)).fill({ color: Colors.white, alpha: 0.35 });
+                if (baseT > 0) barShape(fillWidth(baseT)).fill({ color: KangaColors.foreground, alpha: 0.35 });
                 if (effT > 0) barShape(fillWidth(effT)).fill(EASIER);
                 bar.value.tint = EASIER;
             }

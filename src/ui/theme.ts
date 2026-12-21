@@ -127,6 +127,8 @@ export const KangaMetrics = {
     driftAlpha: 0.7,
     /** How far a hovered surface's colour mixes toward the accent, 0–1. */
     hoverAccent: 0.3,
+    /** Blur radius of the soft brand glow around a selected surface (song select's difficulty panel), px. */
+    selectionGlow: 10,
 } as const;
 
 /*
@@ -172,23 +174,9 @@ export const SelectColors = {
     /** Star-rating change arrows in the info wedge: harder (red) and easier (blue). */
     harder: 0xff6666,
     easier: 0x66ccff,
-    /** Fills until beatmap art loads (or when there is none): info wedge, set panel, details dialog cover. */
-    wedgePlaceholder: 0x2c2c38,
-    setPanelPlaceholder: 0x3a3a4a,
-    detailsCoverPlaceholder: 0x2a2a36,
-    /** Beatmap details dialog card. */
-    detailsCard: 0x1e1c24,
-    /** Unselected difficulty panel background. */
-    difficultyIdle: 0x30303e,
     /** Grade letters: on coloured leaderboard pills, and on silver rank badges. */
     gradeTextOnPill: 0x2a1a00,
     silverGradeText: 0x34343f,
-    /** Footer "Import .osz files" action. */
-    importAction: 0xd98a00,
-    /** Manage collections dialog (lazer's OsuColour.GreySeaFoam*), and the delete button while hovered. */
-    collectionsSeafoamDark: 0x2c3532,
-    collectionsSeafoamDarker: 0x1e2422,
-    collectionDeleteHover: 0xff4455,
 } as const;
 
 /** Gameplay, its HUD and the pause/loading screens. */

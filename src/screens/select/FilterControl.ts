@@ -1,17 +1,17 @@
-import { Graphics, type Text } from "pixi.js";
+import { Graphics, Rectangle, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
 import { formatNumber } from "@/core/format";
 import { type Labelled, labelledValues } from "@/core/labelled";
 import { clamp } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
-import { EDGE_HIDE, WEDGE_RADIUS } from "@/screens/select/visuals";
+import { EDGE_HIDE } from "@/screens/select/visuals";
 import { SONG_SORTS, type SongSort } from "@/settings/Settings";
 import { collections } from "@/storage/Collections";
 import { Dropdown } from "@/ui/Dropdown";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
-import { Colors, SHEAR } from "@/ui/theme";
+import { KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const FILTER_HEIGHT = 96;
@@ -42,6 +42,8 @@ const MAX_COLLECTION_WIDTH = 220;
 const MIN_COUNT_WIDTH = 90;
 const COUNT_GAP = 12;
 const COUNT_HIDE_THRESHOLD = 100;
+/** Width of the panel's outline (px). */
+const BORDER_WIDTH = 1;
 
 /** lazer's ManageCollectionsFilterMenuItem: never selected, opens the dialog. */
 const MANAGE_ITEM = "\u0000manage";
@@ -91,10 +93,9 @@ export class FilterControl extends UIComponent {
     private readonly sortCaption: Text;
     private readonly count: Text;
     /**
-     * Wide layout: pinned to the top-right corner, leaning left edge with
-     * the global SHEAR (parallel to the info wedge's right edge) and only
-     * the free bottom-left corner rounded. Narrow layout (below the
-     * wedge, edge to edge): a plain band.
+     * Wide layout: pinned to the top-right corner, its top and right edges
+     * past the screen edge so only the free bottom-left corner is rounded.
+     * Narrow layout (below the wedge, edge to edge): a plain band.
      */
     private fullWidth = false;
 
@@ -103,15 +104,16 @@ export class FilterControl extends UIComponent {
         this.search = new SearchTextBox({
             placeholder: "type to search",
             icon: "search",
-            color: Colors.black,
-            alpha: 0.55,
+            color: KangaColors.background,
+            alpha: 1,
+            border: KangaColors.border,
             keepFocusOnCommit: true,
             maxLength: 200,
             fontSize: 17,
         });
-        this.sort = new Dropdown(SORT_ITEMS, game.settings.songSort, Colors.blue, { shear: SHEAR });
+        this.sort = new Dropdown(SORT_ITEMS, game.settings.songSort);
         const store = collections();
-        this.collection = new Dropdown(this.collectionItems(), this.collectionValue, Colors.blue, { shear: SHEAR });
+        this.collection = new Dropdown(this.collectionItems(), this.collectionValue);
         this.disposer.add(store.filter.bind((v) => (this.collectionValue.value = v), true));
         this.disposer.add(
             this.collectionValue.bind((v, prev) => {
@@ -125,9 +127,9 @@ export class FilterControl extends UIComponent {
             })
         );
         this.disposer.add(store.changed.add(() => this.collection.setItems(this.collectionItems())));
-        this.sortCaption = label("sort by", { size: 13, weight: "700", color: Colors.blueLight });
+        this.sortCaption = label("sort by", { size: 13, weight: "700", color: KangaColors.muted });
         this.sortCaption.anchor.set(0, ANCHOR_CENTRE);
-        this.count = label("", { size: 13, weight: "600", color: Colors.grayC });
+        this.count = label("", { size: 13, weight: "600", color: KangaColors.muted });
         this.count.anchor.set(1, ANCHOR_CENTRE);
         this.addChild(this.bg, this.search, this.sortCaption, this.sort, this.collection, this.count);
         // Clicks on the backdrop shouldn't fall through to the carousel.
@@ -161,43 +163,55 @@ export class FilterControl extends UIComponent {
         this.count.text = `${formatNumber(shown)} ${filtered ? (shown === 1 ? "match" : "matches") : shown === 1 ? "beatmap" : "beatmaps"}`;
     }
 
-    protected override onResize(w: number, h: number): void {
-        const skew = this.fullWidth ? 0 : h * SHEAR;
-        const g = this.bg.clear();
-        if (this.fullWidth) {
-            g.rect(-EDGE_HIDE, 0, w + EDGE_HIDE * 2, h);
-        } else {
-            g.roundShape(
+    /**
+     * Background panel with a 1 px border. The band runs past both screen
+     * edges; the corner panel past the top and right ones (under the
+     * toolbar), so only the bottom-left corner shows rounded.
+     */
+    private drawPanel(width: number, height: number): void {
+        const inset = BORDER_WIDTH / 2;
+        const left = this.fullWidth ? -EDGE_HIDE : inset;
+        const top = this.fullWidth ? inset : -EDGE_HIDE;
+        const right = width + EDGE_HIDE;
+        const bottom = height - inset;
+        const bottomLeftRadius = this.fullWidth ? 0 : Metrics.cornerRadius;
+        this.bg
+            .clear()
+            .roundShape(
                 [
-                    { x: skew + EDGE_HIDE * SHEAR, y: -EDGE_HIDE, radius: 0 },
-                    { x: w + EDGE_HIDE, y: -EDGE_HIDE, radius: 0 },
-                    { x: w + EDGE_HIDE, y: h, radius: 0 },
-                    { x: 0, y: h, radius: WEDGE_RADIUS },
+                    { x: left, y: top, radius: 0 },
+                    { x: right, y: top, radius: 0 },
+                    { x: right, y: bottom, radius: 0 },
+                    { x: left, y: bottom, radius: bottomLeftRadius },
                 ],
                 0
-            );
-        }
-        g.fill({ color: Colors.black, alpha: 0.6 });
-        this.hitArea = { contains: (x: number, y: number) => y >= 0 && y <= h && x >= skew * (1 - y / h) && x <= w };
+            )
+            .fill(KangaColors.background)
+            .stroke({ width: BORDER_WIDTH, color: KangaColors.border });
+    }
+
+    protected override onResize(width: number, height: number): void {
+        this.drawPanel(width, height);
+        this.hitArea = new Rectangle(0, 0, width, height);
         const left = this.fullWidth ? FULL_WIDTH_LEFT_PADDING : CORNER_LEFT_PADDING;
         const right = 20;
         this.search.position.set(left, SEARCH_TOP);
-        this.search.resize(w - left - right, SEARCH_HEIGHT);
+        this.search.resize(width - left - right, SEARCH_HEIGHT);
         const rowY = SEARCH_TOP + SEARCH_HEIGHT + CONTROLS_ROW_GAP + DROPDOWN_HEIGHT / 2;
         this.sortCaption.position.set(left + 2, rowY);
         this.sort.position.set(left + this.sortCaption.width + 10, rowY - DROPDOWN_HEIGHT / 2);
-        this.sort.resize(clamp(w * SORT_WIDTH_FRACTION, MIN_SORT_WIDTH, MAX_SORT_WIDTH), DROPDOWN_HEIGHT);
+        this.sort.resize(clamp(width * SORT_WIDTH_FRACTION, MIN_SORT_WIDTH, MAX_SORT_WIDTH), DROPDOWN_HEIGHT);
         // Collection dropdown fills what the count leaves (lazer puts it beside sort/group).
-        const colX = this.sort.x + this.sort.w + 10;
-        let colW = Math.min(
+        const collectionLeft = this.sort.x + this.sort.width + 10;
+        let collectionWidth = Math.min(
             MAX_COLLECTION_WIDTH,
-            w - right - Math.max(MIN_COUNT_WIDTH, this.count.width) - COUNT_GAP - colX
+            width - right - Math.max(MIN_COUNT_WIDTH, this.count.width) - COUNT_GAP - collectionLeft
         );
         // Narrow: the filter matters more than the count.
-        this.count.visible = colW >= COUNT_HIDE_THRESHOLD;
-        if (!this.count.visible) colW = Math.min(MAX_COLLECTION_WIDTH, w - right - colX);
-        this.collection.position.set(colX, rowY - DROPDOWN_HEIGHT / 2);
-        this.collection.resize(Math.max(MIN_COLLECTION_WIDTH, colW), DROPDOWN_HEIGHT);
-        this.count.position.set(w - right, rowY);
+        this.count.visible = collectionWidth >= COUNT_HIDE_THRESHOLD;
+        if (!this.count.visible) collectionWidth = Math.min(MAX_COLLECTION_WIDTH, width - right - collectionLeft);
+        this.collection.position.set(collectionLeft, rowY - DROPDOWN_HEIGHT / 2);
+        this.collection.resize(Math.max(MIN_COLLECTION_WIDTH, collectionWidth), DROPDOWN_HEIGHT);
+        this.count.position.set(width - right, rowY);
     }
 }

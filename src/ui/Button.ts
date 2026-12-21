@@ -8,8 +8,8 @@ import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, Metrics, SHEAR } from "@/ui/theme";
-import { UIComponent } from "@/ui/UIComponent";
+import { Colors, KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** Button caption size when `fontSize` isn't given, px. */
 const DEFAULT_FONT_SIZE = 15;
@@ -55,13 +55,12 @@ const BACK_BUTTON_HEIGHT = 50;
 /** Back button: x of the arrow's centre and of the caption's left edge, px. */
 const BACK_ARROW_X = 32;
 const BACK_CAPTION_X = 52;
-/** Back button: width of the pink tab at rest, before the hover extension, px. */
+/** Back button: width of the card tab at rest, before the hover extension, px. */
 const BACK_TAB_WIDTH = 120;
-/** Back button dark edge strip: starts this far inside the tab's right edge and overhangs it by the second value, px. */
-const BACK_EDGE_INSET = 8;
-const BACK_EDGE_OVERHANG = 4;
 /** How far the back button's tab slides out on hover, px. */
 const BACK_HOVER_EXTEND = 20;
+/** Back button arrow colour change on hover, ms. */
+const BACK_ARROW_TINT_DURATION = 200;
 
 /** A button's accent: a colour, or "brand" for the cyan → pink gradient strip (a screen's primary action). */
 export type ButtonAccent = number | "brand";
@@ -313,11 +312,17 @@ export class IconButton extends UIComponent {
 }
 
 /**
- * lazer's bottom-left back button: a pink sheared tab with an arrow and
- * "back" label that slides out further on hover.
+ * lazer's bottom-left back button as a kosu card: a bordered tab, flush
+ * with the screen's left edge, with an arrow and "back" label. On hover the
+ * tab slides out further and the muted arrow lights up.
  */
 export class BackButton extends UIComponent {
-    private readonly shape = new Graphics();
+    private readonly tab = new Box({
+        color: KangaColors.card,
+        radius: Metrics.cornerRadius,
+        border: { width: CARD_BORDER_WIDTH, color: KangaColors.border },
+        corners: "right",
+    });
     private readonly arrow: Text;
     private readonly caption: Text;
     private readonly content = new Container();
@@ -325,9 +330,11 @@ export class BackButton extends UIComponent {
 
     constructor() {
         super();
-        this.addChild(this.shape);
+        this.addChild(this.tab);
+        // Drawn white and tinted, so hover can tween the tint.
         this.arrow = icon("chevronLeft", BACK_TEXT_SIZE, Colors.white);
-        this.caption = label("back", { size: BACK_TEXT_SIZE, weight: "600" });
+        this.arrow.tint = KangaColors.muted;
+        this.caption = label("back", { size: BACK_TEXT_SIZE, weight: "600", color: KangaColors.foreground });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
         this.content.addChild(this.arrow, this.caption);
         this.addChild(this.content);
@@ -336,29 +343,14 @@ export class BackButton extends UIComponent {
         this.resize(BACK_BUTTON_WIDTH, BACK_BUTTON_HEIGHT);
     }
 
-    protected override onResize(_w: number, h: number): void {
-        this.redraw();
-        this.arrow.position.set(BACK_ARROW_X, h / 2);
-        this.caption.position.set(BACK_CAPTION_X, h / 2);
+    protected override onResize(_width: number, height: number): void {
+        this.resizeTab();
+        this.arrow.position.set(BACK_ARROW_X, height / 2);
+        this.caption.position.set(BACK_CAPTION_X, height / 2);
     }
 
-    private redraw(): void {
-        const h = this._h;
-        const w = BACK_TAB_WIDTH + this.extend;
-        const shear = h * SHEAR;
-        const g = this.shape;
-        g.clear();
-        g.poly([0, 0, w + shear, 0, w, h, 0, h]).fill(Colors.pink);
-        g.poly([
-            w - BACK_EDGE_INSET + shear,
-            0,
-            w + shear + BACK_EDGE_OVERHANG,
-            0,
-            w + BACK_EDGE_OVERHANG,
-            h,
-            w - BACK_EDGE_INSET,
-            h,
-        ]).fill({ color: Colors.pinkDark });
+    private resizeTab(): void {
+        this.tab.resize(BACK_TAB_WIDTH + this.extend, this._h);
     }
 
     protected override onHoverChange(hovered: boolean): void {
@@ -371,9 +363,10 @@ export class BackButton extends UIComponent {
                 ease: "OutElastic",
                 onUpdate: () => {
                     this.content.x = this.extend / 2;
-                    this.redraw();
+                    this.resizeTab();
                 },
             }
         );
+        tweenTint(this.arrow, hovered ? KangaColors.foreground : KangaColors.muted, BACK_ARROW_TINT_DURATION);
     }
 }

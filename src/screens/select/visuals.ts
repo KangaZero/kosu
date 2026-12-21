@@ -2,11 +2,11 @@ import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
 import { cssRgba } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 /**
  * Small rendering helpers shared by song select panels: cover-fit texture
- * fills (no stencil masks needed for rounded/sheared shapes) and star rows.
+ * fills (no stencil masks needed for rounded shapes) and star rows.
  * Beatmap art itself comes from app/beatmapArt.
  */
 /** Texture fill matrix that covers a w×h box at (x, y) (CSS object-fit: cover). */
@@ -27,31 +27,29 @@ export function coverFill(tex: Texture, x: number, y: number, w: number, h: numb
  * show (lazer's CORNER_RADIUS_HIDE_OFFSET).
  */
 export const EDGE_HIDE = 20;
-/** Corner radius of the free corners of the top wedges. */
-export const WEDGE_RADIUS = 12;
+/** Info wedge card opacity over the beatmap art: at its left edge (behind the title block) and its right edge. */
+const WEDGE_CARD_LEFT_ALPHA = 0.95;
+const WEDGE_CARD_RIGHT_ALPHA = 0.7;
 
-/** Info wedge shade opacity: behind the title block, at the clear middle, and at both edges of the clear band. */
-const WEDGE_SHADE_LEFT_ALPHA = 0.62;
-const WEDGE_SHADE_CLEAREST_ALPHA = 0.18;
-const WEDGE_SHADE_EDGE_ALPHA = 0.38;
+let wedgeGradient: FillGradient | null = null;
 
 /**
- * Info wedge shading: darker behind the title block on the left, light in
- * the middle so the art shows, a touch darker again under the stat bars.
+ * Info wedge card over the beatmap art: KangaColors.card, nearly opaque
+ * behind the title block, letting the art through toward the right. One
+ * shared gradient (local texture space stretches it to any size).
  */
-export function wedgeShade(): FillGradient {
-    return new FillGradient({
+export function wedgeCardGradient(): FillGradient {
+    wedgeGradient ??= new FillGradient({
         type: "linear",
         start: { x: 0, y: 0 },
         end: { x: 1, y: 0 },
         colorStops: [
-            { offset: 0, color: cssRgba(Colors.black, WEDGE_SHADE_LEFT_ALPHA) },
-            { offset: 0.35, color: cssRgba(Colors.black, WEDGE_SHADE_EDGE_ALPHA) },
-            { offset: 0.6, color: cssRgba(Colors.black, WEDGE_SHADE_CLEAREST_ALPHA) },
-            { offset: 1, color: cssRgba(Colors.black, WEDGE_SHADE_EDGE_ALPHA) },
+            { offset: 0, color: cssRgba(KangaColors.card, WEDGE_CARD_LEFT_ALPHA) },
+            { offset: 1, color: cssRgba(KangaColors.card, WEDGE_CARD_RIGHT_ALPHA) },
         ],
         textureSpace: "local",
     });
+    return wedgeGradient;
 }
 
 /** Left-to-right darkening used over thumbnails so text stays readable. */

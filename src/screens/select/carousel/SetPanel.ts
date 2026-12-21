@@ -1,12 +1,13 @@
 import { Graphics, type Text, type Texture } from "pixi.js";
 import { cachedBeatmapArt } from "@/app/beatmapArt";
 import type { Game } from "@/app/Game";
+import { lerpColor } from "@/core/color";
 import { LatestRequest } from "@/core/LatestRequest";
 import { elementAt } from "@/core/typeHelpers";
 import type { FilterEntry } from "@/screens/select/filter";
 import { coverFill, shadeGradient } from "@/screens/select/visuals";
 import { fitText, label } from "@/ui/text";
-import { Colors, SelectColors, starColor } from "@/ui/theme";
+import { Colors, KangaColors, starColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const SET_HEIGHT = 80;
@@ -14,7 +15,7 @@ const RADIUS = 10;
 export const MAX_DOTS = 18;
 /**
  * Selection progress is redrawn in this many steps (set and difficulty
- * panels), so the border/glow only redraw when the change is visible.
+ * panels), so the border/ring only redraw when the change is visible.
  */
 export const SELECTION_STEPS = 20;
 /** Panel width (px) until the carousel's first resize. */
@@ -33,7 +34,7 @@ const MAPPER_GAP = 8;
 /** The mapper name hides when it would end closer than this to the panel's right edge, px. */
 const MAPPER_RIGHT_MARGIN = 30;
 /** Panel colour until the thumbnail loads (or when there is none). */
-const PLACEHOLDER_BACKGROUND = SelectColors.setPanelPlaceholder;
+const PLACEHOLDER_BACKGROUND = KangaColors.card;
 /** Thumbnail shading: black alpha at the left and right edges, 0–1. */
 const SHADE_LEFT_ALPHA = 0.6;
 const SHADE_RIGHT_ALPHA = 0.12;
@@ -48,16 +49,10 @@ const BADGE_RISE = 6;
 /** "VIDEO" badge pill: padding each side of the text and height, px. */
 const BADGE_HORIZONTAL_PADDING = 5;
 const BADGE_PILL_HEIGHT = 14;
-/** Border alpha when unselected, and how much full selection adds to it, 0–1. */
-const BORDER_IDLE_ALPHA = 0.18;
-const BORDER_SELECTED_ALPHA_GAIN = 0.82;
-/** Selection glow: rings drawn outside the border, and the spacing between them, px. */
-const GLOW_RINGS = 3;
-const GLOW_RING_SPACING = 3;
-/** Innermost glow ring alpha at full selection (0–1); ring i gets 1/i of it. */
-const GLOW_ALPHA = 0.18;
-/** White hover wash alpha while hovered, 0–1. */
-const HOVER_WASH_ALPHA = 0.08;
+/** Width of the panel's outline, px; it turns from the border colour to the brand midpoint as the set is selected. */
+const BORDER_WIDTH = 1;
+/** Brand-colour hover wash alpha while hovered, 0–1. */
+const HOVER_WASH_ALPHA = 0.12;
 
 /**
  * lazer's DrawableCarouselBeatmapSet: thumbnail panel with title, artist,
@@ -67,7 +62,6 @@ const HOVER_WASH_ALPHA = 0.08;
 export class SetPanel extends UIComponent {
     entry: FilterEntry | null = null;
     private readonly bg = new Graphics();
-    private readonly glow = new Graphics();
     private readonly border = new Graphics();
     private readonly hoverWash = new Graphics();
     private readonly dots = new Graphics();
@@ -89,13 +83,13 @@ export class SetPanel extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.title = label("", { size: 21, weight: "700", shadow: true });
-        this.artist = label("", { size: 15, weight: "600", shadow: true });
-        this.mapper = label("", { size: 12, weight: "500", color: Colors.grayC, shadow: true });
-        this.badge = label("VIDEO", { size: 10, weight: "800", color: Colors.black });
+        this.title = label("", { size: 21, weight: "700", color: KangaColors.foreground, shadow: true });
+        this.artist = label("", { size: 15, weight: "600", color: KangaColors.foreground, shadow: true });
+        this.mapper = label("", { size: 12, weight: "500", color: KangaColors.muted, shadow: true });
+        this.badge = label("VIDEO", { size: 10, weight: "800", color: KangaColors.background });
         this.hoverWash.alpha = 0;
+        this.hoverWash.tint = KangaColors.strokeMid;
         this.addChild(
-            this.glow,
             this.bg,
             this.hoverWash,
             this.border,
@@ -210,34 +204,23 @@ export class SetPanel extends UIComponent {
                 this.badge.width + 2 * BADGE_HORIZONTAL_PADDING,
                 BADGE_PILL_HEIGHT,
                 BADGE_PILL_HEIGHT / 2
-            ).fill(Colors.yellow);
+            ).fill(KangaColors.strokeFrom);
         }
     }
 
-    /** Border/glow reflect selectProgress; redrawn only when it changes visibly. */
+    /** The border reflects selectProgress; redrawn only when it changes visibly. */
     drawSelection(): void {
-        const p = Math.round(this.selectProgress * SELECTION_STEPS) / SELECTION_STEPS;
-        if (p === this.drawnSelect) return;
-        this.drawnSelect = p;
-        const w = this._w,
-            h = this._h;
+        const progress = Math.round(this.selectProgress * SELECTION_STEPS) / SELECTION_STEPS;
+        if (progress === this.drawnSelect) return;
+        this.drawnSelect = progress;
+        const inset = BORDER_WIDTH / 2;
         this.border
             .clear()
-            .roundRect(1, 1, w - 2, h - 2, RADIUS)
+            .roundRect(inset, inset, this._w - BORDER_WIDTH, this._h - BORDER_WIDTH, RADIUS - inset)
             .stroke({
-                width: 1 + 2 * p,
-                color: p > 0 ? Colors.yellow : Colors.white,
-                alpha: BORDER_IDLE_ALPHA + BORDER_SELECTED_ALPHA_GAIN * p,
+                width: BORDER_WIDTH,
+                color: lerpColor(KangaColors.border, KangaColors.strokeMid, progress),
             });
-        this.glow.clear();
-        if (p > 0) {
-            for (let i = 1; i <= GLOW_RINGS; i++) {
-                const ringOffset = i * GLOW_RING_SPACING;
-                this.glow
-                    .roundRect(-ringOffset, -ringOffset, w + 2 * ringOffset, h + 2 * ringOffset, RADIUS + ringOffset)
-                    .stroke({ width: 3, color: Colors.yellow, alpha: (GLOW_ALPHA / i) * p });
-            }
-        }
     }
 
     protected override onHoverChange(hovered: boolean): void {

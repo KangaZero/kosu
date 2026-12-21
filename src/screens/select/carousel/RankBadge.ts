@@ -6,7 +6,7 @@ import { rankingGradeElements } from "@/screens/results/rankingLayout";
 import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, SelectColors, SHEAR } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, SelectColors } from "@/ui/theme";
 
 export const RANK_BADGE_W = 38;
 export const RANK_BADGE_H = 17;
@@ -14,7 +14,11 @@ export const RANK_BADGE_H = 17;
 const SKIN_IMAGE_EXTRA_HEIGHT = 6;
 /** Outline colour: the grade colour mixed this far toward white, 0–1. */
 const OUTLINE_LIGHTEN = 0.45;
-/** Glossy upper part: height as a fraction of the badge's, and its white alpha on silver and other badges, 0–1. */
+/** Glow pill: how far it extends past the badge on every side (px), and its alpha, 0–1. */
+const GLOW_SPREAD = 2;
+const GLOW_ALPHA = 0.22;
+/** Glossy upper part: inset from the badge's edges (px), height as a fraction of the badge's, and its white alpha on silver and other badges, 0–1. */
+const GLOSS_INSET = 1;
 const GLOSS_HEIGHT_FRACTION = 0.48;
 const SILVER_GLOSS_ALPHA = 0.4;
 const GLOSS_ALPHA = 0.22;
@@ -42,8 +46,7 @@ export function smallGradeTexture(skin: LegacySkin | null | undefined, grade: Gr
 
 /**
  * kosu's take on lazer's TopLocalRank: the best local grade as a small
- * sheared tag in the grade's colour (kosu's footer/wedge shear), with a
- * glossy top edge and a soft glow. Silver grades (Hidden / Flashlight)
+ * pill in the grade's colour, with a glossy top edge and a soft glow. Silver grades (Hidden / Flashlight)
  * get a brushed-metal sheen; SS ranks a little sparkle. An imported skin's
  * ranking-*-small image replaces it (osu!stable's song select).
  */
@@ -92,21 +95,18 @@ export class RankBadge extends Container {
     private draw(grade: Grade): void {
         const w = RANK_BADGE_W,
             h = RANK_BADGE_H;
-        const s = h * SHEAR;
         const silver = isSilverGrade(grade);
         const ss = isSsGrade(grade);
         const color = gradeColor(grade);
         const light = lerpColor(color, Colors.white, OUTLINE_LIGHTEN);
-        // Parallelogram leaning like the rest of kosu's sheared chrome.
-        const shape = (x0: number, y0: number, x1: number, y1: number): number[] => {
-            const k = (y1 - y0) * SHEAR;
-            return [x0 + k, y0, x1, y0, x1 - k, y1, x0, y1];
-        };
         const g = this.g.clear();
-        g.poly(shape(-2, -2, w + 2, h + 2)).fill({ color, alpha: 0.22 });
-        g.poly(shape(0, 0, w, h)).fill(color);
+        /** A fully rounded pill from (left, top) to (right, bottom). */
+        const pill = (left: number, top: number, right: number, bottom: number): Graphics =>
+            g.roundRect(left, top, right - left, bottom - top, (bottom - top) / 2);
+        pill(-GLOW_SPREAD, -GLOW_SPREAD, w + GLOW_SPREAD, h + GLOW_SPREAD).fill({ color, alpha: GLOW_ALPHA });
+        pill(0, 0, w, h).fill(color);
         // Glossy upper half.
-        g.poly(shape(1 + s / 2, 1, w - 1, h * GLOSS_HEIGHT_FRACTION)).fill({
+        pill(GLOSS_INSET, GLOSS_INSET, w - GLOSS_INSET, h * GLOSS_HEIGHT_FRACTION).fill({
             color: Colors.white,
             alpha: silver ? SILVER_GLOSS_ALPHA : GLOSS_ALPHA,
         });
@@ -118,7 +118,7 @@ export class RankBadge extends Container {
                     alpha: 0.35,
                 });
         }
-        g.poly(shape(0, 0, w, h)).stroke({ width: 1, color: light, alpha: 0.9 });
+        pill(0, 0, w, h).stroke({ width: 1, color: light, alpha: 0.9 });
         if (ss) {
             // Four-point sparkle on the top-right corner.
             const cx = w - 1,

@@ -3,6 +3,7 @@ import type { Game } from "@/app/Game";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import type { ReadonlyBindable } from "@/core/Bindable";
+import { lerpColor } from "@/core/color";
 import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
@@ -15,12 +16,13 @@ import type { LegacySkin } from "@/skin/LegacySkin";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf, type ScoreRecord } from "@/storage/ScoreStore";
 import { Avatar } from "@/ui/Avatar";
+import { Box } from "@/ui/Box";
 import { ContextMenu, MENU_SPACER, type MenuEntry } from "@/ui/ContextMenu";
 import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, SelectColors } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, KangaColors, KangaMetrics, SelectColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const ROW_HEIGHT = 58;
@@ -34,10 +36,12 @@ const CASCADE_STAGGER_MS = 40;
 /** Rows past this one start together. */
 const CASCADE_STAGGERED_ROWS = 10;
 
-/** Score row: dark strip corner radius, and its opacity (0–1) at rest and when hovered with a replay to watch. */
+/** Score row: card corner radius and outline width (px); hovered with a replay to watch, the card mixes toward the brand. */
 const ROW_CORNER_RADIUS = 6;
-const ROW_ALPHA = 0.5;
-const ROW_HOVER_ALPHA = 0.7;
+const ROW_BORDER_WIDTH = 1;
+const ROW_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+/** Score row: width of the rank column left of the card (px). */
+const RANK_COLUMN_WIDTH = 36;
 /** Score row: grade pill's left offset inside the strip, and its size (px); the pill is fully rounded. */
 const GRADE_BADGE_LEFT = 10;
 const GRADE_BADGE_WIDTH = 46;
@@ -70,13 +74,15 @@ const DATE_BOTTOM_OFFSET = 22;
 const DATE_MIN_GAP = 8;
 /** Space kept free right of the score rows (px). */
 const ROW_RIGHT_GUTTER = 8;
-/** "Local Ranking" tab: caption top, and its yellow underline's height and width beyond the caption (px). */
+/** "Local Ranking" tab: caption top, and its accent underline's height and width beyond the caption (px). */
 const TAB_CAPTION_TOP = 6;
 const TAB_UNDERLINE_HEIGHT = 3;
 const TAB_UNDERLINE_EXTRA_WIDTH = 4;
 /** Score count text: inset from the right edge, and top (px). */
 const COUNT_RIGHT_INSET = 4;
 const COUNT_TOP = 8;
+/** Height of the line under the whole tab strip (px). */
+const TAB_LINE_HEIGHT = 2;
 /** Gap between the tab strip and the score list (px). */
 const TAB_LIST_GAP = 8;
 /** Empty state: trophy icon size and opacity (0–1), and the title and body text tops below the icon (px). */
@@ -104,11 +110,15 @@ export function scoreKeyFor(set: LibrarySet, diff: DifficultySummary): string {
 
 /**
  * lazer's LeaderboardScore, local flavour: position, grade badge, the
- * player's avatar, name and stats on a dark rounded strip, total score and
+ * player's avatar, name and stats on a bordered card, total score and
  * mods on the right.
  */
 class ScoreRow extends UIComponent {
-    private readonly bg = new Graphics();
+    private readonly card = new Box({
+        color: KangaColors.card,
+        radius: ROW_CORNER_RADIUS,
+        border: { width: ROW_BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly badge = new Graphics();
     private readonly position_: Text;
     private readonly grade: Text;
@@ -132,21 +142,21 @@ class ScoreRow extends UIComponent {
         super();
         // Every local score is this device's player.
         this.avatar = new Avatar(AVATAR_SIZE, avatar, { radius: 6 });
-        this.position_ = label("", { size: 17, weight: "700", color: Colors.white });
+        this.position_ = label("", { size: 17, weight: "700", color: KangaColors.muted });
         this.position_.anchor.set(ANCHOR_CENTRE);
         this.grade = label("", { size: 15, weight: "800", italic: true, color: Colors.white });
         this.grade.anchor.set(ANCHOR_CENTRE);
-        this.player = label("", { size: 17, weight: "700" });
-        this.stats = label("", { size: 13, weight: "600", color: Colors.grayC });
-        this.date = label("", { size: 12, weight: "600", color: Colors.gray9 });
+        this.player = label("", { size: 17, weight: "700", color: KangaColors.foreground });
+        this.stats = label("", { size: 13, weight: "600", color: KangaColors.muted });
+        this.date = label("", { size: 12, weight: "600", color: KangaColors.muted });
         this.date.anchor.set(1, 0);
-        this.score = label("", { size: 22, weight: "600" });
+        this.score = label("", { size: 22, weight: "600", color: KangaColors.foreground });
         this.score.anchor.set(1, 0);
-        this.replayGlyph = icon("circlePlay", REPLAY_ICON_SIZE, Colors.grayC);
+        this.replayGlyph = icon("circlePlay", REPLAY_ICON_SIZE, KangaColors.muted);
         this.replayGlyph.anchor.set(0, ANCHOR_CENTRE);
         this.gradeImage.anchor.set(ANCHOR_CENTRE);
         this.addChild(
-            this.bg,
+            this.card,
             this.position_,
             this.badge,
             this.grade,
@@ -190,11 +200,10 @@ class ScoreRow extends UIComponent {
     protected override onResize(w: number, h: number): void {
         const r = this.record;
         if (!r) return;
-        const boxX = 36;
-        this.bg
-            .clear()
-            .roundRect(boxX, 0, w - boxX, h, ROW_CORNER_RADIUS)
-            .fill({ color: Colors.black, alpha: this.hovered && r.hasReplay ? ROW_HOVER_ALPHA : ROW_ALPHA });
+        const boxX = RANK_COLUMN_WIDTH;
+        this.card.position.set(boxX, 0);
+        this.card.resize(w - boxX, h);
+        this.card.color = this.hovered && r.hasReplay ? ROW_HOVER_COLOR : KangaColors.card;
         this.position_.position.set(boxX / 2, h / 2);
         // Grade: a pill in the grade colour (lazer's DrawableRank), or the skin's small grade image.
         const skinned = smallGradeTexture(this.skin(), r.grade);
@@ -274,16 +283,21 @@ export class LocalLeaderboard extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.tab = label("Local Ranking", { size: 15, weight: "700", shadow: true });
-        this.countText = label("", { size: 13, weight: "600", color: Colors.grayC, shadow: true });
+        this.tab = label("Local Ranking", { size: 15, weight: "700", color: KangaColors.foreground, shadow: true });
+        this.countText = label("", { size: 13, weight: "600", color: KangaColors.muted, shadow: true });
         this.countText.anchor.set(1, 0);
-        const glyph = icon("trophy", TROPHY_ICON_SIZE, Colors.white);
+        const glyph = icon("trophy", TROPHY_ICON_SIZE, KangaColors.foreground);
         glyph.alpha = TROPHY_ICON_ALPHA;
-        this.emptyTitle = label("No scores yet", { size: 18, weight: "700", shadow: true });
+        this.emptyTitle = label("No scores yet", {
+            size: 18,
+            weight: "700",
+            color: KangaColors.foreground,
+            shadow: true,
+        });
         this.emptyBody = label("Play this difficulty to set the first score!", {
             size: 13,
             weight: "600",
-            color: Colors.grayD,
+            color: KangaColors.muted,
             shadow: true,
         });
         for (const t of [this.emptyTitle, this.emptyBody]) t.anchor.set(ANCHOR_CENTRE, 0);
@@ -424,15 +438,15 @@ export class LocalLeaderboard extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.tabBg
             .clear()
-            .rect(0, TAB_HEIGHT - 2, w, 2)
-            .fill({ color: Colors.white, alpha: 0.12 })
+            .rect(0, TAB_HEIGHT - TAB_LINE_HEIGHT, w, TAB_LINE_HEIGHT)
+            .fill(KangaColors.border)
             .rect(
                 0,
                 TAB_HEIGHT - TAB_UNDERLINE_HEIGHT,
                 this.tab.width + TAB_UNDERLINE_EXTRA_WIDTH,
                 TAB_UNDERLINE_HEIGHT
             )
-            .fill(Colors.yellow);
+            .fill(KangaColors.strokeFrom);
         this.tab.position.set(2, TAB_CAPTION_TOP);
         this.countText.position.set(w - COUNT_RIGHT_INSET, COUNT_TOP);
         const top = TAB_HEIGHT + TAB_LIST_GAP;

@@ -33,7 +33,7 @@ import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import { ContextMenu } from "@/ui/ContextMenu";
 import { label } from "@/ui/text";
-import { Colors, SelectColors, SHEAR, UiColors } from "@/ui/theme";
+import { KangaColors, KangaStatusColors } from "@/ui/theme";
 import { uiSounds } from "@/ui/UIContext";
 
 /** Music/background/leaderboard follow the selection after this pause (lazer debounces too). */
@@ -56,7 +56,7 @@ const WIDE_WEDGE_HEIGHT_FRACTION = 0.3;
 const WIDE_MIN_WEDGE_HEIGHT = 180;
 const WIDE_MAX_WEDGE_HEIGHT = 245;
 /** Wide layout: space between the wedge's right edge and the middle of the screen (px). */
-const WIDE_WEDGE_RIGHT_MARGIN = 16;
+const WIDE_WEDGE_RIGHT_MARGIN = 22;
 /** Wide layout: leaderboard's gap below the wedge, its left edge, and the height below which it hides (px). */
 const WEDGE_LEADERBOARD_GAP = 14;
 const LEADERBOARD_LEFT = 20;
@@ -160,7 +160,7 @@ export class SongSelectScreen extends Screen {
         this.empty.importFiles.onActivate = () => g.pickFiles();
         this.empty.visible = false;
 
-        this.footer = new SongSelectFooter(g.skin.tex("fadeDown"));
+        this.footer = new SongSelectFooter();
         this.footerSlot.addChild(this.footer);
         this.footerSlot.eventMode = "passive";
 
@@ -184,7 +184,7 @@ export class SongSelectScreen extends Screen {
                 icon: "trash",
                 first: "Delete",
                 second: "this beatmap set",
-                color: UiColors.danger,
+                color: KangaStatusColors.danger,
                 action: () => void this.confirmDelete(),
                 enabled: () => !!this.current,
             },
@@ -192,7 +192,7 @@ export class SongSelectScreen extends Screen {
                 icon: "eraser",
                 first: "Clear",
                 second: "local scores",
-                color: Colors.purpleDark,
+                color: KangaStatusColors.danger,
                 action: () => void this.confirmClearScores(this.current?.set, this.current?.diff),
                 enabled: () => this.leaderboard.scores.length > 0,
             },
@@ -200,21 +200,21 @@ export class SongSelectScreen extends Screen {
                 icon: "fileImport",
                 first: "Import",
                 second: ".osz files",
-                color: SelectColors.importAction,
+                color: KangaColors.border,
                 action: () => g.pickFiles(),
             },
             {
                 icon: "download",
                 first: "Browse",
                 second: "beatmap listing",
-                color: Colors.greenDark,
+                color: KangaColors.strokeFrom,
                 action: () => g.listing.show(),
             },
             {
                 icon: "brush",
                 first: "Skin layout",
                 second: "edit the HUD",
-                color: Colors.pinkDark,
+                color: KangaColors.border,
                 action: () => g.openSkinEditor(),
             },
         ]);
@@ -239,7 +239,7 @@ export class SongSelectScreen extends Screen {
 
     private buildNoMatches(): void {
         const title = label("No matching beatmaps", { size: 22, weight: "700" });
-        const body = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: Colors.grayA });
+        const body = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: KangaColors.muted });
         this.noMatchesBody = body;
         title.anchor.set(ANCHOR_CENTRE, 0);
         body.anchor.set(ANCHOR_CENTRE, 0);
@@ -723,7 +723,7 @@ export class SongSelectScreen extends Screen {
                 NARROW_MAX_WEDGE_HEIGHT
             );
             this.wedge.position.set(0, top);
-            this.wedge.resize(w - NARROW_WEDGE_RIGHT_MARGIN - wedgeH * SHEAR, wedgeH);
+            this.wedge.resize(w - NARROW_WEDGE_RIGHT_MARGIN, wedgeH);
             this.leaderboard.visible = false;
             this.filter.setFullWidth(true);
             this.layoutRight(0, top + wedgeH + NARROW_WEDGE_FILTER_GAP, w, bottom);
@@ -734,11 +734,9 @@ export class SongSelectScreen extends Screen {
                 WIDE_MIN_WEDGE_HEIGHT,
                 WIDE_MAX_WEDGE_HEIGHT
             );
-            // Both top wedges hang from the toolbar; the wedge's right edge
-            // and the filter's left edge are parallel (same SHEAR), a
-            // constant gutter apart.
+            // Both top wedges hang from the toolbar, a gutter apart.
             this.wedge.position.set(0, top);
-            this.wedge.resize(leftW - WIDE_WEDGE_RIGHT_MARGIN - wedgeH * SHEAR, wedgeH);
+            this.wedge.resize(leftW - WIDE_WEDGE_RIGHT_MARGIN, wedgeH);
             this.filter.setFullWidth(false);
             const lbTop = top + wedgeH + WEDGE_LEADERBOARD_GAP;
             this.leaderboard.visible = bottom - 10 - lbTop > MIN_LEADERBOARD_HEIGHT;
