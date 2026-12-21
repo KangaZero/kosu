@@ -3,6 +3,7 @@
  * touch is implemented; values are recorded so tests can assert on them.
  */
 import { AudioEngine } from "@/audio/AudioEngine";
+import type { StretchFactory, StretchNode, StretchSegment } from "@/audio/stretch";
 import { elementAt } from "@/core/typeHelpers";
 
 export class ParamStub {
@@ -58,6 +59,50 @@ export class SourceStub extends NodeStub {
     stop(): void {
         this.stopped = true;
     }
+}
+
+/** A Signalsmith Stretch node in live mode: records its time-map segments and reports a fixed latency. */
+export class StretchNodeStub extends NodeStub {
+    readonly segments: StretchSegment[] = [];
+    released = false;
+    readonly port = {
+        close: (): void => {
+            this.released = true;
+        },
+    };
+    constructor(private readonly latencySeconds: number) {
+        super();
+    }
+    start(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    stop(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    addBuffers(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    schedule(segment: StretchSegment): Promise<unknown> {
+        this.segments.push(segment);
+        return Promise.resolve();
+    }
+    latency(): Promise<number> {
+        return Promise.resolve(this.latencySeconds);
+    }
+}
+
+/** A stretch module whose nodes are StretchNodeStubs, collected in `created`. */
+export function stretchModuleStub(latencySeconds: number): {
+    load: () => Promise<StretchFactory>;
+    created: StretchNodeStub[];
+} {
+    const created: StretchNodeStub[] = [];
+    const factory: StretchFactory = async () => {
+        const node = new StretchNodeStub(latencySeconds);
+        created.push(node);
+        return node as unknown as StretchNode;
+    };
+    return { load: async () => factory, created };
 }
 
 export interface BufferStub {

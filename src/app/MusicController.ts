@@ -206,7 +206,8 @@ export class MusicController {
             }
             const start =
                 handover?.positionMs ?? (options.fromPreview ? previewPointMs(set.previewTime, track.duration) : 0);
-            track.playFrom(start, handover?.audible ? HANDOVER_FADE_MS : fadeInMs);
+            if (handover?.audible) track.playFrom(start, HANDOVER_FADE_MS, handover.outputLagMs);
+            else track.playFrom(start, fadeInMs);
             this.playingState.value = true;
             // The rate changed while it was being applied.
             if (!sameMusicRate(appliedRate, this.musicRate)) this.applyRateLater(track);
@@ -326,6 +327,8 @@ export class MusicController {
         // A song still loading (quick re-selection) must not start over gameplay.
         this.trackRequest.cancel();
         if (!this.track || this.trackSetKey !== setKey) return null;
+        // Gameplay doesn't stream: free the live time-stretch until the track comes back.
+        this.preview.prepareRate(NORMAL_MUSIC_RATE);
         this.lent = true;
         this.track.ended.clear();
         this.track.loop = false;
@@ -339,6 +342,7 @@ export class MusicController {
             if (track !== this.track) this.replaceTrack(track, setKey);
             else this.attachEnded(track);
             this.applyRateLater(track);
+            this.preview.prepareRate(this.musicRate);
         }
     }
 
@@ -349,6 +353,7 @@ export class MusicController {
     setRate(musicRate: MusicRate): void {
         if (sameMusicRate(musicRate, this.musicRate)) return;
         this.musicRate = musicRate;
+        this.preview.prepareRate(musicRate);
         // A rate the stream can't play waits for the decode, which gets it.
         const stream = this.liveStream;
         if (stream && this.preview.canPlayAt(musicRate)) stream.setRate(musicRate);

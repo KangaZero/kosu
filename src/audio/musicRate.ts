@@ -14,6 +14,13 @@ export const NORMAL_MUSIC_RATE: MusicRate = { rate: 1, pitch: 1 };
 
 /** Rates and pitch ratios this close to each other (or to 1) count as equal. */
 export const RATE_EPSILON = 1e-6;
+/** A pitch shift in semitones is this × log2 of its frequency ratio. */
+const SEMITONES_PER_OCTAVE = 12;
+
+/** The shift (semitones) that takes audio heard at frequency ratio `fromRatio` to `toRatio`. */
+export function semitonesBetween(fromRatio: number, toRatio: number): number {
+    return SEMITONES_PER_OCTAVE * Math.log2(toRatio / fromRatio);
+}
 
 export function sameMusicRate(first: MusicRate, second: MusicRate): boolean {
     return Math.abs(first.rate - second.rate) < RATE_EPSILON && Math.abs(first.pitch - second.pitch) < RATE_EPSILON;

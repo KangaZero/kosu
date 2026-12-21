@@ -9,6 +9,8 @@ export interface StreamHandover {
     playing: boolean;
     /** It was being heard, so the decoded track should crossfade in rather than fade from silence. */
     audible: boolean;
+    /** Its sound lags by this much (real-time ms, the live time-stretch's latency): its fade-out is heard that late. */
+    outputLagMs: number;
 }
 
 /**
@@ -19,7 +21,10 @@ export interface StreamHandover {
  * start, a few tens of ms).
  */
 export class DecodingStream {
-    /** Emitted each time the stream starts being heard (the first start, and after a resume). */
+    /**
+     * Emitted each time the stream starts being heard (the first start, and after a resume): once it
+     * plays, and its output lag later.
+     */
     readonly audible = new Signal<[]>();
 
     private wantsPlaying = true;
@@ -100,7 +105,12 @@ export class DecodingStream {
     end(fadeOutMs: number): StreamHandover {
         if (this.handover) return this.handover;
         const audible = this.wantsPlaying && this.preview.playing;
-        const handover: StreamHandover = { positionMs: this.positionMs, playing: this.wantsPlaying, audible };
+        const handover: StreamHandover = {
+            positionMs: this.positionMs,
+            playing: this.wantsPlaying,
+            audible,
+            outputLagMs: audible ? this.preview.outputLagMs : 0,
+        };
         this.handover = handover;
         this.song = null;
         if (handover.playing) this.preview.stop(audible ? fadeOutMs : 0);
@@ -114,7 +124,14 @@ export class DecodingStream {
                 if (!this.active || !this.wantsPlaying) return;
                 // The rate may have changed while the element was starting.
                 this.preview.setRate(this.musicRate);
-                this.audible.emit();
+                const lagMs = this.preview.outputLagMs;
+                if (lagMs <= 0) {
+                    this.audible.emit();
+                    return;
+                }
+                setTimeout(() => {
+                    if (this.active && this.wantsPlaying) this.audible.emit();
+                }, lagMs);
             },
             // Superseded (paused, sought, ended), or the browser can't play it: the decoded track takes over.
             () => undefined

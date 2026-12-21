@@ -37,7 +37,7 @@ import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam } from "@/audio/base";
 import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
 import { analyzeAudio } from "@/audio/mp3Info";
-import { RATE_EPSILON } from "@/audio/musicRate";
+import { RATE_EPSILON, semitonesBetween } from "@/audio/musicRate";
 import {
     loadStretchModule,
     releaseStretchNode,
@@ -54,8 +54,6 @@ const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
 /** Exponential smoothing: the fraction of the error still left after each half-life. */
 const REMAINING_PER_HALF_LIFE = 0.5;
-/** Pitch shift in semitones is this × log2 of the frequency ratio. */
-const SEMITONES_PER_OCTAVE = 12;
 /** Fail slowdown: the playback rate it ramps down to (just short of a stop). */
 const FAIL_END_RATE = 0.001;
 /** Fail filters (Hz): the high-pass, and the low-pass sweep's start (at most Nyquist) and end. */
@@ -351,8 +349,11 @@ export class MusicTrack {
         return true;
     }
 
-    /** Start from song time `ms` with an optional fade-in (song select previews). */
-    playFrom(ms: number, fadeInMs = 0): void {
+    /**
+     * Start from song time `ms` with an optional fade-in (song select previews). The fade-in can wait
+     * `fadeInDelayMs` first: a stream handing over through a lagging worklet is heard that much later.
+     */
+    playFrom(ms: number, fadeInMs = 0, fadeInDelayMs = 0): void {
         if (this.disposed) return;
         const startMs = Math.min(Math.max(0, Number.isFinite(ms) ? ms : 0), Math.max(0, this.duration - 1));
         this.stopSource();
@@ -362,7 +363,8 @@ export class MusicTrack {
             const target = this._volume;
             rampParam(this.gain.gain, 0, this.ctx.currentTime, 0);
             this.play();
-            rampParam(this.gain.gain, target, this.ctx.currentTime, fadeInMs / MILLISECONDS_PER_SECOND);
+            const fadeStart = this.ctx.currentTime + fadeInDelayMs / MILLISECONDS_PER_SECOND;
+            rampParam(this.gain.gain, target, fadeStart, fadeInMs / MILLISECONDS_PER_SECOND);
         } else {
             this.play();
         }
@@ -382,7 +384,7 @@ export class MusicTrack {
         this.rate = r;
         this.preservePitch = preservePitch;
         const freq = pitch !== undefined && pitch > 0 && Number.isFinite(pitch) ? pitch : preservePitch ? 1 : r;
-        this.semitones = Math.abs(freq - 1) < RATE_EPSILON ? 0 : SEMITONES_PER_OCTAVE * Math.log2(freq);
+        this.semitones = Math.abs(freq - 1) < RATE_EPSILON ? 0 : semitonesBetween(1, freq);
         // A plain buffer source can only make pitch follow the speed.
         if (Math.abs(freq - r) > RATE_EPSILON && !this.stretch) {
             this.pendingStretch = this.prepareStretch();

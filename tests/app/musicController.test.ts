@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicController, previewPointMs } from "@/app/MusicController";
+import { MusicTrack } from "@/audio/MusicTrack";
 import type { MusicRate } from "@/audio/musicRate";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { BeatmapLibrary, type LibrarySet } from "@/beatmap/Library";
@@ -18,6 +19,7 @@ import {
     FakeAudioElement,
     lastSource,
     makeEngine,
+    stretchModuleStub,
 } from "../audio/stubs";
 
 /** The fixture with an .ogg song: the stub context then decodes it once (no mp3 decoder-delay probe). */
@@ -35,6 +37,9 @@ const SEEK_TO_MS = 30_000;
 const NIGHTCORE: MusicRate = { rate: 1.5, pitch: 1.5 };
 const DOUBLE_TIME: MusicRate = { rate: 1.5, pitch: 1 };
 const CUSTOM_SPEED_NIGHTCORE: MusicRate = { rate: 1.2, pitch: 1.5 };
+/** The stub live time-stretch's latency (s). */
+const STRETCH_LATENCY_SECONDS = 0.12;
+const originalStretchLoader = PreviewPlayer.loadStretch;
 const SONG_SIZE = 4096;
 
 const noLegacyData = async (): Promise<LegacyData> => ({
@@ -72,6 +77,7 @@ async function setUp(
     set: LibrarySet;
     context: ContextStub;
     library: BeatmapLibrary;
+    preview: PreviewPlayer;
 }> {
     const { engine, ctx: context } = makeEngine(contextOptions);
     const preview = new PreviewPlayer(engine);
@@ -84,7 +90,7 @@ async function setUp(
     const song = new Uint8Array(SONG_SIZE).map((_, index) => index % 200);
     const osz = new Uint8Array(zipSync({ "map.osu": strToU8(osuText), "audio.ogg": song }));
     const set = await library.importOsz(new Blob([osz]), { filename: "fixture.osz" });
-    return { music: new MusicController(engine, preview, library), set, context, library };
+    return { music: new MusicController(engine, preview, library), set, context, library, preview };
 }
 
 /** The song's position (ms) the decoded track last started from. */
@@ -100,6 +106,8 @@ describe("MusicController streaming while decoding", () => {
     });
     afterEach(() => {
         FakeAudioElement.playGate = null;
+        PreviewPlayer.loadStretch = originalStretchLoader;
+        vi.unstubAllGlobals();
         vi.restoreAllMocks();
     });
 
@@ -209,6 +217,27 @@ describe("MusicController streaming while decoding", () => {
         await playing;
         expect(music.currentTrack?.playbackRate).toBe(NIGHTCORE.rate);
         expect(context.sources.map((source) => source.playbackRate.value)).toEqual([NIGHTCORE.rate]);
+    });
+
+    it("hands a DT stream over where it is heard, fading the track in as the stream's fade-out is heard", async () => {
+        // The stub context has no AudioWorklet: the decoded track's own time-stretch falls back (and warns).
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        vi.stubGlobal("AudioWorkletNode", class {});
+        PreviewPlayer.loadStretch = stretchModuleStub(STRETCH_LATENCY_SECONDS).load;
+        const { music, set, context, preview } = await setUp();
+        music.setRate(DOUBLE_TIME);
+        await vi.waitFor(() => expect(preview.canPlayAt(CUSTOM_SPEED_NIGHTCORE)).toBe(true));
+        const playFrom = vi.spyOn(MusicTrack.prototype, "playFrom");
+        const decodes = holdDecodes(context);
+        const playing = music.playSet(set, { fromPreview: true });
+        await vi.waitFor(() => expect(music.isPlaying).toBe(true));
+        elementAt(FakeAudioElement.created, 0).currentTime = STREAMED_TO_MS / MILLISECONDS_PER_SECOND;
+
+        decodes.release();
+        await playing;
+        const lagMs = STRETCH_LATENCY_SECONDS * MILLISECONDS_PER_SECOND;
+        expect(startedFromMs(context)).toBeCloseTo(STREAMED_TO_MS - lagMs * DOUBLE_TIME.rate);
+        expect(playFrom.mock.lastCall?.[2]).toBeCloseTo(lagMs);
     });
 
     it("decodes first at a rate the stream can't play (a custom-speed Nightcore's pitch)", async () => {
