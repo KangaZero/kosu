@@ -470,4 +470,14 @@ export class AccuracyCircle extends UIComponent {
                 GLOW_BREATH_MEAN_ALPHA + GLOW_BREATH_SWING * Math.cos(this.glowClock / GLOW_BREATH_TIME_SCALE);
         }
     }
+
+    /**
+     * Graphics free their fill gradient only when destroyed with `texture: true`,
+     * which the UI tree doesn't use: free this one's canvas and GPU texture here.
+     */
+    override destroy(options?: Parameters<UIComponent["destroy"]>[0]): void {
+        if (this.destroyed) return;
+        super.destroy(options);
+        this.gradient.destroy();
+    }
 }
