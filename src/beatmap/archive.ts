@@ -9,7 +9,8 @@
  * song on a fast laptop, several frames on a slow one); small ones
  * synchronously.
  */
-import { inflate, inflateSync, type UnzipFileInfo, unzip, unzipSync } from "fflate";
+import { type UnzipFileInfo, unzip, unzipSync } from "fflate";
+import { OffThreadInflater } from "@/beatmap/inflate";
 import { elementAt } from "@/core/typeHelpers";
 
 /** Entries of this many kilobytes and up (uncompressed) are inflated off the main thread. */
@@ -297,6 +298,9 @@ export function centralDirectory(data: Uint8Array): EntryLocation[] | null {
     return out;
 }
 
+/** One inflate worker for every archive: only the first large read pays for starting it. */
+const entryInflater = new OffThreadInflater();
+
 /** An entry's bytes, inflated in a worker (only its compressed bytes are copied there). */
 function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promise<Uint8Array> {
     // DataView throws past the end, so a header the archive cuts short is
@@ -318,19 +322,7 @@ function inflateEntry(data: Uint8Array, loc: EntryLocation, size: number): Promi
     if (end > data.length) return Promise.reject(new Error("entry past end of archive"));
     if (loc.method === STORED_METHOD) return Promise.resolve(data.slice(start, end));
     if (loc.method !== DEFLATE_METHOD) return Promise.reject(new Error(`compression method ${loc.method}`));
-    return new Promise((resolve, reject) => {
-        try {
-            inflate(data.slice(start, end), { size, consume: true }, (err, out) => (err ? reject(err) : resolve(out)));
-        } catch (workerError) {
-            // No workers here (CSP, old runtime): inflate in place.
-            console.error("[archive] worker inflate failed; inflating on the main thread", workerError);
-            try {
-                resolve(inflateSync(data.subarray(start, end), { out: new Uint8Array(size) }));
-            } catch (inflateError) {
-                reject(inflateError instanceof Error ? inflateError : new Error(String(inflateError)));
-            }
-        }
-    });
+    return entryInflater.inflate(data.slice(start, end), size);
 }
 
 // ---------------------------------------------------------------------------
