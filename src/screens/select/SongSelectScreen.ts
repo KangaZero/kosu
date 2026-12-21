@@ -2,7 +2,7 @@ import { Container, type FederatedPointerEvent, type Text, Texture } from "pixi.
 import type { Selection } from "@/app/Game";
 import { type NowPlaying, previewPointMs } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
-import type { MusicTrack } from "@/audio/MusicTrack";
+import { NORMAL_MUSIC_RATE } from "@/audio/musicRate";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { downloadBlob, safeFilename } from "@/core/download";
@@ -10,7 +10,7 @@ import { formatAccuracy } from "@/core/format";
 import { clamp } from "@/core/math";
 import { md5Hex } from "@/core/md5";
 import { delay, type Tween, tween, tweener } from "@/core/Tweener";
-import { audioPitch, NO_MODS, playbackRate, preservesPitch } from "@/gameplay/mods";
+import { musicRate, NO_MODS } from "@/gameplay/mods";
 import { encodeOsr } from "@/gameplay/replay/osr";
 import { decodeReplay } from "@/gameplay/replay/Replay";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -133,9 +133,6 @@ export class SongSelectScreen extends Screen {
     private pending: Tween | null = null;
     private filterDirty = false;
     private libraryEmpty = false;
-    /** Track + rate the preview was last adjusted to (rate mods apply here too). */
-    private rateTrack: MusicTrack | null = null;
-    private rateKey = "";
 
     override load(): void {
         const g = this.game;
@@ -299,7 +296,7 @@ export class SongSelectScreen extends Screen {
             g.mods.bind((m) => {
                 f.mods.setMods(m);
                 this.wedge.setMods(m);
-                if (this.isCurrent) this.syncStreamWhileDecoding();
+                if (this.isCurrent) this.syncMusicRate();
             }, true)
         );
         d.add(g.settings.songSort.bind(() => (this.filterDirty = true)));
@@ -825,7 +822,7 @@ export class SongSelectScreen extends Screen {
         this.current = this.restoreTarget();
         this.refilter();
         this.game.music.loopFromPreview = !this.libraryEmpty;
-        this.syncStreamWhileDecoding();
+        this.syncMusicRate();
         if (this.current) {
             this.publish();
             this.applySelection();
@@ -840,15 +837,13 @@ export class SongSelectScreen extends Screen {
 
     override onResuming(): void {
         this.eventMode = "passive";
-        // Gameplay hands the track back at rate 1; re-apply on the next frame.
-        this.rateTrack = null;
         this.game.background.setBlur(BACKGROUND_BLUR, RESUME_BACKGROUND_DURATION);
         this.game.background.setDim(BACKGROUND_DIM, RESUME_BACKGROUND_DURATION);
         if (this.filterDirty) this.refilter();
         const sel = this.game.selection.value;
         if (sel && sel !== this.current) this.onExternalSelection(sel);
         this.game.music.loopFromPreview = !this.libraryEmpty;
-        this.syncStreamWhileDecoding();
+        this.syncMusicRate();
         this.appliedSetKey = null;
         this.resumeMusic();
         this.applySelection();
@@ -902,42 +897,20 @@ export class SongSelectScreen extends Screen {
 
     override update(): void {
         if (this.filterDirty) this.refilter();
-        this.syncMusicRate();
         // lazer's random button turns into "rewind" while Shift is held.
         this.footer.random.caption = this.shiftHeld ? "rewind" : "random";
     }
 
     /**
-     * lazer previews rate mods: DT/NC speed the song up, HT/DC slow it
-     * down. Checked per frame because tracks change asynchronously (set
-     * changes, gameplay handing the track back at rate 1).
+     * lazer previews rate mods: DT/NC speed the song up, HT/DC slow it down. The music controller keeps the
+     * rate for every song it plays meanwhile (the stream while one decodes, the track gameplay hands back).
      */
     private syncMusicRate(): void {
-        const track = this.game.music.currentTrack;
-        if (!track || !this.isCurrent) return;
-        const mods = this.game.mods.value;
-        const rate = playbackRate(mods),
-            pitch = preservesPitch(mods),
-            freq = audioPitch(mods);
-        const key = `${rate}|${freq}`;
-        if (track === this.rateTrack && key === this.rateKey) return;
-        this.rateTrack = track;
-        this.rateKey = key;
-        void track.setRate(rate, pitch, freq).catch(() => {});
-    }
-
-    /** The stream heard while a song decodes plays at rate 1: with rate mods on, switches wait for the decode. */
-    private syncStreamWhileDecoding(): void {
-        const mods = this.game.mods.value;
-        this.game.music.streamWhileDecoding = playbackRate(mods) === 1 && audioPitch(mods) === 1;
+        this.game.music.setRate(musicRate(this.game.mods.value));
     }
 
     private resetMusicRate(): void {
-        const track = this.rateTrack;
-        this.rateTrack = null;
-        this.rateKey = "";
-        this.game.music.streamWhileDecoding = true;
-        if (track && track === this.game.music.currentTrack) void track.setRate(1, true).catch(() => {});
+        this.game.music.setRate(NORMAL_MUSIC_RATE);
     }
 
     /** lazer's DeselectAllMods; with a search typed it deletes a character instead (type-to-search). */

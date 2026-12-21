@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicController, previewPointMs } from "@/app/MusicController";
+import type { MusicRate } from "@/audio/musicRate";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { BeatmapLibrary, type LibrarySet } from "@/beatmap/Library";
 import { elementAt } from "@/core/typeHelpers";
@@ -30,6 +31,10 @@ const PREVIEW_TIME_MS = 56_222;
 const STREAMED_TO_MS = 56_722;
 /** A seek target inside the song. */
 const SEEK_TO_MS = 30_000;
+/** Rate mods: NC (pitch follows the speed), DT (pitch kept), and NC at a custom speed (keeps NC's pitch). */
+const NIGHTCORE: MusicRate = { rate: 1.5, pitch: 1.5 };
+const DOUBLE_TIME: MusicRate = { rate: 1.5, pitch: 1 };
+const CUSTOM_SPEED_NIGHTCORE: MusicRate = { rate: 1.2, pitch: 1.5 };
 const SONG_SIZE = 4096;
 
 const noLegacyData = async (): Promise<LegacyData> => ({
@@ -178,12 +183,54 @@ describe("MusicController streaming while decoding", () => {
         expect(startedFromMs(context)).toBeCloseTo(STREAMED_TO_MS);
     });
 
-    it("decodes first when streaming is off (song select with rate mods)", async () => {
+    it("streams at the music's rate: NC resamples, DT keeps the pitch", async () => {
         const { music, set, context } = await setUp();
-        music.streamWhileDecoding = false;
+        holdDecodes(context);
+        music.setRate(NIGHTCORE);
+        void music.playSet(set, { fromPreview: true });
+        await vi.waitFor(() => expect(music.isPlaying).toBe(true));
+        const stream = elementAt(FakeAudioElement.created, 0);
+        expect(stream.playbackRate).toBe(NIGHTCORE.rate);
+        expect(stream.preservesPitch).toBe(false);
+
+        music.setRate(DOUBLE_TIME);
+        expect(stream.playbackRate).toBe(DOUBLE_TIME.rate);
+        expect(stream.preservesPitch).toBe(true);
+    });
+
+    it("the decoded track takes over at the music's rate, never a moment at normal speed", async () => {
+        const { music, set, context } = await setUp();
+        const decodes = holdDecodes(context);
+        music.setRate(NIGHTCORE);
+        const playing = music.playSet(set, { fromPreview: true });
+        await vi.waitFor(() => expect(music.isPlaying).toBe(true));
+
+        decodes.release();
+        await playing;
+        expect(music.currentTrack?.playbackRate).toBe(NIGHTCORE.rate);
+        expect(context.sources.map((source) => source.playbackRate.value)).toEqual([NIGHTCORE.rate]);
+    });
+
+    it("decodes first at a rate the stream can't play (a custom-speed Nightcore's pitch)", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const { music, set } = await setUp();
+        music.setRate(CUSTOM_SPEED_NIGHTCORE);
         await music.playSet(set, { fromPreview: true });
         expect(FakeAudioElement.created).toHaveLength(0);
-        expect(startedFromMs(context)).toBeCloseTo(PREVIEW_TIME_MS);
+        expect(music.currentTrack?.playbackRate).toBe(CUSTOM_SPEED_NIGHTCORE.rate);
+    });
+
+    it("plays the track gameplay hands back at the music's rate", async () => {
+        const { music, set } = await setUp();
+        FakeAudioElement.playGate = new Promise(() => undefined);
+        await music.playSet(set, { fromPreview: true });
+        music.setRate(NIGHTCORE);
+        const lent = music.lend(set.key);
+        expect(lent).not.toBeNull();
+        await lent?.setRate(DOUBLE_TIME.rate, true, DOUBLE_TIME.pitch);
+
+        music.reclaim(lent ?? null, set.key);
+        await vi.waitFor(() => expect(music.currentTrack?.playbackRate).toBe(NIGHTCORE.rate));
     });
 
     it("decodes first when the map has no preview time (its fallback point needs the song's length)", async () => {
@@ -306,14 +353,13 @@ describe("MusicController while the stream stands in for the track", () => {
 
     it("pausing before the stream is heard also stops the song it replaces", async () => {
         const { music, set, context } = await setUp();
-        music.streamWhileDecoding = false;
+        // No stream ever starts, so the first song's decoded track plays.
+        FakeAudioElement.playGate = new Promise(() => undefined);
         await music.playSet(set, { fromPreview: true });
         const replaced = lastSource(context);
-        music.streamWhileDecoding = true;
-        FakeAudioElement.playGate = new Promise(() => undefined);
         const decodes = holdDecodes(context);
         const playing = music.playSet(set, { fromPreview: true, restart: true });
-        await vi.waitFor(() => expect(FakeAudioElement.created).toHaveLength(1));
+        await vi.waitFor(() => expect(FakeAudioElement.created).toHaveLength(2));
         expect(replaced.stopped).toBe(false);
 
         music.togglePause();

@@ -1,3 +1,4 @@
+import type { MusicRate } from "@/audio/musicRate";
 import type { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { Signal } from "@/core/Signal";
 
@@ -12,10 +13,10 @@ export interface StreamHandover {
 
 /**
  * A library song played straight from its file through the preview player
- * while MusicController decodes it (`streamWhileDecoding`). Until the decode
- * lands it stands in for the track: it pauses, resumes and seeks, and reports
- * where it is. Resuming restarts the element at the paused position (one
- * element start, a few tens of ms).
+ * while MusicController decodes it. Until the decode lands it stands in for
+ * the track: it pauses, resumes, seeks and changes rate, and reports where it
+ * is. Resuming restarts the element at the paused position (one element
+ * start, a few tens of ms).
  */
 export class DecodingStream {
     /** Emitted each time the stream starts being heard (the first start, and after a resume). */
@@ -34,6 +35,7 @@ export class DecodingStream {
     constructor(
         private readonly preview: PreviewPlayer,
         song: Blob,
+        private musicRate: MusicRate,
         startMs: number,
         fadeInMs: number
     ) {
@@ -84,6 +86,12 @@ export class DecodingStream {
         else this.start(positionMs, 0);
     }
 
+    /** Play at `musicRate` (one the preview player can play) from now on. */
+    setRate(musicRate: MusicRate): void {
+        this.musicRate = musicRate;
+        if (this.active && this.wantsPlaying) this.preview.setRate(musicRate);
+    }
+
     /**
      * Stop for good and say where it was. Ending again returns the same
      * handover and leaves the preview player alone (it may be playing
@@ -101,9 +109,12 @@ export class DecodingStream {
 
     private start(fromMs: number, fadeInMs: number): void {
         if (this.song === null) return;
-        this.preview.play(this.song, { startMs: fromMs, fadeInMs }).then(
+        this.preview.play(this.song, { startMs: fromMs, fadeInMs, musicRate: this.musicRate }).then(
             () => {
-                if (this.active && this.wantsPlaying) this.audible.emit();
+                if (!this.active || !this.wantsPlaying) return;
+                // The rate may have changed while the element was starting.
+                this.preview.setRate(this.musicRate);
+                this.audible.emit();
             },
             // Superseded (paused, sought, ended), or the browser can't play it: the decoded track takes over.
             () => undefined

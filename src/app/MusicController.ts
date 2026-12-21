@@ -1,6 +1,7 @@
 import { DecodingStream } from "@/app/DecodingStream";
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { MusicTrack } from "@/audio/MusicTrack";
+import { keepsPitch, type MusicRate, NORMAL_MUSIC_RATE, sameMusicRate } from "@/audio/musicRate";
 import type { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { mimeForFile } from "@/beatmap/archive";
 import { buildControlPointTimeline, DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
@@ -65,14 +66,10 @@ export class MusicController {
     /** The song being loaded; a newer load, a pause or lending the track supersedes it. */
     private readonly trackRequest = new LatestRequest();
     private lent = false;
+    /** Speed and pitch for every song (song select previews rate mods). */
+    private musicRate: MusicRate = NORMAL_MUSIC_RATE;
     /** In song select the selected song loops from its preview point. */
     loopFromPreview = false;
-    /**
-     * Play a new song straight from its file while it decodes, so a switch is
-     * heard within a few frames. The stream plays at rate 1: song select turns
-     * this off while rate mods are on, and those switches wait for the decode.
-     */
-    streamWhileDecoding = true;
     enabled = true;
     /**
      * Whether music carries on after a beatmap-listing preview ends. False
@@ -140,8 +137,9 @@ export class MusicController {
 
     /**
      * Play a library set. `fromPreview` starts at the map's preview point.
-     * With `streamWhileDecoding` on, the song is heard from its file while
-     * the full decode runs.
+     * The song is heard straight from its file while the full decode runs,
+     * unless the stream can't play the rate (a custom-speed Nightcore's pitch)
+     * or the preview point needs the song's length.
      */
     async playSet(
         set: LibrarySet,
@@ -177,13 +175,21 @@ export class MusicController {
             const fadeInMs = options.fadeInMs ?? (options.fromPreview ? PREVIEW_FADE_IN_MS : 0);
             // The fallback preview point needs the song's length, known only once it's decoded.
             const streamFromMs = options.fromPreview ? ownPreviewPointMs(set.previewTime) : 0;
-            if (this.streamWhileDecoding && streamFromMs !== null) {
+            if (streamFromMs !== null && this.preview.canPlayAt(this.musicRate)) {
                 stream = this.startDecodingStream(bytes, file, streamFromMs, fadeInMs, signal);
                 // Beat sync follows the stream, so it needs this song's timing points now.
                 this.timeline = null;
                 this.loadTimeline(set, signal);
             }
             const track = await MusicTrack.decode(this.engine, bytes.buffer, file);
+            if (signal.aborted) {
+                track.dispose();
+                return;
+            }
+            // Before it starts, so it never plays a moment at the wrong rate (DT/HT prepare the
+            // time-stretch worklet here, while the stream carries on).
+            const appliedRate = this.musicRate;
+            await this.applyRate(track, appliedRate);
             if (signal.aborted) {
                 track.dispose();
                 return;
@@ -202,6 +208,8 @@ export class MusicController {
                 handover?.positionMs ?? (options.fromPreview ? previewPointMs(set.previewTime, track.duration) : 0);
             track.playFrom(start, handover?.audible ? HANDOVER_FADE_MS : fadeInMs);
             this.playingState.value = true;
+            // The rate changed while it was being applied.
+            if (!sameMusicRate(appliedRate, this.musicRate)) this.applyRateLater(track);
         } catch (error) {
             stream?.end(STOP_FADE_MS);
             this.dropStream(stream);
@@ -324,14 +332,28 @@ export class MusicController {
         return this.track;
     }
 
-    /** Take the track back after gameplay (or accept the one it decoded). */
+    /** Take the track back after gameplay (or accept the one it decoded), at the music's rate. */
     reclaim(track: MusicTrack | null, setKey: string | null): void {
         this.lent = false;
         if (track && setKey) {
             if (track !== this.track) this.replaceTrack(track, setKey);
             else this.attachEnded(track);
-            track.setRate(1, true).catch(() => {});
+            this.applyRateLater(track);
         }
+    }
+
+    /**
+     * Play music at `musicRate` (song select previews rate mods, like lazer): the current song, the song
+     * streaming while it decodes, and every later one. Song select sets it back to normal when it's left.
+     */
+    setRate(musicRate: MusicRate): void {
+        if (sameMusicRate(musicRate, this.musicRate)) return;
+        this.musicRate = musicRate;
+        // A rate the stream can't play waits for the decode, which gets it.
+        const stream = this.liveStream;
+        if (stream && this.preview.canPlayAt(musicRate)) stream.setRate(musicRate);
+        const track = this.currentTrack;
+        if (track) this.applyRateLater(track);
     }
 
     /** Beat phase for visual sync (logo pulse, kiai flashes). */
@@ -365,7 +387,7 @@ export class MusicController {
         signal: AbortSignal
     ): DecodingStream {
         const song = new Blob([bytes], { type: mimeForFile(file) });
-        const stream = new DecodingStream(this.preview, song, startMs, fadeInMs);
+        const stream = new DecodingStream(this.preview, song, this.musicRate, startMs, fadeInMs);
         stream.audible.add(() => {
             this.stopTrack(REPLACE_FADE_MS);
             this.playingState.value = true;
@@ -373,6 +395,17 @@ export class MusicController {
         signal.addEventListener("abort", () => stream.end(STOP_FADE_MS), { once: true });
         this.stream = stream;
         return stream;
+    }
+
+    private applyRate(track: MusicTrack, musicRate: MusicRate): Promise<void> {
+        return track.setRate(musicRate.rate, keepsPitch(musicRate), musicRate.pitch);
+    }
+
+    /** Apply the current rate without waiting (the track pauses and resumes itself around it). */
+    private applyRateLater(track: MusicTrack): void {
+        this.applyRate(track, this.musicRate).catch((error: unknown) => {
+            console.warn("music: rate change failed", error);
+        });
     }
 
     /** Song time to sync beats to: the stream's while it stands in, else the playing track's; null when silent. */

@@ -1,3 +1,4 @@
+import type { MusicRate } from "@/audio/musicRate";
 import { formatMultiplier } from "@/core/format";
 import { elementAt, isOneOf } from "@/core/typeHelpers";
 /**
@@ -675,6 +676,11 @@ export function audioPitch(mods: ModSet): number {
     if (!a) return 1;
     if (a === "NC" || a === "DC") return modInfo(a).rate ?? 1;
     return toggleSetting(mods, a, "adjustPitch") ? numberSetting(mods, a, "speedChange") : 1;
+}
+
+/** The speed and pitch the music plays at under `mods`. */
+export function musicRate(mods: ModSet): MusicRate {
+    return { rate: playbackRate(mods), pitch: audioPitch(mods) };
 }
 
 /** True when the music keeps its pitch at the mod's rate. */
