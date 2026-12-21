@@ -3,7 +3,7 @@ import { Easing } from "@/core/easing";
 import { damp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { fallbackBackgroundTexture, fallbackKeyTexture } from "@/gameplay/hud/keyOverlayFallback";
-import type { GameplayButton } from "@/gameplay/input/GameplayInput";
+import { GAMEPLAY_BUTTONS, type GameplayButton } from "@/gameplay/input/GameplayInput";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { KeyOverlayStyle } from "@/settings/Settings";
 import type { SkinTexture } from "@/skin/LegacySkin";
@@ -64,7 +64,7 @@ const LAYOUTS: Record<KeyOverlayStyle, KeyDef[]> = {
  * pressed once however many of its buttons go down; a press while it is
  * already held doesn't count again. Display only: judgement never reads it.
  */
-class KeyTracker {
+export class KeyTracker {
     readonly counts: number[];
     private lastDown: Partial<Record<GameplayButton, boolean>> = {};
     private lastCounts: Partial<Record<GameplayButton, number>> = {};
@@ -74,30 +74,36 @@ class KeyTracker {
         this.counts = defs.map(() => 0);
     }
 
+    /** Runs every frame: plain loops, so no arrays or closures are made per call. */
     update(down: Record<GameplayButton, boolean>, counts: Record<GameplayButton, number>): void {
-        this.defs.forEach((k, i) => {
+        for (let i = 0; i < this.defs.length; i++) {
+            const buttons = elementAt(this.defs, i).buttons;
             if (!this.primed) {
                 // (Re)built mid-play: start from the totals so far.
-                this.counts[i] =
-                    k.buttons.length === 1
-                        ? counts[elementAt(k.buttons, 0)]
-                        : Math.max(...k.buttons.map((button) => counts[button]));
-                return;
+                let highest = 0;
+                for (const button of buttons) highest = Math.max(highest, counts[button]);
+                this.counts[i] = highest;
+                continue;
             }
-            const presses = Math.max(0, ...k.buttons.map((b) => counts[b] - (this.lastCounts[b] ?? counts[b])));
-            const held = k.buttons.some((b) => this.lastDown[b]);
+            let presses = 0;
+            let held = false;
+            for (const button of buttons) {
+                presses = Math.max(presses, counts[button] - (this.lastCounts[button] ?? counts[button]));
+                held ||= this.lastDown[button] === true;
+            }
             if (presses > 0)
-                this.counts[i] = elementAt(this.counts, i) + (held && k.buttons.length > 1 ? presses - 1 : presses);
-        });
+                this.counts[i] = elementAt(this.counts, i) + (held && buttons.length > 1 ? presses - 1 : presses);
+        }
         this.primed = true;
-        for (const b of ["K1", "K2", "M1", "M2"] as const) {
-            this.lastCounts[b] = counts[b];
-            this.lastDown[b] = down[b];
+        for (const button of GAMEPLAY_BUTTONS) {
+            this.lastCounts[button] = counts[button];
+            this.lastDown[button] = down[button];
         }
     }
 
     isDown(i: number, down: Record<GameplayButton, boolean>): boolean {
-        return elementAt(this.defs, i).buttons.some((button) => down[button]);
+        for (const button of elementAt(this.defs, i).buttons) if (down[button]) return true;
+        return false;
     }
 }
 

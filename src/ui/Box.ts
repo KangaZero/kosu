@@ -1,5 +1,4 @@
-import { FillGradient, Graphics } from "pixi.js";
-import { cssRgba } from "@/core/color";
+import { Graphics } from "pixi.js";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
@@ -7,9 +6,6 @@ export interface BoxOptions {
     color?: number;
     alpha?: number;
     radius?: number;
-    /** Vertical gradient: second colour at the bottom. */
-    gradientTo?: number;
-    gradientAlphaTo?: number;
     border?: { width: number; color: number; alpha?: number } | undefined;
     /** Only round the left/right side (pill-shaped toolbars, wedge panels). */
     corners?: "all" | "left" | "right" | "top" | "bottom" | "none";
@@ -29,7 +25,7 @@ export class Box extends UIComponent {
         super();
         this.opts = opts;
         this.addChild(this.g, this.borderLine);
-        this.g.tint = opts.gradientTo === undefined ? (opts.color ?? Colors.white) : Colors.white;
+        this.g.tint = opts.color ?? Colors.white;
         this.g.alpha = opts.alpha ?? 1;
         this.resize(w, h);
     }
@@ -67,22 +63,7 @@ export class Box extends UIComponent {
         this.borderLine.clear();
         if (w <= 0 || h <= 0) return;
         const r = Math.min(o.radius ?? 0, w / 2, h / 2);
-        drawRoundedRect(g, 0, 0, w, h, r, o.corners ?? "all");
-        if (o.gradientTo !== undefined) {
-            const grad = new FillGradient({
-                type: "linear",
-                start: { x: 0, y: 0 },
-                end: { x: 0, y: 1 },
-                colorStops: [
-                    { offset: 0, color: cssRgba(o.color ?? Colors.white, 1) },
-                    { offset: 1, color: cssRgba(o.gradientTo, o.gradientAlphaTo ?? 1) },
-                ],
-                textureSpace: "local",
-            });
-            g.fill(grad);
-        } else {
-            g.fill(Colors.white);
-        }
+        drawRoundedRect(g, 0, 0, w, h, r, o.corners ?? "all").fill(Colors.white);
         if (o.border && o.border.width > 0) {
             const bw = o.border.width;
             drawRoundedRect(

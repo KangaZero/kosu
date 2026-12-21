@@ -2,6 +2,7 @@ import { BitmapText, Container, Graphics, type Text } from "pixi.js";
 import type { BreakPeriod } from "@/beatmap/types";
 import { Easing } from "@/core/easing";
 import { formatAccuracy } from "@/core/format";
+import { snapToStep } from "@/core/math";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { MIN_BREAK } from "@/gameplay/legacyPlayEvents";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -22,6 +23,10 @@ const BAR_HALF_WIDTH_FRACTION = 0.35;
 /** The bar's height; its ends are fully rounded. */
 const BAR_HEIGHT = 6;
 const BAR_CORNER_RADIUS = BAR_HEIGHT / 2;
+/** The bar's opacity (0–1). */
+const BAR_ALPHA = 0.85;
+/** The bar's half-width snaps to this many steps per pixel, so it redraws only on a visible change. */
+const BAR_STEPS_PER_PIXEL = 4;
 /** The countdown's centre, above the bar. */
 const COUNTER_Y = -42;
 
@@ -37,6 +42,7 @@ export class BreakOverlay extends Container {
     private readonly accCaption: Text;
     private readonly gradeCaption: Text;
     private w = 800;
+    private drawnBarHalfWidth = Number.NaN;
     private shownSecond = -1;
     private shownGrade = "";
     /** "Break overlay" setting; break detection keeps working without it. */
@@ -86,11 +92,15 @@ export class BreakOverlay extends Container {
         this.visible = this.alpha > MIN_VISIBLE_ALPHA;
         const remaining = b.endTime - time;
         const frac = Math.max(0, remaining / (b.endTime - b.startTime));
-        const half = this.w * BAR_HALF_WIDTH_FRACTION * Easing.OutQuad(frac);
-        this.bar
-            .clear()
-            .roundRect(-half, -BAR_HEIGHT / 2, half * 2, BAR_HEIGHT, BAR_CORNER_RADIUS)
-            .fill({ color: KangaColors.foreground, alpha: 0.85 });
+        // Rebuilding the geometry allocates (triangulation, buffer upload): only when the width visibly changes.
+        const half = snapToStep(this.w * BAR_HALF_WIDTH_FRACTION * Easing.OutQuad(frac), BAR_STEPS_PER_PIXEL);
+        if (half !== this.drawnBarHalfWidth) {
+            this.drawnBarHalfWidth = half;
+            this.bar
+                .clear()
+                .roundRect(-half, -BAR_HEIGHT / 2, half * 2, BAR_HEIGHT, BAR_CORNER_RADIUS)
+                .fill({ color: KangaColors.foreground, alpha: BAR_ALPHA });
+        }
         const second = Math.ceil(remaining / MILLISECONDS_PER_SECOND);
         if (second !== this.shownSecond) {
             this.shownSecond = second;

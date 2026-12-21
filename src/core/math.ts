@@ -9,6 +9,9 @@ export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const invLerp = (a: number, b: number, v: number): number => (b === a ? 0 : (v - a) / (b - a));
+/** `value` rounded to the nearest 1/`stepsPerUnit`: a redraw guard compares these to skip changes too small to see. */
+export const snapToStep = (value: number, stepsPerUnit: number): number =>
+    Math.round(value * stepsPerUnit) / stepsPerUnit;
 
 /**
  * Frame-rate independent exponential approach: moves `current` toward
