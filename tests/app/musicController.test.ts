@@ -57,7 +57,10 @@ function holdDecodes(context: ContextStub): { release: () => void } {
     };
 }
 
-async function setUp(contextOptions: ContextStubOptions = {}): Promise<{
+async function setUp(
+    contextOptions: ContextStubOptions = {},
+    osuText: string = FIXTURE_OSU
+): Promise<{
     music: MusicController;
     set: LibrarySet;
     context: ContextStub;
@@ -71,7 +74,7 @@ async function setUp(contextOptions: ContextStubOptions = {}): Promise<{
     });
     await library.init();
     const song = new Uint8Array(SONG_SIZE).map((_, index) => index % 200);
-    const osz = new Uint8Array(zipSync({ "map.osu": strToU8(FIXTURE_OSU), "audio.ogg": song }));
+    const osz = new Uint8Array(zipSync({ "map.osu": strToU8(osuText), "audio.ogg": song }));
     const set = await library.importOsz(new Blob([osz]), { filename: "fixture.osz" });
     return { music: new MusicController(engine, preview, library), set, context };
 }
@@ -95,7 +98,7 @@ describe("MusicController streaming while decoding", () => {
     it("streams the song from its preview point, then the decoded track takes over where the stream got to", async () => {
         const { music, set, context } = await setUp();
         const decodes = holdDecodes(context);
-        const playing = music.playSet(set, { fromPreview: true, streamWhileDecoding: true });
+        const playing = music.playSet(set, { fromPreview: true });
         await vi.waitFor(() => expect(music.isPlaying).toBe(true));
         const stream = elementAt(FakeAudioElement.created, 0);
         expect(stream.src).toMatch(/^blob:/);
@@ -116,7 +119,7 @@ describe("MusicController streaming while decoding", () => {
         FakeAudioElement.playGate = new Promise((resolve) => {
             startStream = resolve;
         });
-        await music.playSet(set, { fromPreview: true, streamWhileDecoding: true });
+        await music.playSet(set, { fromPreview: true });
         expect(startedFromMs(context)).toBeCloseTo(PREVIEW_TIME_MS);
         const track = music.currentTrack;
 
@@ -131,7 +134,7 @@ describe("MusicController streaming while decoding", () => {
     it("a pause stops the stream and drops the song still decoding", async () => {
         const { music, set, context } = await setUp();
         const decodes = holdDecodes(context);
-        const playing = music.playSet(set, { fromPreview: true, streamWhileDecoding: true });
+        const playing = music.playSet(set, { fromPreview: true });
         await vi.waitFor(() => expect(music.isPlaying).toBe(true));
         const stream = elementAt(FakeAudioElement.created, 0);
 
@@ -147,7 +150,7 @@ describe("MusicController streaming while decoding", () => {
         vi.spyOn(console, "warn").mockImplementation(() => undefined);
         const { music, set, context } = await setUp({ decodeOk: () => false });
         const decodes = holdDecodes(context);
-        const playing = music.playSet(set, { fromPreview: true, streamWhileDecoding: true });
+        const playing = music.playSet(set, { fromPreview: true });
         await vi.waitFor(() => expect(music.isPlaying).toBe(true));
         const stream = elementAt(FakeAudioElement.created, 0);
 
@@ -158,10 +161,32 @@ describe("MusicController streaming while decoding", () => {
         expect(music.playingState.value).toBe(false);
     });
 
-    it("decodes first, as before, without streamWhileDecoding", async () => {
+    it("streams a restart (next, previous, random) from the start of the song", async () => {
         const { music, set, context } = await setUp();
+        const decodes = holdDecodes(context);
+        const playing = music.playSet(set, { restart: true });
+        await vi.waitFor(() => expect(music.isPlaying).toBe(true));
+        const stream = elementAt(FakeAudioElement.created, 0);
+        expect(stream.currentTime).toBe(0);
+
+        stream.currentTime = STREAMED_TO_MS / MILLISECONDS_PER_SECOND;
+        decodes.release();
+        await playing;
+        expect(startedFromMs(context)).toBeCloseTo(STREAMED_TO_MS);
+    });
+
+    it("decodes first when streaming is off (song select with rate mods)", async () => {
+        const { music, set, context } = await setUp();
+        music.streamWhileDecoding = false;
         await music.playSet(set, { fromPreview: true });
         expect(FakeAudioElement.created).toHaveLength(0);
         expect(startedFromMs(context)).toBeCloseTo(PREVIEW_TIME_MS);
+    });
+
+    it("decodes first when the map has no preview time (its fallback point needs the song's length)", async () => {
+        const { music, set } = await setUp({}, FIXTURE_OSU.replace(/^PreviewTime:.*$/m, "PreviewTime: -1"));
+        await music.playSet(set, { fromPreview: true });
+        expect(FakeAudioElement.created).toHaveLength(0);
+        expect(music.currentTrack).not.toBeNull();
     });
 });

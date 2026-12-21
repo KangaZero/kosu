@@ -31,7 +31,7 @@ export type NowPlaying =
     | { kind: "library"; set: LibrarySet; title: string; artist: string }
     | { kind: "online"; sid: number; title: string; artist: string; cover: string };
 
-/** A song playing straight from its file while it decodes (`playSet`'s `streamWhileDecoding`). */
+/** A song playing straight from its file while it decodes (`streamWhileDecoding`). */
 interface DecodingStream {
     /** Stop the stream. Returns how far it had played (ms), or null when it never started. */
     finish(): number | null;
@@ -68,6 +68,12 @@ export class MusicController {
     private lent = false;
     /** In song select the selected song loops from its preview point. */
     loopFromPreview = false;
+    /**
+     * Play a new song straight from its file while it decodes, so a switch is
+     * heard within a few frames. The stream plays at rate 1: song select turns
+     * this off while rate mods are on, and those switches wait for the decode.
+     */
+    streamWhileDecoding = true;
     enabled = true;
     /**
      * Whether music carries on after a beatmap-listing preview ends. False
@@ -123,13 +129,13 @@ export class MusicController {
     }
 
     /**
-     * Play a library set. `fromPreview` starts at the map's preview point;
-     * with `streamWhileDecoding` too, the song is heard from its file while
-     * the full decode runs (rate 1 only: the stream can't apply rate mods).
+     * Play a library set. `fromPreview` starts at the map's preview point.
+     * With `streamWhileDecoding` on, the song is heard from its file while
+     * the full decode runs.
      */
     async playSet(
         set: LibrarySet,
-        options: { fromPreview?: boolean; restart?: boolean; fadeInMs?: number; streamWhileDecoding?: boolean } = {}
+        options: { fromPreview?: boolean; restart?: boolean; fadeInMs?: number } = {}
     ): Promise<void> {
         this.resumeAfterPreview = true;
         const now = this.current.value;
@@ -157,8 +163,11 @@ export class MusicController {
             // A copy in a buffer of its own, which Blob and decodeAudioData take.
             const bytes = (await archive.readBytes(file)).slice();
             if (signal.aborted) return;
-            if (options.fromPreview && options.streamWhileDecoding && set.previewTime > 0)
-                stream = this.streamWhileDecoding(bytes, file, set.previewTime, signal);
+            const fadeInMs = options.fadeInMs ?? (options.fromPreview ? PREVIEW_FADE_IN_MS : 0);
+            // The fallback preview point needs the song's length, known only once it's decoded.
+            const streamFromMs = options.fromPreview ? (set.previewTime > 0 ? set.previewTime : null) : 0;
+            if (this.streamWhileDecoding && streamFromMs !== null)
+                stream = this.startDecodingStream(bytes, file, streamFromMs, fadeInMs, signal);
             const track = await MusicTrack.decode(this.engine, bytes.buffer, file);
             if (signal.aborted) {
                 track.dispose();
@@ -173,7 +182,7 @@ export class MusicController {
                 const start = options.fromPreview
                     ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
                     : 0;
-                track.playFrom(start, options.fadeInMs ?? (options.fromPreview ? PREVIEW_FADE_IN_MS : 0));
+                track.playFrom(start, fadeInMs);
             }
             this.playingState.value = true;
         } catch (error) {
@@ -311,17 +320,18 @@ export class MusicController {
      * decoded. The old track fades out once the stream has started; a newer
      * request (another song, a pause, gameplay borrowing the track) stops it.
      */
-    private streamWhileDecoding(
+    private startDecodingStream(
         bytes: Uint8Array<ArrayBuffer>,
         file: string,
         startMs: number,
+        fadeInMs: number,
         signal: AbortSignal
     ): DecodingStream {
         let finished = false;
         const stopStream = (): void => this.preview.stop(STOP_FADE_MS);
         signal.addEventListener("abort", stopStream, { once: true });
         const song = new Blob([bytes], { type: mimeForFile(file) });
-        this.preview.play(song, { startMs, fadeInMs: PREVIEW_FADE_IN_MS }).then(
+        this.preview.play(song, { startMs, fadeInMs }).then(
             () => {
                 if (finished) return;
                 this.stopTrack(REPLACE_FADE_MS);

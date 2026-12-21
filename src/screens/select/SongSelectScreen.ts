@@ -301,6 +301,7 @@ export class SongSelectScreen extends Screen {
             g.mods.bind((m) => {
                 f.mods.setMods(m);
                 this.wedge.setMods(m);
+                if (this.isCurrent) this.syncStreamWhileDecoding();
             }, true)
         );
         d.add(g.settings.songSort.bind(() => (this.filterDirty = true)));
@@ -456,11 +457,7 @@ export class SongSelectScreen extends Screen {
         if (!sel || this.appliedSetKey === sel.set.key) return;
         this.appliedSetKey = sel.set.key;
         void this.game.setBackgroundForSet(sel.set);
-        if (!this.isCurrent) return;
-        // The stream plays at rate 1, so rate mods wait for the decoded track (syncMusicRate).
-        const mods = this.game.mods.value;
-        const streamWhileDecoding = playbackRate(mods) === 1 && audioPitch(mods) === 1;
-        void this.game.music.playSet(sel.set, { fromPreview: true, streamWhileDecoding });
+        if (this.isCurrent) void this.game.music.playSet(sel.set, { fromPreview: true });
     }
 
     /** Someone else picked a beatmap (notification, listing): follow it. */
@@ -830,6 +827,7 @@ export class SongSelectScreen extends Screen {
         this.current = this.restoreTarget();
         this.refilter();
         this.game.music.loopFromPreview = !this.libraryEmpty;
+        this.syncStreamWhileDecoding();
         if (this.current) {
             this.publish();
             this.applySelection();
@@ -852,6 +850,7 @@ export class SongSelectScreen extends Screen {
         const sel = this.game.selection.value;
         if (sel && sel !== this.current) this.onExternalSelection(sel);
         this.game.music.loopFromPreview = !this.libraryEmpty;
+        this.syncStreamWhileDecoding();
         this.appliedSetKey = null;
         this.resumeMusic();
         this.applySelection();
@@ -929,10 +928,17 @@ export class SongSelectScreen extends Screen {
         void track.setRate(rate, pitch, freq).catch(() => {});
     }
 
+    /** The stream heard while a song decodes plays at rate 1: with rate mods on, switches wait for the decode. */
+    private syncStreamWhileDecoding(): void {
+        const mods = this.game.mods.value;
+        this.game.music.streamWhileDecoding = playbackRate(mods) === 1 && audioPitch(mods) === 1;
+    }
+
     private resetMusicRate(): void {
         const track = this.rateTrack;
         this.rateTrack = null;
         this.rateKey = "";
+        this.game.music.streamWhileDecoding = true;
         if (track && track === this.game.music.currentTrack) void track.setRate(1, true).catch(() => {});
     }
 
