@@ -5,8 +5,9 @@ import { clamp01 } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { brandGradient } from "@/ui/brandGradient";
 import { counterText } from "@/ui/text";
-import { Colors, PlayColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 
 const COLUMNS = 100;
 const GRAPH_H = 36;
@@ -103,7 +104,7 @@ export class SongProgress extends Container {
             for (let i = 0; i < COLUMNS; i++) {
                 const hgt = Math.max(1, elementAt(this.density, i) * GRAPH_H);
                 g.rect(i * cw + COLUMN_INSET, -BAR_H - hgt, Math.max(1, cw - 1), hgt).fill({
-                    color: i < col ? Colors.blueLight : Colors.white,
+                    color: i < col ? KangaColors.strokeFrom : Colors.white,
                     alpha: i < col ? PASSED_COLUMN_ALPHA : UPCOMING_COLUMN_ALPHA,
                 });
             }
@@ -113,8 +114,9 @@ export class SongProgress extends Container {
         if (fill !== this.drawnFill || this.w !== this.drawnWidth) {
             this.drawnFill = fill;
             this.drawnWidth = this.w;
-            this.bar.clear().rect(0, -BAR_H, this.w, BAR_H).fill({ color: Colors.white, alpha: 0.12 });
-            this.bar.rect(0, -BAR_H, fill, BAR_H).fill({ color: PlayColors.songProgressFill });
+            this.bar.clear().rect(0, -BAR_H, this.w, BAR_H).fill(KangaColors.border);
+            // In local texture space the gradient stretches across the filled width.
+            if (fill > 0) this.bar.rect(0, -BAR_H, fill, BAR_H).fill(brandGradient("horizontal"));
         }
         const second = Math.floor(time / MILLISECONDS_PER_SECOND);
         if (second !== this.lastSecond) {

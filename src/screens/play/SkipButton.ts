@@ -1,13 +1,15 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
+import { lerpColor } from "@/core/color";
 import { clamp01, damp } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
+import { AccentCard } from "@/ui/AccentCard";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const BUTTON_WIDTH = 220;
@@ -46,6 +48,8 @@ const BAR_BOTTOM_OFFSET = 7;
 const BAR_STEPS_PER_PIXEL = 4;
 /** The unskinned button's content scale while hovered. */
 const HOVER_SCALE = 1.05;
+/** The unskinned button's card fill while hovered: mixed toward the brand like a Button's hover. */
+const HOVER_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 
 /** A skin's play-skip (play-skip-N frames) and how fast they animate. */
 export interface SkinSkip {
@@ -74,9 +78,10 @@ function unionRect(first: PixelRect, second: PixelRect): PixelRect {
 }
 
 /**
- * lazer's SkipOverlay button (bottom-right): "Skip" with chevrons that
- * fades in while a long intro is skippable; a thin bar shows how much
- * of the skippable stretch is left. Space or a click triggers it.
+ * lazer's SkipOverlay button (bottom-right): "Skip" with chevrons on a
+ * kosu card with the brand gradient strip, fading in while a long intro is
+ * skippable; a thin bar shows how much of the skippable stretch is left.
+ * Space or a click triggers it.
  *
  * With a skin's play-skip it is stable's instead: the (animatable) image
  * anchored to the screen's bottom-right corner at stable's size (768-high
@@ -85,7 +90,7 @@ function unionRect(first: PixelRect, second: PixelRect): PixelRect {
  * where the button is drawn.
  */
 export class SkipButton extends UIComponent {
-    private readonly bg = new Graphics();
+    private readonly card = new AccentCard("brand", Metrics.cornerRadius);
     private readonly bar = new Graphics();
     private readonly content = new Container();
     private readonly caption: Text;
@@ -103,7 +108,7 @@ export class SkipButton extends UIComponent {
 
     constructor(skin: SkinSkip | null) {
         super();
-        this.caption = label("Skip", { size: 22, weight: "700" });
+        this.caption = label("Skip", { size: 22, weight: "700", color: KangaColors.foreground });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
         if (skin?.frames.length) {
             const first = elementAt(skin.frames, 0);
@@ -117,11 +122,11 @@ export class SkipButton extends UIComponent {
         } else {
             this.content.addChild(this.caption);
             for (let i = 0; i < CHEVRON_COUNT; i++) {
-                const c = icon("chevronRight", CHEVRON_SIZE, Colors.white);
+                const c = icon("chevronRight", CHEVRON_SIZE, KangaColors.foreground);
                 this.chevrons.push(c);
                 this.content.addChild(c);
             }
-            this.addChild(this.bg, this.content, this.bar);
+            this.addChild(this.card, this.content, this.bar);
         }
         this.makeInteractive({ sounds: "button" });
         this.resize(BUTTON_WIDTH, BUTTON_HEIGHT);
@@ -154,12 +159,7 @@ export class SkipButton extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         if (this.skinned) return;
-        this.bg
-            .clear()
-            .roundRect(0, 0, w, h, 10)
-            .fill({ color: Colors.black, alpha: 0.5 })
-            .roundRect(0, 0, w, h, 10)
-            .stroke({ width: 2, color: Colors.white, alpha: 0.25 });
+        this.card.resize(w, h);
         this.caption.position.set(w / 2 - CAPTION_OFFSET, h / 2 - CONTENT_LIFT);
         this.chevrons.forEach((c, i) => {
             c.position.set(w / 2 + CHEVRONS_OFFSET + i * CHEVRON_SPACING, h / 2 - CONTENT_LIFT);
@@ -199,10 +199,12 @@ export class SkipButton extends UIComponent {
         this.bar
             .clear()
             .roundRect(BAR_MARGIN, h - BAR_BOTTOM_OFFSET, barW, BAR_HEIGHT, BAR_HEIGHT / 2)
-            .fill({ color: Colors.white, alpha: 0.7 });
+            .fill({ color: KangaColors.foreground, alpha: 0.7 });
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.skinned) this.content.scale.set(hovered ? HOVER_SCALE : 1);
+        if (this.skinned) return;
+        this.content.scale.set(hovered ? HOVER_SCALE : 1);
+        this.card.cardColor = hovered ? HOVER_CARD_COLOR : KangaColors.card;
     }
 }

@@ -1,7 +1,8 @@
-import { Graphics, Rectangle, type Text } from "pixi.js";
+import { Rectangle, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
+import { Box } from "@/ui/Box";
 import { label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** lazer's SettingsToolboxGroup.CONTAINER_WIDTH (px). */
@@ -19,33 +20,36 @@ const CONTENT_TOP_PADDING = 5;
 const CONTENT_BOTTOM_PADDING = 10;
 /** Gap between rows (px). */
 const ROW_SPACING = 15;
-const CORNER_RADIUS = 5;
+/** Width of the group's outline (px). */
+const BORDER_WIDTH = 1;
 /** The title's font size (px). */
 const TITLE_SIZE = 17;
-/** The title band's darkening over the background (black, 0–1). */
-const HEADER_BAND_ALPHA = 0.15;
 /** The background's opacity with the pointer outside the group; inside, it is fully opaque. */
 const IDLE_BACKGROUND_ALPHA = 0.1;
 /** How long the background takes to fade between the two (ms). */
 const BACKGROUND_FADE_DURATION = 500;
 
 /**
- * lazer's SettingsToolboxGroup (as PlayerSettingsGroup): a rounded panel
- * with a bold title band over a column of rows. Its background sits nearly
- * clear and fades in (OutQuint) while the pointer is inside the group.
+ * lazer's SettingsToolboxGroup (as PlayerSettingsGroup): a rounded,
+ * outlined panel on kosu's background colour with a muted bold title over
+ * a column of rows. Its background sits nearly clear and fades in
+ * (OutQuint) while the pointer is inside the group.
  */
 export class SettingsToolboxGroup extends UIComponent {
-    private readonly background = new Graphics();
+    private readonly background = new Box({
+        color: KangaColors.background,
+        radius: Metrics.cornerRadius,
+        border: { width: BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly title: Text;
     private readonly hitRectangle = new Rectangle();
 
     constructor(
         title: string,
-        private readonly rows: readonly UIComponent[],
-        private readonly colours: ColorProvider
+        private readonly rows: readonly UIComponent[]
     ) {
         super();
-        this.title = label(title, { size: TITLE_SIZE, weight: "700" });
+        this.title = label(title, { size: TITLE_SIZE, weight: "700", color: KangaColors.muted });
         this.background.alpha = IDLE_BACKGROUND_ALPHA;
         this.addChild(this.background, this.title, ...rows);
         // Enter and leave fire once for the whole group, not again for each row crossed.
@@ -72,12 +76,7 @@ export class SettingsToolboxGroup extends UIComponent {
             row.position.set(HORIZONTAL_PADDING, y);
             y += row.h + ROW_SPACING;
         }
-        this.background
-            .clear()
-            .roundRect(0, 0, width, height, CORNER_RADIUS)
-            .fill(this.colours.background4)
-            .roundRect(0, 0, width, TOOLBOX_HEADER_HEIGHT, CORNER_RADIUS)
-            .fill({ color: Colors.black, alpha: HEADER_BAND_ALPHA });
+        this.background.resize(width, height);
     }
 
     private fadeBackground(alpha: number): void {

@@ -2,7 +2,7 @@ import { Container, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import type { UIComponent } from "@/ui/UIComponent";
 import type { TooltipHost } from "@/ui/UIContext";
 
@@ -16,6 +16,8 @@ const POINTER_OFFSET_X = 14;
 const POINTER_OFFSET_Y = 22;
 /** Space kept between the tooltip and the viewport's right and bottom edges, px. */
 const VIEWPORT_MARGIN = 4;
+/** Width of the tooltip's outline, px. */
+const BORDER_WIDTH = 1;
 /** Gap between the pointer and the tooltip when it flips above the pointer, px. */
 const ABOVE_POINTER_GAP = 10;
 
@@ -24,7 +26,11 @@ const ABOVE_POINTER_GAP = 10;
  * hover delay, follows the pointer and stays inside the viewport.
  */
 export class TooltipLayer extends Container implements TooltipHost {
-    private readonly bg = new Box({ color: Colors.gray1, alpha: 0.92, radius: 5 });
+    private readonly bg = new Box({
+        color: KangaColors.card,
+        radius: 5,
+        border: { width: BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly text: Text;
     private owner: UIComponent | null = null;
     private showAt = 0;
@@ -36,7 +42,7 @@ export class TooltipLayer extends Container implements TooltipHost {
         private readonly viewport: () => { width: number; height: number }
     ) {
         super();
-        this.text = label("", { size: 13, weight: "600" });
+        this.text = label("", { size: 13, weight: "600", color: KangaColors.foreground });
         this.addChild(this.bg, this.text);
         this.alpha = 0;
         this.visible = false;

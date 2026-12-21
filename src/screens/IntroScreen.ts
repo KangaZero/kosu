@@ -9,7 +9,7 @@ import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { loadMenuFonts } from "@/ui/fonts";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 /** Tips name the current keys (they can be rebound). */
 const TIPS: readonly KeyedText[] = [
@@ -91,7 +91,7 @@ export class IntroScreen extends Screen {
         this.hint = label(this.isTouch() ? "tap to start" : "click anywhere to start", {
             size: 20,
             weight: "600",
-            color: Colors.white,
+            color: KangaColors.foreground,
             letterSpacing: 2,
         });
         this.hint.anchor.set(ANCHOR_CENTRE);
@@ -100,14 +100,14 @@ export class IntroScreen extends Screen {
         this.welcome.alpha = 0;
         this.disclaimer = label(
             "kosu is an unofficial, open-source osu!standard client that runs entirely in your browser.\nosu! is a trademark of ppy Pty Ltd. Beatmaps are provided by community mirrors.",
-            { size: 13, weight: "500", color: Colors.grayA, align: "center", lineHeight: 19 }
+            { size: 13, weight: "500", color: KangaColors.muted, align: "center", lineHeight: 19 }
         );
         this.disclaimer.anchor.set(ANCHOR_CENTRE, 1);
         const tip = elementAt(TIPS, Math.floor(Math.random() * TIPS.length));
         this.tip = label(`Tip: ${withKeys(tip, this.game.input.bindings)}`, {
             size: 15,
             weight: "600",
-            color: Colors.pinkLight,
+            color: KangaColors.strokeTo,
         });
         this.tip.anchor.set(ANCHOR_CENTRE, 1);
         this.addChild(this.logo, this.hint, this.welcome, this.disclaimer, this.tip);

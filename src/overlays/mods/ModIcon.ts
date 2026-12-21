@@ -26,7 +26,7 @@ const EXTENDED_TAB_COLOR = UiColors.modIconExtendedTab;
 /** Inset (px) of the darker inner band from the pill's edges. */
 const INNER_BAND_INSET = 2;
 
-/** lazer's OsuColour.ForModType. */
+/** The mod-type accent (ModTypeColors), shared by mod select, mod icons and results pills. */
 export function modCategoryColor(category: ModCategory): number {
     return ModTypeColors[category];
 }

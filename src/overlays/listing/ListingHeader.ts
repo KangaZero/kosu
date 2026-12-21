@@ -19,7 +19,7 @@ import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TITLE_H = 64;
@@ -42,6 +42,12 @@ const FILTER_ROW_GAP = 4;
 const HINT_HEIGHT = 20;
 /** Space below the last row, px. */
 const BOTTOM_PADDING = 14;
+/** Height of the active tab's gradient bar, px. */
+const TAB_BAR_HEIGHT = 3;
+/** Width of the line between the header band and the search area, px. */
+const BAND_BORDER_WIDTH = 1;
+/** Opacity of the search box's background over the cover. */
+const SEARCH_BACKGROUND_ALPHA = 0.85;
 
 /** Opacity of the black shade over the cover, top and bottom. */
 const COVER_SHADE_TOP_ALPHA = 0.55;
@@ -68,9 +74,9 @@ class FilterRow<T> extends Container {
     readonly caption: Text;
     readonly tabs: TabStrip<T>;
 
-    constructor(caption: string, strip: TabStrip<T>, colors: ColorProvider) {
+    constructor(caption: string, strip: TabStrip<T>) {
         super();
-        this.caption = label(caption, { size: 13, weight: "700", color: colors.light1 });
+        this.caption = label(caption, { size: 13, weight: "700", color: KangaColors.foreground });
         this.tabs = strip;
         this.addChild(this.caption, strip);
     }
@@ -96,9 +102,8 @@ export type QueryPatch = Partial<ListingQuery>;
 export class ListingHeader extends UIComponent {
     readonly patched = new Signal<[patch: QueryPatch]>();
     readonly search: TextBox;
-    private readonly titleBg = new Graphics();
-    private readonly tabsBg = new Graphics();
-    private readonly searchBg = new Graphics();
+    private readonly band = new Graphics();
+    private readonly searchBackground = new Graphics();
     private readonly cover = new Graphics();
     private readonly titleIcon: Text;
     private readonly titleText: Text;
@@ -113,31 +118,28 @@ export class ListingHeader extends UIComponent {
     private tab: ListingTab = "latest";
     pad = 50;
 
-    constructor(
-        private readonly colors: ColorProvider,
-        query: ListingQuery
-    ) {
+    constructor(query: ListingQuery) {
         super();
-        this.titleIcon = icon("download", TITLE_ICON_SIZE, colors.highlight1);
-        this.titleText = label("beatmap listing", { size: 26, weight: "300" });
+        this.titleIcon = icon("download", TITLE_ICON_SIZE, KangaColors.strokeFrom);
+        this.titleText = label("beatmap listing", { size: 26, weight: "300", color: KangaColors.foreground });
         this.titleText.anchor.set(0, ANCHOR_CENTRE);
         this.tabs = new TabStrip(TABS, query.tab, {
             size: 15,
             weight: "600",
             gap: 26,
             rowHeight: TABS_H,
-            idle: colors.light3,
-            hover: colors.content2,
-            active: Colors.white,
-            bar: { color: colors.highlight1, height: 3 },
+            idle: KangaColors.muted,
+            hover: KangaColors.foreground,
+            active: KangaColors.foreground,
+            barHeight: TAB_BAR_HEIGHT,
         });
         this.search = new TextBox({
             placeholder: "type in keywords or a beatmap set id…",
             icon: "search",
             fontSize: 18,
-            color: colors.background6,
-            alpha: 0.85,
-            accent: colors.highlight1,
+            color: KangaColors.background,
+            alpha: SEARCH_BACKGROUND_ALPHA,
+            border: KangaColors.border,
             keepFocusOnCommit: true,
             maxLength: 120,
         });
@@ -147,18 +149,17 @@ export class ListingHeader extends UIComponent {
             weight: "600",
             gap: 16,
             rowHeight: ROW_H,
-            idle: colors.light3,
-            hover: colors.content2,
-            active: colors.highlight1,
+            idle: KangaColors.muted,
+            hover: KangaColors.foreground,
+            active: KangaColors.strokeFrom,
         });
-        this.status = new FilterRow("Status", new TabStrip(STATUSES, query.status, filter()), colors);
-        this.genre = new FilterRow("Genre", new TabStrip(genreChoices("sayobot"), query.genre, filter()), colors);
-        this.lang = new FilterRow("Language", new TabStrip(languageChoices("sayobot"), query.lang, filter()), colors);
-        this.hint = label("", { size: 12, weight: "500", color: colors.light4 });
+        this.status = new FilterRow("Status", new TabStrip(STATUSES, query.status, filter()));
+        this.genre = new FilterRow("Genre", new TabStrip(genreChoices("sayobot"), query.genre, filter()));
+        this.lang = new FilterRow("Language", new TabStrip(languageChoices("sayobot"), query.lang, filter()));
+        this.hint = label("", { size: 12, weight: "500", color: KangaColors.muted });
         this.addChild(
-            this.titleBg,
-            this.tabsBg,
-            this.searchBg,
+            this.searchBackground,
+            this.band,
             this.cover,
             this.titleIcon,
             this.titleText,
@@ -249,12 +250,17 @@ export class ListingHeader extends UIComponent {
     protected override onResize(w: number, h: number): void {
         const pad = this.pad;
         const inner = w - pad * 2;
-        this.titleBg.clear().rect(0, 0, w, TITLE_H).fill(this.colors.background4);
-        this.tabsBg.clear().rect(0, TITLE_H, w, TABS_H).fill(this.colors.background5);
-        this.searchBg
+        const bandHeight = TITLE_H + TABS_H;
+        this.band
             .clear()
-            .rect(0, TITLE_H + TABS_H, w, h - TITLE_H - TABS_H)
-            .fill(this.colors.background6);
+            .rect(0, 0, w, bandHeight)
+            .fill(KangaColors.card)
+            .rect(0, bandHeight - BAND_BORDER_WIDTH, w, BAND_BORDER_WIDTH)
+            .fill(KangaColors.border);
+        this.searchBackground
+            .clear()
+            .rect(0, bandHeight, w, h - bandHeight)
+            .fill(KangaColors.background);
         this.titleIcon.position.set(pad + TITLE_ICON_X, TITLE_H / 2);
         this.titleText.position.set(pad + TITLE_TEXT_X, TITLE_H / 2);
         this.tabs.position.set(pad, TITLE_H);
@@ -279,7 +285,6 @@ export class ListingHeader extends UIComponent {
                     ? "Your favourites are kept in this browser. Use the heart on any beatmap to add it here."
                     : "Genre and language filters apply to latest, popular and random.";
             this.hint.position.set(pad + LABEL_W, y + 2);
-            this.hint.tint = Colors.white;
         }
         this.drawCover();
     }

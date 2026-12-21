@@ -2,24 +2,19 @@ import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import type { BeatmapCollection } from "@/beatmap/collections";
-import { scaleColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { collections } from "@/storage/Collections";
+import { Box } from "@/ui/Box";
 import { IconButton } from "@/ui/Button";
 import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { TextBox } from "@/ui/TextBox";
 import { fitText, label } from "@/ui/text";
-import { Colors, SelectColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaStatusColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
-// lazer's OsuColour.GreySeaFoam* (ManageCollectionsDialog / DrawableCollectionListItem).
-const SEAFOAM_DARK = SelectColors.collectionsSeafoamDark;
-const SEAFOAM_DARKER = SelectColors.collectionsSeafoamDarker;
-/** osu-framework's Darken(0.5) on a named collection's box: every channel ÷ (1 + 0.5). */
-const COLLECTION_BOX_DARKEN = 0.5;
 const ITEM_H = 45;
 /** Delete button width, as a fraction of the row height. */
 const DELETE_BUTTON_WIDTH_RATIO = 0.75;
@@ -27,9 +22,11 @@ const BUTTON_W = ITEM_H * DELETE_BUTTON_WIDTH_RATIO;
 const GAP = 6;
 /** Trash icon size on the delete button (px). */
 const TRASH_ICON_SIZE = 13;
-/** Delete button colour while hovered, and how long the tint change takes (ms). */
-const DELETE_HOVER_COLOR = SelectColors.collectionDeleteHover;
+/** How long the delete button's colour change on hover takes (ms). */
 const HOVER_TINT_DURATION = 150;
+/** Corner radius of the card, the delete button and the header/body seam, and the width of every outline (px). */
+const CARD_RADIUS = 10;
+const BORDER_WIDTH = 1;
 /** Gap between the item count's right edge and the end of the name box (px). */
 const COUNT_TEXT_RIGHT_INSET = 14;
 /** Opacity (0–1) of the backdrop dimming the screen behind the card. */
@@ -60,27 +57,33 @@ export interface ManageCollectionsOptions {
     addOnCreate?: { keys: string[]; label: string } | undefined;
 }
 
-/** lazer's DeleteButton: red slab with a trash icon at the row's right end. */
+/** lazer's DeleteButton as a kosu card: a trash icon in the danger colour, filling with it on hover. */
 class DeleteButton extends UIComponent {
-    private readonly bg = new Graphics();
+    private readonly bg = new Box({
+        color: KangaColors.card,
+        radius: CARD_RADIUS,
+        border: { width: BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly glyph: Text;
 
     constructor() {
         super();
+        // Drawn white and tinted, so hover can tween the tint.
         this.glyph = icon("trash", TRASH_ICON_SIZE, Colors.white);
-        this.bg.tint = Colors.red;
+        this.glyph.tint = KangaStatusColors.danger;
         this.addChild(this.bg, this.glyph);
         this.makeInteractive({ sounds: "button" });
         this.resize(BUTTON_W, ITEM_H);
     }
 
-    protected override onResize(w: number, h: number): void {
-        this.bg.clear().roundRect(0, 0, w, h, 10).fill(Colors.white);
-        this.glyph.position.set(w / 2, h / 2);
+    protected override onResize(width: number, height: number): void {
+        this.bg.resize(width, height);
+        this.glyph.position.set(width / 2, height / 2);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.bg, hovered ? DELETE_HOVER_COLOR : Colors.red, HOVER_TINT_DURATION);
+        tweenTint(this.bg.g, hovered ? KangaStatusColors.danger : KangaColors.card, HOVER_TINT_DURATION);
+        tweenTint(this.glyph, hovered ? KangaColors.background : KangaStatusColors.danger, HOVER_TINT_DURATION);
     }
 }
 
@@ -94,13 +97,13 @@ class CollectionRow extends UIComponent {
         super();
         this.box = new TextBox({
             placeholder: collection ? "" : "Create a new collection",
-            color: collection ? scaleColor(SEAFOAM_DARKER, 1 / (1 + COLLECTION_BOX_DARKEN)) : SEAFOAM_DARKER,
+            color: KangaColors.card,
             alpha: 1,
+            border: KangaColors.border,
             fontSize: 16,
             maxLength: 100,
-            accent: Colors.yellow,
         });
-        this.countText = label("", { size: 11, weight: "600", color: Colors.yellow });
+        this.countText = label("", { size: 11, weight: "600", color: KangaColors.muted });
         this.countText.anchor.set(1, ANCHOR_CENTRE);
         this.remove = collection ? new DeleteButton() : null;
         this.addChild(this.box, this.countText);
@@ -128,7 +131,7 @@ class CollectionRow extends UIComponent {
 }
 
 /**
- * osu!lazer's ManageCollectionsDialog: a centred sea-foam card listing
+ * osu!lazer's ManageCollectionsDialog: a centred bordered card listing
  * every collection as a rename-in-place text box with its item count
  * and a delete button, plus a "Create a new collection" box at the
  * bottom. Deleting a non-empty collection asks first.
@@ -151,14 +154,14 @@ export class ManageCollectionsDialog extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
-        this.title = label("Manage collections", { size: 26, weight: "500" });
+        this.title = label("Manage collections", { size: 26, weight: "500", color: KangaColors.foreground });
         this.title.anchor.set(ANCHOR_CENTRE);
-        this.closeButton = new IconButton("close", { size: 34, color: Colors.white });
+        this.closeButton = new IconButton("close", { size: 34, color: KangaColors.foreground });
         this.closeButton.onActivate = () => this.hide();
         this.emptyText = label("No collections yet. Name one below to create it.", {
             size: 14,
             weight: "500",
-            color: Colors.grayA,
+            color: KangaColors.muted,
         });
         this.emptyText.anchor.set(ANCHOR_CENTRE, 0);
         this.card.eventMode = "static";
@@ -280,14 +283,20 @@ export class ManageCollectionsDialog extends Overlay {
         this.card.pivot.set(cw / 2, ch / 2);
         this.card.position.set(w / 2, h / 2);
         this.card.hitArea = new Rectangle(0, 0, cw, ch);
-        this.cardBg.clear().roundRect(0, 0, cw, ch, 10).fill(SEAFOAM_DARK);
         const headerH = 56;
+        const borderInset = BORDER_WIDTH / 2;
+        this.cardBg.clear().roundRect(0, 0, cw, ch, CARD_RADIUS).fill(KangaColors.card);
+        // Body on the background colour, square along its seam with the header, then the outline over both.
         this.inner
             .clear()
-            .roundRect(0, headerH, cw, ch - headerH, 10)
-            .fill(SEAFOAM_DARKER)
-            .rect(0, headerH, cw, 10)
-            .fill(SEAFOAM_DARKER);
+            .roundRect(0, headerH, cw, ch - headerH, CARD_RADIUS)
+            .fill(KangaColors.background)
+            .rect(0, headerH, cw, CARD_RADIUS)
+            .fill(KangaColors.background)
+            .rect(0, headerH, cw, BORDER_WIDTH)
+            .fill(KangaColors.border)
+            .roundRect(borderInset, borderInset, cw - BORDER_WIDTH, ch - BORDER_WIDTH, CARD_RADIUS - borderInset)
+            .stroke({ width: BORDER_WIDTH, color: KangaColors.border });
         this.title.position.set(cw / 2, headerH / 2);
         fitText(this.title, cw - TITLE_RESERVED_WIDTH, "Manage collections");
         this.closeButton.position.set(cw - 10 - this.closeButton.w, (headerH - this.closeButton.h) / 2);

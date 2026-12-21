@@ -1,13 +1,15 @@
-import { Graphics, type Text } from "pixi.js";
+import { type FillGradient, Graphics, type Text } from "pixi.js";
 import { lerpColor } from "@/core/color";
 import { formatTimeAgo } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
-import { Box } from "@/ui/Box";
+import { AccentCard } from "@/ui/AccentCard";
+import { type BoxOptions, drawRoundedRect } from "@/ui/Box";
 import { IconButton } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors, KangaColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TILE = 36;
@@ -17,6 +19,11 @@ const BAR_H = 4;
 const TILE_INSET = 10;
 /** Corner radius (px) of the icon tile. */
 const TILE_CORNER_RADIUS = 6;
+/** Corner radius (px) of the item's card. */
+const CARD_CORNER_RADIUS = 6;
+/** Status tile: how far its fill mixes from the card toward the status colour, and the alpha of its status-coloured outline. */
+const STATUS_TILE_TINT = 0.18;
+const STATUS_TILE_OUTLINE_ALPHA = 0.45;
 /** Size (px) of the kind icon drawn on the tile. */
 const GLYPH_SIZE = 15;
 /** Distance (px) from the item's right edge to the close button; title and body text wrap short of it. */
@@ -35,27 +42,44 @@ const BAR_BOTTOM_MARGIN = 8;
 const INDETERMINATE_CYCLE_DURATION = 1200;
 /** How often (ms) the relative-time label ("5 minutes ago") is refreshed. */
 const TIME_REFRESH_INTERVAL = 15000;
-/** Hover tint: how far (0–1) the background mixes toward white, for clickable and plain entries. */
-const CLICKABLE_HOVER_LIGHTEN = 0.1;
-const HOVER_LIGHTEN = 0.04;
+/** Hover tint of an entry that does nothing when clicked: how far (0–1) the card mixes toward the accent (clickable ones take KangaMetrics.hoverAccent). */
+const PLAIN_HOVER_ACCENT = 0.08;
 
-/** Accent colour by kind, following a progress task through its states. */
-export function notificationColor(n: Notification): number {
-    const s = n.state.value;
-    if (s === "failed") return Colors.red;
-    if (s === "cancelled") return Colors.gray6;
-    switch (n.kind) {
+/** Status colour by kind, following a progress task through its states (the panel entry and its toast share it). */
+export function notificationColor(notification: Notification): number {
+    const state = notification.state.value;
+    if (state === "failed") return KangaStatusColors.danger;
+    if (state === "cancelled") return KangaStatusColors.neutral;
+    switch (notification.kind) {
         case "success":
-            return Colors.green;
+            return KangaStatusColors.success;
         case "warning":
-            return Colors.yellowDark;
+            return KangaStatusColors.warning;
         case "error":
-            return Colors.red;
+            return KangaStatusColors.danger;
         case "progress":
-            return s === "completed" ? Colors.green : Colors.blueDark;
+            return state === "completed" ? KangaStatusColors.success : KangaStatusColors.info;
         default:
-            return Colors.purple;
+            return KangaStatusColors.plain;
     }
+}
+
+/** A running task's progress fill: the brand gradient, whatever the status. */
+export function progressFill(): FillGradient {
+    return brandGradient("horizontal");
+}
+
+/** The icon tile behind a notification's glyph: the status colour washed over the card, with a status-coloured outline. */
+export function drawStatusTile(
+    graphics: Graphics,
+    bounds: { x: number; y: number; width: number; height: number },
+    radius: number,
+    statusColor: number,
+    corners: NonNullable<BoxOptions["corners"]>
+): void {
+    drawRoundedRect(graphics, bounds.x, bounds.y, bounds.width, bounds.height, radius, corners)
+        .fill(lerpColor(KangaColors.card, statusColor, STATUS_TILE_TINT))
+        .stroke({ width: 1, color: statusColor, alpha: STATUS_TILE_OUTLINE_ALPHA, alignment: 1 });
 }
 
 function notificationIcon(n: Notification): IconName {
@@ -79,7 +103,7 @@ function notificationIcon(n: Notification): IconName {
  * Finished entries with an action are clickable.
  */
 export class NotificationItem extends UIComponent {
-    private readonly bg: Box;
+    private readonly bg: AccentCard;
     private readonly tile = new Graphics();
     private readonly glyph: Text;
     private readonly titleText: Text | null;
@@ -98,12 +122,14 @@ export class NotificationItem extends UIComponent {
         width: number
     ) {
         super();
-        this.bg = new Box({ color: KangaColors.card, radius: 6 });
+        this.bg = new AccentCard(notificationColor(n), CARD_CORNER_RADIUS);
         this.glyph = icon(notificationIcon(n), GLYPH_SIZE, Colors.white);
         const wrap = width - TEXT_X - CLOSE_BUTTON_INSET;
-        this.titleText = n.title ? label(n.title, { size: 13, weight: "700", wrap, lineHeight: 17 }) : null;
-        this.body = label("", { size: 13, weight: "500", color: Colors.grayE, wrap, lineHeight: 17 });
-        this.time = label("", { size: 11, weight: "600", color: Colors.gray9 });
+        this.titleText = n.title
+            ? label(n.title, { size: 13, weight: "700", color: KangaColors.foreground, wrap, lineHeight: 17 })
+            : null;
+        this.body = label("", { size: 13, weight: "500", color: KangaColors.foreground, wrap, lineHeight: 17 });
+        this.time = label("", { size: 11, weight: "600", color: KangaColors.muted });
         this.closeButton = new IconButton("close", { size: 24, iconSize: 11, circle: true });
         this.closeButton.alpha = 0;
         this.closeButton.onActivate = () => this.dismiss();
@@ -157,8 +183,16 @@ export class NotificationItem extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         this.bg.resize(w, h);
-        const color = notificationColor(this.n);
-        this.tile.clear().roundRect(TILE_INSET, TILE_INSET, TILE, TILE, TILE_CORNER_RADIUS).fill(color);
+        const statusColor = notificationColor(this.n);
+        this.bg.accent = statusColor;
+        this.glyph.tint = statusColor;
+        drawStatusTile(
+            this.tile.clear(),
+            { x: TILE_INSET, y: TILE_INSET, width: TILE, height: TILE },
+            TILE_CORNER_RADIUS,
+            statusColor,
+            "all"
+        );
         this.glyph.position.set(TILE_INSET + TILE / 2, TILE_INSET + TILE / 2);
         let y = 10;
         if (this.titleText?.visible) {
@@ -177,11 +211,11 @@ export class NotificationItem extends UIComponent {
         const x = TEXT_X,
             w = this._w - TEXT_X - BAR_RIGHT_MARGIN,
             y = this._h - BAR_H - BAR_BOTTOM_MARGIN;
-        g.roundRect(x, y, w, BAR_H, BAR_H / 2).fill({ color: Colors.white, alpha: 0.12 });
+        g.roundRect(x, y, w, BAR_H, BAR_H / 2).fill(KangaColors.border);
         const p = this.n.progress.value;
-        const color = notificationColor(this.n);
+        const fill = progressFill();
         if (Number.isFinite(p)) {
-            g.roundRect(x, y, Math.max(BAR_H, w * Math.min(1, p)), BAR_H, BAR_H / 2).fill(color);
+            g.roundRect(x, y, Math.max(BAR_H, w * Math.min(1, p)), BAR_H, BAR_H / 2).fill(fill);
         } else {
             // Indeterminate: a sliding segment.
             const seg = 60;
@@ -189,7 +223,7 @@ export class NotificationItem extends UIComponent {
             const sx = x - seg + t * (w + seg);
             const x0 = Math.max(x, sx),
                 x1 = Math.min(x + w, sx + seg);
-            if (x1 > x0) g.roundRect(x0, y, x1 - x0, BAR_H, BAR_H / 2).fill(color);
+            if (x1 > x0) g.roundRect(x0, y, x1 - x0, BAR_H, BAR_H / 2).fill(fill);
         }
     }
 
@@ -219,10 +253,10 @@ export class NotificationItem extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         this.syncHover();
-        const base = KangaColors.card;
-        this.bg.color = hovered
-            ? lerpColor(base, Colors.white, this.clickable ? CLICKABLE_HOVER_LIGHTEN : HOVER_LIGHTEN)
-            : base;
+        const hoverAccent = this.clickable ? KangaMetrics.hoverAccent : PLAIN_HOVER_ACCENT;
+        this.bg.cardColor = hovered
+            ? lerpColor(KangaColors.card, KangaColors.strokeMid, hoverAccent)
+            : KangaColors.card;
     }
 
     protected override onClick(): void {

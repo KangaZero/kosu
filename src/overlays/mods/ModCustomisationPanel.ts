@@ -1,5 +1,6 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { lerpColor } from "@/core/color";
 import { tween, tweener } from "@/core/Tweener";
 import {
     type DifficultySettingDef,
@@ -18,20 +19,20 @@ import {
 } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
-import { modColors } from "@/overlays/mods/ModPanel";
+import { Box } from "@/ui/Box";
 import { Checkbox } from "@/ui/Checkbox";
 import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
-import { Colors, UiColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ModCustomisationPanel constants. */
 export const CUSTOMISATION_PANEL_WIDTH = 400;
 const HEADER_HEIGHT = 42;
 const CONTENT_PADDING = 20;
-const BORDER = 2;
+const BORDER = 1;
 const RADIUS = 10;
 /** ModCustomisationSection flow: 40 between sections, 8 between rows, title + 4. */
 const SECTION_SPACING = 40;
@@ -51,9 +52,9 @@ const COLLAPSE_GRACE_TIME = 180;
 const COLLAPSE_GRACE_POSITION = 40;
 /** Slider value a difficulty override shows while unset and no beatmap difficulty is known. */
 const FALLBACK_DIFFICULTY_VALUE = 5;
-/** Header tint while no selected mod can be customised (lazer's Gray(0.6)), and its tween duration (ms). */
-const DISABLED_HEADER_TINT = Colors.gray9;
-const ENABLED_TINT_DURATION = 300;
+/** Header opacity (0–1) while no selected mod can be customised, and its fade duration (ms). */
+const DISABLED_HEADER_ALPHA = 0.5;
+const ENABLED_FADE_DURATION = 300;
 /** Body shadow: downward offset (px) and extra corner radius (px) beyond the body's. */
 const SHADOW_OFFSET_Y = 5;
 const SHADOW_EXTRA_RADIUS = 5;
@@ -65,11 +66,10 @@ const TINY_SWITCH_TEXT_NUDGE = 0.5;
 const CHEVRON_SIZE = 16;
 const HEADER_SIDE_PADDING = 20;
 const CHEVRON_CENTRE_INSET = 8;
-/** Additive hover wash on the header: colour, and opacity (0–1) while hovered. */
-const HOVER_WASH_COLOR = UiColors.modsHeaderHoverWash;
-const HOVER_WASH_ALPHA = 0.4;
-/** Duration (ms) of the header's expanded/collapsed tint change. */
-const EXPANDED_TINT_DURATION = 500;
+/** Duration (ms) of the header's hover and expanded/collapsed tint change. */
+const HEADER_TINT_DURATION = 200;
+/** Opacity (0–1) of the white flash when the header becomes enabled. */
+const ENABLE_FLASH_ALPHA = 0.4;
 
 export type CustomisationState = "collapsed" | "expanded" | "expandedByMod";
 
@@ -235,11 +235,10 @@ export class ModCustomisationPanel extends UIComponent {
         return this.scroll.isDragging;
     }
 
-    private setCustomisable(v: boolean): void {
-        this.customisable = v;
-        this.header.setEnabledLook(v);
-        // lazer fades the whole panel to Gray(0.6) when disabled.
-        tweenTint(this.header, v ? Colors.white : DISABLED_HEADER_TINT, ENABLED_TINT_DURATION);
+    private setCustomisable(customisable: boolean): void {
+        this.customisable = customisable;
+        this.header.setEnabledLook(customisable);
+        tween(this.header, { alpha: customisable ? 1 : DISABLED_HEADER_ALPHA }, { duration: ENABLED_FADE_DURATION });
     }
 
     private rebuild(list: ModAcronym[], mods: ModSet): void {
@@ -252,7 +251,7 @@ export class ModCustomisationPanel extends UIComponent {
             const section = new Container();
             section.y = y;
             // Title row: name on the left, the mod's tiny switch on the right.
-            const title = label(modInfo(a).name, { size: 20, weight: "600" });
+            const title = label(modInfo(a).name, { size: 20, weight: "600", color: KangaColors.foreground });
             title.anchor.set(0, ANCHOR_CENTRE);
             title.position.set(SECTION_LEFT + ROW_MARGIN, SECTION_TITLE_HEIGHT / 2);
             const pill = tinySwitch(a);
@@ -280,12 +279,11 @@ export class ModCustomisationPanel extends UIComponent {
 
     private createControl(a: ModAcronym, def: ModSettingDef, mods: ModSet): SettingControl {
         const id = `${a}.${def.key}`;
-        const accent = modColors.highlight1;
         let control: SettingControl;
         if (def.kind === "toggle") {
             const b = new Bindable<boolean>(def.default);
             b.value = modSetting(mods, a, def.key) === true;
-            const row = new Checkbox(def.label, b, accent);
+            const row = new Checkbox(def.label, b);
             row.tooltip = def.description;
             b.bind((v) => this.onSettingChanged?.(a, def.key, v));
             control = { def, bindable: b, row };
@@ -296,7 +294,6 @@ export class ModCustomisationPanel extends UIComponent {
             b.value = this.difficultyValue(def, modSetting(mods, a, def.key));
             const row = new Slider(def.label, b, {
                 format: (v) => formatSetting(def, v),
-                accent,
                 keyStep: def.precision,
             });
             row.tooltip = def.description;
@@ -309,7 +306,6 @@ export class ModCustomisationPanel extends UIComponent {
             b.value = Number(modSetting(mods, a, def.key));
             const row = new Slider(def.label, b, {
                 format: (v) => formatSetting(def, v),
-                accent,
                 keyStep: def.precision,
             });
             b.bind((v) => this.onSettingChanged?.(a, def.key, v));
@@ -363,15 +359,15 @@ export class ModCustomisationPanel extends UIComponent {
     private drawContent(): void {
         const w = CUSTOMISATION_PANEL_WIDTH;
         const h = Math.max(HEADER_HEIGHT, this.shownHeight);
-        // Shadow, then the bordered body (lazer: Dark4 with a Dark3 border, radius 10).
+        // Shadow, then the card with its outline.
         this.contentBg
             .clear()
             .roundRect(0, SHADOW_OFFSET_Y, w, h, RADIUS + SHADOW_EXTRA_RADIUS)
             .fill({ color: Colors.black, alpha: 0.25 })
             .roundRect(0, 0, w, h, RADIUS)
-            .fill(modColors.dark3)
+            .fill(KangaColors.border)
             .roundRect(BORDER, BORDER, w - BORDER * 2, h - BORDER * 2, RADIUS - BORDER)
-            .fill(modColors.dark4);
+            .fill(KangaColors.card);
         this.contentMask
             .clear()
             .roundRect(0, 0, w, h + MASK_OVERHANG, RADIUS)
@@ -407,7 +403,7 @@ export class ModCustomisationPanel extends UIComponent {
 function tinySwitch(a: ModAcronym): Container {
     const c = new Container();
     const color = modCategoryColor(modInfo(a).category);
-    const text = label(a, { size: 11, weight: "800", color: modColors.background6 });
+    const text = label(a, { size: 11, weight: "800", color: KangaColors.background });
     text.anchor.set(ANCHOR_CENTRE);
     const w = 36,
         h = 18;
@@ -417,13 +413,16 @@ function tinySwitch(a: ModAcronym): Container {
 }
 
 /**
- * lazer's ModCustomisationHeader: "Customise" with a chevron that flips
- * when expanded; Dark3 collapsed, Light4 expanded, a hover wash, and a
- * flash when it becomes enabled.
+ * lazer's ModCustomisationHeader as a kosu card: "Customise" with a chevron
+ * that flips when expanded. The card mixes toward the brand while hovered
+ * or expanded, and flashes when it becomes enabled.
  */
 class CustomisationHeader extends UIComponent {
-    private readonly bg = new Graphics();
-    private readonly hoverWash = new Graphics();
+    private readonly card = new Box({
+        color: KangaColors.card,
+        radius: RADIUS,
+        border: { width: BORDER, color: KangaColors.border },
+    });
     private readonly flash = new Graphics();
     private readonly title: Text;
     private readonly chevron: Text;
@@ -433,37 +432,46 @@ class CustomisationHeader extends UIComponent {
 
     constructor() {
         super();
-        this.title = label("Customise", { size: 20, weight: "600" });
+        this.title = label("Customise", { size: 20, weight: "600", color: KangaColors.foreground });
         this.title.anchor.set(0, ANCHOR_CENTRE);
-        this.chevron = icon("chevronDown", CHEVRON_SIZE);
+        this.chevron = icon("chevronDown", CHEVRON_SIZE, KangaColors.foreground);
         this.chevron.anchor.set(ANCHOR_CENTRE);
-        this.hoverWash.alpha = 0;
-        this.hoverWash.blendMode = "add";
         this.flash.alpha = 0;
         this.flash.blendMode = "add";
-        this.addChild(this.bg, this.hoverWash, this.flash, this.title, this.chevron);
+        this.addChild(this.card, this.flash, this.title, this.chevron);
         this.makeInteractive({ sounds: false });
-        this.bg.tint = modColors.dark3;
         this.resize(CUSTOMISATION_PANEL_WIDTH, HEADER_HEIGHT);
     }
 
-    protected override onResize(w: number, h: number): void {
-        this.bg.clear().roundRect(0, 0, w, h, RADIUS).fill(Colors.white);
-        this.hoverWash.clear().roundRect(0, 0, w, h, RADIUS).fill(HOVER_WASH_COLOR);
-        this.flash.clear().roundRect(0, 0, w, h, RADIUS).fill({ color: Colors.white, alpha: 0.4 });
-        this.title.position.set(HEADER_SIDE_PADDING, h / 2);
-        this.chevron.position.set(w - HEADER_SIDE_PADDING - CHEVRON_CENTRE_INSET, h / 2);
+    protected override onResize(width: number, height: number): void {
+        this.card.resize(width, height);
+        this.flash
+            .clear()
+            .roundRect(0, 0, width, height, RADIUS)
+            .fill({ color: Colors.white, alpha: ENABLE_FLASH_ALPHA });
+        this.title.position.set(HEADER_SIDE_PADDING, height / 2);
+        this.chevron.position.set(width - HEADER_SIDE_PADDING - CHEVRON_CENTRE_INSET, height / 2);
     }
 
-    setExpanded(v: boolean): void {
-        this.expanded = v;
-        tween(this.chevron.scale, { y: v ? -1 : 1 }, { duration: 300, ease: "OutQuint" });
-        tweenTint(this.bg, v ? modColors.light4 : modColors.dark3, EXPANDED_TINT_DURATION);
+    setExpanded(expanded: boolean): void {
+        this.expanded = expanded;
+        tween(this.chevron.scale, { y: expanded ? -1 : 1 }, { duration: 300, ease: "OutQuint" });
+        this.applyCardColor();
     }
 
-    setEnabledLook(v: boolean): void {
-        this.tooltip = v ? null : "No mod selected which can be customised.";
-        if (v && !this.enabledLook) {
+    /** Card fill: mixed toward the brand while expanded, or hovered while enabled. */
+    private applyCardColor(): void {
+        const lit = this.expanded || (this.hovered && this.enabledLook);
+        tweenTint(
+            this.card.g,
+            lit ? lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent) : KangaColors.card,
+            HEADER_TINT_DURATION
+        );
+    }
+
+    setEnabledLook(enabled: boolean): void {
+        this.tooltip = enabled ? null : "No mod selected which can be customised.";
+        if (enabled && !this.enabledLook) {
             // lazer's backgroundFlash: in over 150 ms, out over 350 ms.
             tweener.kill(this.flash);
             this.flash.alpha = 0;
@@ -471,16 +479,13 @@ class CustomisationHeader extends UIComponent {
                 if (!this.destroyed) tween(this.flash, { alpha: 0 }, { duration: 350, ease: "OutQuad" });
             });
         }
-        this.enabledLook = v;
-        if (!v && this.expanded) this.setExpanded(false);
+        this.enabledLook = enabled;
+        if (!enabled && this.expanded) this.setExpanded(false);
+        else this.applyCardColor();
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tween(
-            this.hoverWash,
-            { alpha: hovered && this.enabledLook ? HOVER_WASH_ALPHA : 0 },
-            { duration: 200, ease: "OutQuint" }
-        );
+        this.applyCardColor();
         if (hovered) this.onHovered?.();
     }
 }

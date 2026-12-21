@@ -1,5 +1,5 @@
 import { Graphics } from "pixi.js";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Time for the arc's sweep to grow and shrink back once, ms. */
@@ -10,14 +10,13 @@ const SWEEP_RANGE_TURNS = 0.5;
 /** Time for the arc to rotate half a turn (π radians), ms. */
 const HALF_TURN_DURATION = 600;
 
-/** lazer-style loading spinner: a rotating arc with eased sweep. */
+/** lazer-style loading spinner: a rotating arc with eased sweep, in kosu's accent. */
 export class LoadingSpinner extends UIComponent {
     private readonly g = new Graphics();
     private t = 0;
 
     constructor(
         private readonly radius: number,
-        private readonly color: number = Colors.white,
         private readonly thickness = 4
     ) {
         super();
@@ -39,6 +38,6 @@ export class LoadingSpinner extends UIComponent {
         const start = (this.t / HALF_TURN_DURATION) * Math.PI;
         g.clear();
         g.arc(0, 0, this.radius - this.thickness / 2, start, start + sweep * Math.PI * 2);
-        g.stroke({ width: this.thickness, color: this.color, cap: "round" });
+        g.stroke({ width: this.thickness, color: KangaColors.strokeFrom, cap: "round" });
     }
 }

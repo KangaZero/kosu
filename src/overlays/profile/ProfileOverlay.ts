@@ -8,24 +8,30 @@ import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
 import { Avatar } from "@/ui/Avatar";
-import { Box } from "@/ui/Box";
+import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
 import { fillCover } from "@/ui/coverFill";
 import { TextBox } from "@/ui/TextBox";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, Metrics } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors, Metrics } from "@/ui/theme";
 
 const WIDTH = 560;
 const COVER_H = 170;
 const AVATAR = 112;
 const PAD = 24;
-const colours = new ColorProvider("pink");
+/** The card's corner radius, px. */
+const CARD_RADIUS = 10;
+/** The card's outline width, px. */
+const CARD_BORDER_WIDTH = 1;
+/** The profile picture's corner radius and the width of its accent ring, px. */
+const AVATAR_RADIUS = 16;
+const AVATAR_RING_WIDTH = 1.5;
+/** How far the banner's gradient ends mix from the card toward the brand's two ends (0–1). */
+const BANNER_TINT = 0.3;
 
 /** Backdrop dim behind the card (0–1 alpha). */
 const BACKDROP_ALPHA = 0.6;
-/** How far the banner's light triangles lean from dark2 toward white (0–1). */
-const TRIANGLE_LIGHT_MIX = 0.08;
 /** The banner shade starts this far down the banner (0–1) and runs to its bottom. */
 const SHADE_TOP_FRACTION = 0.35;
 /** Gap between the profile picture and the name (px), and how far the name's bottom sits above the banner's bottom. */
@@ -70,6 +76,22 @@ const POP_OFFSET = 40;
 /** Opacity of the black shade at the cover's bottom edge (it is clear at the top). */
 const COVER_SHADE_BOTTOM_ALPHA = 0.7;
 
+let bannerTint: FillGradient | null = null;
+/** The default banner: the card tinted toward strokeFrom on the left and strokeTo on the right. */
+function bannerGradient(): FillGradient {
+    bannerTint ??= new FillGradient({
+        type: "linear",
+        start: { x: 0, y: 0 },
+        end: { x: 1, y: 0 },
+        colorStops: [
+            { offset: 0, color: lerpColor(KangaColors.card, KangaColors.strokeFrom, BANNER_TINT) },
+            { offset: 1, color: lerpColor(KangaColors.card, KangaColors.strokeTo, BANNER_TINT) },
+        ],
+        textureSpace: "local",
+    });
+    return bannerTint;
+}
+
 let coverShade: FillGradient | null = null;
 /** Darkens the banner's bottom so the name reads on any picture. */
 function shade(): FillGradient {
@@ -107,12 +129,15 @@ const PASS_THROUGH: readonly Action[] = [
 export class ProfileOverlay extends Overlay {
     private readonly card = new Container();
     private readonly cover = new Graphics();
-    private readonly coverTris: Triangles;
+    private readonly coverDrift: Triangles;
+    /** Outline around the whole card, above the banner. */
+    private readonly outline = new Graphics();
+    private readonly avatarRing = new Graphics();
     private readonly coverShadeG = new Graphics();
     private readonly avatar: Avatar;
     private readonly nameText: Text;
     private readonly subtitle: Text;
-    private readonly body = new Box({ color: colours.background4, radius: 10, corners: "bottom" });
+    private readonly body = new Box({ color: KangaColors.card, radius: CARD_RADIUS, corners: "bottom" });
     private readonly closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, circle: true });
     // Profile editing
     private readonly editor = new Container();
@@ -141,27 +166,36 @@ export class ProfileOverlay extends Overlay {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
         const p = game.profile;
-        this.coverTris = new Triangles(game.skin.tex("triangle"), {
-            colorLight: lerpColor(colours.dark2, Colors.white, TRIANGLE_LIGHT_MIX),
-            colorDark: colours.dark4,
-            maskRadius: 10,
+        this.coverDrift = new Triangles(game.skin.tex("hexagonOutline"), {
+            colorLight: KangaColors.strokeTo,
+            colorDark: KangaColors.strokeFrom,
+            maskRadius: CARD_RADIUS,
             velocity: 0.4,
             density: 1,
+            alpha: KangaMetrics.driftAlpha,
         });
-        this.avatar = new Avatar(AVATAR, p.avatar, { radius: 16 });
-        this.nameText = label("", { size: 30, weight: "700", shadow: true });
+        this.avatar = new Avatar(AVATAR, p.avatar, { radius: AVATAR_RADIUS });
+        this.avatarRing
+            .roundRect(
+                -AVATAR_RING_WIDTH / 2,
+                -AVATAR_RING_WIDTH / 2,
+                AVATAR + AVATAR_RING_WIDTH,
+                AVATAR + AVATAR_RING_WIDTH,
+                AVATAR_RADIUS + AVATAR_RING_WIDTH / 2
+            )
+            .stroke({ width: AVATAR_RING_WIDTH, color: KangaColors.strokeFrom });
+        this.nameText = label("", { size: 30, weight: "700", color: KangaColors.foreground, shadow: true });
         this.nameText.anchor.set(0, 1);
-        this.subtitle = label("", { size: 14, weight: "600", color: Colors.grayD, shadow: true });
+        this.subtitle = label("", { size: 14, weight: "600", color: KangaColors.muted, shadow: true });
         this.subtitle.anchor.set(0, 1);
         this.closeButton.onActivate = () => this.hide();
 
         this.nameBox = new TextBox({
             placeholder: "Your name",
             maxLength: PLAYER_NAME_MAX * 2,
-            accent: colours.highlight1,
         });
         this.saveName = new Button("Save", {
-            color: colours.dark1,
+            color: KangaColors.strokeFrom,
             width: SAVE_BUTTON_WIDTH,
             height: NAME_ROW_HEIGHT,
         });
@@ -171,24 +205,28 @@ export class ProfileOverlay extends Overlay {
         this.nameHint = label("", { size: 13, weight: "600" });
         const btn = (text: string, icon: "upload" | "trash" | "image", color: number) =>
             new Button(text, { color, icon, width: 200, height: IMAGE_BUTTON_HEIGHT, fontSize: 14 });
-        this.uploadAvatar = btn("Upload picture", "upload", colours.dark1);
-        this.removeAvatar = btn("Use default", "trash", Colors.gray4);
-        this.uploadCover = btn("Upload banner", "image", colours.dark1);
-        this.removeCover = btn("Use default", "trash", Colors.gray4);
+        this.uploadAvatar = btn("Upload picture", "upload", KangaColors.strokeFrom);
+        this.removeAvatar = btn("Use default", "trash", KangaColors.border);
+        this.uploadCover = btn("Upload banner", "image", KangaColors.strokeFrom);
+        this.removeCover = btn("Use default", "trash", KangaColors.border);
         this.uploadAvatar.onActivate = () => void this.chooseAvatar();
         this.removeAvatar.onActivate = () => void this.run(() => p.removeAvatar());
         this.uploadCover.onActivate = () => void this.chooseCover();
         this.removeCover.onActivate = () => void this.run(() => p.removeCover());
-        const heading = (t: string) => label(t, { size: 16, weight: "700" });
+        const heading = (t: string) => label(t, { size: 16, weight: "700", color: KangaColors.foreground });
         const nameHead = heading("Display name");
         const avatarHead = heading("Profile picture");
         const coverHead = heading("Banner");
         const avatarNote = label("Cropped square, saved on this device.", {
             size: 12,
             weight: "500",
-            color: Colors.grayA,
+            color: KangaColors.muted,
         });
-        const coverNote = label("Centre-cropped to a wide strip.", { size: 12, weight: "500", color: Colors.grayA });
+        const coverNote = label("Centre-cropped to a wide strip.", {
+            size: 12,
+            weight: "500",
+            color: KangaColors.muted,
+        });
         // Layout of the editor (card-local, below the banner).
         let y = COVER_H + CONTENT_TOP_GAP;
         nameHead.position.set(PAD, y);
@@ -236,14 +274,14 @@ export class ProfileOverlay extends Overlay {
             coverNote
         );
 
-        this.cropTitle = label("Crop your picture", { size: 18, weight: "700" });
+        this.cropTitle = label("Crop your picture", { size: 18, weight: "700", color: KangaColors.foreground });
         this.cropSave = new Button("Save picture", {
-            color: colours.dark1,
+            color: "brand",
             width: CROP_SAVE_WIDTH,
             height: CROP_BUTTON_HEIGHT,
         });
         this.cropCancel = new Button("Cancel", {
-            color: Colors.gray4,
+            color: KangaColors.border,
             width: CROP_CANCEL_WIDTH,
             height: CROP_BUTTON_HEIGHT,
         });
@@ -256,9 +294,11 @@ export class ProfileOverlay extends Overlay {
         this.card.addChild(
             this.body,
             this.cover,
-            this.coverTris,
+            this.coverDrift,
             this.coverShadeG,
+            this.outline,
             this.avatar,
+            this.avatarRing,
             this.nameText,
             this.subtitle,
             this.closeButton,
@@ -295,9 +335,9 @@ export class ProfileOverlay extends Overlay {
     private drawHeader(): void {
         const tex: Texture | null = this.game.profile.cover.value;
         const g = this.cover.clear();
-        if (tex) fillCover(g, tex, 0, 0, WIDTH, COVER_H, 10, { corners: "top" });
-        this.coverTris.visible = !tex;
-        this.coverTris.resize(WIDTH, COVER_H);
+        if (tex) fillCover(g, tex, 0, 0, WIDTH, COVER_H, CARD_RADIUS, { corners: "top" });
+        this.coverDrift.visible = !tex;
+        this.coverDrift.resize(WIDTH, COVER_H);
         this.coverShadeG
             .clear()
             .rect(0, COVER_H * SHADE_TOP_FRACTION, WIDTH, COVER_H * (1 - SHADE_TOP_FRACTION))
@@ -309,14 +349,32 @@ export class ProfileOverlay extends Overlay {
     }
 
     private drawCard(): void {
-        // Banner backing (under the triangles / picture).
         this.body.resize(WIDTH, this.cardH - COVER_H);
+        this.drawOutline();
         this.avatar.position.set(PAD, COVER_H - AVATAR / 2 - 10);
+        this.avatarRing.position.copyFrom(this.avatar.position);
         this.closeButton.position.set(WIDTH - (CLOSE_BUTTON_SIZE + CLOSE_BUTTON_MARGIN), CLOSE_BUTTON_MARGIN);
-        this.card.addChildAt(new Box({ color: colours.dark3, radius: 10, corners: "top" }, WIDTH, COVER_H), 0);
+        // Banner backing (under the drifting hexagons / picture).
+        const banner = new Graphics();
+        drawRoundedRect(banner, 0, 0, WIDTH, COVER_H, CARD_RADIUS, "top").fill(bannerGradient());
+        this.card.addChildAt(banner, 0);
         this.card.pivot.set(WIDTH / 2, this.cardH / 2);
         this.drawHeader();
         this.place();
+    }
+
+    /** 1 px border around the whole card (banner and body). */
+    private drawOutline(): void {
+        this.outline
+            .clear()
+            .roundRect(
+                CARD_BORDER_WIDTH / 2,
+                CARD_BORDER_WIDTH / 2,
+                WIDTH - CARD_BORDER_WIDTH,
+                this.cardH - CARD_BORDER_WIDTH,
+                CARD_RADIUS - CARD_BORDER_WIDTH / 2
+            )
+            .stroke({ width: CARD_BORDER_WIDTH, color: KangaColors.border });
     }
 
     private updateNameHint(v: string): void {
@@ -327,7 +385,7 @@ export class ProfileOverlay extends Overlay {
                 ? `Shown on your scores and leaderboards (up to ${PLAYER_NAME_MAX} characters).`
                 : "Press Enter or Save to use this name."
             : check.error;
-        this.nameHint.tint = check.ok ? Colors.grayA : Colors.redLight;
+        this.nameHint.tint = check.ok ? KangaColors.muted : KangaStatusColors.danger;
         this.saveName.enabled = check.ok && !same;
     }
 
@@ -421,6 +479,7 @@ export class ProfileOverlay extends Overlay {
         if (h === this.cardH) return;
         this.cardH = h;
         this.body.resize(WIDTH, h - COVER_H);
+        this.drawOutline();
         this.card.pivot.set(WIDTH / 2, h / 2);
         this.place();
     }

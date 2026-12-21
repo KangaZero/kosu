@@ -11,8 +11,9 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { HALF_HEALTH } from "@/screens/results/rankingLayout";
 import { easeOutQuint, errorStats, formatSigned, hitWindowsFor, timingHistogram } from "@/screens/results/resultsMath";
 import { PANEL_H } from "@/screens/results/ScorePanel";
+import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
-import { Colors, ResultsColors } from "@/ui/theme";
+import { Colors, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const STATS_W = 480;
@@ -24,7 +25,9 @@ const GRAPH_TOP = 404;
 const NON_GRAPH_HEIGHT = 518;
 /** The health graph takes whatever height the shared panel size leaves. */
 const GRAPH_H = PANEL_H - NON_GRAPH_HEIGHT;
-const RADIUS = 18;
+const RADIUS = Metrics.cornerRadius;
+/** Width of the panel's outline and of its hairlines (histogram baseline, health midline), px. */
+const BORDER_WIDTH = 1;
 /** OD assumed when the difficulty doesn't state one. */
 const FALLBACK_OD = 5;
 
@@ -90,7 +93,11 @@ const REDRAW_EPSILON = 0.001;
  * hit window they fall in, centred on "on time") plus the HP graph.
  */
 export class StatisticsPanel extends UIComponent {
-    private readonly bg = new Graphics();
+    private readonly background = new Box({
+        color: KangaColors.card,
+        radius: RADIUS,
+        border: { width: BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly bars = new Graphics();
     private readonly graphLayer = new Container();
     private readonly graphMask = new Graphics();
@@ -114,9 +121,8 @@ export class StatisticsPanel extends UIComponent {
         this.binWidth = hist.binWidth;
         this.range = hist.range;
 
-        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).fill({ color: ResultsColors.panel, alpha: 0.94 });
-        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).stroke({ width: 1, color: Colors.white, alpha: 0.06 });
-        this.addChild(this.bg);
+        this.background.resize(STATS_W, PANEL_H);
+        this.addChild(this.background);
 
         // --- timing distribution -------------------------------------------
         this.addChild(this.heading("Hit timing distribution", TIMING_HEADING_Y));
@@ -126,10 +132,10 @@ export class StatisticsPanel extends UIComponent {
         const sub = label(r.hitErrors.length ? `${mean} (${tendency})` : mean, {
             size: 13,
             weight: "600",
-            color: Colors.grayC,
+            color: KangaColors.muted,
         });
         sub.position.set(PAD, SUMMARY_Y);
-        const ur = label(`${r.unstableRate.toFixed(2)} UR`, { size: 13, weight: "700", color: Colors.blueLight });
+        const ur = label(`${r.unstableRate.toFixed(2)} UR`, { size: 13, weight: "700", color: KangaColors.strokeFrom });
         ur.anchor.set(1, 0);
         ur.position.set(STATS_W - PAD, SUMMARY_Y);
         this.addChild(sub, ur);
@@ -137,32 +143,32 @@ export class StatisticsPanel extends UIComponent {
 
         const axis = new Graphics();
         const baseY = HIST_TOP + HIST_H;
-        axis.rect(PAD, baseY, this.histW, 1).fill({ color: Colors.white, alpha: 0.15 });
+        axis.rect(PAD, baseY, this.histW, BORDER_WIDTH).fill(KangaColors.border);
         axis.rect(
             PAD + this.histW / 2 - ZERO_LINE_WIDTH / 2,
             HIST_TOP - ZERO_LINE_OVERHANG,
             ZERO_LINE_WIDTH,
             HIST_H + 10
-        ).fill({ color: Colors.white, alpha: 0.25 });
+        ).fill(KangaColors.border);
         this.addChild(axis, this.bars);
-        const early = label("early", { size: 12, weight: "700", color: Colors.grayA });
+        const early = label("early", { size: 12, weight: "700", color: KangaColors.muted });
         early.position.set(PAD, baseY + AXIS_LABEL_GAP);
-        const late = label("late", { size: 12, weight: "700", color: Colors.grayA });
+        const late = label("late", { size: 12, weight: "700", color: KangaColors.muted });
         late.anchor.set(1, 0);
         late.position.set(STATS_W - PAD, baseY + AXIS_LABEL_GAP);
-        const zero = label("0", { size: 11, weight: "700", color: Colors.grayA });
+        const zero = label("0", { size: 11, weight: "700", color: KangaColors.muted });
         zero.anchor.set(ANCHOR_CENTRE, 0);
         zero.position.set(STATS_W / 2, baseY + AXIS_LABEL_GAP);
-        const minus = label(`-${Math.round(this.range)}ms`, { size: 11, weight: "600", color: Colors.gray7 });
+        const minus = label(`-${Math.round(this.range)}ms`, { size: 11, weight: "600", color: KangaColors.muted });
         minus.position.set(PAD + RANGE_LABEL_LEFT_INSET, baseY + RANGE_LABEL_GAP);
-        const plus = label(formatOffsetMs(this.range), { size: 11, weight: "600", color: Colors.gray7 });
+        const plus = label(formatOffsetMs(this.range), { size: 11, weight: "600", color: KangaColors.muted });
         plus.anchor.set(1, 0);
         plus.position.set(STATS_W - PAD - RANGE_LABEL_RIGHT_INSET, baseY + RANGE_LABEL_GAP);
         this.addChild(early, late, zero, minus, plus);
         const counts = label(`${stats.early} early · ${stats.late} late`, {
             size: 12,
             weight: "600",
-            color: Colors.grayB,
+            color: KangaColors.muted,
         });
         counts.anchor.set(ANCHOR_CENTRE, 0);
         counts.position.set(STATS_W / 2, baseY + COUNTS_LABEL_GAP);
@@ -172,9 +178,9 @@ export class StatisticsPanel extends UIComponent {
         this.addChild(this.heading("Health", GRAPH_TOP - HEALTH_HEADING_OFFSET));
         const graphBg = new Graphics()
             .roundRect(PAD, GRAPH_TOP, this.histW, GRAPH_H, GRAPH_CORNER_RADIUS)
-            .fill({ color: Colors.black, alpha: 0.25 })
-            .rect(PAD, GRAPH_TOP + GRAPH_H / 2, this.histW, 1)
-            .fill({ color: Colors.white, alpha: 0.08 });
+            .fill(KangaColors.background)
+            .rect(PAD, GRAPH_TOP + GRAPH_H / 2, this.histW, BORDER_WIDTH)
+            .fill(KangaColors.border);
         this.addChild(graphBg, this.graphLayer, this.graphMask);
         this.drawHealth();
         this.graphLayer.mask = this.graphMask;
@@ -188,9 +194,9 @@ export class StatisticsPanel extends UIComponent {
         const colW = this.histW / facts.length;
         facts.forEach(([k, v], i) => {
             const c = new Container();
-            const t = label(k, { size: 10, weight: "800", color: Colors.grayA, letterSpacing: 1 });
+            const t = label(k, { size: 10, weight: "800", color: KangaColors.muted, letterSpacing: 1 });
             t.anchor.set(ANCHOR_CENTRE, 0);
-            const val = label(v, { size: 16, weight: "700" });
+            const val = label(v, { size: 16, weight: "700", color: KangaColors.foreground });
             val.anchor.set(ANCHOR_CENTRE, 0);
             val.position.set(0, FACT_VALUE_Y);
             c.addChild(t, val);
@@ -203,7 +209,7 @@ export class StatisticsPanel extends UIComponent {
     }
 
     private heading(text: string, y: number): Text {
-        const t = label(text, { size: 17, weight: "700" });
+        const t = label(text, { size: 17, weight: "700", color: KangaColors.muted });
         fitText(t, STATS_W - PAD * 2, text);
         t.position.set(PAD, y);
         return t;
@@ -215,7 +221,7 @@ export class StatisticsPanel extends UIComponent {
         for (const judgement of TIMED_HIT_RESULTS) {
             const dot = new Graphics().roundRect(x, LEGEND_DOT_Y, 10, 10, LEGEND_DOT_RADIUS).fill(Colors[judgement]);
             const window = Math.round(this.windows[judgement]);
-            const t = label(`${judgement} ±${window}ms`, { size: 11, weight: "600", color: Colors.grayB });
+            const t = label(`${judgement} ±${window}ms`, { size: 11, weight: "600", color: KangaColors.muted });
             t.position.set(x + LEGEND_LABEL_X, 1);
             c.addChild(dot, t);
             x += LEGEND_LABEL_X + t.width + LEGEND_ITEM_GAP;

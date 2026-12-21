@@ -2,7 +2,7 @@ import type { Game } from "@/app/Game";
 import { browseProviders, downloadProviders, type ProviderId } from "@/online/providers";
 import { buttonRow, dropdownRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 export function onlineSection(game: Game): SectionDef {
     const s = game.settings;
@@ -21,8 +21,10 @@ export function onlineSection(game: Game): SectionDef {
                     dropdownRow("Download beatmaps with", items(downloadProviders()), s.downloadProvider, {
                         keywords: "provider mino nerinyan mirror",
                     }),
-                    textRow("Covers and audio previews always come from SayoBot.", { color: Colors.gray9, size: 12 })
-                        .row,
+                    textRow("Covers and audio previews always come from SayoBot.", {
+                        color: KangaColors.muted,
+                        size: 12,
+                    }).row,
                 ],
             },
             {
@@ -30,7 +32,7 @@ export function onlineSection(game: Game): SectionDef {
                 rows: [
                     buttonRow("Edit profile", () => game.profileOverlay.show(), {
                         icon: "user",
-                        color: Colors.purple,
+                        color: "brand",
                         keywords: "player name username nickname avatar picture banner cover",
                     }),
                 ],

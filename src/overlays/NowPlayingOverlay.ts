@@ -20,18 +20,19 @@ import { tween } from "@/core/Tweener";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { IconButton } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { fillCover } from "@/ui/coverFill";
 import { onPointerDownOutside } from "@/ui/outsideClick";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, UiColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const WIDTH = 400;
 const HEIGHT = 130;
 const MARGIN = 10;
 const RADIUS = 5;
-/** Panel fill under the cover art (and in place of it when there is none). */
-const PANEL_BASE_COLOR = UiColors.nowPlayingPanel;
+/** Width of the panel's outline, px. */
+const PANEL_BORDER_WIDTH = 1;
 /** Alpha the background starts from when a new cover arrives, before fading to opaque, 0–1. */
 const BACKGROUND_FADE_START_ALPHA = 0.4;
 /** Soft drop shadow: layer count, how far each layer grows past the last on every side, and its downward shift, px. */
@@ -114,8 +115,8 @@ class SeekBar extends UIComponent {
         const w = this._w,
             t = this.thickness,
             y = this._h - t;
-        this.g.clear().rect(0, y, w, t).fill({ color: Colors.black, alpha: 0.5 });
-        if (this.progress > 0) this.g.rect(0, y, w * this.progress, t).fill(Colors.yellow);
+        this.g.clear().rect(0, y, w, t).fill(KangaColors.border);
+        if (this.progress > 0) this.g.rect(0, y, w * this.progress, t).fill(brandGradient("horizontal"));
     }
 
     private fractionAt(e: FederatedPointerEvent): number {
@@ -174,6 +175,7 @@ export class NowPlayingOverlay extends Overlay {
     private readonly panel = new Container();
     private readonly shadow = new Graphics();
     private readonly bg = new Graphics();
+    private readonly outline = new Graphics();
     private readonly title: Text;
     private readonly artist: Text;
     private readonly prev: IconButton;
@@ -193,21 +195,28 @@ export class NowPlayingOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
-        this.title = label("", { size: 24, weight: "600", italic: true, shadow: true });
+        this.title = label("", {
+            size: 24,
+            weight: "600",
+            italic: true,
+            color: KangaColors.foreground,
+            shadow: true,
+        });
         this.title.anchor.set(ANCHOR_CENTRE, 1);
-        this.artist = label("", { size: 14, weight: "700", italic: true, color: Colors.grayD, shadow: true });
+        this.artist = label("", { size: 14, weight: "700", italic: true, color: KangaColors.muted, shadow: true });
         this.artist.anchor.set(ANCHOR_CENTRE, 0);
         this.prev = new IconButton("prev", { size: 36, iconSize: 16, circle: true });
         this.play = new IconButton("play", { size: 46, iconSize: 22, circle: true });
         this.next = new IconButton("next", { size: 36, iconSize: 16, circle: true });
         this.prev.tooltip = "previous track";
         this.next.tooltip = "next track";
-        this.elapsed = counterText("0:00", { size: 11 });
-        this.total = counterText("0:00", { size: 11 });
+        this.elapsed = counterText("0:00", { size: 11, color: KangaColors.muted });
+        this.total = counterText("0:00", { size: 11, color: KangaColors.muted });
         this.total.anchor.set(1, 0);
         this.panel.addChild(
             this.shadow,
             this.bg,
+            this.outline,
             this.title,
             this.artist,
             this.prev,
@@ -286,7 +295,7 @@ export class NowPlayingOverlay extends Overlay {
 
     private drawBackground(): void {
         const g = this.bg.clear();
-        g.roundRect(0, 0, WIDTH, HEIGHT, RADIUS).fill(PANEL_BASE_COLOR);
+        g.roundRect(0, 0, WIDTH, HEIGHT, RADIUS).fill(KangaColors.card);
         if (this.texture) fillCover(g, this.texture, 0, 0, WIDTH, HEIGHT, RADIUS, { color: Colors.gray9 });
         g.roundRect(0, 0, WIDTH, HEIGHT, RADIUS).fill(shadeGradient());
     }
@@ -305,6 +314,16 @@ export class NowPlayingOverlay extends Overlay {
                 alpha: 0.06,
             });
         this.drawBackground();
+        this.outline
+            .clear()
+            .roundRect(
+                PANEL_BORDER_WIDTH / 2,
+                PANEL_BORDER_WIDTH / 2,
+                WIDTH - PANEL_BORDER_WIDTH,
+                HEIGHT - PANEL_BORDER_WIDTH,
+                RADIUS - PANEL_BORDER_WIDTH / 2
+            )
+            .stroke({ width: PANEL_BORDER_WIDTH, color: KangaColors.border });
         this.title.position.set(WIDTH / 2, TITLE_BOTTOM);
         this.artist.position.set(WIDTH / 2, ARTIST_TOP);
         const cy = 92;

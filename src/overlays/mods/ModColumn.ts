@@ -1,20 +1,20 @@
-import { Graphics, type Text } from "pixi.js";
+import { Rectangle, type Text } from "pixi.js";
 import type { ModCategory, ModInfo } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
-import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "@/overlays/mods/ModPanel";
-import { drawSheared } from "@/ui/ShearedButton";
+import { MOD_PANEL_HEIGHT, ModPanel } from "@/overlays/mods/ModPanel";
+import { AccentCard } from "@/ui/AccentCard";
 import { label } from "@/ui/text";
-import { Colors, SHEAR } from "@/ui/theme";
+import { KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
-/** Horizontal span of a column's interior (its box also includes the lean). */
+/** Width of a column, px. */
 export const MOD_COLUMN_SPAN = 300;
 const HEADER = 40;
 const PAD = 10;
 const SPACING = 7;
 const RADIUS = 10;
-/** Indent (px) of the header title from the header's leaning left edge. */
+/** Indent (px) of the header title from the column's left edge. */
 const TITLE_INDENT = 16;
 
 const TITLES: Record<ModCategory, string> = {
@@ -25,14 +25,13 @@ const TITLES: Record<ModCategory, string> = {
 };
 
 /**
- * One mod-type column (lazer's ModColumn): an accent-coloured header
- * over a dark panel holding that category's mods. The whole column leans
- * with lazer's 0.2 shear, so each panel sits further left the lower it is.
+ * One mod-type column (lazer's ModColumn), as a kosu card: the category
+ * colour runs along the top edge, the title sits under it, and that
+ * category's mods stack below on the background colour.
  */
 export class ModColumn extends UIComponent {
     readonly panels: ModPanel[];
-    private readonly bg = new Graphics();
-    private readonly header = new Graphics();
+    private readonly card: AccentCard;
     private readonly title: Text;
 
     constructor(
@@ -40,12 +39,13 @@ export class ModColumn extends UIComponent {
         mods: readonly ModInfo[]
     ) {
         super();
-        this.title = label(TITLES[category], { size: 16, weight: "700", color: Colors.white });
-        this.title.tint = modColors.background6;
+        this.card = new AccentCard(modCategoryColor(category), RADIUS);
+        this.card.cardColor = KangaColors.background;
+        this.title = label(TITLES[category], { size: 16, weight: "700", color: KangaColors.foreground });
         this.title.anchor.set(0, ANCHOR_CENTRE);
-        this.addChild(this.bg, this.header, this.title);
-        this.panels = mods.map((m) => new ModPanel(m));
-        for (const p of this.panels) this.addChild(p);
+        this.addChild(this.card, this.title);
+        this.panels = mods.map((mod) => new ModPanel(mod));
+        for (const panel of this.panels) this.addChild(panel);
         // Static so clicks on the column body don't reach the backdrop (close).
         this.eventMode = "static";
         this.setHeight(this.contentHeight);
@@ -56,40 +56,22 @@ export class ModColumn extends UIComponent {
         return HEADER + PAD + this.panels.length * (MOD_PANEL_HEIGHT + SPACING) - SPACING + PAD;
     }
 
-    /** Columns share one height; the box width grows with the lean. */
-    setHeight(h: number): void {
-        this.resize(MOD_COLUMN_SPAN + h * SHEAR, h);
+    /** Columns share one height. */
+    setHeight(height: number): void {
+        this.resize(MOD_COLUMN_SPAN, height);
     }
 
-    /** Lean offset of the left edge at height y. */
-    private edgeX(y: number): number {
-        return (this._h - y) * SHEAR;
-    }
-
-    protected override onResize(w: number, h: number): void {
-        drawSheared(this.bg.clear(), 0, 0, w, h, RADIUS).fill(modColors.background5);
-        // Header: the top band of the same parallelogram, rounded on top only.
-        const color = modCategoryColor(this.category);
-        const x0 = this.edgeX(0),
-            x1 = this.edgeX(HEADER);
-        this.header
-            .clear()
-            .roundShape(
-                [
-                    { x: x0, y: 0, radius: RADIUS },
-                    { x: x0 + MOD_COLUMN_SPAN, y: 0, radius: RADIUS },
-                    { x: x1 + MOD_COLUMN_SPAN, y: HEADER, radius: 0 },
-                    { x: x1, y: HEADER, radius: 0 },
-                ],
-                RADIUS
-            )
-            .fill(color);
-        this.title.position.set(this.edgeX(HEADER / 2) + TITLE_INDENT, HEADER / 2);
-        const pw = MOD_COLUMN_SPAN - PAD * 2 + MOD_PANEL_HEIGHT * SHEAR;
+    protected override onResize(width: number, height: number): void {
+        this.card.resize(width, height);
+        // The card ignores the pointer, so the column catches it itself.
+        this.hitArea = new Rectangle(0, 0, width, height);
+        // The title centres in the header band below the accent strip.
+        this.title.position.set(TITLE_INDENT, (HEADER + KangaMetrics.accentEdgeHeight) / 2);
+        const panelWidth = width - PAD * 2;
         let y = HEADER + PAD;
-        for (const p of this.panels) {
-            p.resize(pw, MOD_PANEL_HEIGHT);
-            p.position.set(Math.round(this.edgeX(y + MOD_PANEL_HEIGHT) + PAD), y);
+        for (const panel of this.panels) {
+            panel.resize(panelWidth, MOD_PANEL_HEIGHT);
+            panel.position.set(PAD, y);
             y += MOD_PANEL_HEIGHT + SPACING;
         }
     }

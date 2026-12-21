@@ -27,7 +27,7 @@ import { Checkbox } from "@/ui/Checkbox";
 import { icon } from "@/ui/icons";
 import { Slider } from "@/ui/Slider";
 import { counterText } from "@/ui/text";
-import { ColorProvider, Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -39,7 +39,6 @@ const REVEAL_EDGE = 24;
 const KEEP_MARGIN = 40;
 const TAB_W = 26;
 const TAB_H = 64;
-const colours = new ColorProvider("purple");
 /** The seek bar's height and its top within the transport block (px). */
 const SEEK_BAR_HEIGHT = 18;
 const SEEK_BAR_TOP = 16;
@@ -54,6 +53,8 @@ const NUB_RADIUS = 5;
 const TAB_ICON_SIZE = 13;
 const TAB_OVERHANG = 8;
 const TAB_CORNER_RADIUS = 6;
+/** The edge tab's outline width (px), drawn inside its edge. */
+const TAB_BORDER_WIDTH = 1;
 /** The edge tab's opacity (0–1) hovered and at rest. */
 const TAB_HOVER_ALPHA = 0.95;
 const TAB_ALPHA = 0.8;
@@ -139,11 +140,11 @@ class ReplaySeekBar extends UIComponent {
         this.g
             .clear()
             .roundRect(0, y - t / 2, w, t, t / 2)
-            .fill({ color: Colors.white, alpha: 0.2 })
+            .fill(KangaColors.border)
             .roundRect(0, y - t / 2, Math.max(t, x), t, t / 2)
-            .fill(colours.highlight1)
+            .fill(KangaColors.strokeFrom)
             .circle(x, y, this.hovered || this.dragging ? NUB_HOVER_RADIUS : NUB_RADIUS)
-            .fill(Colors.white);
+            .fill(KangaColors.foreground);
     }
 
     private fractionAt(e: FederatedPointerEvent): number {
@@ -182,7 +183,7 @@ class ReplaySeekBar extends UIComponent {
 /** The tab on the right edge that opens the panel while it is hidden. */
 class SettingsTab extends UIComponent {
     private readonly bg = new Graphics();
-    private readonly glyph = icon("sliders", TAB_ICON_SIZE, Colors.white);
+    private readonly glyph = icon("sliders", TAB_ICON_SIZE, KangaColors.foreground);
 
     constructor() {
         super();
@@ -195,7 +196,8 @@ class SettingsTab extends UIComponent {
         this.bg
             .clear()
             .roundRect(0, 0, w, h, TAB_CORNER_RADIUS)
-            .fill({ color: colours.background5, alpha: this.hovered ? TAB_HOVER_ALPHA : TAB_ALPHA });
+            .fill({ color: KangaColors.background, alpha: this.hovered ? TAB_HOVER_ALPHA : TAB_ALPHA })
+            .stroke({ width: TAB_BORDER_WIDTH, color: KangaColors.border, alignment: 1 });
         this.glyph.position.set(TAB_W / 2 + 1, h / 2);
     }
 
@@ -243,7 +245,7 @@ export class ReplaySettingsOverlay extends UIComponent {
     constructor(settings: GameSettings, seekStep: number, toggleHint: string) {
         super();
         this.timeText = counterText("0:00", { size: 12 });
-        this.lengthText = counterText("0:00", { size: 12, color: Colors.grayA });
+        this.lengthText = counterText("0:00", { size: 12, color: KangaColors.muted });
         this.lengthText.anchor.set(1, 0);
         this.seekBar.onSeek = (f) => this.onSeek?.(seekTimeAt(f, this.range.start, this.range.end));
         const secs = Math.round(seekStep / MILLISECONDS_PER_SECOND);
@@ -265,23 +267,19 @@ export class ReplaySettingsOverlay extends UIComponent {
                 if (on !== (hud.value !== "never")) hud.value = (on ? "always" : "never") satisfies HudVisibility;
             })
         );
-        const playbackGroup = new SettingsToolboxGroup("Playback", [this.transport, this.speedSlider], colours);
+        const playbackGroup = new SettingsToolboxGroup("Playback", [this.transport, this.speedSlider]);
         this.groups = [
             playbackGroup,
-            new SettingsToolboxGroup(
-                "Visibility",
-                [
-                    new Checkbox("Show HUD", this.hudShown),
-                    new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
-                    new Checkbox("Cursor trail", settings.cursorTrail),
-                    this.slider(
-                        SETTING_SLIDERS.backgroundDim.caption,
-                        settings.backgroundDim,
-                        SETTING_SLIDERS.backgroundDim.format
-                    ),
-                ],
-                colours
-            ),
+            new SettingsToolboxGroup("Visibility", [
+                new Checkbox("Show HUD", this.hudShown),
+                new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
+                new Checkbox("Cursor trail", settings.cursorTrail),
+                this.slider(
+                    SETTING_SLIDERS.backgroundDim.caption,
+                    settings.backgroundDim,
+                    SETTING_SLIDERS.backgroundDim.format
+                ),
+            ]),
         ];
         this.panel.addChild(...this.groups);
         this.closeButton.tooltip = `Hide (${toggleHint})`;
@@ -300,7 +298,7 @@ export class ReplaySettingsOverlay extends UIComponent {
     }
 
     private slider(caption: string, b: BindableNumber, format: (v: number) => string): Slider {
-        const sl = new Slider(caption, b, { format, accent: colours.highlight1 });
+        const sl = new Slider(caption, b, { format });
         this.sliders.push(sl);
         return sl;
     }

@@ -1,7 +1,8 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { brandGradient } from "@/ui/brandGradient";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 /** A press resumes within this multiple of the circle's radius. */
 const HIT_RADIUS_SCALE = 1.2;
@@ -11,16 +12,18 @@ const PULSE_AMPLITUDE = 0.08;
 const PULSE_MILLISECONDS_PER_RADIAN = 150;
 /** The circle's radius multiple while the cursor is over it. */
 const HOVER_SCALE = 1.15;
-/** The circle's fill opacity (0–1) with the cursor over it, and otherwise. */
-const HOVER_FILL_ALPHA = 0.55;
-const IDLE_FILL_ALPHA = 0.35;
+/** The circle's card fill opacity (0–1) with the cursor over it, and otherwise. */
+const HOVER_FILL_ALPHA = 0.85;
+const IDLE_FILL_ALPHA = 0.7;
+/** The ring's stroke width (px). */
+const RING_WIDTH = 4;
 /** The prompt's centre, as a fraction of the view height from the top. */
 const PROMPT_TOP_FRACTION = 0.25;
 
 /**
  * lazer's OsuResumeOverlay: after "continue", gameplay waits until the
- * player puts the cursor back on the orange circle (where it was when
- * they paused) and clicks or presses a gameplay key, so resuming never
+ * player puts the cursor back on the brand-ringed circle (where it was
+ * when they paused) and clicks or presses a gameplay key, so resuming never
  * costs a miss.
  */
 export class ResumeOverlay extends Container {
@@ -36,7 +39,12 @@ export class ResumeOverlay extends Container {
     constructor() {
         super();
         this.eventMode = "none";
-        this.text = label("Click the orange cursor to resume", { size: 22, weight: "600", shadow: true });
+        this.text = label("Click the ringed cursor to resume", {
+            size: 22,
+            weight: "600",
+            color: KangaColors.foreground,
+            shadow: true,
+        });
         this.text.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.ring, this.text);
         this.visible = false;
@@ -70,9 +78,9 @@ export class ResumeOverlay extends Container {
         this.ring
             .clear()
             .circle(this.targetX, this.targetY, ringRadius)
-            .fill({ color: Colors.orange, alpha: over ? HOVER_FILL_ALPHA : IDLE_FILL_ALPHA })
+            .fill({ color: KangaColors.card, alpha: over ? HOVER_FILL_ALPHA : IDLE_FILL_ALPHA })
             .circle(this.targetX, this.targetY, ringRadius)
-            .stroke({ width: 4, color: Colors.orange });
+            .stroke({ width: RING_WIDTH, fill: brandGradient("diagonal") });
         this.text.position.set(viewW / 2, viewH * PROMPT_TOP_FRACTION);
     }
 }

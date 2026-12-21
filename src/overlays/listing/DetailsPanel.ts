@@ -22,7 +22,7 @@ import { fillCover } from "@/ui/coverFill";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const MAX_W = 760;
@@ -37,9 +37,10 @@ const STAR_COLUMN_WIDTH = 78;
 /** Difficulty row background: inset from the row's top and bottom (px) and corner radius (px). */
 const ROW_BACKGROUND_INSET = 2;
 const ROW_BACKGROUND_RADIUS = 6;
-/** Difficulty row hover: background alpha (0–1) and how far its colour moves from light1 toward white (0–1). */
-const ROW_HOVER_ALPHA = 0.08;
-const ROW_HOVER_WHITEN = 0.5;
+/** Difficulty row background while hovered: the card mixed toward the brand. */
+const ROW_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+/** Width of the details card's outline, px. */
+const CARD_BORDER_WIDTH = 1;
 /** Difficulty row text: right padding, gap between length/BPM and the attributes, gap after the name, and the name's minimum width, px. */
 const ROW_RIGHT_PADDING = 12;
 const ROW_ATTRIBUTES_GAP = 18;
@@ -130,25 +131,22 @@ class DifficultyRow extends UIComponent {
     private readonly versionText: Text;
     private readonly info: Text;
     private readonly attrs: Text;
-    private readonly spinner = new LoadingSpinner(ROW_SPINNER_RADIUS, Colors.white, 2);
+    private readonly spinner = new LoadingSpinner(ROW_SPINNER_RADIUS, 2);
 
-    constructor(
-        readonly diff: OnlineDifficulty,
-        private readonly colors: ColorProvider
-    ) {
+    constructor(readonly diff: OnlineDifficulty) {
         super();
         this.bg.alpha = 0;
         this.star.setStars(diff.stars);
-        this.versionText = label(diff.version, { size: 14, weight: "700" });
+        this.versionText = label(diff.version, { size: 14, weight: "700", color: KangaColors.foreground });
         this.info = label(`${formatTime(diff.length * MILLISECONDS_PER_SECOND)}  ·  ${Math.round(diff.bpm)} bpm`, {
             size: 12,
             weight: "600",
-            color: colors.light2,
+            color: KangaColors.muted,
         });
         this.attrs = label(`CS ${fmt(diff.cs)}   AR ${fmt(diff.ar)}   OD ${fmt(diff.od)}   HP ${fmt(diff.hp)}`, {
             size: 12,
             weight: "600",
-            color: colors.content2,
+            color: KangaColors.muted,
         });
         this.spinner.visible = false;
         this.addChild(this.bg, this.star, this.versionText, this.info, this.attrs, this.spinner);
@@ -165,7 +163,7 @@ class DifficultyRow extends UIComponent {
         this.bg
             .clear()
             .roundRect(0, ROW_BACKGROUND_INSET, w, h - ROW_BACKGROUND_INSET * 2, ROW_BACKGROUND_RADIUS)
-            .fill(Colors.white);
+            .fill(ROW_HOVER_COLOR);
         this.star.position.set(10, (h - STAR_PILL_HEIGHT) / 2);
         const nameX = 10 + STAR_COLUMN_WIDTH;
         this.attrs.position.set(w - ROW_RIGHT_PADDING - this.attrs.width, (h - this.attrs.height) / 2);
@@ -176,8 +174,7 @@ class DifficultyRow extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tween(this.bg, { alpha: hovered ? ROW_HOVER_ALPHA : 0 }, { duration: 150 });
-        this.bg.tint = lerpColor(this.colors.light1, Colors.white, ROW_HOVER_WHITEN);
+        tween(this.bg, { alpha: hovered ? 1 : 0 }, { duration: 150 });
     }
 }
 
@@ -192,6 +189,8 @@ export class DetailsPanel extends UIComponent {
     private readonly backdrop = new Graphics();
     private readonly card = new Container();
     private readonly cardBg = new Graphics();
+    /** The card's outline, above the header cover so it frames that too. */
+    private readonly cardOutline = new Graphics();
     private readonly cover = new Graphics();
     private readonly closeButton: IconButton;
     private readonly title: Text;
@@ -207,7 +206,7 @@ export class DetailsPanel extends UIComponent {
     private readonly summary: Text;
     private readonly listCaption: Text;
     private readonly list = new ScrollContainer();
-    private readonly listSpinner = new LoadingSpinner(LIST_SPINNER_RADIUS, Colors.white, LIST_SPINNER_THICKNESS);
+    private readonly listSpinner = new LoadingSpinner(LIST_SPINNER_RADIUS, LIST_SPINNER_THICKNESS);
     private readonly listMessage: Text;
     private rows: DifficultyRow[] = [];
     private set: OnlineSet | null = null;
@@ -223,28 +222,22 @@ export class DetailsPanel extends UIComponent {
 
     constructor(
         private readonly game: Game,
-        private readonly controller: ListingController,
-        private readonly colors: ColorProvider
+        private readonly controller: ListingController
     ) {
         super();
         this.backdrop.eventMode = "static";
         this.backdrop.on("pointertap", () => this.close());
-        this.title = label("", { size: 26, weight: "700", shadow: true });
-        this.artist = label("", { size: 17, weight: "600", shadow: true });
-        this.mappedBy = label("", { size: 13, weight: "600", color: Colors.grayD, shadow: true });
+        this.title = label("", { size: 26, weight: "700", color: KangaColors.foreground, shadow: true });
+        this.artist = label("", { size: 17, weight: "600", color: KangaColors.foreground, shadow: true });
+        this.mappedBy = label("", { size: 13, weight: "600", color: KangaColors.muted, shadow: true });
         this.closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, iconSize: 14, circle: true });
         this.closeButton.onActivate = () => this.close();
-        this.previewButton = new PreviewButton(
-            ACTION_BUTTON_SIZE / 2,
-            PREVIEW_ICON_SIZE,
-            PREVIEW_DISC_ALPHA,
-            colors.highlight1
-        );
+        this.previewButton = new PreviewButton(ACTION_BUTTON_SIZE / 2, PREVIEW_ICON_SIZE, PREVIEW_DISC_ALPHA);
         this.previewButton.onActivate = () => this.set && controller.togglePreview(this.set);
         this.favButton = new IconButton("heart", { size: ACTION_BUTTON_SIZE, iconSize: 17, circle: true });
         this.favButton.onActivate = () => this.set && controller.toggleFavourite(this.set.sid);
         this.downloadButton = new Button("download", {
-            color: Colors.blueDarker,
+            color: KangaColors.strokeFrom,
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
@@ -252,7 +245,7 @@ export class DetailsPanel extends UIComponent {
         });
         this.downloadButton.onActivate = () => this.set && void controller.download(this.set);
         this.playButton = new Button("play", {
-            color: Colors.pink,
+            color: "brand",
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
@@ -260,14 +253,14 @@ export class DetailsPanel extends UIComponent {
             driftTexture: game.skin.tex("hexagonOutline"),
         });
         this.playButton.onActivate = () => this.set && void controller.open(this.set);
-        this.summary = label("", { size: 13, weight: "600", color: colors.light2 });
+        this.summary = label("", { size: 13, weight: "600", color: KangaColors.muted });
         this.listCaption = label("DIFFICULTIES", {
             size: 12,
             weight: "800",
-            color: colors.highlight1,
+            color: KangaColors.strokeFrom,
             letterSpacing: 1,
         });
-        this.listMessage = label("", { size: 13, weight: "600", color: colors.light3 });
+        this.listMessage = label("", { size: 13, weight: "600", color: KangaColors.muted });
         this.list.padBottom = LIST_BOTTOM_PADDING;
         this.listMessage.eventMode = "static";
         this.listMessage.cursor = "pointer";
@@ -279,6 +272,7 @@ export class DetailsPanel extends UIComponent {
         this.card.addChild(
             this.cardBg,
             this.cover,
+            this.cardOutline,
             this.title,
             this.artist,
             this.mappedBy,
@@ -382,7 +376,7 @@ export class DetailsPanel extends UIComponent {
         this.listMessage.visible = !!diffs && !diffs.length;
         if (diffs && !diffs.length) this.listMessage.text = "no osu!standard difficulties";
         for (const d of diffs ?? []) {
-            const row = new DifficultyRow(d, this.colors);
+            const row = new DifficultyRow(d);
             row.onActivate = () => this.set && void this.controller.open(this.set, d);
             this.list.content.addChild(row);
             this.rows.push(row);
@@ -410,7 +404,7 @@ export class DetailsPanel extends UIComponent {
         this.favStat.set(
             formatCompactNumber((set.favouriteCount ?? 0) + (fav ? 1 : 0)),
             "heart",
-            fav ? Colors.pink : Colors.white
+            fav ? KangaColors.strokeTo : KangaColors.foreground
         );
         this.previewButton.setState(this.controller.previewState(set.sid));
         const st = this.controller.status(set.sid);
@@ -461,7 +455,17 @@ export class DetailsPanel extends UIComponent {
         this.card.pivot.set(cw / 2, ch / 2);
         this.card.position.set(w / 2, h / 2);
         this.card.hitArea = new Rectangle(0, 0, cw, ch);
-        this.cardBg.clear().roundRect(0, 0, cw, ch, RADIUS).fill(this.colors.background4);
+        this.cardBg.clear().roundRect(0, 0, cw, ch, RADIUS).fill(KangaColors.card);
+        this.cardOutline
+            .clear()
+            .roundRect(
+                CARD_BORDER_WIDTH / 2,
+                CARD_BORDER_WIDTH / 2,
+                cw - CARD_BORDER_WIDTH,
+                ch - CARD_BORDER_WIDTH,
+                RADIUS - CARD_BORDER_WIDTH / 2
+            )
+            .stroke({ width: CARD_BORDER_WIDTH, color: KangaColors.border });
         this.drawCover();
 
         const pad = 24;
@@ -502,7 +506,7 @@ export class DetailsPanel extends UIComponent {
     private drawCover(): void {
         const g = this.cover.clear();
         const w = this.cardW;
-        drawRoundedRect(g, 0, 0, w, HEADER_H, RADIUS, "top").fill(this.colors.background2);
+        drawRoundedRect(g, 0, 0, w, HEADER_H, RADIUS, "top").fill(KangaColors.background);
         if (this.coverTex)
             fillCover(g, this.coverTex, 0, 0, w, HEADER_H, RADIUS, { corners: "top", color: Colors.grayB });
         drawRoundedRect(g, 0, 0, w, HEADER_H, RADIUS, "top").fill(shadeGradient());

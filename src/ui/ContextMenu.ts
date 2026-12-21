@@ -1,10 +1,11 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
+import { lerpColor } from "@/core/color";
 import { delay, type Tween, tween, tweener } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Icons, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, UiColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -35,11 +36,15 @@ export interface MenuAction {
 export const MENU_SPACER = "spacer" as const;
 export type MenuEntry = MenuAction | typeof MENU_SPACER;
 
-// osu!lazer's OsuContextMenu / DrawableOsuMenuItem metrics and colours.
-const BG = UiColors.contextMenu; // OsuColour.ContextMenuGray
-const HOVER = UiColors.contextMenuHover; // DrawableOsuMenuItem.BackgroundColourHover
-const RED1 = UiColors.contextMenuDestructive; // OsuColour.Red1 (destructive)
-const YELLOW = Colors.yellow; // highlighted
+// osu!lazer's OsuContextMenu / DrawableOsuMenuItem metrics; kosu's card-rail colours.
+/** Menu panel fill and outline. */
+const BACKGROUND = KangaColors.card;
+const BORDER_WIDTH = 1;
+/** A hovered row: the card mixed toward the accent. */
+const HOVER = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+/** Text of a destructive item and of a highlighted one. */
+const DESTRUCTIVE_TEXT = KangaStatusColors.danger;
+const HIGHLIGHTED_TEXT = KangaStatusColors.warning;
 const TEXT_SIZE = 15;
 const MARGIN_H = 10;
 const MARGIN_V = 4;
@@ -74,7 +79,11 @@ const INDETERMINATE_DOT_SCALE = 0.6;
 const SHADOW_RING_SPREAD = 2;
 
 function textColor(type: MenuItemType | undefined): number {
-    return type === "destructive" ? RED1 : type === "highlighted" ? YELLOW : Colors.white;
+    return type === "destructive"
+        ? DESTRUCTIVE_TEXT
+        : type === "highlighted"
+          ? HIGHLIGHTED_TEXT
+          : KangaColors.foreground;
 }
 
 /** lazer's TernaryStateToggleMenuItem: anything but true becomes true. */
@@ -106,11 +115,11 @@ class MenuRow extends UIComponent {
         this.hl.alpha = 0;
         this.addChild(this.hl, this.normal, this.bold);
         if (showCheck) {
-            this.check = icon("check", CHECK_ICON_SIZE, Colors.white);
+            this.check = icon("check", CHECK_ICON_SIZE, KangaColors.foreground);
             this.addChild(this.check);
         }
         if (item.items) {
-            this.chevron = icon("chevronRight", CHEVRON_ICON_SIZE, Colors.white);
+            this.chevron = icon("chevronRight", CHEVRON_ICON_SIZE, KangaColors.foreground);
             this.addChild(this.chevron);
         }
         this.naturalWidth =
@@ -259,7 +268,11 @@ class MenuPanel extends UIComponent {
     private setShownHeight(h: number): void {
         this.shownH = h;
         const w = this.panelW;
-        this.bg.clear().roundRect(0, 0, w, Math.max(1, h), RADIUS).fill(BG);
+        this.bg
+            .clear()
+            .roundRect(0, 0, w, Math.max(1, h), RADIUS)
+            .fill(BACKGROUND)
+            .stroke({ width: BORDER_WIDTH, color: KangaColors.border, alignment: 1 });
         this.shadow.clear();
         // lazer's EdgeEffect: a faint 4px black shadow.
         for (let i = 1; i <= 2; i++)

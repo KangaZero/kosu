@@ -17,7 +17,7 @@ import { beatmapOffsets } from "@/storage/BeatmapOffsets";
 import { Button } from "@/ui/Button";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors, KangaStatusColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const SLIDER_H = 52;
@@ -81,11 +81,11 @@ export class BeatmapOffsetControl extends UIComponent {
                 if (k === key) this.current.value = v;
             })
         );
-        this.heading = label("Previous play:", { size: 13, weight: "600", color: Colors.grayC });
+        this.heading = label("Previous play:", { size: 13, weight: "600", color: KangaColors.muted });
         this.verdict = label("", { size: 13, weight: "700" });
         this.verdict.anchor.set(1, 0);
         this.calibrate = new Button("Calibrate using last play", {
-            color: Colors.pinkDark,
+            color: KangaColors.strokeFrom,
             height: BUTTON_H,
             fontSize: 13,
         });
@@ -114,7 +114,9 @@ export class BeatmapOffsetControl extends UIComponent {
         this.heading.visible = this.verdict.visible = this.graph.visible = this.calibrate.visible = show;
         if (suggestion) this.verdict.text = describeAverage(suggestion.average);
         this.verdict.tint =
-            suggestion && Math.abs(suggestion.average) >= VERDICT_WARNING_ERROR ? Colors.yellow : Colors.white;
+            suggestion && Math.abs(suggestion.average) >= VERDICT_WARNING_ERROR
+                ? KangaStatusColors.warning
+                : KangaColors.foreground;
         this.updateButton();
         const h = this.preferredHeight;
         if (h !== this._h) this.resize(this._w, h);
@@ -168,7 +170,7 @@ export class BeatmapOffsetControl extends UIComponent {
         const real = this.errors.map((e) => e / this.rate);
         const bins = errorHistogram(real, GRAPH_RANGE, GRAPH_BINS);
         const bw = w / GRAPH_BINS;
-        g.roundRect(0, y, w, GRAPH_H, GRAPH_CORNER_RADIUS).fill({ color: Colors.black, alpha: 0.25 });
+        g.roundRect(0, y, w, GRAPH_H, GRAPH_CORNER_RADIUS).fill(KangaColors.background);
         bins.forEach((v, i) => {
             if (v <= 0) return;
             const bh = Math.max(2, v * (GRAPH_H - BAR_INSET * 2));
@@ -185,10 +187,10 @@ export class BeatmapOffsetControl extends UIComponent {
             y + CENTRE_LINE_INSET,
             CENTRE_LINE_WIDTH,
             GRAPH_H - CENTRE_LINE_INSET * 2
-        ).fill({ color: Colors.white, alpha: 0.5 });
+        ).fill(KangaColors.muted);
         const mx = w / 2 + clamp(this.suggestion.average / GRAPH_RANGE, -1, 1) * (w / 2);
         g.poly([mx - MEAN_MARKER_HALF_WIDTH, y - 1, mx + MEAN_MARKER_HALF_WIDTH, y - 1, mx, y + MEAN_MARKER_TIP]).fill(
-            Colors.yellow
+            KangaColors.strokeFrom
         );
     }
 }

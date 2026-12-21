@@ -224,7 +224,7 @@ class ToolbarClock extends UIComponent {
     constructor(private readonly startedAt: number) {
         super();
         this.timeText = counterText("00:00:00", { size: 14 });
-        this.runningText = counterText("", { size: 10, light: true, color: Colors.grayA });
+        this.runningText = counterText("", { size: 10, light: true, color: KangaColors.muted });
         this.addChild(this.timeText, this.runningText);
         this.resize(CLOCK_WIDTH, Metrics.toolbarHeight);
         this.onFrame((dt) => this.tick(dt));

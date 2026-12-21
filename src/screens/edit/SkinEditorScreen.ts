@@ -4,6 +4,7 @@ import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH, playableOptions } from "@/beatmap/processing";
 import type { PlayableBeatmap } from "@/beatmap/types";
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { lerpColor } from "@/core/color";
 import { Debounced } from "@/core/Debounced";
 import { formatMultiplier } from "@/core/format";
 import { clamp } from "@/core/math";
@@ -45,14 +46,16 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textureFromBlob } from "@/graphics/textures";
 import { type Action, actionLabel } from "@/input/bindings";
 import { PREVIEW_LEAD_IN_MS, PreviewSimulation } from "@/screens/edit/previewSimulation";
+import { Box } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dropdown } from "@/ui/Dropdown";
 import { type IconName, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, Metrics, UiColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors, Metrics, UiColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
@@ -83,6 +86,8 @@ const TITLE_TOP = 8;
 const SUBTITLE_TOP = 32;
 /** Height of the top bar's buttons (px); the undo/redo icon buttons are this size square. */
 const TOOLBAR_BUTTON_SIZE = 34;
+/** Glyph size of the undo/redo icon buttons (px). */
+const TOOLBAR_ICON_SIZE = 14;
 /** Gap between the top bar's buttons (px). */
 const TOOLBAR_BUTTON_GAP = 8;
 /** Widths of the top bar's text buttons (px). */
@@ -100,8 +105,14 @@ const ROW_TEXT_X_AFTER_ICON = 28;
 /** Space right of a row's buttons, and between its caption and its buttons (px). */
 const ROW_RIGHT_PADDING = 4;
 const CAPTION_BUTTON_GAP = 4;
-/** Background opacity (0–1) of a hovered row that isn't selected. */
-const ROW_HOVER_ALPHA = 0.8;
+/** How far (0–1) a selected row's card mixes toward the brand accent. */
+const SELECTED_ROW_ACCENT = 0.22;
+/** List row card at rest, hovered, and selected (the selected one also gets the gradient rail). */
+const ROW_COLOUR = KangaColors.card;
+const ROW_HOVER_COLOUR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+const SELECTED_ROW_COLOUR = lerpColor(KangaColors.card, KangaColors.strokeMid, SELECTED_ROW_ACCENT);
+/** Width of the border lines: the panels' edges facing the preview, and the undo/redo buttons' outline (px). */
+const BORDER_WIDTH = 1;
 /** Components list: a heading's top and the height it takes, the "no components" note's top and height (px). */
 const LIST_HEADING_TOP = 6;
 const LIST_HEADING_HEIGHT = 28;
@@ -144,8 +155,6 @@ const CORNER_COUNT = 4;
 const ORIGIN_DOT_RADIUS = 3.5;
 const ANCHOR_RING_RADIUS = 5;
 
-const colours = new ColorProvider("pink");
-
 /** Anything that reports changes, whatever its value type (settings of several types in one list). */
 interface ChangeSource {
     readonly changed: { add(listener: () => void): () => void };
@@ -157,8 +166,10 @@ interface EditorGeometry {
     areaX: number;
     unit: number;
 }
-const ACCENT = Colors.pink;
-const GUIDE = Colors.pink;
+/** Snap guides, the selection outline, the anchor ring and its line to the origin. */
+const GUIDE_COLOUR = KangaColors.strokeTo;
+/** The selection's corner handles and the origin dot. */
+const HANDLE_COLOUR = KangaColors.strokeFrom;
 
 /** Leaderboard rows for the preview (lazer's skin editor shows sample data too). */
 const SAMPLE_SCORES: LeaderboardSource[] = [
@@ -223,7 +234,9 @@ function sampleBeatmap(): PlayableBeatmap {
 
 /** One row of the editor's lists: a caption plus icon buttons on the right. */
 class ListRow extends UIComponent {
-    private readonly bg = new Graphics();
+    private readonly background = new Graphics();
+    /** The selected row's brand-gradient rail; the card covers all but its left edge. */
+    private readonly rail = new Graphics();
     private readonly text: Text;
     private readonly buttons: IconButton[] = [];
     private readonly caption: string;
@@ -243,12 +256,12 @@ class ListRow extends UIComponent {
         this.text = label(caption, {
             size: 14,
             weight: opts.selected ? "700" : "500",
-            color: opts.dim ? Colors.gray8 : Colors.white,
+            color: opts.dim ? KangaColors.muted : KangaColors.foreground,
         });
         this.text.anchor.set(0, ANCHOR_CENTRE);
-        this.addChild(this.bg, this.text);
+        this.addChild(this.rail, this.background, this.text);
         if (opts.leading) {
-            const lead = icon(opts.leading, ROW_ICON_SIZE, colours.light1);
+            const lead = icon(opts.leading, ROW_ICON_SIZE, KangaColors.strokeFrom);
             lead.anchor.set(ANCHOR_CENTRE);
             lead.position.set(ROW_ICON_CENTRE_X, ROW_H / 2);
             this.addChild(lead);
@@ -262,7 +275,7 @@ class ListRow extends UIComponent {
             this.buttons.push(b);
             this.addChild(b);
         }
-        this.bg.alpha = opts.selected ? 1 : 0;
+        this.background.tint = opts.selected ? SELECTED_ROW_COLOUR : ROW_COLOUR;
         this.tooltip = opts.tooltip ?? null;
         this.makeInteractive();
         this.selected = !!opts.selected;
@@ -272,10 +285,15 @@ class ListRow extends UIComponent {
     private selected = false;
 
     protected override onResize(w: number, h: number): void {
-        this.bg
+        // The rail sits under the card, which starts accentEdgeHeight in with the same rounding (no mask needed).
+        const railWidth = this.selected ? KangaMetrics.accentEdgeHeight : 0;
+        this.rail.clear();
+        if (this.selected) this.rail.roundRect(0, 0, w, h, Metrics.cornerRadius).fill(brandGradient("vertical"));
+        // Drawn white and tinted, so hovering never re-tessellates.
+        this.background
             .clear()
-            .roundRect(0, 0, w, h, Metrics.cornerRadius)
-            .fill({ color: this.selected ? colours.dark2 : colours.background3 });
+            .roundRect(railWidth, 0, w - railWidth, h, Metrics.cornerRadius)
+            .fill(Colors.white);
         this.text.y = h / 2;
         let x = w - ROW_RIGHT_PADDING;
         for (const button of this.buttons.toReversed()) {
@@ -286,13 +304,34 @@ class ListRow extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.selected) this.bg.alpha = hovered ? ROW_HOVER_ALPHA : 0;
+        if (!this.selected) this.background.tint = hovered ? ROW_HOVER_COLOUR : ROW_COLOUR;
     }
 }
 
 /** A titled section heading in the side panels. */
 function heading(text: string): Text {
-    return label(text.toUpperCase(), { size: 12, weight: "700", color: colours.light2, letterSpacing: 1 });
+    return label(text.toUpperCase(), { size: 12, weight: "700", color: KangaColors.muted, letterSpacing: 1 });
+}
+
+/** An undo/redo button: its glyph on a bordered card, which fades with it while disabled. */
+function toolbarIconButton(name: IconName): IconButton {
+    const button = new IconButton(name, {
+        size: TOOLBAR_BUTTON_SIZE,
+        iconSize: TOOLBAR_ICON_SIZE,
+        hoverColor: KangaColors.strokeMid,
+    });
+    const surface = new Box(
+        {
+            color: KangaColors.card,
+            radius: Metrics.cornerRadius,
+            border: { width: BORDER_WIDTH, color: KangaColors.border },
+        },
+        TOOLBAR_BUTTON_SIZE,
+        TOOLBAR_BUTTON_SIZE
+    );
+    surface.eventMode = "none";
+    button.addChildAt(surface, 0);
+    return button;
 }
 
 interface DragBase {
@@ -349,12 +388,12 @@ export class SkinEditorScreen extends Screen {
     private readonly rightBg = new Graphics();
     private readonly list = new ScrollContainer();
     private readonly props = new Container();
-    private readonly undoButton = new IconButton("undo", { size: TOOLBAR_BUTTON_SIZE, iconSize: 14 });
-    private readonly redoButton = new IconButton("redo", { size: TOOLBAR_BUTTON_SIZE, iconSize: 14 });
-    private readonly resetButton = new Button("Reset to default", { color: colours.dark2, fontSize: 13 });
-    private readonly revertButton = new Button("Revert", { color: colours.dark2, fontSize: 13 });
-    private readonly saveButton = new Button("Save", { color: Colors.green, fontSize: 13, weight: "700" });
-    private readonly closeButton = new Button("Close", { color: colours.dark3, fontSize: 13 });
+    private readonly undoButton = toolbarIconButton("undo");
+    private readonly redoButton = toolbarIconButton("redo");
+    private readonly resetButton = new Button("Reset to default", { color: KangaColors.strokeFrom, fontSize: 13 });
+    private readonly revertButton = new Button("Revert", { color: KangaColors.strokeFrom, fontSize: 13 });
+    private readonly saveButton = new Button("Save", { color: "brand", fontSize: 13, weight: "700" });
+    private readonly closeButton = new Button("Close", { color: KangaColors.border, fontSize: 13 });
 
     private hud: HUDOverlay | null = null;
     private sim: PreviewSimulation | null = null;
@@ -392,10 +431,10 @@ export class SkinEditorScreen extends Screen {
     constructor() {
         super();
         this.title = label("Skin layout editor", { size: 18, weight: "700" });
-        this.subtitle = label("", { size: 13, weight: "500", color: Colors.grayA });
-        this.hint = label("", { size: 12, weight: "500", color: Colors.gray9 });
+        this.subtitle = label("", { size: 13, weight: "500", color: KangaColors.muted });
+        this.hint = label("", { size: 12, weight: "500", color: KangaColors.muted });
         this.hint.anchor.set(ANCHOR_CENTRE, 0);
-        this.loadingText = label("Loading preview…", { size: 16, weight: "600", color: Colors.grayC });
+        this.loadingText = label("Loading preview…", { size: 16, weight: "600", color: KangaColors.muted });
         this.loadingText.anchor.set(ANCHOR_CENTRE);
     }
 
@@ -1076,7 +1115,7 @@ export class SkinEditorScreen extends Screen {
             y += ROW_H + 2;
         }
         if (!elements.length) {
-            const empty = label("No components. Add some below.", { size: 13, color: Colors.gray9 });
+            const empty = label("No components. Add some below.", { size: 13, color: KangaColors.muted });
             empty.position.set(TEXT_INSET, y + EMPTY_NOTE_TOP);
             c.addChild(empty);
             y += EMPTY_NOTE_HEIGHT;
@@ -1105,7 +1144,7 @@ export class SkinEditorScreen extends Screen {
             this.props.addChild(t);
             const help = label(
                 'Click a component in the preview (or the list) to select it.\n\nDrag to move it; it snaps to the screen edges and centre (hold Shift to move freely). Drag a corner to resize it.\n\nLayouts are saved per skin. "Reset to default" goes back to the skin\'s built-in layout.',
-                { size: 13, weight: "500", color: Colors.grayB, wrap: w, lineHeight: 18 }
+                { size: 13, weight: "500", color: KangaColors.foreground, wrap: w, lineHeight: 18 }
             );
             help.y = HELP_TEXT_TOP;
             this.props.addChild(help);
@@ -1119,7 +1158,13 @@ export class SkinEditorScreen extends Screen {
         name.y = y;
         this.props.addChild(name);
         y += COMPONENT_NAME_HEIGHT;
-        const desc = label(info.description, { size: 12, weight: "500", color: Colors.grayA, wrap: w, lineHeight: 16 });
+        const desc = label(info.description, {
+            size: 12,
+            weight: "500",
+            color: KangaColors.muted,
+            wrap: w,
+            lineHeight: 16,
+        });
         desc.y = y;
         this.props.addChild(desc);
         y += desc.height + PROPS_GAP;
@@ -1128,7 +1173,7 @@ export class SkinEditorScreen extends Screen {
             const note = label("Hidden by the HUD settings (Settings → Gameplay → HUD).", {
                 size: 12,
                 weight: "600",
-                color: Colors.yellow,
+                color: KangaStatusColors.warning,
                 wrap: w,
             });
             note.y = y;
@@ -1137,7 +1182,7 @@ export class SkinEditorScreen extends Screen {
         }
         const add = (c: UIComponent, h: number, caption?: string) => {
             if (caption) {
-                const t = label(caption, { size: 13, weight: "600", color: Colors.grayC });
+                const t = label(caption, { size: 13, weight: "600", color: KangaColors.muted });
                 t.y = y;
                 this.props.addChild(t);
                 y += CAPTION_HEIGHT;
@@ -1150,8 +1195,7 @@ export class SkinEditorScreen extends Screen {
         add(
             new Dropdown<Anchor | "closest">(
                 [{ value: "closest", label: "Closest" }, ...ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) }))],
-                this.anchorB,
-                ACCENT
+                this.anchorB
             ),
             DROPDOWN_HEIGHT,
             "Anchor"
@@ -1159,8 +1203,7 @@ export class SkinEditorScreen extends Screen {
         add(
             new Dropdown<Anchor>(
                 ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) })),
-                this.originB,
-                ACCENT
+                this.originB
             ),
             DROPDOWN_HEIGHT,
             "Origin"
@@ -1171,10 +1214,10 @@ export class SkinEditorScreen extends Screen {
         add(new Slider("Rotation", this.rotationB, { format: (v) => `${v.toFixed(0)}°`, keyStep: 1 }), SLIDER_HEIGHT);
         add(new Checkbox("Visible", this.visibleB), CHECKBOX_HEIGHT);
         const half = (w - PROPS_GAP) / 2;
-        const front = new Button("Bring to front", { color: colours.dark2, fontSize: 12 });
+        const front = new Button("Bring to front", { color: KangaColors.strokeFrom, fontSize: 12 });
         front.onActivate = () => this.reorder(el.id, true);
         front.resize(half, ORDER_BUTTON_HEIGHT).position.set(0, y);
-        const back = new Button("Send to back", { color: colours.dark2, fontSize: 12 });
+        const back = new Button("Send to back", { color: KangaColors.strokeFrom, fontSize: 12 });
         back.onActivate = () => this.reorder(el.id, false);
         back.resize(half, ORDER_BUTTON_HEIGHT).position.set(half + PROPS_GAP, y);
         this.props.addChild(front, back);
@@ -1249,9 +1292,9 @@ export class SkinEditorScreen extends Screen {
         this.topBg
             .clear()
             .rect(0, 0, w, TOP)
-            .fill(colours.background5)
-            .rect(0, TOP - 1, w, 1)
-            .fill({ color: Colors.white, alpha: 0.06 });
+            .fill(KangaColors.background)
+            .rect(0, TOP - BORDER_WIDTH, w, BORDER_WIDTH)
+            .fill(KangaColors.border);
         this.title.position.set(PAD + TEXT_INSET, TITLE_TOP);
         this.subtitle.position.set(PAD + TEXT_INSET, SUBTITLE_TOP);
         let bx = w - PAD;
@@ -1271,11 +1314,15 @@ export class SkinEditorScreen extends Screen {
         this.leftBg
             .clear()
             .rect(0, TOP, LEFT_W, h - TOP)
-            .fill(colours.background4);
+            .fill(KangaColors.background)
+            .rect(LEFT_W - BORDER_WIDTH, TOP, BORDER_WIDTH, h - TOP)
+            .fill(KangaColors.border);
         this.rightBg
             .clear()
             .rect(w - RIGHT_W, TOP, RIGHT_W, h - TOP)
-            .fill(colours.background4);
+            .fill(KangaColors.background)
+            .rect(w - RIGHT_W, TOP, BORDER_WIDTH, h - TOP)
+            .fill(KangaColors.border);
         this.list.position.set(PAD, TOP + PAD);
         this.list.resize(LEFT_W - PAD * 2, h - TOP - PAD * 2);
         this.props.position.set(w - RIGHT_W + PAD, TOP + PAD);
@@ -1298,55 +1345,72 @@ export class SkinEditorScreen extends Screen {
 
     /** Selection box and handles, hover outline, snap guides (screen space, constant size). */
     private drawOverlay(): void {
-        const g = this.overlay.clear();
-        const geo = this.geometry;
-        if (!geo || !this.working) return;
-        const poly = (q: Point[]) =>
-            q.flatMap((p) => {
-                const s = this.areaToScreen(p);
-                return [s.x, s.y];
+        const graphics = this.overlay.clear();
+        const geometry = this.geometry;
+        if (!geometry || !this.working) return;
+        const screenPolygon = (corners: Point[]) =>
+            corners.flatMap((corner) => {
+                const onScreen = this.areaToScreen(corner);
+                return [onScreen.x, onScreen.y];
             });
-        const hover = this.hoverId !== this.selectedId ? this.entry(this.hoverId) : null;
-        if (hover && !this.drag) {
-            const q = this.cornersOf(hover);
-            if (q) g.poly(poly(q)).stroke({ width: 1, color: Colors.white, alpha: 0.5 });
+        const hovered = this.hoverId !== this.selectedId ? this.entry(this.hoverId) : null;
+        if (hovered && !this.drag) {
+            const corners = this.cornersOf(hovered);
+            if (corners) graphics.poly(screenPolygon(corners)).stroke({ width: 1, color: Colors.white, alpha: 0.5 });
         }
-        const sel = this.entry(this.selectedId);
-        if (sel) {
-            const q = this.cornersOf(sel);
-            if (q) {
-                g.poly(poly(q)).fill({ color: ACCENT, alpha: 0.08 }).poly(poly(q)).stroke({ width: 2, color: ACCENT });
-                for (const p of q) {
-                    const s = this.areaToScreen(p);
-                    g.rect(s.x - HANDLE / 2, s.y - HANDLE / 2, HANDLE, HANDLE)
-                        .fill(Colors.white)
-                        .stroke({ width: 1.5, color: ACCENT });
+        const selected = this.entry(this.selectedId);
+        if (selected) {
+            const corners = this.cornersOf(selected);
+            if (corners) {
+                const outline = screenPolygon(corners);
+                graphics
+                    .poly(outline)
+                    .fill({ color: GUIDE_COLOUR, alpha: 0.08 })
+                    .poly(outline)
+                    .stroke({ width: 2, color: GUIDE_COLOUR });
+                for (const corner of corners) {
+                    const onScreen = this.areaToScreen(corner);
+                    graphics.rect(onScreen.x - HANDLE / 2, onScreen.y - HANDLE / 2, HANDLE, HANDLE).fill(HANDLE_COLOUR);
                 }
                 // The anchor point, and a line to the origin.
-                const f = anchorFactor(sel.anchor);
-                const a = this.areaToScreen({ x: geo.area.w * f.x, y: geo.area.h * f.y });
-                const o = this.areaToScreen({
-                    x: sel.x * geo.unit + geo.area.w * f.x,
-                    y: sel.y * geo.unit + geo.area.h * f.y,
+                const factor = anchorFactor(selected.anchor);
+                const anchorPoint = this.areaToScreen({
+                    x: geometry.area.w * factor.x,
+                    y: geometry.area.h * factor.y,
                 });
-                g.moveTo(a.x, a.y).lineTo(o.x, o.y).stroke({ width: 1, color: Colors.yellow, alpha: 0.7 });
-                g.circle(o.x, o.y, ORIGIN_DOT_RADIUS).fill(Colors.yellow);
-                g.circle(a.x, a.y, ANCHOR_RING_RADIUS).stroke({ width: 2, color: Colors.yellow });
+                const originPoint = this.areaToScreen({
+                    x: selected.x * geometry.unit + geometry.area.w * factor.x,
+                    y: selected.y * geometry.unit + geometry.area.h * factor.y,
+                });
+                graphics
+                    .moveTo(anchorPoint.x, anchorPoint.y)
+                    .lineTo(originPoint.x, originPoint.y)
+                    .stroke({ width: 1, color: GUIDE_COLOUR, alpha: 0.7 });
+                graphics.circle(originPoint.x, originPoint.y, ORIGIN_DOT_RADIUS).fill(HANDLE_COLOUR);
+                graphics
+                    .circle(anchorPoint.x, anchorPoint.y, ANCHOR_RING_RADIUS)
+                    .stroke({ width: 2, color: GUIDE_COLOUR });
             }
         }
         const top = this.areaToScreen({ x: 0, y: 0 });
-        const bottom = this.areaToScreen({ x: geo.area.w, y: geo.area.h });
+        const bottom = this.areaToScreen({ x: geometry.area.w, y: geometry.area.h });
         for (const x of this.guides.x) {
-            const s = this.areaToScreen({ x, y: 0 });
-            g.moveTo(s.x, top.y).lineTo(s.x, bottom.y).stroke({ width: 1, color: GUIDE, alpha: 0.9 });
+            const onScreen = this.areaToScreen({ x, y: 0 });
+            graphics
+                .moveTo(onScreen.x, top.y)
+                .lineTo(onScreen.x, bottom.y)
+                .stroke({ width: 1, color: GUIDE_COLOUR, alpha: 0.9 });
         }
         for (const y of this.guides.y) {
-            const s = this.areaToScreen({ x: 0, y });
-            g.moveTo(top.x, s.y).lineTo(bottom.x, s.y).stroke({ width: 1, color: GUIDE, alpha: 0.9 });
+            const onScreen = this.areaToScreen({ x: 0, y });
+            graphics
+                .moveTo(top.x, onScreen.y)
+                .lineTo(bottom.x, onScreen.y)
+                .stroke({ width: 1, color: GUIDE_COLOUR, alpha: 0.9 });
         }
         // The legacy layout's 16:9 area on wider screens.
-        if (geo.areaX > 0)
-            g.rect(top.x, top.y, bottom.x - top.x, bottom.y - top.y).stroke({
+        if (geometry.areaX > 0)
+            graphics.rect(top.x, top.y, bottom.x - top.x, bottom.y - top.y).stroke({
                 width: 1,
                 color: Colors.white,
                 alpha: 0.15,

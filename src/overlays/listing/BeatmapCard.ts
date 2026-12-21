@@ -8,10 +8,11 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { cssRgba } from "@/core/color";
+import { cssRgba, lerpColor } from "@/core/color";
 import { formatCompactNumber } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
+import { CoverPlaceholder } from "@/overlays/listing/CoverPlaceholder";
 import { drawDifficultySpectrum, Statistic, StatusPill } from "@/overlays/listing/drawing";
 import type { DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
 import { PreviewButton } from "@/overlays/listing/PreviewButton";
@@ -20,7 +21,7 @@ import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { fitText, label } from "@/ui/text";
-import { type ColorProvider, Colors, UiColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
@@ -61,6 +62,12 @@ const COVER_TINT_HOVERED = UiColors.listingCoverHovered;
 /** Hover transitions, ms: the cover tint, and the buttons / preview / thumbnail dim fades. */
 const COVER_TINT_DURATION = 300;
 const HOVER_FADE_DURATION = 200;
+/** How long a cover that just arrived takes to fade in (and the placeholder to fade out), ms. */
+const COVER_FADE_IN_DURATION = 400;
+/** The card's fill while hovered: mixed toward the brand. */
+const CARD_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+/** Width of the card's outline, px. */
+const CARD_BORDER_WIDTH = 1;
 
 /** Text rows over the cover: top of the title, artist and mapper lines, px from the card top. */
 const TITLE_Y = 6;
@@ -89,7 +96,6 @@ const PULSE_MS_PER_RADIAN = 180;
 export interface CardContext {
     game: Game;
     controller: ListingController;
-    colors: ColorProvider;
     onOpen(set: OnlineSet): void;
 }
 
@@ -131,7 +137,10 @@ export class BeatmapCard extends UIComponent {
     private readonly coverG = new Graphics();
     private readonly fade = new Graphics();
     private readonly thumb = new Graphics();
+    private readonly coverPlaceholder = new CoverPlaceholder(THUMB, CARD_H);
     private readonly thumbDim = new Graphics();
+    /** The card's outline, above the cover and thumbnail. */
+    private readonly outline = new Graphics();
     private readonly previewButton: PreviewButton;
     private readonly title: Text;
     private readonly artist: Text;
@@ -148,7 +157,7 @@ export class BeatmapCard extends UIComponent {
     private readonly buttons = new Container();
     private readonly favButton: IconButton;
     private readonly dlButton: IconButton;
-    private readonly dlSpinner = new LoadingSpinner(DOWNLOAD_SPINNER_RADIUS, Colors.white, 2);
+    private readonly dlSpinner = new LoadingSpinner(DOWNLOAD_SPINNER_RADIUS, 2);
     private coverTex: Texture | null = null;
     private diffs: OnlineDifficulty[] | null = null;
     private expand = 0;
@@ -164,25 +173,19 @@ export class BeatmapCard extends UIComponent {
 
     constructor(private readonly ctx: CardContext) {
         super();
-        const c = ctx.colors;
-        this.previewButton = new PreviewButton(
-            PREVIEW_BUTTON_RADIUS,
-            PREVIEW_ICON_SIZE,
-            PREVIEW_DISC_ALPHA,
-            c.highlight1
-        );
+        this.previewButton = new PreviewButton(PREVIEW_BUTTON_RADIUS, PREVIEW_ICON_SIZE, PREVIEW_DISC_ALPHA);
         this.previewButton.alpha = 0;
         this.previewButton.onActivate = () => this.set && ctx.controller.togglePreview(this.set);
-        this.title = label("", { size: 19, weight: "700" });
-        this.artist = label("", { size: 15, weight: "600" });
-        this.mappedBy = label("mapped by", { size: 13, weight: "500", color: c.content2 });
-        this.mapper = label("", { size: 13, weight: "700" });
-        this.spectrumCount = label("", { size: 12, weight: "700" });
+        this.title = label("", { size: 19, weight: "700", color: KangaColors.foreground });
+        this.artist = label("", { size: 15, weight: "600", color: KangaColors.foreground });
+        this.mappedBy = label("mapped by", { size: 13, weight: "500", color: KangaColors.muted });
+        this.mapper = label("", { size: 13, weight: "700", color: KangaColors.foreground });
+        this.spectrumCount = label("", { size: 12, weight: "700", color: KangaColors.foreground });
         this.spectrumBox.addChild(this.spectrum, this.spectrumCount);
         const film = new Graphics()
             .roundRect(0, 0, VIDEO_PILL_WIDTH, VIDEO_PILL_HEIGHT, VIDEO_PILL_HEIGHT / 2)
             .fill({ color: Colors.black, alpha: 0.5 });
-        const filmIcon = icon("film", VIDEO_ICON_SIZE, Colors.white);
+        const filmIcon = icon("film", VIDEO_ICON_SIZE, KangaColors.foreground);
         filmIcon.position.set(VIDEO_PILL_WIDTH / 2, VIDEO_PILL_HEIGHT / 2);
         this.videoPill.addChild(film, filmIcon);
 
@@ -204,7 +207,9 @@ export class BeatmapCard extends UIComponent {
             this.coverG,
             this.fade,
             this.thumb,
+            this.coverPlaceholder,
             this.thumbDim,
+            this.outline,
             this.previewButton,
             this.title,
             this.artist,
@@ -218,6 +223,8 @@ export class BeatmapCard extends UIComponent {
             this.progressBar
         );
         this.coverG.tint = COVER_TINT_IDLE;
+        // Drawn white and tinted, so the hover mix never re-tessellates.
+        this.contentBg.tint = KangaColors.card;
         this.eventMode = "static";
         this.cursor = "pointer";
         this.hitArea = new Rectangle(0, 0, 0, CARD_H);
@@ -244,6 +251,8 @@ export class BeatmapCard extends UIComponent {
         this.age = 0;
         this.loadsStarted = false;
         this.coverTex = this.ctx.game.covers.peek(this.ctx.controller.cover(set.sid)) ?? null;
+        this.coverPlaceholder.reset(set.sid);
+        this.coverPlaceholder.visible = this.coverTex === null;
         this.diffs = this.ctx.controller.difficulties(set);
         this.statusPill.setStatus(set.approved);
         this.videoPill.visible = set.video || this.ctx.game.knownVideos.has(set.sid);
@@ -284,14 +293,22 @@ export class BeatmapCard extends UIComponent {
         const ac = new AbortController();
         this.loading = ac;
         if (!this.coverTex) {
-            void this.ctx.game.covers.get(this.ctx.controller.cover(set.sid)).then((tex) => {
-                if (this.set !== set || !tex || this.destroyed) return;
-                this.coverTex = tex;
+            void this.ctx.game.covers.get(this.ctx.controller.cover(set.sid)).then((cover) => {
+                if (this.set !== set || this.destroyed) return;
+                if (!cover) {
+                    this.coverPlaceholder.showMissing();
+                    return;
+                }
+                this.coverTex = cover;
                 this.drawThumb();
                 this.drawContent();
                 this.thumb.alpha = this.coverG.alpha = 0;
-                tween(this.thumb, { alpha: 1 }, { duration: 400 });
-                tween(this.coverG, { alpha: 1 }, { duration: 400 });
+                tween(this.thumb, { alpha: 1 }, { duration: COVER_FADE_IN_DURATION });
+                tween(this.coverG, { alpha: 1 }, { duration: COVER_FADE_IN_DURATION });
+                tween(this.coverPlaceholder, { alpha: 0 }, { duration: COVER_FADE_IN_DURATION }).finished.then(() => {
+                    // Rebound to another set meanwhile: that set owns the placeholder now.
+                    if (this.set === set) this.coverPlaceholder.visible = false;
+                });
             });
         }
         if (!this.diffs) {
@@ -320,7 +337,7 @@ export class BeatmapCard extends UIComponent {
         this.favButton.active = fav;
         this.favButton.tooltip = fav ? "unfavourite" : "favourite";
         const favCount = (set.favouriteCount ?? 0) + (fav ? 1 : 0);
-        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? Colors.pink : Colors.white);
+        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? KangaColors.strokeTo : KangaColors.foreground);
 
         const preview = ctl.previewState(set.sid);
         this.previewButton.setState(preview);
@@ -361,6 +378,7 @@ export class BeatmapCard extends UIComponent {
         if (!this.set) return;
         this.age += dt;
         if (!this.loadsStarted && this.age > LOAD_DELAY) this.startLoads();
+        this.coverPlaceholder.update(this.age);
         if (this.previewing)
             this.previewButton.tick(dt, this.ctx.controller.previewProgress(), this.ctx.controller.previewDuration());
         if (
@@ -379,7 +397,17 @@ export class BeatmapCard extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         (this.hitArea as Rectangle).width = w;
-        this.base.clear().roundRect(0, 0, w, h, RADIUS).fill(this.ctx.colors.background3);
+        this.base.clear().roundRect(0, 0, w, h, RADIUS).fill(KangaColors.card);
+        this.outline
+            .clear()
+            .roundRect(
+                CARD_BORDER_WIDTH / 2,
+                CARD_BORDER_WIDTH / 2,
+                w - CARD_BORDER_WIDTH,
+                h - CARD_BORDER_WIDTH,
+                RADIUS - CARD_BORDER_WIDTH / 2
+            )
+            .stroke({ width: CARD_BORDER_WIDTH, color: KangaColors.border });
         this.buttons.position.set(w - BUTTONS_W, 0);
         this.favButton.resize(BUTTONS_W, h / 2);
         this.dlButton.resize(BUTTONS_W, h / 2);
@@ -398,7 +426,7 @@ export class BeatmapCard extends UIComponent {
 
     private drawThumb(): void {
         const g = this.thumb.clear();
-        g.roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(this.ctx.colors.background1);
+        g.roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(KangaColors.background);
         if (this.coverTex) fillCover(g, this.coverTex, 0, 0, THUMB, CARD_H, RADIUS);
         this.thumbDim.clear().roundRect(0, 0, THUMB, CARD_H, RADIUS).fill(Colors.black);
         this.previewButton.position.set(THUMB / 2 - PREVIEW_BUTTON_RADIUS, CARD_H / 2 - PREVIEW_BUTTON_RADIUS);
@@ -408,11 +436,10 @@ export class BeatmapCard extends UIComponent {
         const w = this.contentWidth,
             h = CARD_H;
         if (w <= 0) return;
-        const bg = this.ctx.colors.background2;
-        this.contentBg.clear().roundRect(0, 0, w, h, RADIUS).fill(bg);
+        this.contentBg.clear().roundRect(0, 0, w, h, RADIUS).fill(Colors.white);
         this.coverG.clear();
         if (this.coverTex) fillCover(this.coverG, this.coverTex, 0, 0, w, h, RADIUS);
-        this.fade.clear().roundRect(0, 0, w, h, RADIUS).fill(fadeGradient(bg));
+        this.fade.clear().roundRect(0, 0, w, h, RADIUS).fill(fadeGradient(KangaColors.card));
         this.layoutStats();
         this.drawProgress();
     }
@@ -470,14 +497,14 @@ export class BeatmapCard extends UIComponent {
             w = this.contentWidth - TEXT_X - PAD,
             y = CARD_H - PROGRESS_BAR_BOTTOM_INSET,
             h = PROGRESS_BAR_HEIGHT;
-        g.roundRect(x, y, w, h, h / 2).fill({ color: Colors.black, alpha: 0.4 });
+        g.roundRect(x, y, w, h, h / 2).fill(KangaColors.border);
         if (p.phase === "downloading" && Number.isFinite(p.progress)) {
-            g.roundRect(x, y, Math.max(h, w * p.progress), h, h / 2).fill(this.ctx.colors.highlight1);
+            g.roundRect(x, y, Math.max(h, w * p.progress), h, h / 2).fill(KangaColors.strokeFrom);
         } else {
             // Queued / importing / unknown size: pulse the whole bar.
             const pulseAlpha = PULSE_ALPHA_MID + PULSE_ALPHA_SWING * Math.sin(this.pulse / PULSE_MS_PER_RADIAN);
             g.roundRect(x, y, w, h, h / 2).fill({
-                color: p.phase === "importing" ? Colors.yellow : this.ctx.colors.highlight1,
+                color: p.phase === "importing" ? KangaStatusColors.warning : KangaColors.strokeFrom,
                 alpha: pulseAlpha,
             });
         }
@@ -513,6 +540,7 @@ export class BeatmapCard extends UIComponent {
         }
         tween(this.buttons, { alpha: on ? 1 : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
         this.buttons.eventMode = on ? "passive" : "none";
+        tweenTint(this.contentBg, on ? CARD_HOVER_COLOR : KangaColors.card, instant ? 0 : HOVER_FADE_DURATION);
         tweenTint(this.coverG, on ? COVER_TINT_HOVERED : COVER_TINT_IDLE, instant ? 0 : COVER_TINT_DURATION);
         this.syncPreviewVisibility(instant);
     }
@@ -521,6 +549,7 @@ export class BeatmapCard extends UIComponent {
         const show = this.isHovered || this.previewing;
         tween(this.previewButton, { alpha: show ? 1 : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
         tween(this.thumbDim, { alpha: show ? THUMB_DIM_ALPHA : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
+        this.coverPlaceholder.setDimmed(show, instant);
         this.previewButton.eventMode = show ? "static" : "none";
     }
 }

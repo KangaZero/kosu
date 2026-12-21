@@ -1,11 +1,8 @@
-import { hslColor, lerpColor } from "@/core/color";
+import { lerpColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
 import type { ModCategory } from "@/gameplay/mods";
 import { RankStatus } from "@/online/rankStatus";
 import type { Grade } from "@/storage/ScoreStore";
-
-/** lazer's global shear (OsuGame.SHEAR): a top edge leans right by 0.2 × the height. */
-export const SHEAR = 0.2;
 
 /**
  * Visual language, modelled on osu!lazer's OsuColour + OverlayColourProvider.
@@ -99,14 +96,36 @@ export const KangaColors = {
     card: 0x313244,
     border: 0x45475a,
     foreground: 0xcdd6f4,
+    /** Secondary text on those surfaces (timestamps, captions, headings): Catppuccin Mocha's subtext0, next to the four above (its base, surface0, surface1 and text). */
+    muted: 0xa6adc8,
+} as const;
+
+/**
+ * Status colours for kosu's own UI (notifications, toasts, context menus):
+ * the Catppuccin Mocha hues that sit with KangaColors, instead of lazer's
+ * OsuColour ones.
+ */
+export const KangaStatusColors = {
+    success: 0xa6e3a1,
+    warning: 0xf9e2af,
+    danger: 0xf38ba8,
+    info: 0x89b4fa,
+    /** A plain message with no status (Mocha mauve). */
+    plain: 0xcba6f7,
+    /** A cancelled task (Mocha overlay0). */
+    neutral: 0x6c7086,
 } as const;
 
 /** Sizes shared by kosu's branded surfaces (buttons, dialog, settings, pause menu). */
 export const KangaMetrics = {
     /** Height of the accent or gradient strip along a surface's top edge, px. */
-    accentEdgeHeight: 3,
+    accentEdgeHeight: 4,
     /** Opacity of drifting outline hexagons over a card. */
-    driftAlpha: 0.45,
+    driftAlpha: 0.7,
+    /** How far a hovered surface's colour mixes toward the accent, 0–1. */
+    hoverAccent: 0.3,
+    /** Blur radius of the soft brand glow around a selected surface (song select's difficulty panel), px. */
+    selectionGlow: 10,
 } as const;
 
 /*
@@ -115,37 +134,30 @@ export const KangaMetrics = {
  * the colours-in-theme lint rule (biome-plugins/) keeps it that way.
  */
 
-/** lazer's OsuColour.ForModType: one accent per mod category (mod icons, results pills). */
+/**
+ * One accent per mod category (mod select columns and panels, mod icons,
+ * results pills): Catppuccin Mocha hues that sit with KangaColors (green,
+ * red, mauve, sapphire).
+ */
 export const ModTypeColors: Readonly<Record<ModCategory, number>> = {
-    reduction: 0xb2ff66,
-    increase: 0xff6666,
-    conversion: 0x8c66ff,
-    automation: 0x66ccff,
+    reduction: 0xa6e3a1,
+    increase: 0xf38ba8,
+    conversion: 0xcba6f7,
+    automation: 0x74c7ec,
 };
 
 /** Shared widgets and overlays. */
 export const UiColors = {
     /** A destructive action's accent (delete buttons). */
     danger: 0xc23a5a,
-    /** Context menu: background (OsuColour.ContextMenuGray), hovered item, destructive item (OsuColour.Red1). */
-    contextMenu: 0x223034,
-    contextMenuHover: 0x172023,
-    contextMenuDestructive: 0xff6666,
-    /** Sheared button body when no colour is given. */
-    shearedButton: 0x2b3a2e,
-    /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), additive header hover wash, extended-text tab, acronym text, and a skin's mod image while the mod is off. */
+    /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), extended-text tab, acronym text, and a skin's mod image while the mod is off. */
     modsDimmedColumn: 0x808080,
-    modsHeaderHoverWash: 0x323232,
     modIconExtendedTab: 0x1f1f24,
     modIconAcronym: 0x1f1f1f,
     modSkinIconIdle: 0x9a9a9a,
     /** Beatmap listing card cover tint, at rest and hovered (dimmed so the text stays legible). */
     listingCoverIdle: 0x707070,
     listingCoverHovered: 0xa0a0a0,
-    /** Now playing: panel fill under the cover art. */
-    nowPlayingPanel: 0x26222c,
-    /** Settings → kosu skin preview: its backing panel. */
-    skinPreviewBackground: 0x15151c,
     /** Canvas key-overlay fallback (when the skin has no key images): key face gradient bottom, face outline, and the well behind the keys. */
     keyOverlayFaceBottom: 0xd9d9e0,
     keyOverlayOutline: 0x28283c,
@@ -157,29 +169,13 @@ export const SelectColors = {
     /** Star-rating change arrows in the info wedge: harder (red) and easier (blue). */
     harder: 0xff6666,
     easier: 0x66ccff,
-    /** Fills until beatmap art loads (or when there is none): info wedge, set panel, details dialog cover. */
-    wedgePlaceholder: 0x2c2c38,
-    setPanelPlaceholder: 0x3a3a4a,
-    detailsCoverPlaceholder: 0x2a2a36,
-    /** Beatmap details dialog card. */
-    detailsCard: 0x1e1c24,
-    /** Unselected difficulty panel background. */
-    difficultyIdle: 0x30303e,
     /** Grade letters: on coloured leaderboard pills, and on silver rank badges. */
     gradeTextOnPill: 0x2a1a00,
     silverGradeText: 0x34343f,
-    /** Footer "Import .osz files" action. */
-    importAction: 0xd98a00,
-    /** Manage collections dialog (lazer's OsuColour.GreySeaFoam*), and the delete button while hovered. */
-    collectionsSeafoamDark: 0x2c3532,
-    collectionsSeafoamDarker: 0x1e2422,
-    collectionDeleteHover: 0xff4455,
 } as const;
 
 /** Gameplay, its HUD and the pause/loading screens. */
 export const PlayColors = {
-    /** Thumbnail backing on the loading screen until the beatmap art loads. */
-    loaderThumbPlaceholder: 0x2a2a35,
     /** Fail animation flash. */
     failFlash: 0xff0000,
     /** play-warningarrow: tinted by skin.ini Version 2, and the blue it takes standing in for arrow-pause. */
@@ -188,8 +184,6 @@ export const PlayColors = {
     /** LegacySliderBall's sliderb-nd underlay (near black), and a missed slider tick. */
     sliderBallUnderlay: 0x050505,
     sliderTickMiss: 0xff3333,
-    /** Song progress bar fill. */
-    songProgressFill: 0xbbf4ff,
     /** Legacy (circular) song progress during the intro (lime). */
     legacySongProgressIntro: 0xc7ff2f,
     /** Health bar fill as HP empties. */
@@ -199,145 +193,19 @@ export const PlayColors = {
     keyCounterMouse: 0xd287ff,
     legacyKeyActiveTop: 0xffde00,
     legacyKeyActiveBottom: 0xf8009e,
-    /** In-game leaderboard (OsuColour Lime2 first place, Orange2 the player, Blue4 everyone else) and its empty avatar tile. */
-    leaderboardFirst: 0x99eb47,
-    leaderboardPlayer: 0xebc247,
-    leaderboardOther: 0x2e576b,
-    leaderboardAvatarPlaceholder: 0x1a1a1a,
 } as const;
 
 /** Results screen. */
 export const ResultsColors = {
-    /** Score and statistics panel fill, and the score panel's header. */
-    panel: 0x1b1b22,
-    panelHeader: 0x262630,
     /** Dark text on light badges and pills (grade badges, mod pills). */
     badgeText: 0x16161c,
-    /** Accuracy circle: the gauge's track, and its fill gradients for a pass and a fail. */
-    accuracyTrack: 0x2f2f2f,
-    accuracyPassFrom: 0x7cf6ff,
-    accuracyPassTo: 0xbaffa9,
+    /** Accuracy circle: the gauge's fill gradient for a fail (a pass takes the brand gradient). */
     accuracyFailFrom: 0xff8a8a,
     accuracyFailTo: 0xff5a5a,
     /** osu!stable ranking HP graph: at or above half health, and below. */
     healthHigh: 0x99ff33,
     healthLow: 0xff3333,
 } as const;
-
-/** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */
-export type ColorScheme = "red" | "pink" | "orange" | "lime" | "green" | "purple" | "blue" | "plum" | "aquamarine";
-
-const SCHEME_HUE: Record<ColorScheme, number> = {
-    red: 0,
-    pink: 333,
-    orange: 45,
-    lime: 90,
-    green: 125,
-    aquamarine: 160,
-    purple: 255,
-    blue: 200,
-    plum: 320,
-};
-
-/** One overlay tone: HSL saturation and lightness, each 0–1, applied to the scheme's hue. */
-interface ToneLevels {
-    readonly saturation: number;
-    readonly lightness: number;
-}
-
-/** Saturation and lightness of each overlay tone, like lazer's OverlayColourProvider. */
-const OVERLAY_TONES = {
-    highlight1: { saturation: 1, lightness: 0.7 },
-    content1: { saturation: 0.4, lightness: 1 },
-    content2: { saturation: 0.4, lightness: 0.9 },
-    light1: { saturation: 0.4, lightness: 0.8 },
-    light2: { saturation: 0.4, lightness: 0.75 },
-    light3: { saturation: 0.4, lightness: 0.7 },
-    light4: { saturation: 0.4, lightness: 0.5 },
-    dark1: { saturation: 0.2, lightness: 0.35 },
-    dark2: { saturation: 0.2, lightness: 0.3 },
-    dark3: { saturation: 0.2, lightness: 0.25 },
-    dark4: { saturation: 0.2, lightness: 0.2 },
-    dark5: { saturation: 0.2, lightness: 0.15 },
-    dark6: { saturation: 0.2, lightness: 0.1 },
-    foreground1: { saturation: 0.1, lightness: 0.6 },
-    background1: { saturation: 0.1, lightness: 0.4 },
-    background2: { saturation: 0.1, lightness: 0.3 },
-    background3: { saturation: 0.1, lightness: 0.25 },
-    background4: { saturation: 0.1, lightness: 0.2 },
-    background5: { saturation: 0.1, lightness: 0.15 },
-    background6: { saturation: 0.1, lightness: 0.1 },
-} satisfies Record<string, ToneLevels>;
-
-export class ColorProvider {
-    readonly hue: number;
-    constructor(scheme: ColorScheme) {
-        this.hue = SCHEME_HUE[scheme];
-    }
-    private toneColor({ saturation, lightness }: ToneLevels): number {
-        return hslColor(this.hue, saturation, lightness);
-    }
-    get highlight1() {
-        return this.toneColor(OVERLAY_TONES.highlight1);
-    }
-    get content1() {
-        return this.toneColor(OVERLAY_TONES.content1);
-    }
-    get content2() {
-        return this.toneColor(OVERLAY_TONES.content2);
-    }
-    get light1() {
-        return this.toneColor(OVERLAY_TONES.light1);
-    }
-    get light2() {
-        return this.toneColor(OVERLAY_TONES.light2);
-    }
-    get light3() {
-        return this.toneColor(OVERLAY_TONES.light3);
-    }
-    get light4() {
-        return this.toneColor(OVERLAY_TONES.light4);
-    }
-    get dark1() {
-        return this.toneColor(OVERLAY_TONES.dark1);
-    }
-    get dark2() {
-        return this.toneColor(OVERLAY_TONES.dark2);
-    }
-    get dark3() {
-        return this.toneColor(OVERLAY_TONES.dark3);
-    }
-    get dark4() {
-        return this.toneColor(OVERLAY_TONES.dark4);
-    }
-    get dark5() {
-        return this.toneColor(OVERLAY_TONES.dark5);
-    }
-    get dark6() {
-        return this.toneColor(OVERLAY_TONES.dark6);
-    }
-    get foreground1() {
-        return this.toneColor(OVERLAY_TONES.foreground1);
-    }
-    get background1() {
-        return this.toneColor(OVERLAY_TONES.background1);
-    }
-    get background2() {
-        return this.toneColor(OVERLAY_TONES.background2);
-    }
-    get background3() {
-        return this.toneColor(OVERLAY_TONES.background3);
-    }
-    get background4() {
-        return this.toneColor(OVERLAY_TONES.background4);
-    }
-    get background5() {
-        return this.toneColor(OVERLAY_TONES.background5);
-    }
-    get background6() {
-        return this.toneColor(OVERLAY_TONES.background6);
-    }
-}
 
 export const Fonts = {
     /** UI font (variable weight 100–900). */

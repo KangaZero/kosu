@@ -7,11 +7,11 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { FOOTER_HEIGHT } from "@/screens/select/Footer";
 import { shadeGradient } from "@/screens/select/visuals";
+import { AccentCard } from "@/ui/AccentCard";
 import { type IconName, icon } from "@/ui/icons";
-import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
-import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 const BAND = 120;
 const BUTTON_W = 150;
@@ -26,16 +26,11 @@ const POP_IN_STAGGER = 30;
 const BAND_SHADE_BOTTOM_ALPHA = 0.8;
 /** Opacity (0–1) of the backdrop dimming the screen behind the band. */
 const BACKDROP_ALPHA = 0.2;
-/** Button slab corner radius (px). */
-const BUTTON_CORNER_RADIUS = 8;
 /** Icon size, and the y of the icon's centre and of each caption line's top, inside a button (px). */
 const ICON_SIZE = 20;
 const ICON_CENTRE_Y = 20;
 const FIRST_LINE_TOP = 36;
 const SECOND_LINE_TOP = 53;
-/** How far (0–1) a hovered button's colour blends toward white, and how long the blend takes (ms). */
-const HOVER_LIGHTEN = 0.15;
-const HOVER_TINT_DURATION = 200;
 /** Button scale while held down. */
 const PRESSED_SCALE = 0.94;
 /** Opacity (0–1) of a disabled button. */
@@ -45,53 +40,48 @@ export interface BeatmapOption {
     icon: IconName;
     first: string;
     second: string;
+    /** The card's accent strip. */
     color: number;
     action: () => void;
     /** Greyed out (e.g. nothing selected). */
     enabled?: () => boolean;
 }
 
-/** lazer's BeatmapOptionButton: coloured slab, icon, two-line caption. */
+/** lazer's BeatmapOptionButton as a kosu card: accent strip, icon, two-line caption. */
 class OptionButton extends UIComponent {
     private readonly body = new Container();
-    private readonly bg = new Graphics();
+    private readonly card: AccentCard;
     private readonly glyph: Text;
     private readonly first: Text;
     private readonly second: Text;
 
     constructor(readonly option: BeatmapOption) {
         super();
-        this.bg.tint = option.color;
-        this.glyph = icon(option.icon, ICON_SIZE, Colors.white);
-        this.first = label(option.first, { size: 14, weight: "700" });
-        this.second = label(option.second, { size: 12, weight: "500" });
+        this.card = new AccentCard(option.color, Metrics.cornerRadius);
+        this.glyph = icon(option.icon, ICON_SIZE, KangaColors.foreground);
+        this.first = label(option.first, { size: 14, weight: "700", color: KangaColors.foreground });
+        this.second = label(option.second, { size: 12, weight: "500", color: KangaColors.muted });
         this.first.anchor.set(ANCHOR_CENTRE, 0);
         this.second.anchor.set(ANCHOR_CENTRE, 0);
-        this.body.addChild(this.bg, this.glyph, this.first, this.second);
+        this.body.addChild(this.card, this.glyph, this.first, this.second);
         this.addChild(this.body);
         this.makeInteractive({ sounds: "button" });
         this.resize(BUTTON_W, BUTTON_H);
     }
 
-    protected override updateHitArea(): void {
-        this.hitArea = shearedHitArea(this._w, this._h);
-    }
-
     protected override onResize(w: number, h: number): void {
         this.body.pivot.set(w / 2, h / 2);
         this.body.position.set(w / 2, h / 2);
-        drawSheared(this.bg.clear(), 0, 0, w, h, BUTTON_CORNER_RADIUS).fill(Colors.white);
+        this.card.resize(w, h);
         this.glyph.position.set(w / 2, ICON_CENTRE_Y);
         this.first.position.set(w / 2, FIRST_LINE_TOP);
         this.second.position.set(w / 2, SECOND_LINE_TOP);
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(
-            this.bg,
-            hovered ? lerpColor(this.option.color, Colors.white, HOVER_LIGHTEN) : this.option.color,
-            HOVER_TINT_DURATION
-        );
+        this.card.cardColor = hovered
+            ? lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent)
+            : KangaColors.card;
     }
 
     protected override onPressChange(pressed: boolean): void {

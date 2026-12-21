@@ -1,13 +1,13 @@
 import { Container, Sprite, type Texture } from "pixi.js";
 import { Anim, Ease } from "@/app/cursor/transforms";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 /** osu-framework TextureStore's default ScaleAdjust: textures display at half their pixel size. */
 const TEXTURE_SCALE_ADJUST = 2;
 /** MenuCursorContainer.Cursor.base_scale. */
 const BASE_SCALE = 0.15;
-/** OsuColour.Pink. */
-const PINK = Colors.pink;
+/** Tint of the additive press glow (lazer's OsuColour.Pink, kosu's brand pink). */
+const PRESS_GLOW_TINT = KangaColors.strokeTo;
 /** PopIn / PopOut: the fade both ways, the pop-in scale, and the pop-out scale and its duration (ms). */
 const FADE_DURATION = 250;
 const POP_IN_SCALE_DURATION = 400;
@@ -87,7 +87,7 @@ export class MenuCursor extends Container {
         const sprite = new Sprite(base);
         this.additive = new Sprite(additive);
         this.additive.blendMode = "add";
-        this.additive.tint = PINK;
+        this.additive.tint = PRESS_GLOW_TINT;
         this.additive.alpha = 0;
         this.inner.addChild(sprite, this.additive);
         this.addChild(this.inner);

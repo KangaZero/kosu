@@ -1,11 +1,12 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { Disposer } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
+import { drawStatusTile, notificationColor, progressFill } from "@/overlays/notifications/NotificationItem";
 import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
-import { Box } from "@/ui/Box";
+import { AccentCard } from "@/ui/AccentCard";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors, KangaColors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -42,25 +43,9 @@ const HIDDEN_X = WIDTH + HIDE_OVERSHOOT;
 /** Most toasts shown at once; older finished ones close to make room. */
 const MAX_VISIBLE_TOASTS = 4;
 
-function kindColor(n: Notification): number {
-    if (n.state.value === "failed") return Colors.red;
-    switch (n.kind) {
-        case "success":
-            return Colors.green;
-        case "warning":
-            return Colors.yellow;
-        case "error":
-            return Colors.red;
-        case "progress":
-            return Colors.blue;
-        default:
-            return Colors.purple;
-    }
-}
-
 /** One toast card: icon tile, text, optional progress bar. */
 class Toast extends UIComponent {
-    private readonly bg = new Box({ color: KangaColors.background, alpha: 0.96, radius: 6 });
+    private readonly bg: AccentCard;
     private readonly tile = new Graphics();
     private readonly glyph: Text;
     private readonly body: Text;
@@ -78,8 +63,15 @@ class Toast extends UIComponent {
         private readonly onClose: (t: Toast) => void
     ) {
         super();
+        this.bg = new AccentCard(notificationColor(n), TILE_CORNER_RADIUS);
         this.glyph = icon(n.icon, GLYPH_SIZE, Colors.white);
-        this.body = label("", { size: 13, weight: "500", wrap: WIDTH - BODY_WRAP_INSET, lineHeight: 17 });
+        this.body = label("", {
+            size: 13,
+            weight: "500",
+            color: KangaColors.foreground,
+            wrap: WIDTH - BODY_WRAP_INSET,
+            lineHeight: 17,
+        });
         this.addChild(this.bg, this.tile, this.glyph, this.body, this.bar);
         this.makeInteractive({ sounds: false });
         this.disposer.add(n.text.bind(() => this.layout(), true));
@@ -113,10 +105,19 @@ class Toast extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         this.bg.resize(w, h);
-        this.tile.clear().roundRect(0, 0, TILE_WIDTH, h, TILE_CORNER_RADIUS).fill(kindColor(this.n));
-        // Square off the tile's right-hand corners.
-        this.tile.rect(TILE_WIDTH - TILE_CORNER_RADIUS, 0, TILE_CORNER_RADIUS, h).fill(kindColor(this.n));
-        this.glyph.position.set(24, h / 2);
+        const statusColor = notificationColor(this.n);
+        this.bg.accent = statusColor;
+        this.glyph.tint = statusColor;
+        // The tile fills the card's left end under the accent strip, rounded like the card on that side.
+        const edgeHeight = KangaMetrics.accentEdgeHeight;
+        drawStatusTile(
+            this.tile.clear(),
+            { x: 0, y: edgeHeight, width: TILE_WIDTH, height: h - edgeHeight },
+            TILE_CORNER_RADIUS,
+            statusColor,
+            "left"
+        );
+        this.glyph.position.set(TILE_WIDTH / 2, (h + edgeHeight) / 2);
         this.body.position.set(
             60,
             (h - this.body.height) / 2 - (this.n.kind === "progress" ? PROGRESS_BAR_ALLOWANCE / 2 : 0)
@@ -130,16 +131,17 @@ class Toast extends UIComponent {
         const p = this.n.progress.value;
         const w = WIDTH - 60 - BAR_RIGHT_MARGIN;
         const y = this._h - 10;
-        this.bar.roundRect(60, y, w, BAR_HEIGHT, 2).fill({ color: Colors.white, alpha: 0.15 });
+        this.bar.roundRect(60, y, w, BAR_HEIGHT, 2).fill(KangaColors.border);
+        const fill = progressFill();
         if (Number.isFinite(p)) {
-            this.bar.roundRect(60, y, Math.max(BAR_HEIGHT, w * Math.min(1, p)), BAR_HEIGHT, 2).fill(kindColor(this.n));
+            this.bar.roundRect(60, y, Math.max(BAR_HEIGHT, w * Math.min(1, p)), BAR_HEIGHT, 2).fill(fill);
         } else {
             // Indeterminate: a sliding segment.
             const t = (this.lifetime % INDETERMINATE_CYCLE_DURATION) / INDETERMINATE_CYCLE_DURATION;
             const sx = 60 + t * (w + 60) - 60;
             const x0 = Math.max(60, sx),
                 x1 = Math.min(60 + w, sx + 60);
-            if (x1 > x0) this.bar.roundRect(x0, y, x1 - x0, BAR_HEIGHT, 2).fill(kindColor(this.n));
+            if (x1 > x0) this.bar.roundRect(x0, y, x1 - x0, BAR_HEIGHT, 2).fill(fill);
         }
     }
 

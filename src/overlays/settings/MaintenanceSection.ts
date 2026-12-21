@@ -3,10 +3,10 @@ import { formatBytes } from "@/core/format";
 import type { Disposer } from "@/core/Signal";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import { Colors } from "@/ui/theme";
+import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
 export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
-    const stats = textRow("", { color: Colors.grayA, size: 12, keywords: "library storage" });
+    const stats = textRow("", { color: KangaColors.muted, size: 12, keywords: "library storage" });
     let scoreCount = 0;
     const refresh = () => {
         const sets = game.library.sets;
@@ -106,12 +106,12 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                     stats.row,
                     buttonRow("Import beatmaps (.osz)", () => game.pickFiles(), {
                         icon: "fileImport",
-                        color: Colors.purple,
+                        color: "brand",
                         keywords: "add file drop",
                     }),
                     buttonRow("Delete all beatmaps", () => void deleteAll(), {
                         icon: "trash",
-                        color: Colors.redDark,
+                        color: KangaStatusColors.danger,
                         keywords: "remove library clear",
                     }),
                 ],
@@ -121,7 +121,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                 rows: [
                     buttonRow("Clear all scores", () => void clearScores(), {
                         icon: "eraser",
-                        color: Colors.redDark,
+                        color: KangaStatusColors.danger,
                         keywords: "history delete",
                     }),
                 ],
@@ -131,7 +131,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                 rows: [
                     buttonRow("Reset all settings", () => void resetSettings(), {
                         icon: "refresh",
-                        color: Colors.gray4,
+                        color: KangaColors.border,
                         keywords: "defaults restore",
                     }),
                 ],

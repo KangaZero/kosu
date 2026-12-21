@@ -28,7 +28,7 @@ import {
     SLIDER_BORDER_COLOURS,
     TRAIL_LENGTHS,
 } from "@/skin/kosu/options";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 /** The presets, then "custom" once any option differs from all of them. */
 const PRESET_CHOICES = [...PRESET_IDS, "custom"] as const;
@@ -247,7 +247,7 @@ export function kosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
         buttonRow("Export kosu skin", exportSkin, {
             ...when,
             icon: "download",
-            color: Colors.blueDark,
+            color: KangaColors.strokeFrom,
             keywords: "kosu skin export osk download",
             description: "Download the skin as it looks now as an .osk, to play it in osu! or edit it.",
         }),

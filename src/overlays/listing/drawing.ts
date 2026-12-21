@@ -6,7 +6,7 @@ import type { OnlineDifficulty } from "@/online/providers";
 import { Icons, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { label } from "@/ui/text";
-import { Colors, starColor, starTextColor, statusInfo } from "@/ui/theme";
+import { Colors, KangaColors, starColor, starTextColor, statusInfo } from "@/ui/theme";
 
 /** Font size of the star glyph inside a star rating pill, px. */
 const STAR_ICON_SIZE = 10;
@@ -100,7 +100,7 @@ export function drawDifficultySpectrum(
     cy: number,
     diffs: readonly OnlineDifficulty[] | null
 ): number {
-    drawRulesetIcon(g, x + RULESET_ICON_SIZE / 2, cy, RULESET_ICON_SIZE, Colors.white, RULESET_ICON_ALPHA);
+    drawRulesetIcon(g, x + RULESET_ICON_SIZE / 2, cy, RULESET_ICON_SIZE, KangaColors.foreground, RULESET_ICON_ALPHA);
     let cx = x + (RULESET_ICON_SIZE + RULESET_ICON_GAP);
     countText.visible = false;
     if (!diffs?.length) return cx - x;
@@ -126,12 +126,12 @@ export class Statistic extends Container {
         super();
         this.glyph = icon(iconName, size - 2, Colors.white);
         this.glyph.anchor.set(0, ANCHOR_CENTRE);
-        this.value = label("", { size, weight: "600" });
+        this.value = label("", { size, weight: "600", color: KangaColors.foreground });
         this.value.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.glyph, this.value);
     }
 
-    set(value: string, glyph?: keyof typeof Icons, tint: number = Colors.white): void {
+    set(value: string, glyph?: keyof typeof Icons, tint: number = KangaColors.foreground): void {
         if (glyph) this.glyph.text = Icons[glyph];
         this.glyph.tint = tint;
         this.value.text = value;

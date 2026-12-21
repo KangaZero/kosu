@@ -3,7 +3,7 @@ import type { ReadonlyBindable } from "@/core/Bindable";
 import { drawRoundedRect } from "@/ui/Box";
 import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Default corner radius when neither `circle` nor `radius` is given, as a fraction of the shorter side. */
@@ -27,7 +27,7 @@ export class Avatar extends UIComponent {
     ) {
         super();
         this.baseSize = size;
-        this.glyph = icon("user", Math.round(size / 2), Colors.grayC);
+        this.glyph = icon("user", Math.round(size / 2), KangaColors.foreground);
         this.addChild(this.g, this.glyph);
         this.eventMode = "none";
         if (source && "changed" in source) this.disposer.add(source.bind((t) => this.setTexture(t), true));
@@ -47,7 +47,7 @@ export class Avatar extends UIComponent {
         const g = this.g.clear();
         const tex = this.texture;
         if (tex) fillCover(g, tex, 0, 0, w, h, radius);
-        else drawRoundedRect(g, 0, 0, w, h, radius).fill(Colors.gray4);
+        else drawRoundedRect(g, 0, 0, w, h, radius).fill(KangaColors.card);
         this.glyph.visible = !tex;
         // Icon styles are shared: scale the glyph rather than restyle it.
         this.glyph.scale.set(Math.min(w, h) / this.baseSize);

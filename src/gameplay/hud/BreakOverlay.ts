@@ -7,7 +7,7 @@ import { MIN_BREAK } from "@/gameplay/legacyPlayEvents";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
+import { Fonts, gradeColor, gradeLabel, KangaColors } from "@/ui/theme";
 
 const FADE = 300;
 /** Horizontal distance of the accuracy (left) and rank (right) columns from the centre. */
@@ -47,9 +47,9 @@ export class BreakOverlay extends Container {
         this.eventMode = "none";
         this.counter = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 48 } });
         this.counter.anchor.set(ANCHOR_CENTRE);
-        this.accCaption = label("accuracy", { size: 14, weight: "600", color: Colors.grayC });
-        this.gradeCaption = label("rank", { size: 14, weight: "600", color: Colors.grayC });
-        this.accText = label("", { size: 22, weight: "700" });
+        this.accCaption = label("accuracy", { size: 14, weight: "600", color: KangaColors.muted });
+        this.gradeCaption = label("rank", { size: 14, weight: "600", color: KangaColors.muted });
+        this.accText = label("", { size: 22, weight: "700", color: KangaColors.foreground });
         this.gradeText = label("", { size: 22, weight: "800" });
         for (const t of [this.accCaption, this.gradeCaption, this.accText, this.gradeText])
             t.anchor.set(ANCHOR_CENTRE, 0);
@@ -90,7 +90,7 @@ export class BreakOverlay extends Container {
         this.bar
             .clear()
             .roundRect(-half, -BAR_HEIGHT / 2, half * 2, BAR_HEIGHT, BAR_CORNER_RADIUS)
-            .fill({ color: Colors.white, alpha: 0.85 });
+            .fill({ color: KangaColors.foreground, alpha: 0.85 });
         const second = Math.ceil(remaining / MILLISECONDS_PER_SECOND);
         if (second !== this.shownSecond) {
             this.shownSecond = second;

@@ -7,7 +7,7 @@ import { kosuSkinSubsection } from "@/overlays/settings/KosuSkinSection";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { Dropdown } from "@/ui/Dropdown";
-import { Colors } from "@/ui/theme";
+import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
 /** Dropdown entry that picks a random skin (lazer's "<Random skin>"). */
 const RANDOM = "\u0000random";
@@ -56,7 +56,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
     });
     const dropdown = dropdownIn(current);
 
-    const about = textRow("", { color: Colors.grayA, size: 12, keywords: "skin author" });
+    const about = textRow("", { color: KangaColors.muted, size: 12, keywords: "skin author" });
     const describe = () => {
         const info = skins.currentInfo.value;
         const id = s.skin.value;
@@ -77,7 +77,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
     });
     const importSkin = buttonRow("Import skin", () => game.pickFiles(".osk,.zip"), {
         icon: "fileImport",
-        color: Colors.purple,
+        color: "brand",
         keywords: "skin osk add file drop",
     });
     const exportSkin = buttonRow(
@@ -93,7 +93,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                     )
             );
         },
-        { icon: "download", color: Colors.blueDark, keywords: "skin osk save download" }
+        { icon: "download", color: KangaColors.strokeFrom, keywords: "skin osk save download" }
     );
     const deleteSkin = buttonRow(
         "Delete skin",
@@ -119,7 +119,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                     }
                 });
         },
-        { icon: "trash", color: Colors.redDark, keywords: "skin remove" }
+        { icon: "trash", color: KangaStatusColors.danger, keywords: "skin remove" }
     );
 
     // Export and delete only apply to imported skins (lazer: not the protected built-ins).

@@ -4,7 +4,7 @@ import { Button } from "@/ui/Button";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Loading spinner radius and stroke width, px. */
@@ -38,7 +38,7 @@ export type FooterState =
  * an error with a Retry button, or the empty-results message.
  */
 export class ListingFooter extends UIComponent {
-    private readonly spinner = new LoadingSpinner(SPINNER_RADIUS, Colors.white, SPINNER_THICKNESS);
+    private readonly spinner = new LoadingSpinner(SPINNER_RADIUS, SPINNER_THICKNESS);
     private readonly notice = new Container();
     private readonly glyph: Text;
     private readonly message: Text;
@@ -47,14 +47,14 @@ export class ListingFooter extends UIComponent {
     private state: FooterState = { kind: "none" };
     onRetry: (() => void) | null = null;
 
-    constructor(colors: ColorProvider) {
+    constructor() {
         super();
-        this.glyph = icon("search", NOTICE_ICON_SIZE, colors.light3);
-        this.message = label("", { size: 18, weight: "600", align: "center" });
+        this.glyph = icon("search", NOTICE_ICON_SIZE, KangaColors.muted);
+        this.message = label("", { size: 18, weight: "600", align: "center", color: KangaColors.foreground });
         this.message.anchor.set(ANCHOR_CENTRE, 0);
-        this.detail = label("", { size: 13, weight: "500", color: colors.light3, align: "center" });
+        this.detail = label("", { size: 13, weight: "500", color: KangaColors.muted, align: "center" });
         this.detail.anchor.set(ANCHOR_CENTRE, 0);
-        this.retry = new Button("Retry", { color: Colors.blueDarker, width: 120, height: 36, fontSize: 14 });
+        this.retry = new Button("Retry", { color: KangaColors.strokeFrom, width: 120, height: 36, fontSize: 14 });
         this.retry.onActivate = () => this.onRetry?.();
         this.notice.addChild(this.glyph, this.message, this.detail, this.retry);
         this.addChild(this.spinner, this.notice);

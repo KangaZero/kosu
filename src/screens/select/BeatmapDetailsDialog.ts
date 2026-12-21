@@ -11,7 +11,7 @@ import type { Action } from "@/input/bindings";
 import { coverFill, formatBpm, formatLength, shadeGradient } from "@/screens/select/visuals";
 import { IconButton } from "@/ui/Button";
 import { fitText, label } from "@/ui/text";
-import { Colors, SelectColors, starColor } from "@/ui/theme";
+import { KangaColors, starColor } from "@/ui/theme";
 
 const WIDTH = 460;
 const COVER_H = 120;
@@ -19,7 +19,7 @@ const ROW_H = 22;
 /** Opacity (0–1) of the backdrop dimming the screen behind the card. */
 const BACKDROP_ALPHA = 0.5;
 /** Cover fill shown until the beatmap art loads (or when there is none). */
-const COVER_PLACEHOLDER_COLOR = SelectColors.detailsCoverPlaceholder;
+const COVER_PLACEHOLDER_COLOR = KangaColors.card;
 /** Darkening over the cover, top to bottom (0–1 alpha), so the title stays readable. */
 const COVER_SHADE_TOP_ALPHA = 0.15;
 const COVER_SHADE_BOTTOM_ALPHA = 0.85;
@@ -47,8 +47,9 @@ const DIFFICULTY_STATS_OFFSET = 20;
 const DIFFICULTY_ROW_HEIGHT = 44;
 /** Stop listing difficulties once the next row would start below this y (px), keeping the card on screen. */
 const DIFFICULTY_LIST_MAX_Y = 520;
-/** Card background colour. */
-const CARD_COLOR = SelectColors.detailsCard;
+/** Card corner radius and outline width (px). */
+const CARD_RADIUS = 10;
+const CARD_BORDER_WIDTH = 1;
 /** Smallest scale the card shrinks to on small viewports, and the space kept around it (px). */
 const MIN_CARD_SCALE = 0.5;
 const VIEWPORT_MARGIN = 24;
@@ -91,9 +92,9 @@ export class BeatmapDetailsDialog extends Overlay {
         const pad = 20;
         const inner = WIDTH - pad * 2;
         const drawCover = (fill: ReturnType<typeof coverFill> | number) => {
-            cover.clear().roundRect(0, 0, WIDTH, COVER_H, 10).fill(fill);
+            cover.clear().roundRect(0, 0, WIDTH, COVER_H, CARD_RADIUS).fill(fill);
             cover
-                .roundRect(0, 0, WIDTH, COVER_H, 10)
+                .roundRect(0, 0, WIDTH, COVER_H, CARD_RADIUS)
                 .fill(shadeGradient(COVER_SHADE_TOP_ALPHA, COVER_SHADE_BOTTOM_ALPHA, true));
         };
         drawCover(COVER_PLACEHOLDER_COLOR);
@@ -101,8 +102,8 @@ export class BeatmapDetailsDialog extends Overlay {
         void cachedBeatmapArt(this.game, set, "thumbnail").then((tex) => {
             if (tex && !signal.aborted && !cover.destroyed) drawCover(coverFill(tex, 0, 0, WIDTH, COVER_H));
         });
-        const title = label("", { size: 22, weight: "700", shadow: true });
-        const artist = label("", { size: 15, weight: "600", shadow: true });
+        const title = label("", { size: 22, weight: "700", color: KangaColors.foreground, shadow: true });
+        const artist = label("", { size: 15, weight: "600", color: KangaColors.foreground, shadow: true });
         fitText(title, inner, set.title);
         fitText(artist, inner, set.artist);
         title.position.set(pad, COVER_H - TITLE_BOTTOM_OFFSET);
@@ -113,14 +114,14 @@ export class BeatmapDetailsDialog extends Overlay {
         c.addChild(title, artist, close);
 
         let y = COVER_H + METADATA_TOP_GAP;
-        const row = (key: string, value: string, color: number = Colors.white) => {
+        const row = (key: string, value: string, color: number = KangaColors.foreground) => {
             if (!value) return;
-            const k = label(key, { size: 13, weight: "600", color: Colors.grayA });
-            const v = label("", { size: 13, weight: "600", color });
-            fitText(v, inner - METADATA_VALUE_INDENT, value);
-            k.position.set(pad, y);
-            v.position.set(pad + METADATA_VALUE_INDENT, y);
-            c.addChild(k, v);
+            const keyText = label(key, { size: 13, weight: "600", color: KangaColors.muted });
+            const valueText = label("", { size: 13, weight: "600", color });
+            fitText(valueText, inner - METADATA_VALUE_INDENT, value);
+            keyText.position.set(pad, y);
+            valueText.position.set(pad + METADATA_VALUE_INDENT, y);
+            c.addChild(keyText, valueText);
             y += ROW_H;
         };
         row("Mapped by", set.creator);
@@ -135,10 +136,10 @@ export class BeatmapDetailsDialog extends Overlay {
             row(
                 "Deleted",
                 `${set.hidden.length} difficult${set.hidden.length === 1 ? "y" : "ies"} (restorable)`,
-                Colors.grayB
+                KangaColors.muted
             );
         y += SEPARATOR_GAP_ABOVE;
-        const sep = new Graphics().rect(pad, y, inner, 1).fill({ color: Colors.white, alpha: 0.12 });
+        const sep = new Graphics().rect(pad, y, inner, CARD_BORDER_WIDTH).fill(KangaColors.border);
         c.addChild(sep);
         y += SEPARATOR_GAP_BELOW;
         const diffs = diff ? [diff] : set.difficulties;
@@ -147,12 +148,12 @@ export class BeatmapDetailsDialog extends Overlay {
             const dot = new Graphics()
                 .circle(pad + DIFFICULTY_DOT_RADIUS, y + DIFFICULTY_DOT_CENTRE_Y, DIFFICULTY_DOT_RADIUS)
                 .fill(color);
-            const name = label("", { size: 14, weight: "700" });
+            const name = label("", { size: 14, weight: "700", color: KangaColors.foreground });
             fitText(name, inner - 24, `${d.version}  ★ ${formatStars(d.stars)}`);
             name.position.set(pad + DIFFICULTY_TEXT_INDENT, y);
             const stats = label(
                 `${formatLength(d.length)} · ${formatBpm(d.bpmMin, d.bpmMax, d.bpm)} BPM · CS ${d.cs} AR ${d.ar} OD ${d.od} HP ${d.hp} · ${d.circles + d.sliders + d.spinners} objects`,
-                { size: 12, weight: "500", color: Colors.grayC }
+                { size: 12, weight: "500", color: KangaColors.muted }
             );
             fitText(stats, inner - DIFFICULTY_TEXT_INDENT, stats.text);
             stats.position.set(pad + DIFFICULTY_TEXT_INDENT, y + DIFFICULTY_STATS_OFFSET);
@@ -161,7 +162,19 @@ export class BeatmapDetailsDialog extends Overlay {
             if (y > DIFFICULTY_LIST_MAX_Y) break;
         }
         this.cardH = y + 10;
-        bg.roundRect(0, 0, WIDTH, this.cardH, 10).fill(CARD_COLOR);
+        const borderInset = CARD_BORDER_WIDTH / 2;
+        bg.roundRect(0, 0, WIDTH, this.cardH, CARD_RADIUS).fill(KangaColors.background);
+        // The outline goes over the cover, so it frames the whole card.
+        const outline = new Graphics()
+            .roundRect(
+                borderInset,
+                borderInset,
+                WIDTH - CARD_BORDER_WIDTH,
+                this.cardH - CARD_BORDER_WIDTH,
+                CARD_RADIUS - borderInset
+            )
+            .stroke({ width: CARD_BORDER_WIDTH, color: KangaColors.border });
+        c.addChild(outline);
         this.card.hitArea = new Rectangle(0, 0, WIDTH, this.cardH);
         this.card.pivot.set(WIDTH / 2, this.cardH / 2);
     }

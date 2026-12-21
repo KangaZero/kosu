@@ -1,17 +1,19 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Button } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Size before the screen's first layout gives the real one (px). */
 const INITIAL_WIDTH = 800;
 const INITIAL_HEIGHT = 500;
-/** Music icon size, and the radius of the pink ring around it (px). */
+/** Music icon size, and the radius and stroke width of the brand-gradient ring around it (px). */
 const MUSIC_ICON_SIZE = 34;
 const RING_RADIUS = 46;
+const RING_WIDTH = 3;
 /** Gap between the ring's bottom and the title (px). */
 const RING_TITLE_GAP = 26;
 /** Distance from the title's top to the body text's top (px). */
@@ -55,22 +57,26 @@ export class EmptyLibraryState extends UIComponent {
 
     constructor(driftTexture: Texture) {
         super();
-        this.glyph = icon("music", MUSIC_ICON_SIZE, Colors.white);
+        this.glyph = icon("music", MUSIC_ICON_SIZE, KangaColors.foreground);
         this.ring
             .circle(0, 0, RING_RADIUS)
-            .fill({ color: Colors.pink, alpha: 0.2 })
-            .circle(0, 0, RING_RADIUS)
-            .stroke({ width: 3, color: Colors.pink });
-        this.title = label("Your library is empty", { size: 32, weight: "700", align: "center" });
+            .fill(KangaColors.card)
+            .stroke({ width: RING_WIDTH, fill: brandGradient("diagonal") });
+        this.title = label("Your library is empty", {
+            size: 32,
+            weight: "700",
+            align: "center",
+            color: KangaColors.foreground,
+        });
         this.body = label("Download beatmaps from the online listing,\nor import .osz files you already have.", {
             size: 17,
             weight: "500",
-            color: Colors.grayD,
+            color: KangaColors.muted,
             align: "center",
             lineHeight: 26,
         });
         this.browse = new Button("Browse beatmaps", {
-            color: Colors.purple,
+            color: "brand",
             icon: "download",
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,
@@ -78,18 +84,18 @@ export class EmptyLibraryState extends UIComponent {
             driftTexture,
         });
         this.importFiles = new Button("Import .osz", {
-            color: Colors.blueDarker,
+            color: KangaColors.strokeFrom,
             icon: "fileImport",
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,
             fontSize: 18,
             driftTexture,
         });
-        this.hintIcon = icon("upload", HINT_ICON_SIZE, Colors.grayA);
+        this.hintIcon = icon("upload", HINT_ICON_SIZE, KangaColors.muted);
         this.hint = label("Tip: drag and drop .osz files anywhere onto this window to import them.", {
             size: 14,
             weight: "500",
-            color: Colors.grayA,
+            color: KangaColors.muted,
         });
         for (const t of [this.title, this.body]) t.anchor.set(ANCHOR_CENTRE, 0);
         this.hint.anchor.set(0, ANCHOR_CENTRE);

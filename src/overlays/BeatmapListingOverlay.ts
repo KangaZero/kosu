@@ -21,7 +21,7 @@ import {
     sameQuery,
 } from "@/overlays/listing/ListingPager";
 import { ScrollContainer } from "@/ui/ScrollContainer";
-import { ColorProvider, Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 
 /** Start loading the next page this close to the end of the content. */
 const LOAD_AHEAD = 700;
@@ -43,6 +43,13 @@ const SECOND_WAVE_TILT = -0.08;
 const THIRD_WAVE_TILT = 0.05;
 const FOURTH_WAVE_TILT = -0.025;
 const WAVE_TILTS: readonly number[] = [FIRST_WAVE_TILT, SECOND_WAVE_TILT, THIRD_WAVE_TILT, FOURTH_WAVE_TILT];
+/** Each wave's colour, back to front: along the brand gradient, then the border just behind the panel. */
+const WAVE_COLORS: readonly number[] = [
+    KangaColors.strokeFrom,
+    KangaColors.strokeMid,
+    KangaColors.strokeTo,
+    KangaColors.border,
+];
 /**
  * Each wave reaches this many view widths either side of the screen's centre,
  * so it still covers the view when tilted; its rectangle is that overhang on
@@ -82,7 +89,6 @@ const SWALLOWED: ReadonlySet<Action> = new Set<Action>([
 export class BeatmapListingOverlay extends Overlay {
     protected override readonly popInSample = "UI/overlay-big-pop-in";
     protected override readonly popOutSample = "UI/overlay-big-pop-out";
-    private readonly colors = new ColorProvider("blue");
     private readonly waves: Graphics[] = [];
     private readonly panel = new Container();
     private readonly panelBg = new Graphics();
@@ -115,20 +121,18 @@ export class BeatmapListingOverlay extends Overlay {
             favourites: () => game.favourites.list(),
             fallback: (sid) => this.fallbackSet(sid),
         };
-        this.header = new ListingHeader(this.colors, this.query);
+        this.header = new ListingHeader(this.query);
         this.header.setQuery(this.query, this.provider);
         this.grid = new CardGrid({
             game,
             controller: this.controller,
-            colors: this.colors,
             onOpen: (set) => this.details.show(set),
         });
-        this.footer = new ListingFooter(this.colors);
+        this.footer = new ListingFooter();
         this.footer.onRetry = () => this.pager?.retry();
-        this.details = new DetailsPanel(game, this.controller, this.colors);
+        this.details = new DetailsPanel(game, this.controller);
 
-        const c = this.colors;
-        for (const color of [c.light4, c.light3, c.dark4, c.dark3]) {
+        for (const color of WAVE_COLORS) {
             const wave = new Graphics();
             wave.tint = color;
             wave.visible = false;
@@ -318,7 +322,7 @@ export class BeatmapListingOverlay extends Overlay {
         const ph = Math.max(0, h - top);
         this.panel.y = top;
         this.panel.hitArea = { contains: (x: number, y: number) => x >= 0 && x <= w && y >= 0 && y <= ph };
-        this.panelBg.clear().rect(0, 0, w, ph).fill(this.colors.background4);
+        this.panelBg.clear().rect(0, 0, w, ph).fill(KangaColors.background);
         this.scroll.resize(w, ph);
         for (const [i, wave] of this.waves.entries()) {
             const angle = elementAt(WAVE_TILTS, i);

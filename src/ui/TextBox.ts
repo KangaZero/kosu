@@ -3,7 +3,7 @@ import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { partitionPoint } from "@/core/search";
 import { tween } from "@/core/Tweener";
-import { Box } from "@/ui/Box";
+import { Box, type BoxOptions } from "@/ui/Box";
 import { type IconName, icon } from "@/ui/icons";
 import { label, textStyle } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -14,6 +14,8 @@ import { type TextSink, uiContext, uiSounds } from "@/ui/UIContext";
 const DEFAULT_FONT_SIZE = 16;
 /** Background alpha when `alpha` isn't given. */
 const DEFAULT_BACKGROUND_ALPHA = 0.5;
+/** Width of the unfocused outline when `border` is given, px. */
+const RESTING_BORDER_WIDTH = 1;
 /** How much hovering raises the background alpha. */
 const HOVER_ALPHA_BOOST = 0.15;
 /** Text box size until its owner resizes it, px. */
@@ -47,6 +49,8 @@ export interface TextBoxOptions {
     /** Background colour/alpha. */
     color?: number;
     alpha?: number;
+    /** Colour of a 1 px outline shown while not focused (none when omitted). */
+    border?: number;
     maxLength?: number | undefined;
     /** Keep focus after Enter (search boxes). */
     keepFocusOnCommit?: boolean;
@@ -96,19 +100,20 @@ export class TextBox extends UIComponent implements TextSink {
             color: opts.color ?? Colors.black,
             alpha: opts.alpha ?? DEFAULT_BACKGROUND_ALPHA,
             radius: 5,
+            border: this.restingBorder(),
         });
         this.display = label("", { size: this.fontSize, weight: "500" });
         this.placeholderText = label(opts.placeholder ?? "", {
             size: this.fontSize,
             weight: "500",
-            color: Colors.gray8,
+            color: KangaColors.muted,
         });
         this.inner.addChild(this.selection, this.display, this.caret);
         this.clip.addChild(this.inner, this.clipMask);
         this.clip.mask = this.clipMask;
         this.addChild(this.bg, this.placeholderText, this.clip);
         if (opts.icon) {
-            this.iconText = icon(opts.icon, this.fontSize - 1, Colors.grayA);
+            this.iconText = icon(opts.icon, this.fontSize - 1, KangaColors.muted);
             this.addChild(this.iconText);
         }
         this.caret.alpha = 0;
@@ -209,10 +214,15 @@ export class TextBox extends UIComponent implements TextSink {
         this.endDrag();
         this.focusedState = false;
         this.release = null;
-        this.bg.setBorder(undefined);
+        this.bg.setBorder(this.restingBorder());
         this.anchor = this.caretPos;
         this.render();
         this.focusChanged.emit(false);
+    }
+
+    /** The unfocused outline: `opts.border` at 1 px, or none. */
+    private restingBorder(): BoxOptions["border"] {
+        return this.opts.border === undefined ? undefined : { width: RESTING_BORDER_WIDTH, color: this.opts.border };
     }
 
     // ------------------------------------------------------------------

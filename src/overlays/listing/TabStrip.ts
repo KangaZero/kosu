@@ -2,6 +2,7 @@ import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Labelled } from "@/core/labelled";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
+import { brandGradient } from "@/ui/brandGradient";
 import { label } from "@/ui/text";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap, uiSounds } from "@/ui/UIContext";
@@ -18,8 +19,8 @@ export interface TabStripStyle {
     idle: number;
     hover: number;
     active: number;
-    /** Selection bar under the active item (lazer's header tab bar). */
-    bar?: { color: number; height: number };
+    /** Selection bar under the active item (lazer's header tab bar), in the brand gradient; its height, px. */
+    barHeight?: number;
 }
 
 interface Item<T> {
@@ -134,7 +135,10 @@ export class TabStrip<T> extends UIComponent {
             it.x = x;
             it.y = y;
             it.hit.position.set(x, y);
-            it.text.position.set(0, Math.round((s.rowHeight - it.text.height) / 2) - (s.bar ? 1 : 0));
+            it.text.position.set(
+                0,
+                Math.round((s.rowHeight - it.text.height) / 2) - (s.barHeight === undefined ? 0 : 1)
+            );
             it.hit.hitArea = new Rectangle(-s.gap / 2, 0, it.w + s.gap, s.rowHeight);
             x += it.w + s.gap;
         }
@@ -143,17 +147,18 @@ export class TabStrip<T> extends UIComponent {
 
     private refresh(animate: boolean): void {
         for (const it of this.items) this.paint(it);
-        const bar = this.style.bar;
+        const barHeight = this.style.barHeight;
         const sel = this.items.find((it) => Object.is(it.choice.value, this._value));
-        if (!bar) return;
+        if (barHeight === undefined) return;
         if (!sel) {
             tween(this.bar, { alpha: 0 }, { duration: 200 });
             return;
         }
-        const y = sel.y + this.style.rowHeight - bar.height;
+        const y = sel.y + this.style.rowHeight - barHeight;
         if (!this.barReady || !animate) {
             this.barReady = true;
-            this.bar.clear().rect(0, 0, 1, bar.height).fill(bar.color);
+            // One pixel wide, stretched to the item: the local-space gradient stretches with it.
+            this.bar.clear().rect(0, 0, 1, barHeight).fill(brandGradient("horizontal"));
             this.bar.position.set(sel.x, y);
             this.bar.scale.x = sel.w;
             this.bar.alpha = 1;

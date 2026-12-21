@@ -3,9 +3,8 @@ import { canvasTexture } from "@/graphics/canvasTexture";
 import { BALL_SIZE, makeSliderBallData } from "@/skin/ballData";
 
 const BASE = import.meta.env.BASE_URL;
-/** Generated shape textures (px): the circle, ring, glow and hexagon-outline squares, and the triangle (equilateral, rounded height). */
+/** Generated shape textures (px): the circle, ring, glow and hexagon-outline squares. */
 const SHAPE_TEXTURE_SIZE = 256;
-const TRIANGLE_TEXTURE_HEIGHT = 222;
 const RING_STROKE_WIDTH = 16;
 /** Generated outline hexagon (pointy top): its stroke width (px), and its number of corners. */
 const HEXAGON_STROKE_WIDTH = 14;
@@ -72,18 +71,6 @@ export class Skin {
         const ball = makeSliderBallData();
         this.generated.set("sliderb.png", premultipliedTexture(ball.data, BALL_SIZE, BALL_SIZE));
 
-        this.generated.set(
-            "triangle",
-            canvasTexture(SHAPE_TEXTURE_SIZE, TRIANGLE_TEXTURE_HEIGHT, (g, w, h) => {
-                g.beginPath();
-                g.moveTo(w / 2, 1);
-                g.lineTo(w - 1, h - 1);
-                g.lineTo(1, h - 1);
-                g.closePath();
-                g.fillStyle = "#fff";
-                g.fill();
-            })
-        );
         this.generated.set(
             "hexagonOutline",
             canvasTexture(SHAPE_TEXTURE_SIZE, SHAPE_TEXTURE_SIZE, (context, width) => {
@@ -169,15 +156,7 @@ export class Skin {
 }
 
 export type GeneratedTexture =
-    | "triangle"
-    | "hexagonOutline"
-    | "circle"
-    | "ring"
-    | "glow"
-    | "fadeRight"
-    | "fadeDown"
-    | "flashlight"
-    | "sliderb.png";
+    "hexagonOutline" | "circle" | "ring" | "glow" | "fadeRight" | "fadeDown" | "flashlight" | "sliderb.png";
 
 function premultipliedTexture(data: Uint8Array, width: number, height: number): Texture {
     return new Texture({

@@ -1,18 +1,19 @@
-import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, type Texture } from "pixi.js";
-import { colorChannels, cssRgba } from "@/core/color";
+import { type BitmapText, Container, Graphics, Sprite, type Text, type Texture } from "pixi.js";
+import { cssRgba } from "@/core/color";
 import { Easing, type EasingFn } from "@/core/easing";
 import { formatAccuracy, formatNumber } from "@/core/format";
 import { damp } from "@/core/math";
 import { GameplayLeaderboardModel, type LeaderboardEntry, type LeaderboardSource } from "@/gameplay/hud/leaderboard";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { canvasTexture } from "@/graphics/canvasTexture";
+import { drawRoundedRect } from "@/ui/Box";
+import { brandGradient } from "@/ui/brandGradient";
 import { fillCover } from "@/ui/coverFill";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, PlayColors, SHEAR } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, KangaStatusColors, Metrics } from "@/ui/theme";
 
 // lazer's DrawableGameplayLeaderboardScore metrics (lazer units).
 const PANEL_HEIGHT = 38;
-const SHEAR_WIDTH = PANEL_HEIGHT * SHEAR;
 const ELASTIC_WIDTH_LENIENCE = 10;
 const AVATAR_SIZE = PANEL_HEIGHT;
 const LEFT_EXTENSION = 20;
@@ -20,18 +21,18 @@ const REGULAR_LEFT = AVATAR_SIZE + AVATAR_SIZE / 2;
 const EXTENDED_LEFT = REGULAR_LEFT + LEFT_EXTENSION;
 const ACCURACY_COMBO_CUTOFF = 150;
 const USERNAME_SCORE_CUTOFF = 50;
-const CORNER_RADIUS = 10;
-const BORDER = 2;
+/** Corner radius of the panel card and the avatar tile, px. */
+const CORNER_RADIUS = Metrics.cornerRadius;
 const PANEL_TRANSITION = 500;
 const TEXT_TRANSITION = 200;
-/** Panel fills, top and bottom alpha (0–1) of the vertical gradient: left layer, right layer, border. */
-const LEFT_LAYER_TOP_ALPHA = 0.2;
-const LEFT_LAYER_BOTTOM_ALPHA = 0.5;
-const RIGHT_LAYER_TOP_ALPHA = 0.1;
-const RIGHT_LAYER_BOTTOM_ALPHA = 0.3;
-const BORDER_TOP_ALPHA = 0.2;
-/** The avatar tile's fill when there is no picture. */
-const AVATAR_PLACEHOLDER_COLOUR = PlayColors.leaderboardAvatarPlaceholder;
+/** Width of the rail down a panel's left edge, px. */
+const RAIL_WIDTH = KangaMetrics.accentEdgeHeight;
+/** Fill alpha of a panel that is neither first place nor the player (its colour is KangaColors.background). */
+const OTHER_PANEL_ALPHA = 0.85;
+/** Inset of the avatar tile inside the panel's height, px. */
+const AVATAR_TILE_PADDING = 1.3;
+/** Room left of the avatar for the position text on a regular panel, px. */
+const POSITION_SLOT_WIDTH = REGULAR_LEFT - AVATAR_SIZE / 2;
 /** Score box insets inside the right layer: left (past the avatar), right, top and bottom. */
 const SCORE_BOX_LEFT_PADDING = 4;
 const SCORE_BOX_RIGHT_PADDING = 20;
@@ -42,8 +43,8 @@ const TOP_ROW_HEIGHT = 16;
 const ACCURACY_TEXT_ROOM = 48;
 /** A right layer within this of full width counts as fully expanded (name truncation). */
 const EXPANDED_TOLERANCE = 0.5;
-// DrawableGameplayLeaderboard.
-const FLOW_X = SHEAR_WIDTH + ELASTIC_WIDTH_LENIENCE;
+// DrawableGameplayLeaderboard: room for the elastic panel width to overshoot left.
+const FLOW_X = ELASTIC_WIDTH_LENIENCE;
 /** Width of the panel column; the leaderboard adds the flow's left inset. */
 const COLUMN_WIDTH = 260;
 export const LEADERBOARD_WIDTH = COLUMN_WIDTH + FLOW_X;
@@ -66,13 +67,8 @@ const MIN_VISIBLE_ALPHA = 0.001;
 /** lazer's local leaderboard lists every score; this many keeps the cost bounded. */
 export const MAX_SCORES = 50;
 
-/** OsuColour: Lime2 (first place), Orange2 (the player), Blue4 (everyone else). */
-const LIME = PlayColors.leaderboardFirst;
-const ORANGE = PlayColors.leaderboardPlayer;
-const BLUE = PlayColors.leaderboardOther;
-
-/** The panel's right layer width (lazer's computeRightLayerWidth). */
-const EXPANDED_RIGHT = LEADERBOARD_WIDTH - EXTENDED_LEFT - AVATAR_SIZE / 2;
+/** The panel's right layer width (lazer's computeRightLayerWidth): expanded, a widened panel fills the column. */
+const EXPANDED_RIGHT = COLUMN_WIDTH - EXTENDED_LEFT;
 const COLLAPSED_RIGHT = AVATAR_SIZE / 2;
 
 /** One animated number (an o!f transform on a single property). */
@@ -112,30 +108,6 @@ class Anim {
     }
 }
 
-const gradients = new Map<string, FillGradient>();
-
-/** A vertical gradient of one colour between two alphas, shared by every panel. */
-function verticalGradient(color: number, top: number, bottom: number): FillGradient {
-    const key = `${color}|${top}|${bottom}`;
-    let g = gradients.get(key);
-    if (!g) {
-        const [red, green, blue] = colorChannels(color);
-        const withAlpha = (alpha: number) => ({ r: red, g: green, b: blue, a: alpha });
-        g = new FillGradient({
-            type: "linear",
-            start: { x: 0, y: 0 },
-            end: { x: 0, y: 1 },
-            textureSpace: "local",
-            colorStops: [
-                { offset: 0, color: withAlpha(top) },
-                { offset: 1, color: withAlpha(bottom) },
-            ],
-        });
-        gradients.set(key, g);
-    }
-    return g;
-}
-
 const fadeMasks = new Map<string, Texture>();
 
 /**
@@ -161,39 +133,15 @@ function fadeMask(top: boolean, bottom: boolean): Texture {
     return mask;
 }
 
-/** A rectangle with only its left or right corners rounded. */
-function halfRoundRect(g: Graphics, x: number, w: number, h: number, r: number, side: "left" | "right"): Graphics {
-    const rr = Math.min(r, w, h / 2);
-    if (side === "left") {
-        return g
-            .moveTo(x + w, 0)
-            .lineTo(x + rr, 0)
-            .arcTo(x, 0, x, rr, rr)
-            .lineTo(x, h - rr)
-            .arcTo(x, h, x + rr, h, rr)
-            .lineTo(x + w, h)
-            .closePath();
-    }
-    return g
-        .moveTo(x, 0)
-        .lineTo(x + w - rr, 0)
-        .arcTo(x + w, 0, x + w, rr, rr)
-        .lineTo(x + w, h - rr)
-        .arcTo(x + w, h, x + w - rr, h, rr)
-        .lineTo(x, h)
-        .closePath();
-}
-
 /**
- * lazer's DrawableGameplayLeaderboardScore: a sheared panel with the
+ * lazer's DrawableGameplayLeaderboardScore as an upright kosu card: the
  * position on the left, an avatar tile straddling the split, and the
  * name, accuracy, score and highest combo on the right. First place and
- * the player get lazer's wider, coloured panel (lime / orange); collapsed
- * (during gameplay) only the position and avatar show.
+ * the player get lazer's wider panel, a card fill and a brand-gradient
+ * rail; everyone else a translucent background and a border-colour rail.
+ * Collapsed (during gameplay) only the position and avatar show.
  */
 class LeaderboardPanel extends Container {
-    /** Panel shapes, drawn unsheared inside a sheared container (lazer's Shear). */
-    private readonly sheared = new Container();
     private readonly shape = new Graphics();
     private readonly positionText: Text;
     private readonly initial: Text;
@@ -206,7 +154,8 @@ class LeaderboardPanel extends Container {
     private readonly rightWidth = new Anim(COLLAPSED_RIGHT);
     private readonly componentsAlpha = new Anim(0);
     readonly layoutY = new Anim(0);
-    private colour: number = BLUE;
+    /** First place or the player: the wider panel with the card fill and gradient rail. */
+    private highlighted = false;
     private dirty = true;
     private shownScore = NaN;
     private shownAccuracy = NaN;
@@ -218,26 +167,24 @@ class LeaderboardPanel extends Container {
     constructor(readonly entry: LeaderboardEntry) {
         super();
         this.eventMode = "none";
-        this.sheared.setFromMatrix(new Matrix(1, 0, -SHEAR, 1, 0, 0));
-        this.sheared.addChild(this.shape);
         this.positionText = label("", { size: 14, weight: "600" });
         this.positionText.anchor.set(ANCHOR_CENTRE);
         this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), {
             size: 18,
             weight: "700",
-            color: Colors.gray6,
+            color: KangaColors.muted,
         });
         this.initial.anchor.set(ANCHOR_CENTRE);
-        this.nameText = label(entry.name, { size: 14, weight: "600" });
+        this.nameText = label(entry.name, { size: 14, weight: "600", color: KangaColors.foreground });
         this.nameText.anchor.set(0, 1);
-        this.accuracyText = counterText("", { size: 12 });
+        this.accuracyText = counterText("", { size: 12, color: KangaColors.foreground });
         this.accuracyText.anchor.set(1, 1);
-        this.scoreText = counterText("", { size: 16, light: true });
+        this.scoreText = counterText("", { size: 16, light: true, color: KangaColors.foreground });
         this.scoreText.anchor.set(0, 1);
-        this.comboText = counterText("", { size: 12 });
+        this.comboText = counterText("", { size: 12, color: KangaColors.foreground });
         this.comboText.anchor.set(1, 1);
         this.addChild(
-            this.sheared,
+            this.shape,
             this.positionText,
             this.initial,
             this.nameText,
@@ -268,21 +215,16 @@ class LeaderboardPanel extends Container {
         }
     }
 
-    /** lazer's updatePanelState: position text, colour and the widened first / own panel. */
+    /** lazer's updatePanelState: position text, the highlight and the widened first / own panel. */
     private updatePanelState(): void {
-        const e = this.entry;
-        this.shownPosition = e.position;
-        this.positionText.text = e.position !== null ? `#${e.position}` : "-";
-        let extended = false;
-        if (e.position === 1) {
-            extended = true;
-            this.colour = LIME;
-        } else if (e.tracked) {
-            extended = true;
-            this.colour = ORANGE;
-        } else this.colour = BLUE;
-        this.panelX.set(extended ? 0 : LEFT_EXTENSION, PANEL_TRANSITION, Easing.OutElastic);
-        this.leftWidth.set(extended ? EXTENDED_LEFT : REGULAR_LEFT, PANEL_TRANSITION, Easing.OutElastic);
+        const entry = this.entry;
+        this.shownPosition = entry.position;
+        this.positionText.text = entry.position !== null ? `#${entry.position}` : "-";
+        const isFirst = entry.position === 1;
+        this.positionText.tint = isFirst ? KangaStatusColors.success : KangaColors.foreground;
+        this.highlighted = isFirst || entry.tracked;
+        this.panelX.set(this.highlighted ? 0 : LEFT_EXTENSION, PANEL_TRANSITION, Easing.OutElastic);
+        this.leftWidth.set(this.highlighted ? EXTENDED_LEFT : REGULAR_LEFT, PANEL_TRANSITION, Easing.OutElastic);
         this.dirty = true;
     }
 
@@ -331,36 +273,29 @@ class LeaderboardPanel extends Container {
         const x = this.panelX.value;
         const left = this.leftWidth.value;
         const right = this.rightWidth.value;
-        const w = left + right;
-        const c = this.colour;
-        this.sheared.x = x;
-        const g = this.shape.clear();
-        // The two layers meet at the avatar's centre; lazer masks both to the panel's rounded shape.
-        halfRoundRect(g, 0, left, PANEL_HEIGHT, CORNER_RADIUS, "left").fill(
-            verticalGradient(c, LEFT_LAYER_TOP_ALPHA, LEFT_LAYER_BOTTOM_ALPHA)
+        const width = left + right;
+        const graphics = this.shape.clear();
+        this.shape.x = x;
+        // An upright card, its rail down the left edge (rounded to follow the card's corners).
+        graphics
+            .roundRect(0, 0, width, PANEL_HEIGHT, CORNER_RADIUS)
+            .fill(this.highlighted ? KangaColors.card : { color: KangaColors.background, alpha: OTHER_PANEL_ALPHA });
+        drawRoundedRect(graphics, 0, 0, RAIL_WIDTH, PANEL_HEIGHT, Math.min(CORNER_RADIUS, RAIL_WIDTH), "left").fill(
+            this.highlighted ? brandGradient("vertical") : KangaColors.border
         );
-        halfRoundRect(g, left, right, PANEL_HEIGHT, CORNER_RADIUS, "right").fill(
-            verticalGradient(c, RIGHT_LAYER_TOP_ALPHA, RIGHT_LAYER_BOTTOM_ALPHA)
-        );
-        g.roundRect(0, 0, w, PANEL_HEIGHT, CORNER_RADIUS).stroke({
-            width: BORDER,
-            fill: verticalGradient(c, BORDER_TOP_ALPHA, 1),
-            alignment: 1,
-        });
-        // Avatar tile (lazer draws it in front of both layers): the profile picture, else the initial.
-        const pad = 1.3;
-        const tile = AVATAR_SIZE - pad * 2;
-        if (this._avatar) fillCover(g, this._avatar, left - AVATAR_SIZE / 2 + pad, pad, tile, tile, CORNER_RADIUS);
-        else g.roundRect(left - AVATAR_SIZE / 2 + pad, pad, tile, tile, CORNER_RADIUS).fill(AVATAR_PLACEHOLDER_COLOUR);
-        // Text is counter-sheared: placed at its sheared position, drawn upright.
-        const unshear = (sx: number, sy: number) => x + sx - SHEAR * sy;
-        const mid = PANEL_HEIGHT / 2;
-        this.positionText.position.set(
-            unshear(left - REGULAR_LEFT + (REGULAR_LEFT - (AVATAR_SIZE / 2 - SHEAR_WIDTH / 2)) / 2, mid),
-            mid
-        );
-        this.initial.position.set(unshear(left, mid), mid);
-        // Score components: counter-sheared about the right layer's top-left, so only offset by x.
+        // Avatar tile (in front of the card): the profile picture, else the initial.
+        const avatarLeft = left - AVATAR_SIZE / 2 + AVATAR_TILE_PADDING;
+        const tileSize = AVATAR_SIZE - AVATAR_TILE_PADDING * 2;
+        if (this._avatar)
+            fillCover(graphics, this._avatar, avatarLeft, AVATAR_TILE_PADDING, tileSize, tileSize, CORNER_RADIUS);
+        else
+            graphics
+                .roundRect(avatarLeft, AVATAR_TILE_PADDING, tileSize, tileSize, CORNER_RADIUS)
+                .fill(KangaColors.card);
+        const middle = PANEL_HEIGHT / 2;
+        this.positionText.position.set(x + left - AVATAR_SIZE / 2 - POSITION_SLOT_WIDTH / 2, middle);
+        this.initial.position.set(x + left, middle);
+        // Score components, in the right layer.
         const boxLeft = x + left + AVATAR_SIZE / 2 + SCORE_BOX_LEFT_PADDING;
         const boxRight = x + left + right - SCORE_BOX_RIGHT_PADDING;
         const top = SCORE_BOX_VERTICAL_PADDING;
