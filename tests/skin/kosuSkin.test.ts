@@ -26,6 +26,13 @@ import { SkinManager } from "@/skin/SkinManager";
 import { MemoryDatabase } from "@/storage/idb";
 import { SKIN_STORES, SkinStore } from "@/storage/SkinStore";
 
+/**
+ * Time budget (ms) for tests that rasterise a whole skin in software: one
+ * takes 7–8 s on a loaded machine, past vitest's 5 s default, so they get a
+ * real budget instead of failing whenever the machine is busy.
+ */
+const SKIN_GENERATION_TIMEOUT = 30_000;
+
 /** Any visible pixel. */
 const inked = (r: Raster): boolean => r.data.some((v, i) => i % 4 === 3 && v > 0.05);
 
@@ -66,7 +73,7 @@ describe("kosu skin options", () => {
     });
 });
 
-describe("generated skin", () => {
+describe("generated skin", { timeout: SKIN_GENERATION_TIMEOUT }, () => {
     const REQUIRED = [
         "hitcircle",
         "hitcircleoverlay",
@@ -225,7 +232,7 @@ describe("slider body profile", () => {
     });
 });
 
-describe("the default skin in the chain", () => {
+describe("the default skin in the chain", { timeout: SKIN_GENERATION_TIMEOUT }, () => {
     const generated = () => {
         const g = generateKosuSkin(PRESETS.clean);
         return LegacySkin.fromImages(

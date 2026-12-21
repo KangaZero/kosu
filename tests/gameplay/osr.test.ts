@@ -6,6 +6,12 @@ import { elementAt } from "@/core/typeHelpers";
 import { encodeOsr, legacyFrames, legacyModBits } from "@/gameplay/replay/osr";
 import type { ReplayEvent } from "@/gameplay/replay/Replay";
 
+/**
+ * Time budget (ms) for the LZMA round trip: it compresses and bit-decodes
+ * about 60 KB in plain JS, which runs past vitest's 5 s default on a busy machine.
+ */
+const LZMA_ROUND_TRIP_TIMEOUT = 30_000;
+
 /** The standard LZMA range decoder, literals only (what lzmaCompress emits). */
 function lzmaDecodeLiterals(data: Uint8Array): Uint8Array {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -59,7 +65,7 @@ describe("md5", () => {
 });
 
 describe("lzma", () => {
-    it("round-trips through a standard range decoder", () => {
+    it("round-trips through a standard range decoder", { timeout: LZMA_ROUND_TRIP_TIMEOUT }, () => {
         let seed = 9;
         const rand = () => {
             seed = (seed * 1103515245 + 12345) % 2147483648;
