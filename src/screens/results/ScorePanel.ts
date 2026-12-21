@@ -16,7 +16,7 @@ import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { Avatar } from "@/ui/Avatar";
 import { icon } from "@/ui/icons";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, starColor, starTextColor } from "@/ui/theme";
+import { Colors, ResultsColors, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -45,7 +45,7 @@ const MAPPER_Y = 98;
 /** The accuracy circle's outer radius (px). */
 const CIRCLE_RADIUS = 105;
 /** The header's background colour; the art's bottom shade fades into it. */
-const HEADER_BACKGROUND_COLOR = 0x262630;
+const HEADER_BACKGROUND_COLOR = ResultsColors.panelHeader;
 /** Header art: decoded no larger than this (px), and faded in to THUMBNAIL_ALPHA over THUMBNAIL_FADE_DURATION (ms). */
 const THUMBNAIL_MAX_SIZE = 640;
 const THUMBNAIL_ALPHA = 0.9;
@@ -146,8 +146,8 @@ export class ScorePanel extends UIComponent {
     ) {
         super();
         const r = result;
-        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).fill({ color: 0x1b1b22, alpha: 0.94 });
-        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
+        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).fill({ color: ResultsColors.panel, alpha: 0.94 });
+        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).stroke({ width: 1, color: Colors.white, alpha: 0.06 });
         // Exactly the header: rounded top corners, square bottom (the art must not spill below).
         this.headerMask
             .roundRect(0, 0, PANEL_W, HEADER_H, RADIUS)
@@ -204,7 +204,7 @@ export class ScorePanel extends UIComponent {
         const pills = new Container();
         let px = 0;
         if (!r.passed) {
-            const t = label("FAILED", { size: 11, weight: "800", color: 0xffffff, letterSpacing: 1.5 });
+            const t = label("FAILED", { size: 11, weight: "800", color: Colors.white, letterSpacing: 1.5 });
             t.anchor.set(ANCHOR_CENTRE);
             const width = Math.round(t.width + FAILED_PILL_PADDING);
             t.position.set(width / 2, PILL_HEIGHT / 2 + PILL_CAPTION_NUDGE);
@@ -308,7 +308,7 @@ export class ScorePanel extends UIComponent {
         );
         player.position.set(PAD + PLAYER_NAME_INDENT, FOOTER_TEXT_Y);
         footer.addChild(
-            new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.08 }),
+            new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: Colors.white, alpha: 0.08 }),
             avatar,
             player,
             date
@@ -339,7 +339,7 @@ export class ScorePanel extends UIComponent {
             row.addChild(pill, star, num);
             x = width + DIFFICULTY_ROW_GAP;
         }
-        const v = label("", { size: 14, weight: "700", color: 0xffffff, shadow: true });
+        const v = label("", { size: 14, weight: "700", color: Colors.white, shadow: true });
         fitText(v, CONTENT_W - x, version);
         v.anchor.set(0, ANCHOR_CENTRE);
         v.position.set(x, 0);
@@ -363,7 +363,7 @@ export class ScorePanel extends UIComponent {
         const row = new Container();
         const colW = CONTENT_W / items.length;
         // Hairline separator at the top of each row.
-        row.addChild(new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: 0xffffff, alpha: 0.06 }));
+        row.addChild(new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: Colors.white, alpha: 0.06 }));
         items.forEach((it, i) => {
             const cell = new Container();
             const title = label(it.title, { size: 10, weight: "800", color: it.color, letterSpacing: 1 });
@@ -372,7 +372,12 @@ export class ScorePanel extends UIComponent {
             cell.addChild(title);
             if (it.badge) {
                 // Inline after the title (it used to sit on the separator line).
-                const b: Text = label(it.badge, { size: 8, weight: "800", color: 0x16161c, letterSpacing: 0.5 });
+                const b: Text = label(it.badge, {
+                    size: 8,
+                    weight: "800",
+                    color: ResultsColors.badgeText,
+                    letterSpacing: 0.5,
+                });
                 b.anchor.set(ANCHOR_CENTRE);
                 const bw = Math.round(b.width + 10);
                 const badge = new Container();
@@ -439,7 +444,7 @@ export class ScorePanel extends UIComponent {
             shade.height = HEADER_H;
             shade.scale.y *= -1;
             shade.y = HEADER_H;
-            const dim = new Graphics().rect(0, 0, PANEL_W, HEADER_H).fill({ color: 0x000000, alpha: 0.35 });
+            const dim = new Graphics().rect(0, 0, PANEL_W, HEADER_H).fill({ color: Colors.black, alpha: 0.35 });
             this.header.addChild(sprite, dim, shade);
             this.disposer.add(() => tex.destroy(true));
             const start = performance.now();

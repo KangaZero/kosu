@@ -130,7 +130,7 @@ class Toast extends UIComponent {
         const p = this.n.progress.value;
         const w = WIDTH - 60 - BAR_RIGHT_MARGIN;
         const y = this._h - 10;
-        this.bar.roundRect(60, y, w, BAR_HEIGHT, 2).fill({ color: 0xffffff, alpha: 0.15 });
+        this.bar.roundRect(60, y, w, BAR_HEIGHT, 2).fill({ color: Colors.white, alpha: 0.15 });
         if (Number.isFinite(p)) {
             this.bar.roundRect(60, y, Math.max(BAR_HEIGHT, w * Math.min(1, p)), BAR_HEIGHT, 2).fill(kindColor(this.n));
         } else {

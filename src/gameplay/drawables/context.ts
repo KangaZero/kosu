@@ -13,6 +13,7 @@ import type { SliderResources } from "@/graphics/slider/SliderRenderer";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { LATEST_SKIN_VERSION, type SkinConfig } from "@/skin/SkinIni";
+import { Colors } from "@/ui/theme";
 
 /**
  * Everything a drawable hit object needs, shared by the whole playfield.
@@ -171,9 +172,9 @@ export const MISS_FADE = 100;
 /** Degrees in half a turn (π radians), for degree → radian conversions. */
 export const DEGREES_PER_HALF_TURN = 180;
 /** The pixi tint that leaves a sprite's own colours unchanged. */
-export const NO_TINT = 0xffffff;
+export const NO_TINT = Colors.white;
 /** The combo colour when the beatmap has none. */
-const FALLBACK_COMBO_COLOR = 0xffffff;
+const FALLBACK_COMBO_COLOR = Colors.white;
 /** osu!'s combo number size relative to the circle (0.8 × the circle scale). */
 const COMBO_NUMBER_SCALE = 0.8;
 

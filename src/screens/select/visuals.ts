@@ -1,6 +1,8 @@
 import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
+import { cssRgba } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { Colors } from "@/ui/theme";
 
 /**
  * Small rendering helpers shared by song select panels: cover-fit texture
@@ -28,6 +30,11 @@ export const EDGE_HIDE = 20;
 /** Corner radius of the free corners of the top wedges. */
 export const WEDGE_RADIUS = 12;
 
+/** Info wedge shade opacity: behind the title block, at the clear middle, and at both edges of the clear band. */
+const WEDGE_SHADE_LEFT_ALPHA = 0.62;
+const WEDGE_SHADE_CLEAREST_ALPHA = 0.18;
+const WEDGE_SHADE_EDGE_ALPHA = 0.38;
+
 /**
  * Info wedge shading: darker behind the title block on the left, light in
  * the middle so the art shows, a touch darker again under the stat bars.
@@ -38,10 +45,10 @@ export function wedgeShade(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 1, y: 0 },
         colorStops: [
-            { offset: 0, color: "rgba(0,0,0,0.62)" },
-            { offset: 0.35, color: "rgba(0,0,0,0.38)" },
-            { offset: 0.6, color: "rgba(0,0,0,0.18)" },
-            { offset: 1, color: "rgba(0,0,0,0.38)" },
+            { offset: 0, color: cssRgba(Colors.black, WEDGE_SHADE_LEFT_ALPHA) },
+            { offset: 0.35, color: cssRgba(Colors.black, WEDGE_SHADE_EDGE_ALPHA) },
+            { offset: 0.6, color: cssRgba(Colors.black, WEDGE_SHADE_CLEAREST_ALPHA) },
+            { offset: 1, color: cssRgba(Colors.black, WEDGE_SHADE_EDGE_ALPHA) },
         ],
         textureSpace: "local",
     });

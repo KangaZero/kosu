@@ -73,7 +73,7 @@ function railGradient(): FillGradient {
     return rail;
 }
 /** Logo visualiser and side-flash colour when the skin sets no MenuGlow. */
-const DEFAULT_MENU_GLOW = 0xffffff;
+const DEFAULT_MENU_GLOW = Colors.white;
 /** Version text alpha, and its baseline's distance (px) above the screen bottom. */
 const VERSION_TEXT_ALPHA = 0.4;
 const VERSION_BOTTOM_MARGIN = 8;
@@ -273,7 +273,7 @@ export class MainMenuScreen extends Screen {
         this.ticker.addChild(this.tickerTitle, this.tickerArtist);
         this.ticker.alpha = 0;
 
-        this.versionText = label(`kosu · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: 0xffffff });
+        this.versionText = label(`kosu · ${__BUILD_INFO__}`, { size: 12, weight: "600", color: Colors.white });
         this.versionText.alpha = VERSION_TEXT_ALPHA;
         this.versionText.anchor.set(1, 1);
 

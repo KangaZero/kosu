@@ -1,5 +1,6 @@
 import type { Texture } from "pixi.js";
 import { Bindable } from "@/core/Bindable";
+import { cssRgba } from "@/core/color";
 import { once } from "@/core/once";
 import { textureFromBlob } from "@/graphics/textures";
 import { openFileDialog } from "@/input/PointerLock";
@@ -18,6 +19,7 @@ import {
     outputSize,
     validatePlayerName,
 } from "@/storage/profile";
+import { Colors } from "@/ui/theme";
 
 const AVATAR_KEY = "profile.avatar";
 const COVER_KEY = "profile.cover";
@@ -133,7 +135,7 @@ async function renderCrop(image: ImageBitmap, crop: CropRect, maxW: number, maxH
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     if (type === "image/jpeg") {
-        ctx.fillStyle = "#000";
+        ctx.fillStyle = cssRgba(Colors.black, 1);
         ctx.fillRect(0, 0, w, h);
     }
     ctx.drawImage(image, crop.x, crop.y, crop.w, crop.h, 0, 0, w, h);

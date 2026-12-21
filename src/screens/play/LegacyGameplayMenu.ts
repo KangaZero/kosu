@@ -9,7 +9,7 @@ import { GAMEPLAY_MENU_LABEL, type GameplayMenuContent, type MenuElement } from 
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { SkinChain } from "@/skin/SkinChain";
-import { Colors } from "@/ui/theme";
+import { Colors, PlayColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -20,7 +20,7 @@ const TRANSITION_DURATION = 200;
 /** Gameplay is dimmed under the skin's overlay. */
 const DIM = 0.5;
 /** The blue tint on play-warningarrow when it stands in for arrow-pause. */
-const WARNING_ARROW_TINT = 0x3399ff;
+const WARNING_ARROW_TINT = PlayColors.pauseWarningArrow;
 /** The arrows bob by this much (768-high units), their sine advancing one radian per this many milliseconds. */
 const ARROW_BOB_AMPLITUDE = 6;
 const ARROW_BOB_MILLISECONDS_PER_RADIAN = 150;

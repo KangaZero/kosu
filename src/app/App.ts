@@ -5,6 +5,7 @@ import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tweener } from "@/core/Tweener";
 import type { RendererPreference } from "@/settings/Settings";
+import { Colors } from "@/ui/theme";
 
 export type RendererKind = "webgl" | "webgpu";
 
@@ -115,7 +116,7 @@ export class App {
                     resolution: this.targetResolution(),
                     autoDensity: true,
                     antialias: opts.antialias,
-                    backgroundColor: 0x000000,
+                    backgroundColor: Colors.black,
                     powerPreference: "high-performance",
                     hello: false,
                     preserveDrawingBuffer: false,

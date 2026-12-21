@@ -177,7 +177,7 @@ export class NotificationItem extends UIComponent {
         const x = TEXT_X,
             w = this._w - TEXT_X - BAR_RIGHT_MARGIN,
             y = this._h - BAR_H - BAR_BOTTOM_MARGIN;
-        g.roundRect(x, y, w, BAR_H, BAR_H / 2).fill({ color: 0xffffff, alpha: 0.12 });
+        g.roundRect(x, y, w, BAR_H, BAR_H / 2).fill({ color: Colors.white, alpha: 0.12 });
         const p = this.n.progress.value;
         const color = notificationColor(this.n);
         if (Number.isFinite(p)) {

@@ -39,6 +39,14 @@ export function packColor(red: number, green: number, blue: number): number {
     return (toChannel(red) << RED_SHIFT) | (toChannel(green) << GREEN_SHIFT) | toChannel(blue);
 }
 
+/** The red, green and blue bits of a packed colour (drops anything above them, such as an alpha byte). */
+const RGB_BITS = 0xffffff;
+
+/** `color` with only its 24 RGB bits kept: a Pixi tint read back as a number can carry more. */
+export function rgbOf(color: number): number {
+    return color & RGB_BITS;
+}
+
 /** CSS `rgba()` text for a colour at opacity `alpha` (0–1). */
 export function cssRgba(color: number, alpha: number): string {
     const [red, green, blue] = colorChannels(color);

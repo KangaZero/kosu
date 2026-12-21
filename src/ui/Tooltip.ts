@@ -2,6 +2,7 @@ import { Container, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { label } from "@/ui/text";
+import { Colors } from "@/ui/theme";
 import type { UIComponent } from "@/ui/UIComponent";
 import type { TooltipHost } from "@/ui/UIContext";
 
@@ -23,7 +24,7 @@ const ABOVE_POINTER_GAP = 10;
  * hover delay, follows the pointer and stays inside the viewport.
  */
 export class TooltipLayer extends Container implements TooltipHost {
-    private readonly bg = new Box({ color: 0x111111, alpha: 0.92, radius: 5 });
+    private readonly bg = new Box({ color: Colors.gray1, alpha: 0.92, radius: 5 });
     private readonly text: Text;
     private owner: UIComponent | null = null;
     private showAt = 0;

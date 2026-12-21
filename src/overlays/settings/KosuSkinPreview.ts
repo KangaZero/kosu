@@ -9,6 +9,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { SkinChain } from "@/skin/SkinChain";
 import type { SkinManager } from "@/skin/SkinManager";
 import { Box } from "@/ui/Box";
+import { Colors, UiColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** A hit circle's diameter in osu! units. */
@@ -19,8 +20,8 @@ const UNIT = (R * 2) / CIRCLE_DIAMETER_OSU_UNITS;
 const HEIGHT = 150;
 
 /** Combo and slider-border colour when the skin sets none. */
-const FALLBACK_COMBO_COLOUR = 0xffffff;
-const FALLBACK_SLIDER_BORDER = 0xffffff;
+const FALLBACK_COMBO_COLOUR = Colors.white;
+const FALLBACK_SLIDER_BORDER = Colors.white;
 /**
  * Slider look when the skin has no kosu extras: border thickness as a
  * fraction of the circle radius, and the body's edge and centre opacity (0–1).
@@ -86,7 +87,11 @@ const TRAIL_FADE_EXPONENT = 1.7;
  * and a miss, and the cursor with its trail. Redrawn whenever the skin is.
  */
 export class KosuSkinPreview extends UIComponent {
-    private readonly bg = new Box({ color: 0x15151c, radius: 8, border: { width: 1, color: 0xffffff, alpha: 0.08 } });
+    private readonly bg = new Box({
+        color: UiColors.skinPreviewBackground,
+        radius: 8,
+        border: { width: 1, color: Colors.white, alpha: 0.08 },
+    });
     private readonly scene = new Container();
 
     constructor(private readonly skins: SkinManager) {
@@ -112,7 +117,13 @@ export class KosuSkinPreview extends UIComponent {
         const colours = skin.config.comboColours ?? [FALLBACK_COMBO_COLOUR];
         const colour = (index: number): number => colours[index % colours.length] ?? FALLBACK_COMBO_COLOUR;
         const extras = skin.extras?.slider;
-        const sprite = (t: SkinTexture | null, x: number, y: number, scale = UNIT, tint = 0xffffff): Sprite | null => {
+        const sprite = (
+            t: SkinTexture | null,
+            x: number,
+            y: number,
+            scale = UNIT,
+            tint: number = Colors.white
+        ): Sprite | null => {
             if (!t) return null;
             const s = new Sprite(t.texture);
             s.anchor.set(ANCHOR_CENTRE);
@@ -152,7 +163,7 @@ export class KosuSkinPreview extends UIComponent {
             .stroke({ width: R * 2, color: border, cap: "round" })
             .moveTo(sliderStartX, sliderY)
             .lineTo(sliderEndX, sliderY)
-            .stroke({ width: inner * 2, color: 0x15151c, cap: "round" })
+            .stroke({ width: inner * 2, color: UiColors.skinPreviewBackground, cap: "round" })
             .moveTo(sliderStartX, sliderY)
             .lineTo(sliderEndX, sliderY)
             .stroke({

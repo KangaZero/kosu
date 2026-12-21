@@ -4,7 +4,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Icons, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, UiColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -36,10 +36,10 @@ export const MENU_SPACER = "spacer" as const;
 export type MenuEntry = MenuAction | typeof MENU_SPACER;
 
 // osu!lazer's OsuContextMenu / DrawableOsuMenuItem metrics and colours.
-const BG = 0x223034; // OsuColour.ContextMenuGray
-const HOVER = 0x172023; // DrawableOsuMenuItem.BackgroundColourHover
-const RED1 = 0xff6666; // OsuColour.Red1 (destructive)
-const YELLOW = 0xffcc22; // highlighted
+const BG = UiColors.contextMenu; // OsuColour.ContextMenuGray
+const HOVER = UiColors.contextMenuHover; // DrawableOsuMenuItem.BackgroundColourHover
+const RED1 = UiColors.contextMenuDestructive; // OsuColour.Red1 (destructive)
+const YELLOW = Colors.yellow; // highlighted
 const TEXT_SIZE = 15;
 const MARGIN_H = 10;
 const MARGIN_V = 4;
@@ -271,7 +271,7 @@ class MenuPanel extends UIComponent {
                     h + i * SHADOW_RING_SPREAD * 2,
                     RADIUS + i * SHADOW_RING_SPREAD
                 )
-                .fill({ color: 0x000000, alpha: 0.06 });
+                .fill({ color: Colors.black, alpha: 0.06 });
         this.scroll.resize(w, Math.max(0, h));
         (this.hitArea as Rectangle).height = h;
     }

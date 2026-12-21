@@ -1,4 +1,5 @@
 import { Graphics } from "pixi.js";
+import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Time for the arc's sweep to grow and shrink back once, ms. */
@@ -16,7 +17,7 @@ export class LoadingSpinner extends UIComponent {
 
     constructor(
         private readonly radius: number,
-        private readonly color = 0xffffff,
+        private readonly color: number = Colors.white,
         private readonly thickness = 4
     ) {
         super();

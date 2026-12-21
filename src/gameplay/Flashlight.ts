@@ -4,6 +4,7 @@ import { clamp01 } from "@/core/math";
 import { FLASHLIGHT_SMOOTHNESS, type FlashlightFrame, FlashlightState } from "@/gameplay/FlashlightState";
 import type { FlashlightSettings } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { Colors } from "@/ui/theme";
 
 /** Texture radius (px) of the hole's outer edge, where the field becomes opaque. */
 const TEX_OUTER = 255;
@@ -15,7 +16,7 @@ const ALPHA_BYTE = 3;
 /** The t² coefficient of the smoothstep polynomial 3t² − 2t³. */
 const SMOOTHSTEP_SQUARE_COEFFICIENT = 3;
 /** The flashlight's darkness: opaque black around the hole and in the slider dim layer. */
-const DARKNESS_COLOUR = 0x000000;
+const DARKNESS_COLOUR = Colors.black;
 
 let holeTexture: Texture | null = null;
 

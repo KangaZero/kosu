@@ -1,4 +1,5 @@
 import { Container, Graphics, Rectangle, Sprite, type Text, type TextStyle, Texture } from "pixi.js";
+import { cssRgba } from "@/core/color";
 import { formatAccuracy } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -240,8 +241,8 @@ let glowRamp: Texture | null = null;
 function rampTexture(): Texture {
     glowRamp ??= canvasTexture(GLOW_RAMP_WIDTH, 1, (context, width, height) => {
         const gradient = context.createLinearGradient(0, 0, width, 0);
-        gradient.addColorStop(0, "rgba(255,255,255,0)");
-        gradient.addColorStop(1, "rgba(255,255,255,1)");
+        gradient.addColorStop(0, cssRgba(Colors.white, 0));
+        gradient.addColorStop(1, cssRgba(Colors.white, 1));
         context.fillStyle = gradient;
         context.fillRect(0, 0, width, height);
     });

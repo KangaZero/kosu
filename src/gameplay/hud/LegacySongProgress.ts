@@ -1,6 +1,7 @@
 import { Container, Graphics } from "pixi.js";
 import { CHANNEL_MAX } from "@/core/color";
 import { clamp01 } from "@/core/math";
+import { Colors, PlayColors } from "@/ui/theme";
 
 export interface SongProgressState {
     /** 0..1 through the intro (`intro`) or through the hit objects. */
@@ -32,10 +33,10 @@ const PIE_RADIUS = (PIE_SIZE * PIE_FILL_FRACTION) / 2;
 const BORDER = 2;
 const DOT = 4;
 /** The ring and its centre dot. */
-const RING_COLOUR = 0xffffff;
+const RING_COLOUR = Colors.white;
 /** lazer's colours: white at 60% while playing, lime at 60% during the intro. */
-const PLAY_COLOUR = 0xffffff;
-const INTRO_COLOUR = 0xc7ff2f;
+const PLAY_COLOUR = Colors.white;
+const INTRO_COLOUR = PlayColors.legacySongProgressIntro;
 /** The pie's alpha as an 8-bit channel value (60%). */
 const PIE_ALPHA_CHANNEL = 153;
 const PIE_ALPHA = PIE_ALPHA_CHANNEL / CHANNEL_MAX;

@@ -122,9 +122,9 @@ class VolumeMeter extends UIComponent {
         this.disc
             .clear()
             .circle(c, c, c)
-            .fill({ color: 0x000000, alpha: 0.75 })
+            .fill({ color: Colors.black, alpha: 0.75 })
             .circle(c, c, c - 1)
-            .stroke({ width: 2, color: 0xffffff, alpha: 0.08 });
+            .stroke({ width: 2, color: Colors.white, alpha: 0.08 });
         this.number.position.set(c, c - h * READOUT_LIFT_RATIO);
         this.caption.position.set(c, c + this.radius * CAPTION_DROP_RATIO);
         this.drawn = -1;
@@ -227,7 +227,7 @@ export class VolumeOverlay extends UIComponent {
         this.mute.onActivate = () => this.toggleMute();
         this.muteBg
             .circle(MUTE_BUTTON_RADIUS, MUTE_BUTTON_RADIUS, MUTE_BUTTON_RADIUS)
-            .fill({ color: 0x000000, alpha: 0.75 });
+            .fill({ color: Colors.black, alpha: 0.75 });
         this.mute.addChildAt(this.muteBg, 0);
         this.stack.addChild(this.mute, ...this.meters);
         this.slide.addChild(this.stack);

@@ -1,4 +1,5 @@
 import type { Graphics } from "pixi.js";
+import { Colors } from "@/ui/theme";
 
 /** Ring stroke width and dot radius, as fractions of the glyph's radius. */
 const RING_WIDTH_FRACTION = 0.24;
@@ -13,7 +14,7 @@ export function drawRulesetIcon(
     x: number,
     y: number,
     size: number,
-    color = 0xffffff,
+    color: number = Colors.white,
     alpha = 1
 ): Graphics {
     const r = size / 2;

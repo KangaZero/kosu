@@ -1,6 +1,6 @@
 import { Container, type DestroyOptions, type FederatedPointerEvent, Rectangle } from "pixi.js";
 import type { UISampleName, UISampleSet } from "@/audio/UISounds";
-import { lerpColor } from "@/core/color";
+import { lerpColor, rgbOf } from "@/core/color";
 import { frame, scene } from "@/core/frame";
 import { Disposer } from "@/core/Signal";
 import { type Tween, type TweenOptions, tweener } from "@/core/Tweener";
@@ -243,7 +243,7 @@ interface TintTarget {
 
 /** Animate a display object's tint between colours (channel-wise lerp). */
 export function tweenTint(target: TintTarget, to: number, duration: number, opts: TweenOptions = {}): Tween {
-    const from = Number(target.tint) & 0xffffff;
+    const from = rgbOf(Number(target.tint));
     const proxy = tintProxies.get(target) ?? { t: 0 };
     tintProxies.set(target, proxy);
     proxy.t = 0;

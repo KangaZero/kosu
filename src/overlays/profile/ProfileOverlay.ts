@@ -2,7 +2,7 @@ import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { decodeImageFile, pickImageFile } from "@/app/Profile";
-import { lerpColor } from "@/core/color";
+import { cssRgba, lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
@@ -67,6 +67,9 @@ const MIN_CARD_SCALE = 0.5;
 /** How far below its resting place (px) the card slides in from and out to. */
 const POP_OFFSET = 40;
 
+/** Opacity of the black shade at the cover's bottom edge (it is clear at the top). */
+const COVER_SHADE_BOTTOM_ALPHA = 0.7;
+
 let coverShade: FillGradient | null = null;
 /** Darkens the banner's bottom so the name reads on any picture. */
 function shade(): FillGradient {
@@ -75,8 +78,8 @@ function shade(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 0, y: 1 },
         colorStops: [
-            { offset: 0, color: "rgba(0,0,0,0)" },
-            { offset: 1, color: "rgba(0,0,0,0.7)" },
+            { offset: 0, color: cssRgba(Colors.black, 0) },
+            { offset: 1, color: cssRgba(Colors.black, COVER_SHADE_BOTTOM_ALPHA) },
         ],
         textureSpace: "local",
     });

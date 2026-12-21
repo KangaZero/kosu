@@ -752,7 +752,7 @@ export class Game {
     private openPopup(menu: UIComponent, close: () => void): void {
         const blocker = new Graphics()
             .rect(0, 0, this.app.width, this.app.height)
-            .fill({ color: 0x000000, alpha: 0.001 });
+            .fill({ color: Colors.black, alpha: 0.001 });
         blocker.eventMode = "static";
         blocker.on("pointerdown", () => close());
         this.app.popupLayer.addChild(blocker, menu);

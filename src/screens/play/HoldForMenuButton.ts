@@ -113,13 +113,13 @@ export class HoldForMenuButton extends UIComponent {
         this.ring
             .clear()
             .circle(SIZE / 2, SIZE / 2, r)
-            .fill({ color: 0x000000, alpha: 0.4 })
+            .fill({ color: Colors.black, alpha: 0.4 })
             .circle(SIZE / 2, SIZE / 2, r)
-            .stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+            .stroke({ width: 2, color: Colors.white, alpha: 0.35 });
         if (p > 0) {
             this.ring
                 .arc(SIZE / 2, SIZE / 2, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2)
-                .stroke({ width: 3, color: 0xffffff });
+                .stroke({ width: 3, color: Colors.white });
         }
     }
 }

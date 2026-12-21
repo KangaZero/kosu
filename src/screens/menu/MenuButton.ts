@@ -230,7 +230,7 @@ export class MenuButton extends UIComponent {
         for (const spread of [SHADOW_OUTER_SPREAD, SHADOW_MIDDLE_SPREAD, SHADOW_INNER_SPREAD]) {
             this.shadow
                 .poly([half - spread, 0, w + half + spread, 0, w - half + spread, h, -half - spread, h])
-                .fill({ color: 0x000000, alpha: 0.07 });
+                .fill({ color: Colors.black, alpha: 0.07 });
         }
         this.slab.poly(pts).fill(KangaColors.card);
         this.slab

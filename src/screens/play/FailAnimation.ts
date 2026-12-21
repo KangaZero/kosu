@@ -2,13 +2,14 @@ import { type Container, Graphics } from "pixi.js";
 import { packColor } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { tween, tweener } from "@/core/Tweener";
+import { Colors, PlayColors } from "@/ui/theme";
 
 /** lazer's fail animation length (ms). */
 export const FAIL_DURATION = 2500;
 /** lazer: an additive red flash from this opacity down to none. */
 const FLASH_ALPHA = 0.6;
 const FLASH_FADE_MS = 1000;
-const FLASH_COLOR = 0xff0000;
+const FLASH_COLOR = PlayColors.failFlash;
 /** The gameplay card ends at this scale, tilted by one degree. */
 const END_SCALE = 0.85;
 /** Degrees in a half turn (π radians), to express the one-degree tilt in radians. */
@@ -17,7 +18,7 @@ const END_ROTATION = Math.PI / DEGREES_PER_HALF_TURN;
 /** Everything greys from white down to this channel value. */
 const END_GREY = 128;
 const WHITE_CHANNEL = 255;
-const BACKING_COLOR = 0x000000;
+const BACKING_COLOR = Colors.black;
 
 /**
  * lazer's FailAnimationContainer: a red flash, then the gameplay becomes

@@ -1,6 +1,6 @@
 import { type BitmapFont, BitmapFontManager, CanvasTextMetrics, TextStyle } from "pixi.js";
 import { clamp } from "@/core/math";
-import { Fonts } from "@/ui/theme";
+import { Colors, Fonts } from "@/ui/theme";
 
 /**
  * Loads web fonts through the FontFace API (no stylesheet / DOM nodes)
@@ -77,7 +77,7 @@ export function installBitmapFonts(resolution: number): void {
     ).map(([name, fontWeight]) => ({
         font: BitmapFontManager.install({
             name,
-            style: { fontFamily: Fonts.ui, fontSize: 48, fontWeight, fill: 0xffffff },
+            style: { fontFamily: Fonts.ui, fontSize: 48, fontWeight, fill: Colors.white },
             ...common,
         }),
         // Asking for glyphs of an installed font draws the missing ones.

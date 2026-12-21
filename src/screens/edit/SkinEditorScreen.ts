@@ -52,7 +52,7 @@ import { type IconName, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, Metrics } from "@/ui/theme";
+import { ColorProvider, Colors, Metrics, UiColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
@@ -158,7 +158,7 @@ interface EditorGeometry {
     unit: number;
 }
 const ACCENT = Colors.pink;
-const GUIDE = 0xff66aa;
+const GUIDE = Colors.pink;
 
 /** Leaderboard rows for the preview (lazer's skin editor shows sample data too). */
 const SAMPLE_SCORES: LeaderboardSource[] = [
@@ -1179,7 +1179,7 @@ export class SkinEditorScreen extends Screen {
         back.resize(half, ORDER_BUTTON_HEIGHT).position.set(half + PROPS_GAP, y);
         this.props.addChild(front, back);
         y += ORDER_BUTTON_HEIGHT + PROPS_GAP;
-        const remove = new Button("Remove component", { color: 0xc23a5a, fontSize: 13, icon: "trash" });
+        const remove = new Button("Remove component", { color: UiColors.danger, fontSize: 13, icon: "trash" });
         remove.onActivate = () => this.removeComponent(el.id);
         remove.resize(w, REMOVE_BUTTON_HEIGHT).position.set(0, y);
         this.props.addChild(remove);
@@ -1225,7 +1225,7 @@ export class SkinEditorScreen extends Screen {
             this.bgSprite.scale.set(coverScale);
             this.bgSprite.position.set((w - texture.width * coverScale) / 2, (h - texture.height * coverScale) / 2);
         }
-        this.dim.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: this.game.settings.backgroundDim.value });
+        this.dim.clear().rect(0, 0, w, h).fill({ color: Colors.black, alpha: this.game.settings.backgroundDim.value });
         // osu!'s 512×384 playfield in its 640×480 frame (as in gameplay), faintly.
         const frame = playfieldFrame(w, h);
         this.playfieldOutline
@@ -1237,11 +1237,11 @@ export class SkinEditorScreen extends Screen {
                 PLAYFIELD_HEIGHT * frame.scale,
                 PLAYFIELD_OUTLINE_RADIUS * frame.scale
             )
-            .stroke({ width: 2 / k, color: 0xffffff, alpha: 0.12 });
+            .stroke({ width: 2 / k, color: Colors.white, alpha: 0.12 });
         this.hitLayer
             .clear()
             .rect(x, y, w * k, h * k)
-            .fill({ color: 0x000000, alpha: 0.001 });
+            .fill({ color: Colors.black, alpha: 0.001 });
         this.hitLayer.hitArea = null;
         this.loadingText.position.set(x + (w * k) / 2, y + (h * k) / 2);
         this.hint.position.set(x + (w * k) / 2, y + h * k + HINT_GAP);
@@ -1251,7 +1251,7 @@ export class SkinEditorScreen extends Screen {
             .rect(0, 0, w, TOP)
             .fill(colours.background5)
             .rect(0, TOP - 1, w, 1)
-            .fill({ color: 0xffffff, alpha: 0.06 });
+            .fill({ color: Colors.white, alpha: 0.06 });
         this.title.position.set(PAD + TEXT_INSET, TITLE_TOP);
         this.subtitle.position.set(PAD + TEXT_INSET, SUBTITLE_TOP);
         let bx = w - PAD;
@@ -1309,7 +1309,7 @@ export class SkinEditorScreen extends Screen {
         const hover = this.hoverId !== this.selectedId ? this.entry(this.hoverId) : null;
         if (hover && !this.drag) {
             const q = this.cornersOf(hover);
-            if (q) g.poly(poly(q)).stroke({ width: 1, color: 0xffffff, alpha: 0.5 });
+            if (q) g.poly(poly(q)).stroke({ width: 1, color: Colors.white, alpha: 0.5 });
         }
         const sel = this.entry(this.selectedId);
         if (sel) {
@@ -1346,7 +1346,11 @@ export class SkinEditorScreen extends Screen {
         }
         // The legacy layout's 16:9 area on wider screens.
         if (geo.areaX > 0)
-            g.rect(top.x, top.y, bottom.x - top.x, bottom.y - top.y).stroke({ width: 1, color: 0xffffff, alpha: 0.15 });
+            g.rect(top.x, top.y, bottom.x - top.x, bottom.y - top.y).stroke({
+                width: 1,
+                color: Colors.white,
+                alpha: 0.15,
+            });
     }
 
     override destroy(options?: Parameters<Container["destroy"]>[0]): void {

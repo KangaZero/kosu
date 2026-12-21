@@ -110,7 +110,7 @@ export class AvatarCropper extends UIComponent {
         this.outline
             .clear()
             .roundRect(0, 0, f, f, FRAME_CORNER_RADIUS)
-            .stroke({ width: 2, color: 0xffffff, alpha: 0.6 });
+            .stroke({ width: 2, color: Colors.white, alpha: 0.6 });
         this.previews.forEach((g, i) => {
             const previewSize = elementAt(PREVIEW_SIZES, i);
             this.fill(g, previewSize, Math.round(previewSize * PREVIEW_CORNER_RATIO));

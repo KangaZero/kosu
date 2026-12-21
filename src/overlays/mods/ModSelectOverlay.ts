@@ -24,7 +24,7 @@ import { ModPanel, modColors } from "@/overlays/mods/ModPanel";
 import { BackButton } from "@/ui/Button";
 import { drawSheared, ShearedButton } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { Colors, Metrics, SHEAR } from "@/ui/theme";
+import { Colors, Metrics, SHEAR, UiColors } from "@/ui/theme";
 import { tweenTint } from "@/ui/UIComponent";
 
 const HEADER = 78;
@@ -39,7 +39,7 @@ const HOTKEY_ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 /** Opacity (0–1) of the dimming backdrop behind the overlay. */
 const BACKDROP_ALPHA = 0.5;
 /** Column tint behind the expanded customisation panel (lazer's Gray(0.5)), and its tween duration (ms). */
-const DIMMED_COLUMN_TINT = 0x808080;
+const DIMMED_COLUMN_TINT = UiColors.modsDimmedColumn;
 const COLUMN_DIM_DURATION = 400;
 /** Screen width (px) below which the narrow side margin applies, then the narrow and wide side margins (px). */
 const NARROW_LAYOUT_MAX_WIDTH = 1000;
@@ -214,7 +214,7 @@ export class ModSelectOverlay extends Overlay {
             .rect(0, top, w, HEADER)
             .fill(modColors.background6)
             .rect(0, top + HEADER, w, 2)
-            .fill({ color: 0x000000, alpha: 0.3 });
+            .fill({ color: Colors.black, alpha: 0.3 });
         this.title.position.set(margin, top + TITLE_TOP);
         this.description.position.set(margin, top + DESCRIPTION_TOP);
         this.multiplier.position.set(w - margin - this.multiplier.w, top + (HEADER - this.multiplier.h) / 2);
@@ -227,7 +227,7 @@ export class ModSelectOverlay extends Overlay {
             panelTop
         );
         this.customisation.setMaxHeight(h - FOOTER - CUSTOMISATION_MARGIN - panelTop);
-        this.customisationBlocker.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0 });
+        this.customisationBlocker.clear().rect(0, 0, w, h).fill({ color: Colors.black, alpha: 0 });
         this.customisationBlocker.hitArea = new Rectangle(0, 0, w, h);
 
         // lazer anchors the column flow to the bottom: the panels end just
@@ -297,7 +297,7 @@ export class ModSelectOverlay extends Overlay {
             .rect(0, h - FOOTER, w, FOOTER)
             .fill(modColors.background6)
             .rect(0, h - FOOTER - 2, w, 2)
-            .fill({ color: 0x000000, alpha: 0.3 });
+            .fill({ color: Colors.black, alpha: 0.3 });
         this.back.position.set(0, h - FOOTER);
         this.deselect.position.set(DESELECT_BUTTON_X, h - FOOTER + (FOOTER - this.deselect.h) / 2);
     }
@@ -372,9 +372,9 @@ class MultiplierDisplay extends Container {
 
     constructor() {
         super();
-        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: 0xffffff });
+        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: Colors.white });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
-        this.value = label("1.00x", { size: 16, weight: "800", color: 0xffffff });
+        this.value = label("1.00x", { size: 16, weight: "800", color: Colors.white });
         this.value.anchor.set(ANCHOR_CENTRE);
         drawSheared(this.bg, 0, 0, this.w, this.h, MULTIPLIER_CORNER_RADIUS).fill(modColors.background4);
         const pw = 82;

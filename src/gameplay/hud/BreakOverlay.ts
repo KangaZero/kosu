@@ -90,7 +90,7 @@ export class BreakOverlay extends Container {
         this.bar
             .clear()
             .roundRect(-half, -BAR_HEIGHT / 2, half * 2, BAR_HEIGHT, BAR_CORNER_RADIUS)
-            .fill({ color: 0xffffff, alpha: 0.85 });
+            .fill({ color: Colors.white, alpha: 0.85 });
         const second = Math.ceil(remaining / MILLISECONDS_PER_SECOND);
         if (second !== this.shownSecond) {
             this.shownSecond = second;

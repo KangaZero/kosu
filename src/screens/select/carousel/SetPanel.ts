@@ -6,7 +6,7 @@ import { elementAt } from "@/core/typeHelpers";
 import type { FilterEntry } from "@/screens/select/filter";
 import { coverFill, shadeGradient } from "@/screens/select/visuals";
 import { fitText, label } from "@/ui/text";
-import { Colors, starColor } from "@/ui/theme";
+import { Colors, SelectColors, starColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const SET_HEIGHT = 80;
@@ -33,7 +33,7 @@ const MAPPER_GAP = 8;
 /** The mapper name hides when it would end closer than this to the panel's right edge, px. */
 const MAPPER_RIGHT_MARGIN = 30;
 /** Panel colour until the thumbnail loads (or when there is none). */
-const PLACEHOLDER_BACKGROUND = 0x3a3a4a;
+const PLACEHOLDER_BACKGROUND = SelectColors.setPanelPlaceholder;
 /** Thumbnail shading: black alpha at the left and right edges, 0–1. */
 const SHADE_LEFT_ALPHA = 0.6;
 const SHADE_RIGHT_ALPHA = 0.12;
@@ -92,7 +92,7 @@ export class SetPanel extends UIComponent {
         this.title = label("", { size: 21, weight: "700", shadow: true });
         this.artist = label("", { size: 15, weight: "600", shadow: true });
         this.mapper = label("", { size: 12, weight: "500", color: Colors.grayC, shadow: true });
-        this.badge = label("VIDEO", { size: 10, weight: "800", color: 0x000000 });
+        this.badge = label("VIDEO", { size: 10, weight: "800", color: Colors.black });
         this.hoverWash.alpha = 0;
         this.addChild(
             this.glow,

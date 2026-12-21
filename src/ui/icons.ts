@@ -1,7 +1,7 @@
 import { Text } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textStyle } from "@/ui/text";
-import { Fonts } from "@/ui/theme";
+import { Colors, Fonts } from "@/ui/theme";
 
 /**
  * Font Awesome 6 Free (solid) code points. The build ships only the glyphs
@@ -101,7 +101,7 @@ export const Icons = {
 
 export type IconName = keyof typeof Icons;
 
-export function icon(name: IconName, size: number, color = 0xffffff): Text {
+export function icon(name: IconName, size: number, color: number = Colors.white): Text {
     const t = new Text({
         text: Icons[name],
         style: textStyle({

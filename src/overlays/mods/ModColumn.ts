@@ -5,7 +5,7 @@ import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { MOD_PANEL_HEIGHT, ModPanel, modColors } from "@/overlays/mods/ModPanel";
 import { drawSheared } from "@/ui/ShearedButton";
 import { label } from "@/ui/text";
-import { SHEAR } from "@/ui/theme";
+import { Colors, SHEAR } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Horizontal span of a column's interior (its box also includes the lean). */
@@ -40,7 +40,7 @@ export class ModColumn extends UIComponent {
         mods: readonly ModInfo[]
     ) {
         super();
-        this.title = label(TITLES[category], { size: 16, weight: "700", color: 0xffffff });
+        this.title = label(TITLES[category], { size: 16, weight: "700", color: Colors.white });
         this.title.tint = modColors.background6;
         this.title.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.bg, this.header, this.title);

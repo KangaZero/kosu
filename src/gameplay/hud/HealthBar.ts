@@ -7,6 +7,7 @@ import { layerVersion } from "@/gameplay/drawables/context";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
+import { Colors, PlayColors } from "@/ui/theme";
 
 /** lazer's LegacySkin.STABLE_MAGIC_SCALE_FACTOR (stable's 640 → 1024 layout). */
 const MAGIC = 1.6;
@@ -19,9 +20,9 @@ const INCREASE_DELAY = 150;
 /** HealthDisplay's initial fill-up step (0–1 health). */
 const INCREASE_STEP = 0.05;
 /** New-style fill tints: white while epic, darkening to black at the danger cutoff, then black → red as HP empties. */
-const FILL_COLOUR_HEALTHY = 0xffffff;
-const FILL_COLOUR_DARK = 0x000000;
-const FILL_COLOUR_EMPTY = 0xff0000;
+const FILL_COLOUR_HEALTHY = Colors.white;
+const FILL_COLOUR_DARK = Colors.black;
+const FILL_COLOUR_EMPTY = PlayColors.healthEmpty;
 /** Fill offset inside scorebar-bg, in stable px before the 1.6× magic scale: new style (skin.ini 2.0+) and old style. */
 const NEW_STYLE_FILL_X = 7.5;
 const NEW_STYLE_FILL_Y = 7.8;

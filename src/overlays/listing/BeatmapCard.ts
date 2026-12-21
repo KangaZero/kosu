@@ -20,7 +20,7 @@ import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { fitText, label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { type ColorProvider, Colors, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
@@ -56,8 +56,8 @@ const VIDEO_ICON_SIZE = 9;
 const VIDEO_PILL_GAP = 5;
 
 /** Cover tint at rest and while hovered (dimmed so the text stays legible). */
-const COVER_TINT_IDLE = 0x707070;
-const COVER_TINT_HOVERED = 0xa0a0a0;
+const COVER_TINT_IDLE = UiColors.listingCoverIdle;
+const COVER_TINT_HOVERED = UiColors.listingCoverHovered;
 /** Hover transitions, ms: the cover tint, and the buttons / preview / thumbnail dim fades. */
 const COVER_TINT_DURATION = 300;
 const HOVER_FADE_DURATION = 200;
@@ -181,7 +181,7 @@ export class BeatmapCard extends UIComponent {
         this.spectrumBox.addChild(this.spectrum, this.spectrumCount);
         const film = new Graphics()
             .roundRect(0, 0, VIDEO_PILL_WIDTH, VIDEO_PILL_HEIGHT, VIDEO_PILL_HEIGHT / 2)
-            .fill({ color: 0x000000, alpha: 0.5 });
+            .fill({ color: Colors.black, alpha: 0.5 });
         const filmIcon = icon("film", VIDEO_ICON_SIZE, Colors.white);
         filmIcon.position.set(VIDEO_PILL_WIDTH / 2, VIDEO_PILL_HEIGHT / 2);
         this.videoPill.addChild(film, filmIcon);
@@ -470,7 +470,7 @@ export class BeatmapCard extends UIComponent {
             w = this.contentWidth - TEXT_X - PAD,
             y = CARD_H - PROGRESS_BAR_BOTTOM_INSET,
             h = PROGRESS_BAR_HEIGHT;
-        g.roundRect(x, y, w, h, h / 2).fill({ color: 0x000000, alpha: 0.4 });
+        g.roundRect(x, y, w, h, h / 2).fill({ color: Colors.black, alpha: 0.4 });
         if (p.phase === "downloading" && Number.isFinite(p.progress)) {
             g.roundRect(x, y, Math.max(h, w * p.progress), h, h / 2).fill(this.ctx.colors.highlight1);
         } else {

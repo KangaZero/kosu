@@ -3,6 +3,7 @@ import { extendedModInfo, type ModAcronym, type ModCategory, type ModSettingsMap
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { menuModIcon } from "@/skin/MenuSkin";
 import { label } from "@/ui/text";
+import { Colors, ModTypeColors, UiColors } from "@/ui/theme";
 
 /** A skin's selection-mod-* image is drawn this much taller than the row's badges (they are mostly glyph). */
 const SKIN_ICON_SCALE = 1.5;
@@ -21,21 +22,13 @@ const EXTENDED_TEXT_SCALE = 0.5;
 const EXTENDED_TEXT_INDENT_SCALE = 0.15;
 const EXTENDED_TAB_PADDING_SCALE = 0.45;
 /** Fill of the dark tab behind the extended text. */
-const EXTENDED_TAB_COLOR = 0x1f1f24;
+const EXTENDED_TAB_COLOR = UiColors.modIconExtendedTab;
 /** Inset (px) of the darker inner band from the pill's edges. */
 const INNER_BAND_INSET = 2;
 
-/** Accent colour per mod category, from lazer's OsuColour.ForModType. */
-const MOD_CATEGORY_COLORS: Record<ModCategory, number> = {
-    reduction: 0xb2ff66,
-    increase: 0xff6666,
-    conversion: 0x8c66ff,
-    automation: 0x66ccff,
-};
-
 /** lazer's OsuColour.ForModType. */
 export function modCategoryColor(category: ModCategory): number {
-    return MOD_CATEGORY_COLORS[category];
+    return ModTypeColors[category];
 }
 
 export function modColor(acronym: ModAcronym): number {
@@ -84,8 +77,12 @@ export class ModIcon extends Container {
                 size - 2 * INNER_BAND_INSET,
                 Math.max(1, r - INNER_BAND_INSET)
             )
-            .fill({ color: 0x000000, alpha: 0.12 });
-        this.text = label(acronym, { size: Math.round(size * ACRONYM_TEXT_SCALE), weight: "800", color: 0x1f1f1f });
+            .fill({ color: Colors.black, alpha: 0.12 });
+        this.text = label(acronym, {
+            size: Math.round(size * ACRONYM_TEXT_SCALE),
+            weight: "800",
+            color: UiColors.modIconAcronym,
+        });
         this.text.anchor.set(ANCHOR_CENTRE);
         this.text.position.set(w / 2, size / 2);
         this.addChild(this.bg, this.text);

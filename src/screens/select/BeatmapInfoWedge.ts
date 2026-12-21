@@ -23,16 +23,16 @@ import {
 } from "@/screens/select/visuals";
 import { type IconName, icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
-import { Colors, SHEAR, starColor, starTextColor } from "@/ui/theme";
+import { Colors, SelectColors, SHEAR, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const WEDGE_HEIGHT = 210;
-const HARDER = 0xff6666;
-const EASIER = 0x66ccff;
+const HARDER = SelectColors.harder;
+const EASIER = SelectColors.easier;
 /** Width until song select's first layout gives the real one (px). */
 const INITIAL_WIDTH = 640;
 /** Wedge fill until the beatmap art loads (or when there is none). */
-const PLACEHOLDER_COLOR = 0x2c2c38;
+const PLACEHOLDER_COLOR = SelectColors.wedgePlaceholder;
 /** Bottom opacity (0–1) of the top-to-bottom darkening over the art. */
 const BOTTOM_SHADE_ALPHA = 0.3;
 /** On a set change the content fades in sliding left from this far right (px). */
@@ -119,7 +119,7 @@ export class BeatmapInfoWedge extends UIComponent {
         this.title = label("", { size: 28, weight: "700", italic: true, shadow: true });
         this.artist = label("", { size: 18, weight: "600", italic: true, shadow: true });
         this.mapper = label("", { size: 13, weight: "500", color: Colors.grayD, shadow: true });
-        this.starText = label("", { size: 13, weight: "800", color: 0xffffff });
+        this.starText = label("", { size: 13, weight: "800", color: Colors.white });
         this.starText.anchor.set(ANCHOR_CENTRE);
         this.content.addChild(this.version, this.title, this.artist, this.mapper, this.starPill, this.starText);
         const statIcons: IconName[] = ["clock", "music", "circle", "sliders"];
@@ -308,7 +308,7 @@ export class BeatmapInfoWedge extends UIComponent {
             /** Fill width for a 0–1 share of the bar, never narrower than a round dot. */
             const fillWidth = (share: number): number => Math.max(MIN_BAR_FILL_WIDTH, barW * share);
             g.clear();
-            barShape(barW).fill({ color: 0x000000, alpha: 0.4 });
+            barShape(barW).fill({ color: Colors.black, alpha: 0.4 });
             const baseT = clamp01(base / max);
             const effT = clamp01(eff / max);
             const color = isStars ? starColor(this.stars) : Colors.white;

@@ -23,13 +23,14 @@ import type { GameplayRules } from "@/gameplay/GameplayRules";
 import { SliderResources } from "@/graphics/slider/SliderRenderer";
 import { LEGACY_SLIDER_PROFILE } from "@/graphics/slider/sliderGeometry";
 import type { SkinChain } from "@/skin/SkinChain";
+import { Colors } from "@/ui/theme";
 
 /** The spinner fade cover reaches this many playfield widths and heights past each edge (far past any screen edge). */
 const SPINNER_FADE_MARGIN_PLAYFIELDS = 8;
 /** The spinner fade cover's whole width and height, in playfields: both margins and the playfield itself. */
 const SPINNER_FADE_SPAN_PLAYFIELDS = SPINNER_FADE_MARGIN_PLAYFIELDS * 2 + 1;
 /** The colour osu!stable's SpinnerFadePlayfield darkens the screen towards. */
-const SPINNER_FADE_COLOR = 0x000000;
+const SPINNER_FADE_COLOR = Colors.black;
 /** How many hit object kinds there are (circle, slider, spinner): the warm-up draws one of each. */
 const HIT_OBJECT_KIND_COUNT = 3;
 /** The warm-up draws every judgement this many ms into its animation. */

@@ -1,12 +1,13 @@
 import { Container, Sprite, type Texture } from "pixi.js";
 import { Anim, Ease } from "@/app/cursor/transforms";
+import { Colors } from "@/ui/theme";
 
 /** osu-framework TextureStore's default ScaleAdjust: textures display at half their pixel size. */
 const TEXTURE_SCALE_ADJUST = 2;
 /** MenuCursorContainer.Cursor.base_scale. */
 const BASE_SCALE = 0.15;
 /** OsuColour.Pink. */
-const PINK = 0xff66aa;
+const PINK = Colors.pink;
 /** PopIn / PopOut: the fade both ways, the pop-in scale, and the pop-out scale and its duration (ms). */
 const FADE_DURATION = 250;
 const POP_IN_SCALE_DURATION = 400;
