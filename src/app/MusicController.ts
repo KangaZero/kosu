@@ -1,3 +1,4 @@
+import { DecodingStream } from "@/app/DecodingStream";
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { MusicTrack } from "@/audio/MusicTrack";
 import type { PreviewPlayer } from "@/audio/PreviewPlayer";
@@ -31,12 +32,6 @@ export type NowPlaying =
     | { kind: "library"; set: LibrarySet; title: string; artist: string }
     | { kind: "online"; sid: number; title: string; artist: string; cover: string };
 
-/** A song playing straight from its file while it decodes (`streamWhileDecoding`). */
-interface DecodingStream {
-    /** Stop the stream. Returns how far it had played (ms), or null when it never started. */
-    finish(): number | null;
-}
-
 export interface BeatState {
     /** ms per beat, or 0 when unknown (previews). */
     beatLength: number;
@@ -59,6 +54,8 @@ export class MusicController {
     readonly playingState = new Bindable(false);
 
     private track: MusicTrack | null = null;
+    /** The song playing from its file while its track decodes; it stands in for the track meanwhile. */
+    private stream: DecodingStream | null = null;
     private trackSetKey: string | null = null;
     private timeline: ControlPointTimeline | null = null;
     private history: string[] = [];
@@ -111,21 +108,32 @@ export class MusicController {
     }
 
     get isPlaying(): boolean {
+        const stream = this.liveStream;
+        if (stream) return stream.playing;
         if (this.track && !this.lent) return this.track.isPlaying;
         return this.preview.playing;
     }
 
-    /** Current position in ms (library tracks only). */
+    /** Current position in ms. */
     get position(): number {
+        const stream = this.liveStream;
+        if (stream) return stream.positionMs;
         return this.track && !this.lent ? this.track.currentTime : this.preview.currentTime;
     }
 
     get duration(): number {
+        const stream = this.liveStream;
+        if (stream) return stream.durationMs;
         return this.track && !this.lent ? this.track.duration : this.preview.duration;
     }
 
     get currentTrack(): MusicTrack | null {
         return this.lent ? null : this.track;
+    }
+
+    /** The current song can pause and seek: its decoded track, or its file streaming while that decodes. */
+    get seekable(): boolean {
+        return this.liveStream !== null || this.currentTrack !== null;
     }
 
     /**
@@ -139,14 +147,15 @@ export class MusicController {
     ): Promise<void> {
         this.resumeAfterPreview = true;
         const now = this.current.value;
-        if (
-            !options.restart &&
-            now?.kind === "library" &&
-            now.set.key === set.key &&
-            this.track &&
-            this.trackSetKey === set.key &&
-            !this.lent
-        ) {
+        const continuesCurrentSet = !options.restart && now?.kind === "library" && now.set.key === set.key;
+        const standingIn = this.liveStream;
+        if (continuesCurrentSet && standingIn) {
+            // Still streaming this song while it decodes: carry on rather than read it again.
+            standingIn.resume();
+            this.playingState.value = true;
+            return;
+        }
+        if (continuesCurrentSet && this.track && this.trackSetKey === set.key && !this.lent) {
             if (!this.track.isPlaying) this.track.play();
             this.playingState.value = true;
             return;
@@ -166,27 +175,37 @@ export class MusicController {
             const fadeInMs = options.fadeInMs ?? (options.fromPreview ? PREVIEW_FADE_IN_MS : 0);
             // The fallback preview point needs the song's length, known only once it's decoded.
             const streamFromMs = options.fromPreview ? (set.previewTime > 0 ? set.previewTime : null) : 0;
-            if (this.streamWhileDecoding && streamFromMs !== null)
+            if (this.streamWhileDecoding && streamFromMs !== null) {
                 stream = this.startDecodingStream(bytes, file, streamFromMs, fadeInMs, signal);
+                // Beat sync follows the stream, so it needs this song's timing points now.
+                this.timeline = null;
+                this.loadTimeline(set, signal);
+            }
             const track = await MusicTrack.decode(this.engine, bytes.buffer, file);
             if (signal.aborted) {
                 track.dispose();
                 return;
             }
-            const streamedMs = stream?.finish() ?? null;
+            const handover = stream?.end(HANDOVER_FADE_MS) ?? null;
+            this.dropStream(stream);
             this.replaceTrack(track, set.key);
-            this.loadTimeline(set, signal);
-            if (streamedMs !== null) {
-                track.playFrom(streamedMs, HANDOVER_FADE_MS);
-            } else {
-                const start = options.fromPreview
-                    ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
-                    : 0;
-                track.playFrom(start, fadeInMs);
+            if (!stream) this.loadTimeline(set, signal);
+            if (handover && !handover.playing) {
+                // Paused while it streamed: the track waits there, paused.
+                track.seek(handover.positionMs);
+                this.playingState.value = false;
+                return;
             }
+            const start =
+                handover?.positionMs ??
+                (options.fromPreview
+                    ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
+                    : 0);
+            track.playFrom(start, handover?.audible ? HANDOVER_FADE_MS : fadeInMs);
             this.playingState.value = true;
         } catch (error) {
-            stream?.finish();
+            stream?.end(STOP_FADE_MS);
+            this.dropStream(stream);
             console.warn("music: failed to play set", set.key, error);
             if (!signal.aborted) this.playingState.value = false;
         }
@@ -223,8 +242,10 @@ export class MusicController {
 
     async prev(): Promise<void> {
         // Like osu!: restart if we're a few seconds in, else go back.
-        if (this.track && !this.lent && this.track.currentTime > RESTART_THRESHOLD_MS) {
-            this.track.playFrom(0);
+        const stream = this.liveStream;
+        const playedMs = stream ? stream.positionMs : this.track && !this.lent ? this.track.currentTime : 0;
+        if (playedMs > RESTART_THRESHOLD_MS) {
+            this.restartCurrent();
             return;
         }
         if (this.historyPos > 0) {
@@ -235,7 +256,7 @@ export class MusicController {
                 return this.playSet(set, { restart: true });
             }
         }
-        if (this.track && !this.lent) this.track.playFrom(0);
+        this.restartCurrent();
     }
 
     async playRandom(): Promise<void> {
@@ -252,6 +273,18 @@ export class MusicController {
 
     togglePause(): void {
         this.resumeAfterPreview = true;
+        const stream = this.liveStream;
+        if (stream) {
+            if (stream.playing) {
+                stream.pause(PAUSE_FADE_MS);
+                // Paused before the stream was heard: the old song is still fading out.
+                this.stopTrack(PAUSE_FADE_MS);
+            } else {
+                stream.resume();
+            }
+            this.playingState.value = stream.playing;
+            return;
+        }
         if (this.track && !this.lent) {
             if (this.track.isPlaying) this.track.pause();
             else this.track.play();
@@ -264,8 +297,10 @@ export class MusicController {
         }
     }
 
-    seek(ms: number): void {
-        if (this.track && !this.lent) this.track.seek(ms);
+    seek(positionMs: number): void {
+        const stream = this.liveStream;
+        if (stream) stream.seek(positionMs);
+        else if (this.track && !this.lent) this.track.seek(positionMs);
     }
 
     /** Pause, and drop any song still loading so it can't start later (gameplay is taking over). */
@@ -302,23 +337,26 @@ export class MusicController {
 
     /** Beat phase for visual sync (logo pulse, kiai flashes). */
     beat(): BeatState {
-        const t = this.track;
-        if (!t || this.lent || !this.timeline || !t.isPlaying)
-            return { beatLength: 0, phase: 0, beatIndex: 0, kiai: false };
-        const time = t.currentTime;
-        const cp = this.timeline.at(time);
+        const time = this.beatTime();
+        if (time === null || !this.timeline) return { beatLength: 0, phase: 0, beatIndex: 0, kiai: false };
+        const controlPoint = this.timeline.at(time);
         const uninheritedStart = findTimingStart(this.timeline, time);
         const since = time - uninheritedStart;
-        const beatLength = cp.beatLength > 0 ? cp.beatLength : DEFAULT_BEAT_LENGTH;
-        const idx = Math.floor(since / beatLength);
-        return { beatLength, phase: (since - idx * beatLength) / beatLength, beatIndex: idx, kiai: cp.kiai };
+        const beatLength = controlPoint.beatLength > 0 ? controlPoint.beatLength : DEFAULT_BEAT_LENGTH;
+        const beatIndex = Math.floor(since / beatLength);
+        return {
+            beatLength,
+            phase: (since - beatIndex * beatLength) / beatLength,
+            beatIndex,
+            kiai: controlPoint.kiai,
+        };
     }
 
     /**
      * Plays the song's file from `startMs` through the preview player, so a
      * switch is heard within a few frames instead of after the whole song is
-     * decoded. The old track fades out once the stream has started; a newer
-     * request (another song, a pause, gameplay borrowing the track) stops it.
+     * decoded. The old track fades out once the stream is heard; a newer
+     * request (another song, a pause, gameplay borrowing the track) ends it.
      */
     private startDecodingStream(
         bytes: Uint8Array<ArrayBuffer>,
@@ -327,28 +365,40 @@ export class MusicController {
         fadeInMs: number,
         signal: AbortSignal
     ): DecodingStream {
-        let finished = false;
-        const stopStream = (): void => this.preview.stop(STOP_FADE_MS);
-        signal.addEventListener("abort", stopStream, { once: true });
         const song = new Blob([bytes], { type: mimeForFile(file) });
-        this.preview.play(song, { startMs, fadeInMs }).then(
-            () => {
-                if (finished) return;
-                this.stopTrack(REPLACE_FADE_MS);
-                this.playingState.value = true;
-            },
-            // Superseded, or the browser can't stream it: the decoded track starts instead.
-            () => undefined
-        );
-        return {
-            finish: () => {
-                finished = true;
-                signal.removeEventListener("abort", stopStream);
-                const playedMs = this.preview.playing ? this.preview.currentTime : null;
-                this.preview.stop(playedMs === null ? 0 : HANDOVER_FADE_MS);
-                return playedMs;
-            },
-        };
+        const stream = new DecodingStream(this.preview, song, startMs, fadeInMs);
+        stream.audible.add(() => {
+            this.stopTrack(REPLACE_FADE_MS);
+            this.playingState.value = true;
+        });
+        signal.addEventListener("abort", () => stream.end(STOP_FADE_MS), { once: true });
+        this.stream = stream;
+        return stream;
+    }
+
+    /** Song time to sync beats to: the stream's while it stands in, else the playing track's; null when silent. */
+    private beatTime(): number | null {
+        const stream = this.liveStream;
+        if (stream) return stream.playing ? stream.positionMs : null;
+        const track = this.track;
+        return track && !this.lent && track.isPlaying ? track.currentTime : null;
+    }
+
+    /** The stream, while it stands in for a track still decoding. */
+    private get liveStream(): DecodingStream | null {
+        return this.stream?.active ? this.stream : null;
+    }
+
+    /** Forget `stream` (if it's still the current one), so its controls route to the track again. */
+    private dropStream(stream: DecodingStream | null): void {
+        if (stream !== null && this.stream === stream) this.stream = null;
+    }
+
+    /** Back to the start of the song: the stream's while it stands in, else the track's. */
+    private restartCurrent(): void {
+        const stream = this.liveStream;
+        if (stream) stream.seek(0);
+        else if (this.track && !this.lent) this.track.playFrom(0);
     }
 
     private loadTimeline(set: LibrarySet, signal: AbortSignal): void {
@@ -363,9 +413,9 @@ export class MusicController {
             .catch(() => (this.timeline = null));
     }
 
-    private setNow(n: NowPlaying | null): void {
-        this.current.value = n;
-        this.trackChanged.emit(n);
+    private setNow(nowPlaying: NowPlaying | null): void {
+        this.current.value = nowPlaying;
+        this.trackChanged.emit(nowPlaying);
     }
 
     private pushHistory(key: string): void {

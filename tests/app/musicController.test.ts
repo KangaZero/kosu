@@ -28,6 +28,8 @@ const FIXTURE_OSU = readFileSync(
 const PREVIEW_TIME_MS = 56_222;
 /** Where the stream has got to when the decode finishes. */
 const STREAMED_TO_MS = 56_722;
+/** A seek target inside the song. */
+const SEEK_TO_MS = 30_000;
 const SONG_SIZE = 4096;
 
 const noLegacyData = async (): Promise<LegacyData> => ({
@@ -64,6 +66,7 @@ async function setUp(
     music: MusicController;
     set: LibrarySet;
     context: ContextStub;
+    library: BeatmapLibrary;
 }> {
     const { engine, ctx: context } = makeEngine(contextOptions);
     const preview = new PreviewPlayer(engine);
@@ -76,7 +79,7 @@ async function setUp(
     const song = new Uint8Array(SONG_SIZE).map((_, index) => index % 200);
     const osz = new Uint8Array(zipSync({ "map.osu": strToU8(osuText), "audio.ogg": song }));
     const set = await library.importOsz(new Blob([osz]), { filename: "fixture.osz" });
-    return { music: new MusicController(engine, preview, library), set, context };
+    return { music: new MusicController(engine, preview, library), set, context, library };
 }
 
 /** The song's position (ms) the decoded track last started from. */
@@ -188,5 +191,136 @@ describe("MusicController streaming while decoding", () => {
         await music.playSet(set, { fromPreview: true });
         expect(FakeAudioElement.created).toHaveLength(0);
         expect(music.currentTrack).not.toBeNull();
+    });
+});
+
+describe("MusicController while the stream stands in for the track", () => {
+    beforeEach(() => {
+        FakeAudioElement.created = [];
+        FakeAudioElement.playGate = null;
+    });
+    afterEach(() => {
+        FakeAudioElement.playGate = null;
+        vi.restoreAllMocks();
+    });
+
+    /** A song streaming (heard) with its decode held back, the stream at STREAMED_TO_MS. */
+    async function streaming(): Promise<{
+        music: MusicController;
+        set: LibrarySet;
+        context: ContextStub;
+        library: BeatmapLibrary;
+        stream: FakeAudioElement;
+        playing: Promise<void>;
+        decodes: { release: () => void };
+    }> {
+        const { music, set, context, library } = await setUp();
+        const decodes = holdDecodes(context);
+        const playing = music.playSet(set, { fromPreview: true });
+        await vi.waitFor(() => expect(music.playingState.value).toBe(true));
+        const stream = elementAt(FakeAudioElement.created, 0);
+        stream.currentTime = STREAMED_TO_MS / MILLISECONDS_PER_SECOND;
+        return { music, set, context, library, stream, playing, decodes };
+    }
+
+    it("can seek while it streams, before the decoded track exists", async () => {
+        const { music, playing, decodes } = await streaming();
+        expect(music.currentTrack).toBeNull();
+        expect(music.seekable).toBe(true);
+
+        decodes.release();
+        await playing;
+        expect(music.seekable).toBe(true);
+    });
+
+    it("playing the same song again while it streams carries on instead of reading it again", async () => {
+        const { music, set, context, library, stream, playing, decodes } = await streaming();
+        const openArchive = vi.spyOn(library, "openArchive");
+        const again = music.playSet(set, { fromPreview: true });
+        expect(openArchive).not.toHaveBeenCalled();
+        expect(stream.removed).toBe(false);
+
+        decodes.release();
+        await Promise.all([playing, again]);
+        expect(startedFromMs(context)).toBeCloseTo(STREAMED_TO_MS);
+    });
+
+    it("pausing stops the stream, and the decoded track waits paused where it stopped", async () => {
+        const { music, context, stream, playing, decodes } = await streaming();
+        music.togglePause();
+        expect(music.isPlaying).toBe(false);
+        expect(music.playingState.value).toBe(false);
+        expect(music.position).toBeCloseTo(STREAMED_TO_MS);
+        await vi.waitFor(() => expect(stream.removed).toBe(true));
+
+        decodes.release();
+        await playing;
+        expect(music.isPlaying).toBe(false);
+        expect(music.currentTrack?.currentTime).toBeCloseTo(STREAMED_TO_MS);
+        expect(context.sources).toHaveLength(0);
+    });
+
+    it("resuming starts the stream again where it paused", async () => {
+        const { music, context, playing, decodes } = await streaming();
+        music.togglePause();
+        music.togglePause();
+        expect(music.isPlaying).toBe(true);
+        await vi.waitFor(() => expect(FakeAudioElement.created).toHaveLength(2));
+        const resumed = elementAt(FakeAudioElement.created, 1);
+        expect(resumed.currentTime * MILLISECONDS_PER_SECOND).toBeCloseTo(STREAMED_TO_MS);
+
+        decodes.release();
+        await playing;
+        expect(startedFromMs(context)).toBeCloseTo(STREAMED_TO_MS);
+    });
+
+    it("seeking moves the stream, and the decoded track takes over from there", async () => {
+        const { music, context, stream, playing, decodes } = await streaming();
+        music.seek(SEEK_TO_MS);
+        expect(stream.currentTime * MILLISECONDS_PER_SECOND).toBeCloseTo(SEEK_TO_MS);
+        expect(music.position).toBeCloseTo(SEEK_TO_MS);
+
+        decodes.release();
+        await playing;
+        expect(startedFromMs(context)).toBeCloseTo(SEEK_TO_MS);
+    });
+
+    it("previous restarts the stream once it is a few seconds in", async () => {
+        const { music, context, stream, playing, decodes } = await streaming();
+        await music.prev();
+        expect(stream.currentTime).toBe(0);
+
+        decodes.release();
+        await playing;
+        expect(startedFromMs(context)).toBeCloseTo(0);
+    });
+
+    it("syncs beats to the stream, and stops them while it is paused", async () => {
+        const { music, playing, decodes } = await streaming();
+        await vi.waitFor(() => expect(music.beat().beatLength).toBeGreaterThan(0));
+        music.togglePause();
+        expect(music.beat().beatLength).toBe(0);
+        decodes.release();
+        await playing;
+    });
+
+    it("pausing before the stream is heard also stops the song it replaces", async () => {
+        const { music, set, context } = await setUp();
+        music.streamWhileDecoding = false;
+        await music.playSet(set, { fromPreview: true });
+        const replaced = lastSource(context);
+        music.streamWhileDecoding = true;
+        FakeAudioElement.playGate = new Promise(() => undefined);
+        const decodes = holdDecodes(context);
+        const playing = music.playSet(set, { fromPreview: true, restart: true });
+        await vi.waitFor(() => expect(FakeAudioElement.created).toHaveLength(1));
+        expect(replaced.stopped).toBe(false);
+
+        music.togglePause();
+        expect(music.isPlaying).toBe(false);
+        await vi.waitFor(() => expect(replaced.stopped).toBe(true));
+        decodes.release();
+        await playing;
+        expect(music.isPlaying).toBe(false);
     });
 });

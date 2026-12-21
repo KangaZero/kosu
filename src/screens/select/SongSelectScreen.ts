@@ -864,7 +864,7 @@ export class SongSelectScreen extends Screen {
         if (!set) return;
         const music = this.game.music;
         const now = music.current.value;
-        const loaded = now?.kind === "library" && now.set.key === set.key && !!music.currentTrack;
+        const loaded = now?.kind === "library" && now.set.key === set.key && music.seekable;
         this.appliedSetKey = set.key;
         if (loaded && !music.isPlaying) {
             void music.playSet(set);
