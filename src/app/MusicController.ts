@@ -142,8 +142,7 @@ export class MusicController {
             if (!file) throw new Error("no audio file");
             const bytes = await archive.readBytes(file);
             if (signal.aborted) return;
-            const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-            const track = await MusicTrack.decode(this.engine, buf, file);
+            const track = await MusicTrack.decode(this.engine, bytes.slice().buffer, file);
             if (signal.aborted) {
                 track.dispose();
                 return;
