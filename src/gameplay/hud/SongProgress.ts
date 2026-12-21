@@ -6,7 +6,7 @@ import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { counterText } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, PlayColors } from "@/ui/theme";
 
 const COLUMNS = 100;
 const GRAPH_H = 36;
@@ -113,8 +113,8 @@ export class SongProgress extends Container {
         if (fill !== this.drawnFill || this.w !== this.drawnWidth) {
             this.drawnFill = fill;
             this.drawnWidth = this.w;
-            this.bar.clear().rect(0, -BAR_H, this.w, BAR_H).fill({ color: 0xffffff, alpha: 0.12 });
-            this.bar.rect(0, -BAR_H, fill, BAR_H).fill({ color: 0xbbf4ff });
+            this.bar.clear().rect(0, -BAR_H, this.w, BAR_H).fill({ color: Colors.white, alpha: 0.12 });
+            this.bar.rect(0, -BAR_H, fill, BAR_H).fill({ color: PlayColors.songProgressFill });
         }
         const second = Math.floor(time / MILLISECONDS_PER_SECOND);
         if (second !== this.lastSecond) {

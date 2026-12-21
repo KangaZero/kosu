@@ -21,14 +21,14 @@ const LINE_LIFE = 10000;
 const ARROW_DURATION = 800;
 /** The centre line's width (lazer units before the 1.6× magic scale) and colour. */
 const CENTRE_LINE_WIDTH = 1.5;
-const CENTRE_LINE_COLOUR = 0xffffff;
+const CENTRE_LINE_COLOUR = Colors.white;
 /** A judgement line's width, lazer units. */
 const LINE_WIDTH = 3;
 /** The average arrow: width and height before its scale, the scale, and its colour. */
 const ARROW_WIDTH = 17;
 const ARROW_HEIGHT = 8;
 const ARROW_SCALE = 0.6;
-const ARROW_COLOUR = 0xffffff;
+const ARROW_COLOUR = Colors.white;
 /** Relative positions run from minus this (left edge) to this (right edge). */
 const MAX_RELATIVE_POSITION = 0.5;
 /** The arrow's running average: the share kept from the previous average and the share of each new hit. */
@@ -68,7 +68,7 @@ export class LegacyBarHitErrorMeter extends Container {
         const width = this.widestWindow * MAGIC;
         this.halfWidth = width / 2;
         const bars = new Graphics();
-        bars.rect(-width / 2, -HEIGHT, width, HEIGHT).fill({ color: 0x000000, alpha: 0.6 });
+        bars.rect(-width / 2, -HEIGHT, width, HEIGHT).fill({ color: Colors.black, alpha: 0.6 });
         // Widest first, so the narrower windows draw on top (lazer's window order).
         const barHeight = BAR_HEIGHT * MAGIC;
         for (const judgement of TIMED_HIT_RESULTS.toReversed()) {

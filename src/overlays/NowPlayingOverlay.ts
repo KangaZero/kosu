@@ -12,6 +12,7 @@ import { type ArtKey, artKey, cachedBeatmapArt, onlineArt } from "@/app/beatmapA
 import type { Game } from "@/app/Game";
 import type { NowPlaying } from "@/app/MusicController";
 import { Overlay } from "@/app/Overlay";
+import { cssRgba } from "@/core/color";
 import { formatTime } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
@@ -22,7 +23,7 @@ import { IconButton } from "@/ui/Button";
 import { fillCover } from "@/ui/coverFill";
 import { onPointerDownOutside } from "@/ui/outsideClick";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, UiColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const WIDTH = 400;
@@ -30,7 +31,7 @@ const HEIGHT = 130;
 const MARGIN = 10;
 const RADIUS = 5;
 /** Panel fill under the cover art (and in place of it when there is none). */
-const PANEL_BASE_COLOR = 0x26222c;
+const PANEL_BASE_COLOR = UiColors.nowPlayingPanel;
 /** Alpha the background starts from when a new cover arrives, before fading to opaque, 0–1. */
 const BACKGROUND_FADE_START_ALPHA = 0.4;
 /** Soft drop shadow: layer count, how far each layer grows past the last on every side, and its downward shift, px. */
@@ -56,6 +57,10 @@ const SEEK_BAR_HOVER_THICKNESS = 10;
 /** Skip a seek bar redraw when the fill would move less than this, px. */
 const SEEK_BAR_MIN_REDRAW_DISTANCE = 0.25;
 
+/** Opacity of the black shade over the background art, top and bottom. */
+const SHADE_TOP_ALPHA = 0.25;
+const SHADE_BOTTOM_ALPHA = 0.75;
+
 let shade: FillGradient | null = null;
 /** Bottom-weighted darkening so the controls stay readable on any cover. */
 function shadeGradient(): FillGradient {
@@ -64,8 +69,8 @@ function shadeGradient(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 0, y: 1 },
         colorStops: [
-            { offset: 0, color: "rgba(0,0,0,0.25)" },
-            { offset: 1, color: "rgba(0,0,0,0.75)" },
+            { offset: 0, color: cssRgba(Colors.black, SHADE_TOP_ALPHA) },
+            { offset: 1, color: cssRgba(Colors.black, SHADE_BOTTOM_ALPHA) },
         ],
         textureSpace: "local",
     });
@@ -109,7 +114,7 @@ class SeekBar extends UIComponent {
         const w = this._w,
             t = this.thickness,
             y = this._h - t;
-        this.g.clear().rect(0, y, w, t).fill({ color: 0x000000, alpha: 0.5 });
+        this.g.clear().rect(0, y, w, t).fill({ color: Colors.black, alpha: 0.5 });
         if (this.progress > 0) this.g.rect(0, y, w * this.progress, t).fill(Colors.yellow);
     }
 
@@ -282,7 +287,7 @@ export class NowPlayingOverlay extends Overlay {
     private drawBackground(): void {
         const g = this.bg.clear();
         g.roundRect(0, 0, WIDTH, HEIGHT, RADIUS).fill(PANEL_BASE_COLOR);
-        if (this.texture) fillCover(g, this.texture, 0, 0, WIDTH, HEIGHT, RADIUS, { color: 0x999999 });
+        if (this.texture) fillCover(g, this.texture, 0, 0, WIDTH, HEIGHT, RADIUS, { color: Colors.gray9 });
         g.roundRect(0, 0, WIDTH, HEIGHT, RADIUS).fill(shadeGradient());
     }
 
@@ -296,7 +301,7 @@ export class NowPlayingOverlay extends Overlay {
                 HEIGHT + i * SHADOW_LAYER_SPREAD * 2,
                 RADIUS + i * SHADOW_LAYER_SPREAD
             ).fill({
-                color: 0x000000,
+                color: Colors.black,
                 alpha: 0.06,
             });
         this.drawBackground();

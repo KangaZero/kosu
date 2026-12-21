@@ -20,7 +20,7 @@ import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, SelectColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const ROW_HEIGHT = 58;
@@ -47,7 +47,7 @@ const GRADE_BADGE_CENTRE_X = GRADE_BADGE_LEFT + GRADE_BADGE_WIDTH / 2;
 /** Score row: tallest a skin's small grade image is drawn; it also fits the pill's width (px). */
 const GRADE_IMAGE_MAX_HEIGHT = 34;
 /** Score row: grade letter tint on coloured pills (silver and failed pills use dark grey). */
-const GRADE_TEXT_TINT = 0x2a1a00;
+const GRADE_TEXT_TINT = SelectColors.gradeTextOnPill;
 /** Score row: avatar size and its left offset inside the strip (px). */
 const AVATAR_SIZE = 40;
 const AVATAR_LEFT = 66;
@@ -132,9 +132,9 @@ class ScoreRow extends UIComponent {
         super();
         // Every local score is this device's player.
         this.avatar = new Avatar(AVATAR_SIZE, avatar, { radius: 6 });
-        this.position_ = label("", { size: 17, weight: "700", color: 0xffffff });
+        this.position_ = label("", { size: 17, weight: "700", color: Colors.white });
         this.position_.anchor.set(ANCHOR_CENTRE);
-        this.grade = label("", { size: 15, weight: "800", italic: true, color: 0xffffff });
+        this.grade = label("", { size: 15, weight: "800", italic: true, color: Colors.white });
         this.grade.anchor.set(ANCHOR_CENTRE);
         this.player = label("", { size: 17, weight: "700" });
         this.stats = label("", { size: 13, weight: "600", color: Colors.grayC });
@@ -194,7 +194,7 @@ class ScoreRow extends UIComponent {
         this.bg
             .clear()
             .roundRect(boxX, 0, w - boxX, h, ROW_CORNER_RADIUS)
-            .fill({ color: 0x000000, alpha: this.hovered && r.hasReplay ? ROW_HOVER_ALPHA : ROW_ALPHA });
+            .fill({ color: Colors.black, alpha: this.hovered && r.hasReplay ? ROW_HOVER_ALPHA : ROW_ALPHA });
         this.position_.position.set(boxX / 2, h / 2);
         // Grade: a pill in the grade colour (lazer's DrawableRank), or the skin's small grade image.
         const skinned = smallGradeTexture(this.skin(), r.grade);
@@ -425,7 +425,7 @@ export class LocalLeaderboard extends UIComponent {
         this.tabBg
             .clear()
             .rect(0, TAB_HEIGHT - 2, w, 2)
-            .fill({ color: 0xffffff, alpha: 0.12 })
+            .fill({ color: Colors.white, alpha: 0.12 })
             .rect(
                 0,
                 TAB_HEIGHT - TAB_UNDERLINE_HEIGHT,

@@ -63,6 +63,6 @@ export class FpsCounter extends Container {
         this.bg
             .clear()
             .roundRect(-w + BACKGROUND_RIGHT_OVERHANG, -BACKGROUND_TOP, w, 24, Metrics.cornerRadius)
-            .fill({ color: 0x000000, alpha: 0.6 });
+            .fill({ color: Colors.black, alpha: 0.6 });
     }
 }

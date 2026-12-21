@@ -15,6 +15,7 @@ import { packColor } from "@/core/color";
 import { firstIndexAtOrAfter } from "@/core/search";
 import { elementAt } from "@/core/typeHelpers";
 import type { CancellableSound, TimedSounds } from "@/gameplay/TimedSounds";
+import { Colors } from "@/ui/theme";
 
 /** osu!'s storyboard space. */
 const SB_W = 640;
@@ -22,7 +23,7 @@ const SB_H = 480;
 /** Images larger than this are downscaled (and drawn scaled back up). */
 const MAX_TEXTURE = 4096;
 /** The storyboard area's mask fill: any opaque colour, only its shape matters. */
-const MASK_FILL = 0xffffff;
+const MASK_FILL = Colors.white;
 /** Letterbox borders narrower than this (screen px) stay hidden. */
 const MIN_BORDER_WIDTH = 0.5;
 /** A storyboard sample reached later than this (ms, a skip or a seek) is dropped instead of played. */

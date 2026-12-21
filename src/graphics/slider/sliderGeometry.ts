@@ -11,6 +11,7 @@
 import type { PathPoint } from "@/beatmap/types";
 import { CHANNEL_MAX, normalizedChannels, scaleColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
+import { Colors } from "@/ui/theme";
 
 /** Capsule quad layout: four corners of two floats (x, y) each, drawn as two triangles of three indices. */
 const CORNERS_PER_QUAD = 4;
@@ -38,7 +39,7 @@ const DEGENERATE_SEGMENT_LENGTH = 0.001;
 const RGBA_CHANNELS = 4;
 const ALPHA_OFFSET = 3;
 /** Track and border colour when neither the skin nor the combo gives one. */
-const FALLBACK_SLIDER_COLOR = 0xffffff;
+const FALLBACK_SLIDER_COLOR = Colors.white;
 
 export interface CapsuleQuads {
     pos: Float32Array;

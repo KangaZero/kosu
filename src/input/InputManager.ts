@@ -316,7 +316,7 @@ function isTextEditingKey(e: KeyboardEvent): boolean {
     if (e.altKey) return false;
     if (e.key.length === 1) return true;
     return (
-        ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Home", "End", "Shift", "Space"].includes(e.key) ||
+        ["Backspace", "Delete", "ArrowLeft", "ArrowRight", "Home", "End", "Shift"].includes(e.key) ||
         e.code === "ShiftLeft" ||
         e.code === "ShiftRight"
     );

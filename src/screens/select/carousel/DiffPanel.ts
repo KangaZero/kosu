@@ -1,7 +1,7 @@
 import { FillGradient, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { DifficultySummary } from "@/beatmap/types";
-import { lerpColor, scaleColor } from "@/core/color";
+import { cssRgba, lerpColor, scaleColor } from "@/core/color";
 import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
@@ -13,7 +13,7 @@ import type { LegacySkin } from "@/skin/LegacySkin";
 import type { Grade } from "@/storage/ScoreStore";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
-import { Colors, starColor, starTextColor } from "@/ui/theme";
+import { Colors, SelectColors, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const DIFF_HEIGHT = 56;
@@ -51,7 +51,7 @@ const PENDING_PILL_ALPHA = 0.55;
 /** Star row: outer radius of a fully lit star, px. */
 const STAR_SIZE = 5;
 /** Unselected background colour; selected, the star colour scaled to this brightness (0–1). */
-const IDLE_BACKGROUND = 0x30303e;
+const IDLE_BACKGROUND = SelectColors.difficultyIdle;
 const SELECTED_BACKGROUND_SHADE = 0.6;
 /** Background alpha when unselected, and how much full selection adds to it, 0–1. */
 const BACKGROUND_IDLE_ALPHA = 0.78;
@@ -72,6 +72,10 @@ const TRIANGLE_DARK_SHADE = 0.4;
 /** White hover wash alpha while hovered, 0–1. */
 const HOVER_WASH_ALPHA = 0.07;
 
+/** Opacity of the star-colour wash at its left edge and 60 % across (it fades to clear on the right). */
+const WASH_START_ALPHA = 0.55;
+const WASH_MIDDLE_ALPHA = 0.12;
+
 /** White → clear, tinted with the star colour per panel (one shared texture). */
 let washGradient: FillGradient | null = null;
 function starWash(): FillGradient {
@@ -80,9 +84,9 @@ function starWash(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 1, y: 0 },
         colorStops: [
-            { offset: 0, color: "rgba(255,255,255,0.55)" },
-            { offset: 0.6, color: "rgba(255,255,255,0.12)" },
-            { offset: 1, color: "rgba(255,255,255,0)" },
+            { offset: 0, color: cssRgba(Colors.white, WASH_START_ALPHA) },
+            { offset: 0.6, color: cssRgba(Colors.white, WASH_MIDDLE_ALPHA) },
+            { offset: 1, color: cssRgba(Colors.white, 0) },
         ],
         textureSpace: "local",
     });
@@ -127,7 +131,7 @@ export class DiffPanel extends UIComponent {
         this.version = label("", { size: 16, weight: "700" });
         this.mapper = label("", { size: 12, weight: "500", color: Colors.grayB });
         // White + tint: label styles are shared, so never mutate style.fill.
-        this.starText = label("", { size: 12, weight: "800", color: 0xffffff });
+        this.starText = label("", { size: 12, weight: "800", color: Colors.white });
         this.starText.anchor.set(ANCHOR_CENTRE);
         this.hoverWash.alpha = 0;
         this.addChild(
@@ -200,7 +204,7 @@ export class DiffPanel extends UIComponent {
         const g = this.decor;
         g.clear();
         // Difficulty icon: ring in the star colour around a soft core.
-        g.circle(ICON_CENTRE_X, h / 2, ICON_CORE_RADIUS).fill({ color: 0x000000, alpha: 0.35 });
+        g.circle(ICON_CENTRE_X, h / 2, ICON_CORE_RADIUS).fill({ color: Colors.black, alpha: 0.35 });
         g.circle(ICON_CENTRE_X, h / 2, ICON_RING_RADIUS).stroke({ width: 4, color });
         g.circle(ICON_CENTRE_X, h / 2, ICON_DOT_RADIUS).fill(color);
         fitText(this.version, this._w - VERSION_RESERVED_WIDTH, d.version);

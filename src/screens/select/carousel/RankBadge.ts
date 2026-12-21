@@ -6,7 +6,7 @@ import { rankingGradeElements } from "@/screens/results/rankingLayout";
 import type { LegacySkin, SkinTexture } from "@/skin/LegacySkin";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, SHEAR } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, SelectColors, SHEAR } from "@/ui/theme";
 
 export const RANK_BADGE_W = 38;
 export const RANK_BADGE_H = 17;
@@ -25,7 +25,7 @@ const SECOND_GLINT_LEFT = 0.74;
 const GLINT_WIDTH = 3;
 const GLINT_SLANT = 0.45;
 /** Grade letter colour on silver badges; on others, the grade colour scaled to this brightness (0–1). */
-const SILVER_TEXT_COLOR = 0x34343f;
+const SILVER_TEXT_COLOR = SelectColors.silverGradeText;
 const TEXT_SHADE = 0.3;
 /** Grade letter offset right and down from the badge centre, px. */
 const TEXT_NUDGE = 0.5;
@@ -56,7 +56,7 @@ export class RankBadge extends Container {
 
     constructor() {
         super();
-        this.text = label("", { size: 12, weight: "800", italic: true, color: 0xffffff });
+        this.text = label("", { size: 12, weight: "800", italic: true, color: Colors.white });
         this.text.anchor.set(ANCHOR_CENTRE);
         this.image.anchor.set(ANCHOR_CENTRE);
         this.image.visible = false;

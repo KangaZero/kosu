@@ -4,6 +4,7 @@ import { type FallingParticle, ParticleSpewer, particleAt, spewDirection } from 
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
+import { Colors } from "@/ui/theme";
 
 /** What the particles draw from (see CursorSkin.particles). */
 export interface ParticleSkin {
@@ -32,7 +33,7 @@ export interface ParticleState {
 const BREAK_PARTICLES_PER_SECOND = 20;
 const KIAI_PARTICLES_PER_SECOND = 60;
 /** Sprite tint that leaves the texture's own colours (kiai stars are untinted). */
-const NO_TINT = 0xffffff;
+const NO_TINT = Colors.white;
 
 /**
  * osu!stable's star2 cursor particles, ported from lazer's

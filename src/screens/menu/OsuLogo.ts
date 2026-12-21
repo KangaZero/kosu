@@ -205,7 +205,7 @@ export class OsuLogo extends UIComponent {
         this.ripple
             .clear()
             .circle(0, 0, r)
-            .stroke({ width: ringW * RIPPLE_WIDTH_SCALE, color: 0xffffff });
+            .stroke({ width: ringW * RIPPLE_WIDTH_SCALE, color: Colors.white });
         this.shadow.width = this.shadow.height = size * SHADOW_SIZE_SCALE;
         this.wordmark.scale.set((size / WORDMARK_REFERENCE_DIAMETER) * WORDMARK_SCALE);
         this.wordmark.position.set(0, size * WORDMARK_OFFSET_Y_SCALE);

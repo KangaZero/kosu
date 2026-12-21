@@ -10,7 +10,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
+import { Colors, Fonts, gradeColor, gradeLabel, ResultsColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -206,26 +206,26 @@ export class AccuracyCircle extends UIComponent {
             end: { x: 0, y: r },
             colorStops: passed
                 ? [
-                      { offset: 0, color: "#7CF6FF" },
-                      { offset: 1, color: "#BAFFA9" },
+                      { offset: 0, color: ResultsColors.accuracyPassFrom },
+                      { offset: 1, color: ResultsColors.accuracyPassTo },
                   ]
                 : [
-                      { offset: 0, color: "#ff8a8a" },
-                      { offset: 1, color: "#ff5a5a" },
+                      { offset: 0, color: ResultsColors.accuracyFailFrom },
+                      { offset: 1, color: ResultsColors.accuracyFailTo },
                   ],
             textureSpace: "global",
         });
 
         const gaugeW = r * GAUGE_W;
-        this.innerDisc.circle(0, 0, r * BANDS_R - INNER_DISC_INSET).fill({ color: 0x000000, alpha: 0.28 });
+        this.innerDisc.circle(0, 0, r * BANDS_R - INNER_DISC_INSET).fill({ color: Colors.black, alpha: 0.28 });
         // Background track: a touch wider inwards so no seam shows under the gauge.
         this.track
             .circle(0, 0, r - gaugeW / 2 - TRACK_SEAM_OVERLAP)
-            .stroke({ width: gaugeW + 1, color: 0x2f2f2f, alpha: 0.5 });
+            .stroke({ width: gaugeW + 1, color: ResultsColors.accuracyTrack, alpha: 0.5 });
 
         for (const b of BADGES) {
             const c = new Container();
-            const text = label(gradeLabel(b.grade), { size: 10, weight: "800", color: 0x16161c });
+            const text = label(gradeLabel(b.grade), { size: 10, weight: "800", color: ResultsColors.badgeText });
             text.anchor.set(ANCHOR_CENTRE);
             const width = Math.max(BADGE_MIN_WIDTH, text.width + BADGE_PADDING);
             const bg = new Graphics()

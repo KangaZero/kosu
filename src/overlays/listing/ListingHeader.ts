@@ -1,4 +1,5 @@
 import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi.js";
+import { cssRgba } from "@/core/color";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -42,6 +43,10 @@ const HINT_HEIGHT = 20;
 /** Space below the last row, px. */
 const BOTTOM_PADDING = 14;
 
+/** Opacity of the black shade over the cover, top and bottom. */
+const COVER_SHADE_TOP_ALPHA = 0.55;
+const COVER_SHADE_BOTTOM_ALPHA = 0.85;
+
 let coverShade: FillGradient | null = null;
 /** Darkens the search area's cover more toward the bottom. */
 function shadeGradient(): FillGradient {
@@ -50,8 +55,8 @@ function shadeGradient(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 0, y: 1 },
         colorStops: [
-            { offset: 0, color: "rgba(0,0,0,0.55)" },
-            { offset: 1, color: "rgba(0,0,0,0.85)" },
+            { offset: 0, color: cssRgba(Colors.black, COVER_SHADE_TOP_ALPHA) },
+            { offset: 1, color: cssRgba(Colors.black, COVER_SHADE_BOTTOM_ALPHA) },
         ],
         textureSpace: "local",
     });
@@ -123,7 +128,7 @@ export class ListingHeader extends UIComponent {
             rowHeight: TABS_H,
             idle: colors.light3,
             hover: colors.content2,
-            active: 0xffffff,
+            active: Colors.white,
             bar: { color: colors.highlight1, height: 3 },
         });
         this.search = new TextBox({

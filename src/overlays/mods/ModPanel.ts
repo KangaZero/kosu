@@ -8,7 +8,7 @@ import { menuModIcon, menuSkin } from "@/skin/MenuSkin";
 import { icon } from "@/ui/icons";
 import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, SHEAR } from "@/ui/theme";
+import { ColorProvider, Colors, SHEAR, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap, uiSounds } from "@/ui/UIContext";
 
@@ -52,7 +52,7 @@ const ACTIVE_PILL_BRIGHTNESS = 0.3;
 const ACTIVE_ACRONYM_LIGHTEN = 0.3;
 const IDLE_ACRONYM_BRIGHTNESS = 0.8;
 /** Tint of a skin's selection-mod-* image while the mod is off. */
-const IDLE_SKIN_ICON_TINT = 0x9a9a9a;
+const IDLE_SKIN_ICON_TINT = UiColors.modSkinIconIdle;
 /** Body scale while pressed, and the press and release durations (ms). */
 const PRESSED_SCALE = 0.98;
 const PRESS_DURATION = 300;
@@ -94,11 +94,11 @@ export class ModPanel extends UIComponent {
     constructor(readonly mod: ModInfo) {
         super();
         this.accent = modCategoryColor(mod.category);
-        this.acronym = label(mod.acronym, { size: 12, weight: "800", color: 0xffffff });
+        this.acronym = label(mod.acronym, { size: 12, weight: "800", color: Colors.white });
         this.acronym.anchor.set(ANCHOR_CENTRE);
-        this.title = label(mod.name, { size: 16, weight: "700", color: 0xffffff });
-        this.desc = label("", { size: 12, weight: "500", color: 0xffffff });
-        this.extended = label("", { size: 13, weight: "700", color: 0xffffff });
+        this.title = label(mod.name, { size: 16, weight: "700", color: Colors.white });
+        this.desc = label("", { size: 12, weight: "500", color: Colors.white });
+        this.extended = label("", { size: 13, weight: "700", color: Colors.white });
         this.skinIcon.anchor.set(ANCHOR_CENTRE);
         this.body.addChild(
             this.switchBg,

@@ -22,7 +22,7 @@ import { buttonRow, INITIAL_CONTROL_WIDTH, SettingsRow } from "@/overlays/settin
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
-import { KangaColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -57,7 +57,7 @@ const CAPTION_SLOT_GAP = 8;
  * clears the slot.
  */
 class BindingSlot extends UIComponent {
-    private readonly box = new Box({ color: 0x000000, alpha: SLOT_IDLE_ALPHA, radius: 5 });
+    private readonly box = new Box({ color: Colors.black, alpha: SLOT_IDLE_ALPHA, radius: 5 });
     private readonly text: Text;
     binding: string | null = null;
     listening = false;

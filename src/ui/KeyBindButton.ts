@@ -5,7 +5,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { codeLabel } from "@/input/bindings";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
-import { KangaColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -40,7 +40,7 @@ export class KeyBindButton extends UIComponent {
         super();
         this.caption = label(captionText, { size: 15, weight: "500" });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
-        this.keyBox = new Box({ color: 0x000000, alpha: 0.5, radius: 5 });
+        this.keyBox = new Box({ color: Colors.black, alpha: 0.5, radius: 5 });
         this.keyText = label("", { size: 14, weight: "700" });
         this.keyText.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.caption, this.keyBox, this.keyText);

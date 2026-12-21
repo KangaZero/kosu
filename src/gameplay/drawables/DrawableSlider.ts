@@ -30,6 +30,7 @@ import { type Drawable, shakeOffset } from "@/gameplay/drawables/DrawableHitCirc
 import { type SliderState, sliderBallPosition, sliderProgress, sliderSpan } from "@/gameplay/GameplayRules";
 import { SliderBody } from "@/graphics/slider/SliderRenderer";
 import type { SkinTexture } from "@/skin/LegacySkin";
+import { PlayColors } from "@/ui/theme";
 
 /** Follow area while tracking, in circle radii (matches the rules). */
 const FOLLOW_SCALE = 2.4;
@@ -56,7 +57,7 @@ const FIRST_SPAN_TICK_LEAD_FRACTION = 0.66;
 /** LegacySliderBall: each ball frame lasts this ÷ the slider velocity, in sixty-frame times (at least one). */
 const BALL_FRAME_VELOCITY_FACTOR = 0.15;
 /** LegacySliderBall's tint for the sliderb-nd underlay (near black). */
-const BALL_UNDERLAY_TINT = 0x050505;
+const BALL_UNDERLAY_TINT = PlayColors.sliderBallUnderlay;
 /** How long (ms) past the body's fade-out an ended slider is kept before it can be removed. */
 const REMOVAL_GRACE = 50;
 /** How long (ms) after a hit the head (its hit animation) keeps an ended slider from being removed. */
@@ -71,7 +72,7 @@ const TICK_FADE_IN = 150;
 const TICK_APPEAR_SCALE = 0.5;
 const TICK_GROW = 600;
 const TICK_HIT_SWELL = 0.5;
-const TICK_MISS_TINT = 0xff3333;
+const TICK_MISS_TINT = PlayColors.sliderTickMiss;
 const TICK_FADE_OUT = 150;
 /** A hit repeat fades out over this long (ms), or over one span if that is shorter. */
 const REPEAT_HIT_FADE = 300;

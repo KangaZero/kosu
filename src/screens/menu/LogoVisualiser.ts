@@ -1,5 +1,6 @@
 import { Container, Particle, ParticleContainer, Rectangle, type Texture } from "pixi.js";
 import { elementAt } from "@/core/typeHelpers";
+import { Colors } from "@/ui/theme";
 
 /** Number of bars to jump each update. */
 const INDEX_CHANGE = 5;
@@ -108,7 +109,7 @@ export class LogoVisualiser extends Container {
         this.addChild(this.particles);
         for (let r = 0; r < ROUNDS; r++) {
             for (let i = 0; i < BARS; i++) {
-                const p = new Particle({ texture, anchorX: 0, anchorY: 0.5, alpha: BAR_ALPHA, tint: 0xffffff });
+                const p = new Particle({ texture, anchorX: 0, anchorY: 0.5, alpha: BAR_ALPHA, tint: Colors.white });
                 this.bars.push(p);
                 this.particles.addParticle(p);
             }

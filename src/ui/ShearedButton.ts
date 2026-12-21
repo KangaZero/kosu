@@ -4,11 +4,11 @@ import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { type IconName, icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
-import { Colors, SHEAR } from "@/ui/theme";
+import { Colors, SHEAR, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** Sheared button body colour when `color` isn't given. */
-const DEFAULT_COLOR = 0x2b3a2e;
+const DEFAULT_COLOR = UiColors.shearedButton;
 /** Caption size when `fontSize` isn't given, px. */
 const DEFAULT_FONT_SIZE = 16;
 /** Button size when `width` / `height` aren't given, px. */

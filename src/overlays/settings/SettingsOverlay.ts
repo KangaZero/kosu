@@ -347,7 +347,7 @@ export class SettingsOverlay extends Overlay {
         this.edge
             .clear()
             .rect(SIDEBAR + CONTENT, 0, 2, ph)
-            .fill({ color: 0x000000, alpha: 0.35 });
+            .fill({ color: Colors.black, alpha: 0.35 });
         this.title.position.set(SIDEBAR + ROW_PAD, TITLE_TOP);
         this.subtitle.position.set(SIDEBAR + ROW_PAD, SUBTITLE_TOP);
         this.search.position.set(SIDEBAR + ROW_PAD, SEARCH_TOP);

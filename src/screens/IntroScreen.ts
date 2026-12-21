@@ -91,7 +91,7 @@ export class IntroScreen extends Screen {
         this.hint = label(this.isTouch() ? "tap to start" : "click anywhere to start", {
             size: 20,
             weight: "600",
-            color: 0xffffff,
+            color: Colors.white,
             letterSpacing: 2,
         });
         this.hint.anchor.set(ANCHOR_CENTRE);

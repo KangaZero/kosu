@@ -9,12 +9,12 @@ import type { KeyOverlayStyle } from "@/settings/Settings";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { counterText } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, PlayColors } from "@/ui/theme";
 
 const SIZE = 40;
 const GAP = 6;
-const KEY_COLOR = 0xffde59;
-const MOUSE_COLOR = 0xd287ff;
+const KEY_COLOR = PlayColors.keyCounterKey;
+const MOUSE_COLOR = PlayColors.keyCounterMouse;
 /** Gap between the counter column and the screen's right edge, HUD units. */
 const RIGHT_MARGIN = 8;
 /** Half-life of a key's light fading after release, ms. */
@@ -200,8 +200,8 @@ export class KeyCounter extends Container implements KeyOverlay {
 }
 
 /** lazer's LegacyKeyCounterDisplay active colours: keys, then mouse buttons. */
-const LEGACY_ACTIVE_TOP = 0xffde00;
-const LEGACY_ACTIVE_BOTTOM = 0xf8009e;
+const LEGACY_ACTIVE_TOP = PlayColors.legacyKeyActiveTop;
+const LEGACY_ACTIVE_BOTTOM = PlayColors.legacyKeyActiveBottom;
 const LEGACY_KEY_SIZE = 46;
 const LEGACY_SPACING = 1.2;
 const LEGACY_TOP = 7.35;
@@ -213,7 +213,7 @@ const LEGACY_TOP_ABOVE_MIDDLE = 64;
 /** A pressed key's scale. */
 const LEGACY_PRESSED_SCALE = 0.8;
 /** Sprite tint that leaves the texture's colours as they are. */
-const NO_TINT = 0xffffff;
+const NO_TINT = Colors.white;
 
 interface LegacyKey {
     holder: Container;

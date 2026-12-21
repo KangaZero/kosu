@@ -6,6 +6,7 @@ import { Disposer } from "@/core/Signal";
 import { BackgroundVideo } from "@/gameplay/BackgroundVideo";
 import { StoryboardView } from "@/gameplay/StoryboardView";
 import type { TimedSounds } from "@/gameplay/TimedSounds";
+import { Colors } from "@/ui/theme";
 
 /** What the background layers use of the game. */
 export type PlayBackgroundHost = Pick<Game, "settings" | "library" | "audio" | "skins" | "background">;
@@ -29,7 +30,7 @@ export interface BackgroundFrame {
 
 /** Where the video goes among the layers: above the black backing, below the storyboard. */
 const VIDEO_LAYER_INDEX = 1;
-const BACKING_COLOR = 0x000000;
+const BACKING_COLOR = Colors.black;
 
 /**
  * The play's background beyond the plain image, dimmed with it: a black

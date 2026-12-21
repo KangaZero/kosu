@@ -33,7 +33,7 @@ import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import { ContextMenu } from "@/ui/ContextMenu";
 import { label } from "@/ui/text";
-import { Colors, SHEAR } from "@/ui/theme";
+import { Colors, SelectColors, SHEAR, UiColors } from "@/ui/theme";
 import { uiSounds } from "@/ui/UIContext";
 
 /** Music/background/leaderboard follow the selection after this pause (lazer debounces too). */
@@ -184,7 +184,7 @@ export class SongSelectScreen extends Screen {
                 icon: "trash",
                 first: "Delete",
                 second: "this beatmap set",
-                color: 0xc23a5a,
+                color: UiColors.danger,
                 action: () => void this.confirmDelete(),
                 enabled: () => !!this.current,
             },
@@ -196,7 +196,13 @@ export class SongSelectScreen extends Screen {
                 action: () => void this.confirmClearScores(this.current?.set, this.current?.diff),
                 enabled: () => this.leaderboard.scores.length > 0,
             },
-            { icon: "fileImport", first: "Import", second: ".osz files", color: 0xd98a00, action: () => g.pickFiles() },
+            {
+                icon: "fileImport",
+                first: "Import",
+                second: ".osz files",
+                color: SelectColors.importAction,
+                action: () => g.pickFiles(),
+            },
             {
                 icon: "download",
                 first: "Browse",

@@ -19,7 +19,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, PlayColors } from "@/ui/theme";
 
 /** kosu's own countdown, for skins without the images (the default skin). */
 const OWN_COUNTDOWN: Record<CountdownElement, { text: string; color: number; size: number }> = {
@@ -34,7 +34,7 @@ const FULL_FRAME_ARROW = 384;
 /** Warning arrows drawn when the image isn't full-frame: two on each side. */
 const WARNING_ARROW_COUNT = 4;
 /** play-warningarrow's tint from skin.ini Version 2 (arrow-warning is never tinted). */
-const WARNING_ARROW_TINT = 0xff0000;
+const WARNING_ARROW_TINT = PlayColors.stableWarningArrow;
 /** kosu's own countdown text never gets smaller than this font size, px. */
 const MIN_OWN_COUNTDOWN_SIZE = 12;
 /** The left arrows' x inside the play area, as a fraction of its width (the right pair mirrors it). */

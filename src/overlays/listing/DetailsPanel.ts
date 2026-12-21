@@ -8,7 +8,7 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { lerpColor } from "@/core/color";
+import { cssRgba, lerpColor } from "@/core/color";
 import { formatCompactNumber, formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
@@ -102,6 +102,10 @@ const CARD_BOTTOM_PADDING = 12;
 /** Card scale the open animation grows from. */
 const OPEN_START_SCALE = 0.95;
 
+/** Opacity of the black shade over the header cover, top and bottom. */
+const HEADER_SHADE_TOP_ALPHA = 0.1;
+const HEADER_SHADE_BOTTOM_ALPHA = 0.85;
+
 let headerShade: FillGradient | null = null;
 function shadeGradient(): FillGradient {
     headerShade ??= new FillGradient({
@@ -109,8 +113,8 @@ function shadeGradient(): FillGradient {
         start: { x: 0, y: 0 },
         end: { x: 0, y: 1 },
         colorStops: [
-            { offset: 0, color: "rgba(0,0,0,0.1)" },
-            { offset: 1, color: "rgba(0,0,0,0.85)" },
+            { offset: 0, color: cssRgba(Colors.black, HEADER_SHADE_TOP_ALPHA) },
+            { offset: 1, color: cssRgba(Colors.black, HEADER_SHADE_BOTTOM_ALPHA) },
         ],
         textureSpace: "local",
     });
@@ -441,7 +445,7 @@ export class DetailsPanel extends UIComponent {
     // ------------------------------------------------------------------
 
     protected override onResize(w: number, h: number): void {
-        this.backdrop.clear().rect(0, 0, w, h).fill({ color: 0x000000, alpha: 0.6 });
+        this.backdrop.clear().rect(0, 0, w, h).fill({ color: Colors.black, alpha: 0.6 });
         const set = this.set;
         if (!set) return;
         const cw = Math.min(MAX_W, w - CARD_HORIZONTAL_MARGIN);
@@ -499,7 +503,8 @@ export class DetailsPanel extends UIComponent {
         const g = this.cover.clear();
         const w = this.cardW;
         drawRoundedRect(g, 0, 0, w, HEADER_H, RADIUS, "top").fill(this.colors.background2);
-        if (this.coverTex) fillCover(g, this.coverTex, 0, 0, w, HEADER_H, RADIUS, { corners: "top", color: 0xbbbbbb });
+        if (this.coverTex)
+            fillCover(g, this.coverTex, 0, 0, w, HEADER_H, RADIUS, { corners: "top", color: Colors.grayB });
         drawRoundedRect(g, 0, 0, w, HEADER_H, RADIUS, "top").fill(shadeGradient());
     }
 

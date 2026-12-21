@@ -1,5 +1,5 @@
 import { type BitmapText, Container, FillGradient, Graphics, Matrix, Sprite, type Text, type Texture } from "pixi.js";
-import { colorChannels } from "@/core/color";
+import { colorChannels, cssRgba } from "@/core/color";
 import { Easing, type EasingFn } from "@/core/easing";
 import { formatAccuracy, formatNumber } from "@/core/format";
 import { damp } from "@/core/math";
@@ -8,7 +8,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { canvasTexture } from "@/graphics/canvasTexture";
 import { fillCover } from "@/ui/coverFill";
 import { counterText, fitText, label } from "@/ui/text";
-import { SHEAR } from "@/ui/theme";
+import { Colors, PlayColors, SHEAR } from "@/ui/theme";
 
 // lazer's DrawableGameplayLeaderboardScore metrics (lazer units).
 const PANEL_HEIGHT = 38;
@@ -31,7 +31,7 @@ const RIGHT_LAYER_TOP_ALPHA = 0.1;
 const RIGHT_LAYER_BOTTOM_ALPHA = 0.3;
 const BORDER_TOP_ALPHA = 0.2;
 /** The avatar tile's fill when there is no picture. */
-const AVATAR_PLACEHOLDER_COLOUR = 0x1a1a1a;
+const AVATAR_PLACEHOLDER_COLOUR = PlayColors.leaderboardAvatarPlaceholder;
 /** Score box insets inside the right layer: left (past the avatar), right, top and bottom. */
 const SCORE_BOX_LEFT_PADDING = 4;
 const SCORE_BOX_RIGHT_PADDING = 20;
@@ -67,9 +67,9 @@ const MIN_VISIBLE_ALPHA = 0.001;
 export const MAX_SCORES = 50;
 
 /** OsuColour: Lime2 (first place), Orange2 (the player), Blue4 (everyone else). */
-const LIME = 0x99eb47;
-const ORANGE = 0xebc247;
-const BLUE = 0x2e576b;
+const LIME = PlayColors.leaderboardFirst;
+const ORANGE = PlayColors.leaderboardPlayer;
+const BLUE = PlayColors.leaderboardOther;
 
 /** The panel's right layer width (lazer's computeRightLayerWidth). */
 const EXPANDED_RIGHT = LEADERBOARD_WIDTH - EXTENDED_LEFT - AVATAR_SIZE / 2;
@@ -151,8 +151,8 @@ function fadeMask(top: boolean, bottom: boolean): Texture {
         const gradient = context.createLinearGradient(0, 0, 0, height);
         const edge = PANEL_HEIGHT / height;
         gradient.addColorStop(0, `rgba(255,255,255,${top ? 0 : 1})`);
-        gradient.addColorStop(edge, "rgba(255,255,255,1)");
-        gradient.addColorStop(1 - edge, "rgba(255,255,255,1)");
+        gradient.addColorStop(edge, cssRgba(Colors.white, 1));
+        gradient.addColorStop(1 - edge, cssRgba(Colors.white, 1));
         gradient.addColorStop(1, `rgba(255,255,255,${bottom ? 0 : 1})`);
         context.fillStyle = gradient;
         context.fillRect(0, 0, width, height);
@@ -206,7 +206,7 @@ class LeaderboardPanel extends Container {
     private readonly rightWidth = new Anim(COLLAPSED_RIGHT);
     private readonly componentsAlpha = new Anim(0);
     readonly layoutY = new Anim(0);
-    private colour = BLUE;
+    private colour: number = BLUE;
     private dirty = true;
     private shownScore = NaN;
     private shownAccuracy = NaN;
@@ -222,7 +222,11 @@ class LeaderboardPanel extends Container {
         this.sheared.addChild(this.shape);
         this.positionText = label("", { size: 14, weight: "600" });
         this.positionText.anchor.set(ANCHOR_CENTRE);
-        this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), { size: 18, weight: "700", color: 0x666666 });
+        this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), {
+            size: 18,
+            weight: "700",
+            color: Colors.gray6,
+        });
         this.initial.anchor.set(ANCHOR_CENTRE);
         this.nameText = label(entry.name, { size: 14, weight: "600" });
         this.nameText.anchor.set(0, 1);

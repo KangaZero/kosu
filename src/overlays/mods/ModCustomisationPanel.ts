@@ -24,7 +24,7 @@ import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ModCustomisationPanel constants. */
@@ -52,7 +52,7 @@ const COLLAPSE_GRACE_POSITION = 40;
 /** Slider value a difficulty override shows while unset and no beatmap difficulty is known. */
 const FALLBACK_DIFFICULTY_VALUE = 5;
 /** Header tint while no selected mod can be customised (lazer's Gray(0.6)), and its tween duration (ms). */
-const DISABLED_HEADER_TINT = 0x999999;
+const DISABLED_HEADER_TINT = Colors.gray9;
 const ENABLED_TINT_DURATION = 300;
 /** Body shadow: downward offset (px) and extra corner radius (px) beyond the body's. */
 const SHADOW_OFFSET_Y = 5;
@@ -66,7 +66,7 @@ const CHEVRON_SIZE = 16;
 const HEADER_SIDE_PADDING = 20;
 const CHEVRON_CENTRE_INSET = 8;
 /** Additive hover wash on the header: colour, and opacity (0–1) while hovered. */
-const HOVER_WASH_COLOR = 0x323232;
+const HOVER_WASH_COLOR = UiColors.modsHeaderHoverWash;
 const HOVER_WASH_ALPHA = 0.4;
 /** Duration (ms) of the header's expanded/collapsed tint change. */
 const EXPANDED_TINT_DURATION = 500;
@@ -367,7 +367,7 @@ export class ModCustomisationPanel extends UIComponent {
         this.contentBg
             .clear()
             .roundRect(0, SHADOW_OFFSET_Y, w, h, RADIUS + SHADOW_EXTRA_RADIUS)
-            .fill({ color: 0x000000, alpha: 0.25 })
+            .fill({ color: Colors.black, alpha: 0.25 })
             .roundRect(0, 0, w, h, RADIUS)
             .fill(modColors.dark3)
             .roundRect(BORDER, BORDER, w - BORDER * 2, h - BORDER * 2, RADIUS - BORDER)
@@ -450,7 +450,7 @@ class CustomisationHeader extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.bg.clear().roundRect(0, 0, w, h, RADIUS).fill(Colors.white);
         this.hoverWash.clear().roundRect(0, 0, w, h, RADIUS).fill(HOVER_WASH_COLOR);
-        this.flash.clear().roundRect(0, 0, w, h, RADIUS).fill({ color: 0xffffff, alpha: 0.4 });
+        this.flash.clear().roundRect(0, 0, w, h, RADIUS).fill({ color: Colors.white, alpha: 0.4 });
         this.title.position.set(HEADER_SIDE_PADDING, h / 2);
         this.chevron.position.set(w - HEADER_SIDE_PADDING - CHEVRON_CENTRE_INSET, h / 2);
     }

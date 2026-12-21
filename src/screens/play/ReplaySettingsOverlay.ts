@@ -139,7 +139,7 @@ class ReplaySeekBar extends UIComponent {
         this.g
             .clear()
             .roundRect(0, y - t / 2, w, t, t / 2)
-            .fill({ color: 0xffffff, alpha: 0.2 })
+            .fill({ color: Colors.white, alpha: 0.2 })
             .roundRect(0, y - t / 2, Math.max(t, x), t, t / 2)
             .fill(colours.highlight1)
             .circle(x, y, this.hovered || this.dragging ? NUB_HOVER_RADIUS : NUB_RADIUS)

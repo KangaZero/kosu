@@ -12,12 +12,12 @@ import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { TextBox } from "@/ui/TextBox";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, SelectColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 // lazer's OsuColour.GreySeaFoam* (ManageCollectionsDialog / DrawableCollectionListItem).
-const SEAFOAM_DARK = 0x2c3532;
-const SEAFOAM_DARKER = 0x1e2422;
+const SEAFOAM_DARK = SelectColors.collectionsSeafoamDark;
+const SEAFOAM_DARKER = SelectColors.collectionsSeafoamDarker;
 /** osu-framework's Darken(0.5) on a named collection's box: every channel ÷ (1 + 0.5). */
 const COLLECTION_BOX_DARKEN = 0.5;
 const ITEM_H = 45;
@@ -28,7 +28,7 @@ const GAP = 6;
 /** Trash icon size on the delete button (px). */
 const TRASH_ICON_SIZE = 13;
 /** Delete button colour while hovered, and how long the tint change takes (ms). */
-const DELETE_HOVER_COLOR = 0xff4455;
+const DELETE_HOVER_COLOR = SelectColors.collectionDeleteHover;
 const HOVER_TINT_DURATION = 150;
 /** Gap between the item count's right edge and the end of the name box (px). */
 const COUNT_TEXT_RIGHT_INSET = 14;
@@ -153,7 +153,7 @@ export class ManageCollectionsDialog extends Overlay {
         this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("Manage collections", { size: 26, weight: "500" });
         this.title.anchor.set(ANCHOR_CENTRE);
-        this.closeButton = new IconButton("close", { size: 34, color: 0xffffff });
+        this.closeButton = new IconButton("close", { size: 34, color: Colors.white });
         this.closeButton.onActivate = () => this.hide();
         this.emptyText = label("No collections yet. Name one below to create it.", {
             size: 14,

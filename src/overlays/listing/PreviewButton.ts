@@ -160,7 +160,7 @@ export class PreviewButton extends UIComponent {
         this.disc
             .clear()
             .circle(w / 2, h / 2, Math.min(w, h) / 2)
-            .fill({ color: 0x000000, alpha: 1 });
+            .fill({ color: Colors.black, alpha: 1 });
         this.disc.alpha = this.discAlpha;
         this.layoutGlyph();
         this.lastDrawn = -1;

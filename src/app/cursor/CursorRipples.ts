@@ -3,6 +3,7 @@ import { Ease } from "@/app/cursor/transforms";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
+import { Colors } from "@/ui/theme";
 
 /** CursorRipple: grows 0.1 → 1 (Easing.Out) while fading out, both over 700 ms. */
 const DURATION = 700;
@@ -20,7 +21,7 @@ function defaultRing(): GraphicsContext {
         // A masked border is drawn inside the edge: the stroke's centre sits half a border in.
         ringContext = new GraphicsContext()
             .circle(0, 0, r - DEFAULT_BORDER / 2)
-            .stroke({ width: DEFAULT_BORDER, color: 0xffffff });
+            .stroke({ width: DEFAULT_BORDER, color: Colors.white });
     }
     return ringContext;
 }

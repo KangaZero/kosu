@@ -130,7 +130,7 @@ export class FooterModsButton extends FooterButton {
 
     constructor(glowTexture: Texture) {
         super("mods", Colors.yellow, glowTexture);
-        this.multiplier = label("", { size: 14, weight: "700", color: 0xffffff });
+        this.multiplier = label("", { size: 14, weight: "700", color: Colors.white });
         this.multiplier.anchor.set(0, ANCHOR_CENTRE);
         // No mods until setMods: the plain caption layout.
         this.icons.visible = false;
@@ -218,9 +218,9 @@ export class SongSelectFooter extends UIComponent {
         this.bg
             .clear()
             .rect(0, 0, w, h)
-            .fill({ color: 0x000000, alpha: 0.6 })
+            .fill({ color: Colors.black, alpha: 0.6 })
             .rect(0, 0, w, 1)
-            .fill({ color: 0xffffff, alpha: 0.08 });
+            .fill({ color: Colors.white, alpha: 0.08 });
         this.back.position.set(0, 0);
         let x = 150;
         for (const b of this.buttons) {

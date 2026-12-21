@@ -103,7 +103,7 @@ export class FilterControl extends UIComponent {
         this.search = new SearchTextBox({
             placeholder: "type to search",
             icon: "search",
-            color: 0x000000,
+            color: Colors.black,
             alpha: 0.55,
             keepFocusOnCommit: true,
             maxLength: 200,
@@ -177,7 +177,7 @@ export class FilterControl extends UIComponent {
                 0
             );
         }
-        g.fill({ color: 0x000000, alpha: 0.6 });
+        g.fill({ color: Colors.black, alpha: 0.6 });
         this.hitArea = { contains: (x: number, y: number) => y >= 0 && y <= h && x >= skew * (1 - y / h) && x <= w };
         const left = this.fullWidth ? FULL_WIDTH_LEFT_PADDING : CORNER_LEFT_PADDING;
         const right = 20;

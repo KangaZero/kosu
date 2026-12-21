@@ -62,7 +62,7 @@ export class Checkbox extends UIComponent {
         this.nub
             .clear()
             .roundRect(x + 1, y + 1, w - 2, nubH - 2, nubH / 2)
-            .stroke({ width: 2, color: 0xffffff });
+            .stroke({ width: 2, color: Colors.white });
         this.nub.tint = this.hovered ? KangaColors.foreground : this.accent;
         this.nubFill
             .clear()

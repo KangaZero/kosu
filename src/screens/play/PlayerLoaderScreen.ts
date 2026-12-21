@@ -36,7 +36,7 @@ import { Checkbox } from "@/ui/Checkbox";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, starColor, starTextColor } from "@/ui/theme";
+import { ColorProvider, Colors, PlayColors, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** The loader shows at least this long so the metadata can be read (lazer: PlayerPushDelay). */
@@ -72,7 +72,7 @@ const STAR_PILL_PADDING = 16;
 const METADATA_LINES_TOP_GAP = 40;
 const METADATA_LINES_BOTTOM_GAP = 20;
 /** The thumbnail's backing until the beatmap art loads. */
-const THUMB_PLACEHOLDER_COLOR = 0x2a2a35;
+const THUMB_PLACEHOLDER_COLOR = PlayColors.loaderThumbPlaceholder;
 /** The settings panel shows only on screens at least this wide (px). */
 const MIN_WIDTH_FOR_PANEL = 760;
 /** Total space kept clear around the metadata vertically and horizontally when it scales down (px). */
@@ -383,7 +383,7 @@ export class PlayerLoaderScreen extends Screen {
             this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(coverFill(this.thumbTexture, x, y, THUMB_W, THUMB_H));
         else this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(THUMB_PLACEHOLDER_COLOR);
         // lazer's LoadingLayer(dimBackground: true) over the thumbnail.
-        this.thumbShade.clear().roundRect(x, y, THUMB_W, THUMB_H, 10).fill({ color: 0x000000, alpha: 0.5 });
+        this.thumbShade.clear().roundRect(x, y, THUMB_W, THUMB_H, 10).fill({ color: Colors.black, alpha: 0.5 });
     }
 
     protected override onResize(w: number, h: number): void {

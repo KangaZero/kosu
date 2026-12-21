@@ -12,7 +12,7 @@ import { HALF_HEALTH } from "@/screens/results/rankingLayout";
 import { easeOutQuint, errorStats, formatSigned, hitWindowsFor, timingHistogram } from "@/screens/results/resultsMath";
 import { PANEL_H } from "@/screens/results/ScorePanel";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, ResultsColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const STATS_W = 480;
@@ -114,8 +114,8 @@ export class StatisticsPanel extends UIComponent {
         this.binWidth = hist.binWidth;
         this.range = hist.range;
 
-        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).fill({ color: 0x1b1b22, alpha: 0.94 });
-        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).stroke({ width: 1, color: 0xffffff, alpha: 0.06 });
+        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).fill({ color: ResultsColors.panel, alpha: 0.94 });
+        this.bg.roundRect(0, 0, STATS_W, PANEL_H, RADIUS).stroke({ width: 1, color: Colors.white, alpha: 0.06 });
         this.addChild(this.bg);
 
         // --- timing distribution -------------------------------------------
@@ -137,13 +137,13 @@ export class StatisticsPanel extends UIComponent {
 
         const axis = new Graphics();
         const baseY = HIST_TOP + HIST_H;
-        axis.rect(PAD, baseY, this.histW, 1).fill({ color: 0xffffff, alpha: 0.15 });
+        axis.rect(PAD, baseY, this.histW, 1).fill({ color: Colors.white, alpha: 0.15 });
         axis.rect(
             PAD + this.histW / 2 - ZERO_LINE_WIDTH / 2,
             HIST_TOP - ZERO_LINE_OVERHANG,
             ZERO_LINE_WIDTH,
             HIST_H + 10
-        ).fill({ color: 0xffffff, alpha: 0.25 });
+        ).fill({ color: Colors.white, alpha: 0.25 });
         this.addChild(axis, this.bars);
         const early = label("early", { size: 12, weight: "700", color: Colors.grayA });
         early.position.set(PAD, baseY + AXIS_LABEL_GAP);
@@ -172,9 +172,9 @@ export class StatisticsPanel extends UIComponent {
         this.addChild(this.heading("Health", GRAPH_TOP - HEALTH_HEADING_OFFSET));
         const graphBg = new Graphics()
             .roundRect(PAD, GRAPH_TOP, this.histW, GRAPH_H, GRAPH_CORNER_RADIUS)
-            .fill({ color: 0x000000, alpha: 0.25 })
+            .fill({ color: Colors.black, alpha: 0.25 })
             .rect(PAD, GRAPH_TOP + GRAPH_H / 2, this.histW, 1)
-            .fill({ color: 0xffffff, alpha: 0.08 });
+            .fill({ color: Colors.white, alpha: 0.08 });
         this.addChild(graphBg, this.graphLayer, this.graphMask);
         this.drawHealth();
         this.graphLayer.mask = this.graphMask;

@@ -54,7 +54,9 @@ export function textStyle(o: TextOptions): TextStyle {
             letterSpacing: o.letterSpacing ?? 0,
             ...(o.lineHeight !== undefined && { lineHeight: o.lineHeight }),
             padding: 2,
-            ...(o.shadow && { dropShadow: { alpha: 0.45, blur: 4, color: 0x000000, distance: 1, angle: Math.PI / 2 } }),
+            ...(o.shadow && {
+                dropShadow: { alpha: 0.45, blur: 4, color: Colors.black, distance: 1, angle: Math.PI / 2 },
+            }),
         });
         styleCache.set(key, s);
     }

@@ -24,7 +24,7 @@ import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { SkinChain } from "@/skin/SkinChain";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { fitText, label } from "@/ui/text";
-import { Colors, Fonts, gradeColor, gradeLabel } from "@/ui/theme";
+import { Colors, Fonts, gradeColor, gradeLabel, ResultsColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Centre height of the pp under the grade (McOsu: 400 of its 480 units). */
@@ -64,8 +64,8 @@ const COUNTS_PER_COLUMN = 3;
 /** Fallback mod icon size (px) when the skin has no image for a mod. */
 const MOD_ICON_SIZE = 40;
 /** HP graph line colours: at or above half health, and below. */
-const HEALTH_HIGH_COLOR = 0x99ff33;
-const HEALTH_LOW_COLOR = 0xff3333;
+const HEALTH_HIGH_COLOR = ResultsColors.healthHigh;
+const HEALTH_LOW_COLOR = ResultsColors.healthLow;
 
 /** Song info in the header bar: the title's widest size, and the text's left edge (stable units). */
 const SONG_TITLE_MAX_WIDTH = 640;
@@ -380,7 +380,7 @@ export class LegacyRanking extends UIComponent {
         const t = label(`${Math.round(pp).toLocaleString()}pp`, {
             size: 44,
             weight: "800",
-            color: 0xffffff,
+            color: Colors.white,
             shadow: true,
         });
         t.anchor.set(ANCHOR_CENTRE);
@@ -396,7 +396,7 @@ export class LegacyRanking extends UIComponent {
         this.wide = wide;
         // Narrower than 4:3: centre the 768-high space vertically.
         this.content.position.set(0, Math.max(0, (h - REFERENCE_HEIGHT * s) / 2));
-        this.header.clear().rect(0, 0, wide, L.headerHeight).fill({ color: 0x000000, alpha: 0.8 });
+        this.header.clear().rect(0, 0, wide, L.headerHeight).fill({ color: Colors.black, alpha: 0.8 });
         if (this.title) {
             this.title.position.set(wide - L.title.right, L.title.y);
             // Long song titles stop short of ranking-title.

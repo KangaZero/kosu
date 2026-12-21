@@ -1,5 +1,6 @@
 import { hslColor, lerpColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
+import type { ModCategory } from "@/gameplay/mods";
 import { RankStatus } from "@/online/rankStatus";
 import type { Grade } from "@/storage/ScoreStore";
 
@@ -106,6 +107,121 @@ export const KangaMetrics = {
     accentEdgeHeight: 3,
     /** Opacity of drifting outline hexagons over a card. */
     driftAlpha: 0.45,
+} as const;
+
+/*
+ * Colours by role. Every colour the app draws lives in this file (the skin
+ * code's osu!-format defaults excepted), so the look is tuned in one place;
+ * the colours-in-theme lint rule (biome-plugins/) keeps it that way.
+ */
+
+/** lazer's OsuColour.ForModType: one accent per mod category (mod icons, results pills). */
+export const ModTypeColors: Readonly<Record<ModCategory, number>> = {
+    reduction: 0xb2ff66,
+    increase: 0xff6666,
+    conversion: 0x8c66ff,
+    automation: 0x66ccff,
+};
+
+/** Shared widgets and overlays. */
+export const UiColors = {
+    /** A destructive action's accent (delete buttons). */
+    danger: 0xc23a5a,
+    /** Context menu: background (OsuColour.ContextMenuGray), hovered item, destructive item (OsuColour.Red1). */
+    contextMenu: 0x223034,
+    contextMenuHover: 0x172023,
+    contextMenuDestructive: 0xff6666,
+    /** Sheared button body when no colour is given. */
+    shearedButton: 0x2b3a2e,
+    /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), additive header hover wash, extended-text tab, acronym text, and a skin's mod image while the mod is off. */
+    modsDimmedColumn: 0x808080,
+    modsHeaderHoverWash: 0x323232,
+    modIconExtendedTab: 0x1f1f24,
+    modIconAcronym: 0x1f1f1f,
+    modSkinIconIdle: 0x9a9a9a,
+    /** Beatmap listing card cover tint, at rest and hovered (dimmed so the text stays legible). */
+    listingCoverIdle: 0x707070,
+    listingCoverHovered: 0xa0a0a0,
+    /** Now playing: panel fill under the cover art. */
+    nowPlayingPanel: 0x26222c,
+    /** Settings → kosu skin preview: its backing panel. */
+    skinPreviewBackground: 0x15151c,
+    /** Canvas key-overlay fallback (when the skin has no key images): key face gradient bottom, face outline, and the well behind the keys. */
+    keyOverlayFaceBottom: 0xd9d9e0,
+    keyOverlayOutline: 0x28283c,
+    keyOverlayWell: 0x141420,
+} as const;
+
+/** Song select. */
+export const SelectColors = {
+    /** Star-rating change arrows in the info wedge: harder (red) and easier (blue). */
+    harder: 0xff6666,
+    easier: 0x66ccff,
+    /** Fills until beatmap art loads (or when there is none): info wedge, set panel, details dialog cover. */
+    wedgePlaceholder: 0x2c2c38,
+    setPanelPlaceholder: 0x3a3a4a,
+    detailsCoverPlaceholder: 0x2a2a36,
+    /** Beatmap details dialog card. */
+    detailsCard: 0x1e1c24,
+    /** Unselected difficulty panel background. */
+    difficultyIdle: 0x30303e,
+    /** Grade letters: on coloured leaderboard pills, and on silver rank badges. */
+    gradeTextOnPill: 0x2a1a00,
+    silverGradeText: 0x34343f,
+    /** Footer "Import .osz files" action. */
+    importAction: 0xd98a00,
+    /** Manage collections dialog (lazer's OsuColour.GreySeaFoam*), and the delete button while hovered. */
+    collectionsSeafoamDark: 0x2c3532,
+    collectionsSeafoamDarker: 0x1e2422,
+    collectionDeleteHover: 0xff4455,
+} as const;
+
+/** Gameplay, its HUD and the pause/loading screens. */
+export const PlayColors = {
+    /** Thumbnail backing on the loading screen until the beatmap art loads. */
+    loaderThumbPlaceholder: 0x2a2a35,
+    /** Fail animation flash. */
+    failFlash: 0xff0000,
+    /** play-warningarrow: tinted by skin.ini Version 2, and the blue it takes standing in for arrow-pause. */
+    stableWarningArrow: 0xff0000,
+    pauseWarningArrow: 0x3399ff,
+    /** LegacySliderBall's sliderb-nd underlay (near black), and a missed slider tick. */
+    sliderBallUnderlay: 0x050505,
+    sliderTickMiss: 0xff3333,
+    /** Song progress bar fill. */
+    songProgressFill: 0xbbf4ff,
+    /** Legacy (circular) song progress during the intro (lime). */
+    legacySongProgressIntro: 0xc7ff2f,
+    /** Health bar fill as HP empties. */
+    healthEmpty: 0xff0000,
+    /** Key counter: keys and mouse buttons, then lazer's LegacyKeyCounterDisplay active gradient. */
+    keyCounterKey: 0xffde59,
+    keyCounterMouse: 0xd287ff,
+    legacyKeyActiveTop: 0xffde00,
+    legacyKeyActiveBottom: 0xf8009e,
+    /** In-game leaderboard (OsuColour Lime2 first place, Orange2 the player, Blue4 everyone else) and its empty avatar tile. */
+    leaderboardFirst: 0x99eb47,
+    leaderboardPlayer: 0xebc247,
+    leaderboardOther: 0x2e576b,
+    leaderboardAvatarPlaceholder: 0x1a1a1a,
+} as const;
+
+/** Results screen. */
+export const ResultsColors = {
+    /** Score and statistics panel fill, and the score panel's header. */
+    panel: 0x1b1b22,
+    panelHeader: 0x262630,
+    /** Dark text on light badges and pills (grade badges, mod pills). */
+    badgeText: 0x16161c,
+    /** Accuracy circle: the gauge's track, and its fill gradients for a pass and a fail. */
+    accuracyTrack: 0x2f2f2f,
+    accuracyPassFrom: 0x7cf6ff,
+    accuracyPassTo: 0xbaffa9,
+    accuracyFailFrom: 0xff8a8a,
+    accuracyFailTo: 0xff5a5a,
+    /** osu!stable ranking HP graph: at or above half health, and below. */
+    healthHigh: 0x99ff33,
+    healthLow: 0xff3333,
 } as const;
 
 /** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */

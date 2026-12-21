@@ -168,7 +168,7 @@ export class BeatmapOffsetControl extends UIComponent {
         const real = this.errors.map((e) => e / this.rate);
         const bins = errorHistogram(real, GRAPH_RANGE, GRAPH_BINS);
         const bw = w / GRAPH_BINS;
-        g.roundRect(0, y, w, GRAPH_H, GRAPH_CORNER_RADIUS).fill({ color: 0x000000, alpha: 0.25 });
+        g.roundRect(0, y, w, GRAPH_H, GRAPH_CORNER_RADIUS).fill({ color: Colors.black, alpha: 0.25 });
         bins.forEach((v, i) => {
             if (v <= 0) return;
             const bh = Math.max(2, v * (GRAPH_H - BAR_INSET * 2));
@@ -185,7 +185,7 @@ export class BeatmapOffsetControl extends UIComponent {
             y + CENTRE_LINE_INSET,
             CENTRE_LINE_WIDTH,
             GRAPH_H - CENTRE_LINE_INSET * 2
-        ).fill({ color: 0xffffff, alpha: 0.5 });
+        ).fill({ color: Colors.white, alpha: 0.5 });
         const mx = w / 2 + clamp(this.suggestion.average / GRAPH_RANGE, -1, 1) * (w / 2);
         g.poly([mx - MEAN_MARKER_HALF_WIDTH, y - 1, mx + MEAN_MARKER_HALF_WIDTH, y - 1, mx, y + MEAN_MARKER_TIP]).fill(
             Colors.yellow

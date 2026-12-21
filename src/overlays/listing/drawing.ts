@@ -131,7 +131,7 @@ export class Statistic extends Container {
         this.addChild(this.glyph, this.value);
     }
 
-    set(value: string, glyph?: keyof typeof Icons, tint = 0xffffff): void {
+    set(value: string, glyph?: keyof typeof Icons, tint: number = Colors.white): void {
         if (glyph) this.glyph.text = Icons[glyph];
         this.glyph.tint = tint;
         this.value.text = value;

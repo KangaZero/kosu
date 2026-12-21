@@ -1,5 +1,7 @@
+import { cssRgba } from "@/core/color";
 import { canvasTexture } from "@/graphics/canvasTexture";
 import type { SkinTexture } from "@/skin/LegacySkin";
+import { Colors, UiColors } from "@/ui/theme";
 
 /**
  * kosu's own stand-ins for osu!'s inputoverlay-key and
@@ -29,17 +31,27 @@ const BACKGROUND_TEXTURE_WIDTH = 386;
 const BACKGROUND_TEXTURE_HEIGHT = 110;
 const BACKGROUND_CORNER_RADIUS = 18;
 
+/** Opacity of a key's dark outline. */
+const KEY_OUTLINE_ALPHA = 0.45;
+/** Opacity of the white sheen across a key's top. */
+const KEY_SHEEN_ALPHA = 0.55;
+/** Opacity of the background well at its top and bottom (it darkens downwards). */
+const WELL_TOP_ALPHA = 0.55;
+const WELL_BOTTOM_ALPHA = 0.75;
+/** Opacity of the well's light outline. */
+const WELL_OUTLINE_ALPHA = 0.25;
+
 export function fallbackKeyTexture(): SkinTexture {
     key ??= {
         texture: canvasTexture(KEY_TEXTURE_WIDTH, KEY_TEXTURE_HEIGHT, (g, w, h) => {
             const grad = g.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "#ffffff");
-            grad.addColorStop(1, "#d9d9e0");
+            grad.addColorStop(0, cssRgba(Colors.white, 1));
+            grad.addColorStop(1, cssRgba(UiColors.keyOverlayFaceBottom, 1));
             rounded(g, KEY_INSET, KEY_INSET, w - 2 * KEY_INSET, h - 2 * KEY_INSET, KEY_CORNER_RADIUS);
             g.fillStyle = grad;
             g.fill();
             g.lineWidth = KEY_OUTLINE_WIDTH;
-            g.strokeStyle = "rgba(40, 40, 60, 0.45)";
+            g.strokeStyle = cssRgba(UiColors.keyOverlayOutline, KEY_OUTLINE_ALPHA);
             g.stroke();
             // A soft top sheen, like a keycap.
             rounded(
@@ -50,7 +62,7 @@ export function fallbackKeyTexture(): SkinTexture {
                 (h - 2 * SHEEN_TOP_INSET) * SHEEN_HEIGHT_FRACTION,
                 SHEEN_CORNER_RADIUS
             );
-            g.fillStyle = "rgba(255, 255, 255, 0.55)";
+            g.fillStyle = cssRgba(Colors.white, KEY_SHEEN_ALPHA);
             g.fill();
         }),
         scale: 0.5,
@@ -71,12 +83,12 @@ export function fallbackBackgroundTexture(): SkinTexture {
             g.quadraticCurveTo(0, h, 0, h - BACKGROUND_CORNER_RADIUS);
             g.closePath();
             const grad = g.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, "rgba(20, 20, 32, 0.55)");
-            grad.addColorStop(1, "rgba(20, 20, 32, 0.75)");
+            grad.addColorStop(0, cssRgba(UiColors.keyOverlayWell, WELL_TOP_ALPHA));
+            grad.addColorStop(1, cssRgba(UiColors.keyOverlayWell, WELL_BOTTOM_ALPHA));
             g.fillStyle = grad;
             g.fill();
             g.lineWidth = 2;
-            g.strokeStyle = "rgba(255, 255, 255, 0.25)";
+            g.strokeStyle = cssRgba(Colors.white, WELL_OUTLINE_ALPHA);
             g.stroke();
         }),
         scale: 0.5,

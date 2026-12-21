@@ -157,9 +157,9 @@ export class SkipButton extends UIComponent {
         this.bg
             .clear()
             .roundRect(0, 0, w, h, 10)
-            .fill({ color: 0x000000, alpha: 0.5 })
+            .fill({ color: Colors.black, alpha: 0.5 })
             .roundRect(0, 0, w, h, 10)
-            .stroke({ width: 2, color: 0xffffff, alpha: 0.25 });
+            .stroke({ width: 2, color: Colors.white, alpha: 0.25 });
         this.caption.position.set(w / 2 - CAPTION_OFFSET, h / 2 - CONTENT_LIFT);
         this.chevrons.forEach((c, i) => {
             c.position.set(w / 2 + CHEVRONS_OFFSET + i * CHEVRON_SPACING, h / 2 - CONTENT_LIFT);
@@ -199,7 +199,7 @@ export class SkipButton extends UIComponent {
         this.bar
             .clear()
             .roundRect(BAR_MARGIN, h - BAR_BOTTOM_OFFSET, barW, BAR_HEIGHT, BAR_HEIGHT / 2)
-            .fill({ color: 0xffffff, alpha: 0.7 });
+            .fill({ color: Colors.white, alpha: 0.7 });
     }
 
     protected override onHoverChange(hovered: boolean): void {
