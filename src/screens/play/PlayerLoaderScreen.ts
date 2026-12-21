@@ -279,8 +279,7 @@ export class PlayerLoaderScreen extends Screen {
                 g.music.pause();
                 const bytes = await archive.readBytes(audioName);
                 if (this.cancelled) return;
-                const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-                track = await MusicTrack.decode(g.audio, buf, audioName);
+                track = await MusicTrack.decode(g.audio, bytes.slice().buffer, audioName);
             }
             // Owned from here on: a cancel hands it back to the menu music.
             this.track = track;

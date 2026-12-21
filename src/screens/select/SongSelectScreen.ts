@@ -456,7 +456,11 @@ export class SongSelectScreen extends Screen {
         if (!sel || this.appliedSetKey === sel.set.key) return;
         this.appliedSetKey = sel.set.key;
         void this.game.setBackgroundForSet(sel.set);
-        if (this.isCurrent) void this.game.music.playSet(sel.set, { fromPreview: true });
+        if (!this.isCurrent) return;
+        // The stream plays at rate 1, so rate mods wait for the decoded track (syncMusicRate).
+        const mods = this.game.mods.value;
+        const streamWhileDecoding = playbackRate(mods) === 1 && audioPitch(mods) === 1;
+        void this.game.music.playSet(sel.set, { fromPreview: true, streamWhileDecoding });
     }
 
     /** Someone else picked a beatmap (notification, listing): follow it. */
