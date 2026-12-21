@@ -3,7 +3,8 @@ import type { Bindable, BindableNumber } from "@/core/Bindable";
 import type { Labelled } from "@/core/labelled";
 import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
-import { Button } from "@/ui/Button";
+import { Button, type ButtonAccent } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { Checkbox } from "@/ui/Checkbox";
 import { Dropdown } from "@/ui/Dropdown";
 import { type IconName, icon } from "@/ui/icons";
@@ -11,7 +12,7 @@ import { KeyBindButton } from "@/ui/KeyBindButton";
 import { Slider } from "@/ui/Slider";
 import { TextBox } from "@/ui/TextBox";
 import { label, textStyle } from "@/ui/text";
-import { Colors, KangaColors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
@@ -116,7 +117,7 @@ export class SettingsRow extends UIComponent {
             ? label(opts.description, {
                   size: 12,
                   weight: "500",
-                  color: Colors.grayA,
+                  color: KangaColors.muted,
                   wrap: INITIAL_CONTROL_WIDTH,
                   lineHeight: 16,
               })
@@ -162,7 +163,13 @@ export class SettingsRow extends UIComponent {
         this.control.resize(cw, ch);
         let h = ch;
         if (this.desc) {
-            this.desc.style = textStyle({ size: 12, weight: "500", color: Colors.grayA, wrap: cw, lineHeight: 16 });
+            this.desc.style = textStyle({
+                size: 12,
+                weight: "500",
+                color: KangaColors.muted,
+                wrap: cw,
+                lineHeight: 16,
+            });
             this.desc.position.set(ROW_PAD, ch + 2);
             h += this.desc.height + DESCRIPTION_BOTTOM_SPACING;
         }
@@ -182,7 +189,7 @@ export class SettingsRow extends UIComponent {
                 Math.max(RESTORE_PILL_MIN_HEIGHT, barH),
                 RESTORE_PILL_WIDTH / 2
             )
-            .fill(Colors.yellow);
+            .fill(brandGradient("vertical"));
         this.restore.position.set(RESTORE_PILL_X, ROW_VERTICAL_PADDING + this.control.h / 2);
     }
 }
@@ -354,7 +361,7 @@ export function textBoxRow(
 export function buttonRow(
     text: string,
     onClick: () => void,
-    opts: RowOptions & { color?: number; icon?: IconName }
+    opts: RowOptions & { color?: ButtonAccent; icon?: IconName }
 ): SettingsRow {
     const btn = new Button(text, {
         color: opts.color ?? KangaColors.strokeFrom,
@@ -370,7 +377,7 @@ export function textRow(
     content: string,
     opts: RowOptions & { color?: number; size?: number }
 ): { row: SettingsRow; block: TextBlock } {
-    const block = new TextBlock(content, opts.color ?? Colors.grayC, opts.size ?? TEXT_ROW_FONT_SIZE);
+    const block = new TextBlock(content, opts.color ?? KangaColors.muted, opts.size ?? TEXT_ROW_FONT_SIZE);
     return { row: new SettingsRow(block, content, null, opts), block };
 }
 

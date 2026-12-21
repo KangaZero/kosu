@@ -4,9 +4,6 @@ import type { ModCategory } from "@/gameplay/mods";
 import { RankStatus } from "@/online/rankStatus";
 import type { Grade } from "@/storage/ScoreStore";
 
-/** lazer's global shear (OsuGame.SHEAR): a top edge leans right by 0.2 × the height. */
-export const SHEAR = 0.2;
-
 /**
  * Visual language, modelled on osu!lazer's OsuColour + OverlayColourProvider.
  * Every component pulls colours/sizes from here so the look can be tuned
@@ -187,8 +184,6 @@ export const PlayColors = {
     /** LegacySliderBall's sliderb-nd underlay (near black), and a missed slider tick. */
     sliderBallUnderlay: 0x050505,
     sliderTickMiss: 0xff3333,
-    /** Song progress bar fill. */
-    songProgressFill: 0xbbf4ff,
     /** Legacy (circular) song progress during the intro (lime). */
     legacySongProgressIntro: 0xc7ff2f,
     /** Health bar fill as HP empties. */
@@ -198,11 +193,6 @@ export const PlayColors = {
     keyCounterMouse: 0xd287ff,
     legacyKeyActiveTop: 0xffde00,
     legacyKeyActiveBottom: 0xf8009e,
-    /** In-game leaderboard (OsuColour Lime2 first place, Orange2 the player, Blue4 everyone else) and its empty avatar tile. */
-    leaderboardFirst: 0x99eb47,
-    leaderboardPlayer: 0xebc247,
-    leaderboardOther: 0x2e576b,
-    leaderboardAvatarPlaceholder: 0x1a1a1a,
 } as const;
 
 /** Results screen. */

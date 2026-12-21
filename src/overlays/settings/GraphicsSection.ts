@@ -5,7 +5,7 @@ import { labelledValues } from "@/core/labelled";
 import { checkboxRow, dropdownRow, noticeRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { REDUCE_MOTION_MODES, RENDERER_PREFERENCES } from "@/settings/Settings";
-import { Colors } from "@/ui/theme";
+import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
 export function graphicsSection(game: Game): SectionDef {
     const s = game.settings;
@@ -34,13 +34,20 @@ export function graphicsSection(game: Game): SectionDef {
                         s.renderer,
                         { keywords: "webgpu webgl gpu", description: "Requires a restart." }
                     ),
-                    textRow(`Currently rendering with ${kind}${fallback}${latency}.`, { color: Colors.grayA, size: 12 })
-                        .row,
-                    noticeRow("Some graphics changes take effect after a restart.", Colors.yellow, "warning", {
-                        visibleWhen: s.restartRequired,
-                        action: { text: "Restart now", onClick: () => game.restart() },
-                        keywords: "restart reload",
-                    }),
+                    textRow(`Currently rendering with ${kind}${fallback}${latency}.`, {
+                        color: KangaColors.muted,
+                        size: 12,
+                    }).row,
+                    noticeRow(
+                        "Some graphics changes take effect after a restart.",
+                        KangaStatusColors.warning,
+                        "warning",
+                        {
+                            visibleWhen: s.restartRequired,
+                            action: { text: "Restart now", onClick: () => game.restart() },
+                            keywords: "restart reload",
+                        }
+                    ),
                     dropdownRow("Frame limiter", frameLimitOptions(), s.frameLimit, {
                         keywords: "fps framerate vsync unlimited uncapped",
                         description:

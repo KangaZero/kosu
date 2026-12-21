@@ -10,7 +10,7 @@ import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
+import { KangaColors, KangaMetrics } from "@/ui/theme";
 
 export interface ConfirmOptions {
     title: string;
@@ -98,7 +98,7 @@ export class DialogOverlay extends Overlay {
         const body = label(o.text, {
             size: 14,
             weight: "500",
-            color: Colors.grayE,
+            color: KangaColors.foreground,
             align: "center",
             wrap: WIDTH - pad * 2,
             lineHeight: 20,
@@ -166,7 +166,7 @@ export class DialogOverlay extends Overlay {
         body.style = textStyle({
             size: 14,
             weight: "500",
-            color: Colors.grayE,
+            color: KangaColors.foreground,
             align: "center",
             wrap: WIDTH - pad * 2,
             lineHeight: 20,

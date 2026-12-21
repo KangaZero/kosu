@@ -160,7 +160,7 @@ export class SettingsOverlay extends Overlay {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("settings", { size: 30, weight: "700" });
-        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: Colors.grayA });
+        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: KangaColors.muted });
         this.search = new TextBox({
             placeholder: "type to search",
             icon: "search",
@@ -168,7 +168,7 @@ export class SettingsOverlay extends Overlay {
             alpha: 1,
             keepFocusOnCommit: true,
         });
-        this.empty = label("no matching settings", { size: 15, weight: "600", color: Colors.gray9 });
+        this.empty = label("no matching settings", { size: 15, weight: "600", color: KangaColors.muted });
         this.empty.visible = false;
         this.scroll.padBottom = SCROLL_BOTTOM_PADDING;
 

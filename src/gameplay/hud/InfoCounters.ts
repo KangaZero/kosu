@@ -3,7 +3,7 @@ import { Easing } from "@/core/easing";
 import { formatStars } from "@/core/format";
 import { elementAt } from "@/core/typeHelpers";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, starColor } from "@/ui/theme";
+import { Colors, KangaColors, starColor } from "@/ui/theme";
 
 /** A box in a component's own units. */
 export interface UnitBox {
@@ -59,7 +59,7 @@ export class BeatmapInfoDisplay extends Container {
         this.eventMode = "none";
         const title = label("", { size: 22, weight: "700", shadow: true });
         fitText(title, INFO_WIDTH, `${info.artist} - ${info.title}`);
-        const diff = label("", { size: 16, weight: "600", color: Colors.grayD, shadow: true });
+        const diff = label("", { size: 16, weight: "600", color: KangaColors.muted, shadow: true });
         fitText(diff, INFO_WIDTH, `[${info.version}] mapped by ${info.creator}`);
         diff.y = DIFFICULTY_LINE_Y;
         const parts: string[] = [];
@@ -68,7 +68,7 @@ export class BeatmapInfoDisplay extends Container {
         const stats = label(parts.join("   ") || "No mods", {
             size: 16,
             weight: "700",
-            color: info.stars !== null ? starColor(info.stars) : Colors.grayC,
+            color: info.stars !== null ? starColor(info.stars) : KangaColors.muted,
             shadow: true,
         });
         stats.y = STATS_LINE_Y;
@@ -128,7 +128,7 @@ export class UnstableRateCounter extends SuffixCounter {
     private shown = NaN;
 
     constructor() {
-        super("UR", "000.00", Colors.blueLight);
+        super("UR", "000.00", KangaColors.strokeFrom);
         this.alpha = DIMMED_ALPHA;
     }
 
@@ -153,7 +153,7 @@ export class PerformancePointsCounter extends SuffixCounter {
     private shown = -1;
 
     constructor() {
-        super("pp", "0000", Colors.pinkLight);
+        super("pp", "0000", KangaColors.strokeTo);
     }
 
     set(pp: number): void {

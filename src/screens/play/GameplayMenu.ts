@@ -83,7 +83,7 @@ export class GameplayMenu extends UIComponent {
         super();
         this.label = GAMEPLAY_MENU_LABEL;
         this.title = label("", { size: 48, weight: "600", letterSpacing: 5, color: KangaColors.foreground });
-        this.description = label("", { size: 18, weight: "500", color: Colors.grayC });
+        this.description = label("", { size: 18, weight: "500", color: KangaColors.muted });
         this.title.anchor.set(ANCHOR_CENTRE);
         this.description.anchor.set(ANCHOR_CENTRE, 0);
         this.dim.alpha = BACKGROUND_ALPHA;

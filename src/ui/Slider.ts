@@ -64,7 +64,7 @@ export class Slider extends UIComponent {
         super();
         this.fullCaption = caption;
         this.caption = label(caption, { size: 15, weight: "500" });
-        this.valueText = label("", { size: 13, weight: "600", color: Colors.grayC });
+        this.valueText = label("", { size: 13, weight: "600", color: KangaColors.foreground });
         this.valueText.anchor.set(1, 0);
         this.addChild(this.caption, this.valueText, this.bar, this.nub);
         this.makeInteractive({ sounds: false });

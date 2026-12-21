@@ -61,6 +61,7 @@ import { KnownVideos } from "@/storage/KnownVideos";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 import { safeLocalStorage } from "@/storage/safeStorage";
 import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
+import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { REDUCED_MOTION_QUERY, reducedMotion, syncReducedMotion } from "@/ui/motion";
 import { TapGuard } from "@/ui/TapGuard";
 import { TooltipLayer } from "@/ui/Tooltip";
@@ -68,12 +69,8 @@ import { Colors } from "@/ui/theme";
 import type { UIComponent } from "@/ui/UIComponent";
 import { installUIContext } from "@/ui/UIContext";
 
+/** Radius of the spinner shown while fonts and the skin load, px. */
 const BOOT_SPINNER_RADIUS = 18;
-const BOOT_SPINNER_STROKE = 4;
-/** The arc covers 1.3 half-turns, leaving a gap. */
-const BOOT_SPINNER_SWEEP_HALF_TURNS = 1.3;
-const BOOT_SPINNER_SWEEP = Math.PI * BOOT_SPINNER_SWEEP_HALF_TURNS;
-const BOOT_SPINNER_MS_PER_RADIAN = 300;
 /** Beatmap covers kept in the shared texture cache. */
 const COVER_CACHE_SIZE = 150;
 /** A deferred load still running after this long (ms) shows a "Loading the game…" notification. */
@@ -1042,16 +1039,12 @@ export class Game {
     }
 }
 
-/** A minimal spinner drawn before fonts/skin are ready: one arc, drawn once and turned each frame. */
-function showBootSpinner(app: App): Container {
-    const spinner = new Graphics()
-        .arc(0, 0, BOOT_SPINNER_RADIUS, 0, BOOT_SPINNER_SWEEP)
-        .stroke({ width: BOOT_SPINNER_STROKE, color: Colors.pink, cap: "round" });
+/** The brand loading spinner, kept centred on screen while fonts and the skin load. */
+function showBootSpinner(app: App): LoadingSpinner {
+    const spinner = new LoadingSpinner(BOOT_SPINNER_RADIUS);
+    spinner.pivot.set(BOOT_SPINNER_RADIUS, BOOT_SPINNER_RADIUS);
     app.toastLayer.addChild(spinner);
-    const off = frame.add((dt) => {
-        spinner.rotation += dt / BOOT_SPINNER_MS_PER_RADIAN;
-        spinner.position.set(app.width / 2, app.height / 2);
-    });
-    spinner.once("destroyed", off);
+    const stopCentring = frame.add(() => spinner.position.set(app.width / 2, app.height / 2));
+    spinner.once("destroyed", stopCentring);
     return spinner;
 }

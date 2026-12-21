@@ -267,7 +267,13 @@ export class MainMenuScreen extends Screen {
         }
 
         this.tickerTitle = label("", { size: 22, weight: "700", italic: true, shadow: true });
-        this.tickerArtist = label("", { size: 15, weight: "600", italic: true, color: Colors.grayD, shadow: true });
+        this.tickerArtist = label("", {
+            size: 15,
+            weight: "600",
+            italic: true,
+            color: KangaColors.muted,
+            shadow: true,
+        });
         this.tickerTitle.anchor.set(1, 0);
         this.tickerArtist.anchor.set(1, 0);
         this.ticker.addChild(this.tickerTitle, this.tickerArtist);

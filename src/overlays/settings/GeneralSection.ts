@@ -3,7 +3,7 @@ import type { Disposer } from "@/core/Signal";
 import { type Bindings, type KeyedText, resolveBindings, withKeys } from "@/input/bindings";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 
 const REPO = "https://github.com/KangaZero/kosu";
 
@@ -51,11 +51,11 @@ export function generalSection(game: Game, owner: Disposer): SectionDef {
                     buttonRow(
                         "View source on GitHub",
                         () => game.input.withPointerReleased(() => window.open(REPO, "_blank", "noopener")),
-                        { icon: "codeBranch", color: Colors.gray4, keywords: "github source code" }
+                        { icon: "codeBranch", color: KangaColors.border, keywords: "github source code" }
                     ),
                     textRow(
                         "osu! is a trademark of ppy Pty Ltd. Beatmaps come from community mirrors (SayoBot, Mino, NeriNyan). PixiJS (MIT), Exo 2 (OFL), Font Awesome Free (CC BY 4.0 / OFL), Signalsmith Stretch (MIT).",
-                        { color: Colors.gray9, size: 12, keywords: "credits licences licenses" }
+                        { color: KangaColors.muted, size: 12, keywords: "credits licences licenses" }
                     ).row,
                 ],
             },

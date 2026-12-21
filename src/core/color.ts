@@ -9,17 +9,6 @@ import { clamp } from "@/core/math";
 export const CHANNEL_MAX = 255;
 const RED_SHIFT = 16;
 const GREEN_SHIFT = 8;
-const DEGREES_PER_TURN = 360;
-/** HSL → RGB: the red and blue channels read the hue ramp a third of a turn either side of green. */
-const THIRDS_PER_TURN = 3;
-const RED_HUE_OFFSET = 1 / THIRDS_PER_TURN;
-const BLUE_HUE_OFFSET = -1 / THIRDS_PER_TURN;
-/** HSL → RGB hue ramp, in turns: rises over the first sixth, holds until half, falls until two thirds. */
-const SIXTHS_PER_TURN = 6;
-const RAMP_UP_END = 1 / SIXTHS_PER_TURN;
-const PLATEAU_END = 1 / 2;
-const RAMP_DOWN_END = 2 / THIRDS_PER_TURN;
-const HALF_LIGHTNESS = 0.5;
 
 /** A colour's channels, 0–255 each. */
 export function colorChannels(color: number): [red: number, green: number, blue: number] {
@@ -68,26 +57,6 @@ export function lerpColor(start: number, end: number, progress: number): number 
 export function scaleColor(color: number, factor: number): number {
     const [red, green, blue] = colorChannels(color);
     return packColor(red * factor, green * factor, blue * factor);
-}
-
-/** HSL (hue in degrees, saturation and lightness 0–1) to a colour. */
-export function hslColor(hueDegrees: number, saturation: number, lightness: number): number {
-    const hueTurns = (((hueDegrees % DEGREES_PER_TURN) + DEGREES_PER_TURN) % DEGREES_PER_TURN) / DEGREES_PER_TURN;
-    const upper =
-        lightness < HALF_LIGHTNESS ? lightness * (1 + saturation) : lightness + saturation - lightness * saturation;
-    const lower = 2 * lightness - upper;
-    const channelAt = (rawTurns: number): number => {
-        const turns = rawTurns < 0 ? rawTurns + 1 : rawTurns > 1 ? rawTurns - 1 : rawTurns;
-        if (turns < RAMP_UP_END) return lower + (upper - lower) * SIXTHS_PER_TURN * turns;
-        if (turns < PLATEAU_END) return upper;
-        if (turns < RAMP_DOWN_END) return lower + (upper - lower) * (RAMP_DOWN_END - turns) * SIXTHS_PER_TURN;
-        return lower;
-    };
-    return packColor(
-        channelAt(hueTurns + RED_HUE_OFFSET) * CHANNEL_MAX,
-        channelAt(hueTurns) * CHANNEL_MAX,
-        channelAt(hueTurns + BLUE_HUE_OFFSET) * CHANNEL_MAX
-    );
 }
 
 /**

@@ -252,7 +252,6 @@ export class IconButton extends UIComponent {
             color?: number;
             hoverColor?: number;
             circle?: boolean;
-            activeColor?: number;
         }
     ) {
         super();
@@ -273,9 +272,9 @@ export class IconButton extends UIComponent {
         this.glyph.text = Icons[name];
     }
 
-    set active(v: boolean) {
-        this._active = v;
-        this.glyph.tint = v ? (this.opts.activeColor ?? Colors.pink) : Colors.white;
+    set active(isActive: boolean) {
+        this._active = isActive;
+        this.glyph.tint = isActive ? KangaColors.strokeFrom : Colors.white;
     }
 
     get active(): boolean {

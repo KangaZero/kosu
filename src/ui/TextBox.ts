@@ -106,14 +106,14 @@ export class TextBox extends UIComponent implements TextSink {
         this.placeholderText = label(opts.placeholder ?? "", {
             size: this.fontSize,
             weight: "500",
-            color: Colors.gray8,
+            color: KangaColors.muted,
         });
         this.inner.addChild(this.selection, this.display, this.caret);
         this.clip.addChild(this.inner, this.clipMask);
         this.clip.mask = this.clipMask;
         this.addChild(this.bg, this.placeholderText, this.clip);
         if (opts.icon) {
-            this.iconText = icon(opts.icon, this.fontSize - 1, Colors.grayA);
+            this.iconText = icon(opts.icon, this.fontSize - 1, KangaColors.muted);
             this.addChild(this.iconText);
         }
         this.caret.alpha = 0;

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
     colorChannels,
     cssRgba,
-    hslColor,
     lerpColor,
     normalizedChannels,
     packColor,
@@ -37,20 +36,6 @@ describe("blending", () => {
     it("scales channels and saturates at 255", () => {
         expect(scaleColor(0x808080, 0.5)).toBe(0x404040);
         expect(scaleColor(0x808080, 4)).toBe(0xffffff);
-    });
-});
-
-describe("hslColor", () => {
-    it("matches the primary hues and greys", () => {
-        expect(hslColor(0, 1, 0.5)).toBe(0xff0000);
-        expect(hslColor(120, 1, 0.5)).toBe(0x00ff00);
-        expect(hslColor(240, 1, 0.5)).toBe(0x0000ff);
-        expect(hslColor(200, 0, 0.5)).toBe(0x808080);
-    });
-
-    it("wraps hues outside 0–360°", () => {
-        expect(hslColor(-120, 1, 0.5)).toBe(hslColor(240, 1, 0.5));
-        expect(hslColor(480, 1, 0.5)).toBe(hslColor(120, 1, 0.5));
     });
 });
 
