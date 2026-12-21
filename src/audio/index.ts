@@ -1,6 +1,5 @@
 export type { AudioLevels, AudioVolumes } from "@/audio/AudioEngine";
 export { AudioEngine } from "@/audio/AudioEngine";
-export type { StretchFactory, StretchNode } from "@/audio/MusicTrack";
 export { MusicTrack } from "@/audio/MusicTrack";
 export type { AudioAnalysis, FrameHeader, Mp3Tag } from "@/audio/mp3Info";
 export { analyzeAudio, parseFrameHeader, predictMp3Offset, readMp3Tags } from "@/audio/mp3Info";
@@ -8,4 +7,5 @@ export type { PreviewPlayOptions } from "@/audio/PreviewPlayer";
 export { PreviewPlayer } from "@/audio/PreviewPlayer";
 export type { HitsoundName, LoopHandle, PlayOptions, SampleName, SampleSetName } from "@/audio/SampleBank";
 export { SampleBank, sampleManifest, sampleSetName } from "@/audio/SampleBank";
+export type { StretchFactory, StretchNode } from "@/audio/stretch";
 export { UISounds } from "@/audio/UISounds";

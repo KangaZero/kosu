@@ -3,6 +3,7 @@
  * touch is implemented; values are recorded so tests can assert on them.
  */
 import { AudioEngine } from "@/audio/AudioEngine";
+import type { StretchFactory, StretchNode, StretchSegment } from "@/audio/stretch";
 import { elementAt } from "@/core/typeHelpers";
 
 export class ParamStub {
@@ -58,6 +59,50 @@ export class SourceStub extends NodeStub {
     stop(): void {
         this.stopped = true;
     }
+}
+
+/** A Signalsmith Stretch node in live mode: records its time-map segments and reports a fixed latency. */
+export class StretchNodeStub extends NodeStub {
+    readonly segments: StretchSegment[] = [];
+    released = false;
+    readonly port = {
+        close: (): void => {
+            this.released = true;
+        },
+    };
+    constructor(private readonly latencySeconds: number) {
+        super();
+    }
+    start(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    stop(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    addBuffers(): Promise<unknown> {
+        return Promise.resolve();
+    }
+    schedule(segment: StretchSegment): Promise<unknown> {
+        this.segments.push(segment);
+        return Promise.resolve();
+    }
+    latency(): Promise<number> {
+        return Promise.resolve(this.latencySeconds);
+    }
+}
+
+/** A stretch module whose nodes are StretchNodeStubs, collected in `created`. */
+export function stretchModuleStub(latencySeconds: number): {
+    load: () => Promise<StretchFactory>;
+    created: StretchNodeStub[];
+} {
+    const created: StretchNodeStub[] = [];
+    const factory: StretchFactory = async () => {
+        const node = new StretchNodeStub(latencySeconds);
+        created.push(node);
+        return node as unknown as StretchNode;
+    };
+    return { load: async () => factory, created };
 }
 
 export interface BufferStub {
@@ -193,13 +238,24 @@ export class FakeAudioElement {
     ended = false;
     currentTime = 0;
     duration = Number.NaN;
-    src = "";
+    playbackRate = 1;
+    defaultPlaybackRate = 1;
+    preservesPitch = true;
     removed = false;
+    private source = "";
     private pausedWhilePlayPending = false;
     private listeners = new Map<string, ((event?: unknown) => void)[]>();
 
     constructor() {
         FakeAudioElement.created.push(this);
+    }
+    get src(): string {
+        return this.source;
+    }
+    /** Like a browser: setting src runs the load algorithm, which resets playbackRate to defaultPlaybackRate. */
+    set src(url: string) {
+        this.source = url;
+        this.playbackRate = this.defaultPlaybackRate;
     }
     addEventListener(type: string, listener: () => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);

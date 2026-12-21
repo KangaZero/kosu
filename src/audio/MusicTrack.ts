@@ -34,36 +34,26 @@
  */
 
 import type { AudioEngine } from "@/audio/AudioEngine";
-import { rampParam, resolveAssetUrl } from "@/audio/base";
+import { rampParam } from "@/audio/base";
 import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
 import { analyzeAudio } from "@/audio/mp3Info";
+import { RATE_EPSILON, semitonesBetween } from "@/audio/musicRate";
+import {
+    loadStretchModule,
+    releaseStretchNode,
+    STRETCH_TIMEOUT_MS,
+    type StretchFactory,
+    type StretchNode,
+    withTimeout,
+} from "@/audio/stretch";
 import { Easing } from "@/core/easing";
 import { Signal } from "@/core/Signal";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
-
-/** AudioWorkletNode extended with Signalsmith Stretch's remote methods. */
-export interface StretchNode extends AudioNode {
-    start(when?: number, offset?: number, duration?: number, rate?: number, semitones?: number): Promise<unknown>;
-    stop(when?: number): Promise<unknown>;
-    addBuffers(channels: Float32Array[], transfer?: Transferable[]): Promise<unknown>;
-    readonly port: MessagePort;
-}
-
-export type StretchFactory = ((
-    context: BaseAudioContext,
-    options?: AudioWorkletNodeOptions
-) => Promise<StretchNode>) & {
-    moduleUrl?: string;
-};
 
 const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
 /** Exponential smoothing: the fraction of the error still left after each half-life. */
 const REMAINING_PER_HALF_LIFE = 0.5;
-/** Rates and pitch ratios this close to each other (or to 1) count as equal. */
-const RATE_EPSILON = 1e-6;
-/** Pitch shift in semitones is this × log2 of the frequency ratio. */
-const SEMITONES_PER_OCTAVE = 12;
 /** Fail slowdown: the playback rate it ramps down to (just short of a stop). */
 const FAIL_END_RATE = 0.001;
 /** Fail filters (Hz): the high-pass, and the low-pass sweep's start (at most Nyquist) and end. */
@@ -75,86 +65,6 @@ const FAIL_SWEEP_POINTS = 64;
 
 const perfNow = (): number =>
     typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-
-function withTimeout<T>(
-    promise: Promise<T>,
-    timeoutMs: number,
-    label: string,
-    onLateResolve?: (value: T) => void
-): Promise<T> {
-    let timedOut = false;
-    const observed = Promise.resolve(promise);
-    // A late success after the timeout still owns resources (e.g. a worklet
-    // node); hand it to the cleanup callback instead of leaking it.
-    observed.then(
-        (value) => {
-            if (timedOut && onLateResolve) {
-                try {
-                    onLateResolve(value);
-                } catch {
-                    /* ignore late cleanup failure */
-                }
-            }
-        },
-        () => {
-            /* the raced path reports the original rejection */
-        }
-    );
-    return new Promise<T>((resolve, reject) => {
-        const timer = setTimeout(() => {
-            timedOut = true;
-            reject(new Error(`${label} timed out after ${timeoutMs} ms`));
-        }, timeoutMs);
-        observed.then(
-            (value) => {
-                if (timedOut) return;
-                clearTimeout(timer);
-                resolve(value);
-            },
-            (error) => {
-                if (timedOut) return;
-                clearTimeout(timer);
-                reject(error);
-            }
-        );
-    });
-}
-
-function releaseStretchNode(node: StretchNode | null | undefined): void {
-    if (!node) return;
-    try {
-        node.disconnect();
-    } catch {
-        /* ignore */
-    }
-    try {
-        node.port.close();
-    } catch {
-        /* ignore */
-    }
-}
-
-let stretchModule: Promise<StretchFactory> | null = null;
-
-/**
- * Load the vendored worklet module once. The same absolute URL is used for
- * the main-thread import and the AudioWorklet so only one file ships (and
- * strict CSPs that forbid blob: workers still work).
- */
-function defaultLoadStretch(): Promise<StretchFactory> {
-    if (!stretchModule) {
-        const url = resolveAssetUrl("vendor/SignalsmithStretch.mjs");
-        stretchModule = import(/* @vite-ignore */ url).then((mod: { default: StretchFactory }) => {
-            const factory = mod.default;
-            factory.moduleUrl = url;
-            return factory;
-        });
-        stretchModule.catch(() => {
-            stretchModule = null;
-        });
-    }
-    return stretchModule;
-}
 
 function decodeOnce(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
     return new Promise<AudioBuffer>((resolve, reject) => {
@@ -217,8 +127,8 @@ async function decodeWithResync(ctx: BaseAudioContext, buffer: ArrayBuffer, maxR
 
 export class MusicTrack {
     /** Overridable for tests and alternative hosting. */
-    static loadStretch: () => Promise<StretchFactory> = defaultLoadStretch;
-    static pitchStretchTimeoutMs = 10000;
+    static loadStretch: () => Promise<StretchFactory> = loadStretchModule;
+    static pitchStretchTimeoutMs = STRETCH_TIMEOUT_MS;
     /** User-facing problems (pitch fallback, clock glitches); the app shows toasts. */
     static readonly diagnostics = new Signal<[message: string]>();
 
@@ -439,10 +349,17 @@ export class MusicTrack {
         return true;
     }
 
-    /** Start from song time `ms` with an optional fade-in (song select previews). */
-    playFrom(ms: number, fadeInMs = 0): void {
+    /**
+     * Start from song time `requestedMs` (kept inside the song) with an optional fade-in (song select
+     * previews). The fade-in can wait `fadeInDelayMs` first: a stream handing over through a lagging
+     * worklet is heard that much later.
+     */
+    playFrom(requestedMs: number, fadeInMs = 0, fadeInDelayMs = 0): void {
         if (this.disposed) return;
-        const startMs = Math.min(Math.max(0, Number.isFinite(ms) ? ms : 0), Math.max(0, this.duration - 1));
+        const startMs = Math.min(
+            Math.max(0, Number.isFinite(requestedMs) ? requestedMs : 0),
+            Math.max(0, this.duration - 1)
+        );
         this.stopSource();
         this.playing = false;
         this.position = Math.max(0, (startMs + this.posoffsetMs) / MILLISECONDS_PER_SECOND);
@@ -450,7 +367,8 @@ export class MusicTrack {
             const target = this._volume;
             rampParam(this.gain.gain, 0, this.ctx.currentTime, 0);
             this.play();
-            rampParam(this.gain.gain, target, this.ctx.currentTime, fadeInMs / MILLISECONDS_PER_SECOND);
+            const fadeStart = this.ctx.currentTime + fadeInDelayMs / MILLISECONDS_PER_SECOND;
+            rampParam(this.gain.gain, target, fadeStart, fadeInMs / MILLISECONDS_PER_SECOND);
         } else {
             this.play();
         }
@@ -470,7 +388,7 @@ export class MusicTrack {
         this.rate = r;
         this.preservePitch = preservePitch;
         const freq = pitch !== undefined && pitch > 0 && Number.isFinite(pitch) ? pitch : preservePitch ? 1 : r;
-        this.semitones = Math.abs(freq - 1) < RATE_EPSILON ? 0 : SEMITONES_PER_OCTAVE * Math.log2(freq);
+        this.semitones = Math.abs(freq - 1) < RATE_EPSILON ? 0 : semitonesBetween(1, freq);
         // A plain buffer source can only make pitch follow the speed.
         if (Math.abs(freq - r) > RATE_EPSILON && !this.stretch) {
             this.pendingStretch = this.prepareStretch();

@@ -1,9 +1,18 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "@/audio/UISounds";
 import { elementAt } from "@/core/typeHelpers";
-import { type ContextStub, createFakeAudioElement, FakeAudioElement, makeContext, makeEngine, tick } from "./stubs";
+import {
+    type ContextStub,
+    createFakeAudioElement,
+    FakeAudioElement,
+    makeContext,
+    makeEngine,
+    NodeStub,
+    stretchModuleStub,
+    tick,
+} from "./stubs";
 
 describe("AudioEngine", () => {
     it("routes music through the analyser (before its volume) and both buses into master", () => {
@@ -169,6 +178,29 @@ describe("PreviewPlayer", () => {
         revoke.mockRestore();
     });
 
+    it("plays a clip at its rate, which loading the source would otherwise reset", async () => {
+        FakeAudioElement.created = [];
+        const nightcore = { rate: 1.5, pitch: 1.5 };
+        const doubleTime = { rate: 1.5, pitch: 1 };
+        const player = makePlayer();
+        await player.play("a.mp3", { fadeInMs: 0, musicRate: nightcore });
+        const element = elementAt(FakeAudioElement.created, 0);
+        expect(element.playbackRate).toBe(nightcore.rate);
+        expect(element.preservesPitch).toBe(false);
+
+        player.setRate(doubleTime);
+        expect(element.playbackRate).toBe(doubleTime.rate);
+        expect(element.preservesPitch).toBe(true);
+        player.dispose();
+    });
+
+    it("plays rates whose pitch follows the speed or is kept, and no other pitch", () => {
+        const player = makePlayer();
+        expect(player.canPlayAt({ rate: 1.5, pitch: 1.5 })).toBe(true);
+        expect(player.canPlayAt({ rate: 0.75, pitch: 1 })).toBe(true);
+        expect(player.canPlayAt({ rate: 1.2, pitch: 1.5 })).toBe(false);
+    });
+
     it("a new clip replaces the old one and ended fires once", async () => {
         FakeAudioElement.created = [];
         const player = makePlayer();
@@ -182,6 +214,114 @@ describe("PreviewPlayer", () => {
         elementAt(FakeAudioElement.created, 1).emit("ended");
         expect(ended).toBe(1);
         expect(player.url).toBeNull();
+    });
+});
+
+describe("PreviewPlayer through the live time-stretch", () => {
+    /** The stub worklet's latency (s), and what that puts the heard position behind a 1.5x element (ms). */
+    const LATENCY_SECONDS = 0.12;
+    const LAG_AT_ONE_AND_A_HALF_MS = 180;
+    const DOUBLE_TIME = { rate: 1.5, pitch: 1 };
+    const NIGHTCORE = { rate: 1.5, pitch: 1.5 };
+    const CUSTOM_SPEED_NIGHTCORE = { rate: 1.2, pitch: 1.5 };
+    /** DT's resampled clip is a fifth (log2 1.5 octaves) high; NC at 1.2x is a major third low of NC's pitch. */
+    const DOUBLE_TIME_SEMITONES = -12 * Math.log2(1.5);
+    const CUSTOM_SPEED_NIGHTCORE_SEMITONES = 12 * Math.log2(1.5 / 1.2);
+    const ELEMENT_AT_SECONDS = 10;
+    const originalLoader = PreviewPlayer.loadStretch;
+    let stretchModule = stretchModuleStub(LATENCY_SECONDS);
+
+    beforeEach(() => {
+        FakeAudioElement.created = [];
+        stretchModule = stretchModuleStub(LATENCY_SECONDS);
+        PreviewPlayer.loadStretch = stretchModule.load;
+        // The worklet's availability check; the stub module never constructs one.
+        vi.stubGlobal("AudioWorkletNode", class {});
+    });
+    afterEach(() => {
+        PreviewPlayer.loadStretch = originalLoader;
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    /** A player whose live stretch is ready, and a spy that sees each clip's element source. */
+    async function readyPlayer(): Promise<{
+        player: PreviewPlayer;
+        engine: ReturnType<typeof makeEngine>["engine"];
+        makeSource: Mock<() => NodeStub>;
+    }> {
+        const { engine, ctx: context } = makeEngine();
+        const player = new PreviewPlayer(engine);
+        player.createElement = createFakeAudioElement;
+        const makeSource = vi.spyOn(context, "createMediaElementSource");
+        player.prepareRate(DOUBLE_TIME);
+        await vi.waitFor(() => expect(player.canPlayAt(CUSTOM_SPEED_NIGHTCORE)).toBe(true));
+        return { player, engine, makeSource };
+    }
+
+    /** Where the first clip's gain sends its sound. */
+    function clipOutput(makeSource: Mock<() => NodeStub>): unknown {
+        const gain = makeSource.mock.results[0]?.value.connections[0];
+        return gain instanceof NodeStub ? gain.connections[0] : undefined;
+    }
+
+    it("plays DT resampled through the stretch, transposed back down to the song's pitch", async () => {
+        const { player, engine, makeSource } = await readyPlayer();
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: DOUBLE_TIME });
+        const element = elementAt(FakeAudioElement.created, 0);
+        const node = elementAt(stretchModule.created, 0);
+        expect(element.playbackRate).toBe(DOUBLE_TIME.rate);
+        expect(element.preservesPitch).toBe(false);
+        expect(clipOutput(makeSource)).toBe(node);
+        expect(node.connections).toEqual([engine.musicBus]);
+        expect(node.segments.at(-1)?.semitones).toBeCloseTo(DOUBLE_TIME_SEMITONES);
+    });
+
+    it("reports the position heard: the element's, less the stretch's latency covered at the clip's speed", async () => {
+        const { player } = await readyPlayer();
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: DOUBLE_TIME });
+        elementAt(FakeAudioElement.created, 0).currentTime = ELEMENT_AT_SECONDS;
+        expect(player.outputLagMs).toBeCloseTo(LATENCY_SECONDS * 1000);
+        expect(player.currentTime).toBeCloseTo(ELEMENT_AT_SECONDS * 1000 - LAG_AT_ONE_AND_A_HALF_MS);
+    });
+
+    it("plays NC straight to the bus: the resample already gives its pitch, with no latency", async () => {
+        const { player, engine, makeSource } = await readyPlayer();
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: NIGHTCORE });
+        expect(clipOutput(makeSource)).toBe(engine.musicBus);
+        expect(player.outputLagMs).toBe(0);
+    });
+
+    it("streams a custom-speed Nightcore at NC's pitch once the stretch is ready", async () => {
+        const { player } = await readyPlayer();
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: CUSTOM_SPEED_NIGHTCORE });
+        expect(elementAt(stretchModule.created, 0).segments.at(-1)?.semitones).toBeCloseTo(
+            CUSTOM_SPEED_NIGHTCORE_SEMITONES
+        );
+    });
+
+    it("frees the stretch for a rate that doesn't need it, keeping a clip still on it playing", async () => {
+        const { player, engine, makeSource } = await readyPlayer();
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: DOUBLE_TIME });
+        player.prepareRate(NIGHTCORE);
+        expect(elementAt(stretchModule.created, 0).released).toBe(true);
+        // On the bus now, its pitch kept by the browser's own time-stretch.
+        expect(clipOutput(makeSource)).toBe(engine.musicBus);
+        expect(elementAt(FakeAudioElement.created, 0).preservesPitch).toBe(true);
+        expect(player.outputLagMs).toBe(0);
+        expect(player.canPlayAt(CUSTOM_SPEED_NIGHTCORE)).toBe(false);
+    });
+
+    it("keeps the pitch with the browser's own time-stretch where there is no AudioWorklet", async () => {
+        vi.unstubAllGlobals();
+        const { engine } = makeEngine();
+        const player = new PreviewPlayer(engine);
+        player.createElement = createFakeAudioElement;
+        player.prepareRate(DOUBLE_TIME);
+        await player.play("song.mp3", { fadeInMs: 0, musicRate: DOUBLE_TIME });
+        expect(stretchModule.created).toHaveLength(0);
+        expect(elementAt(FakeAudioElement.created, 0).preservesPitch).toBe(true);
+        expect(player.canPlayAt(CUSTOM_SPEED_NIGHTCORE)).toBe(false);
     });
 });
 

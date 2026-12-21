@@ -237,7 +237,8 @@
           );
 
           # `nix run .#dev` → install deps + Vite dev server, with the dev shell's toolchain.
-          # Runs in the current directory (a checkout of this repo), not the store.
+          # Runs in the current directory (a checkout of this repo), not the store. PORT overrides
+          # Vite's default port; anything after `--` goes to Vite.
           dev = mkApp (
             pkgs.writeShellApplication {
               name = "kosu-dev";
@@ -251,6 +252,9 @@
                   exit 1
                 fi
                 pnpm install --frozen-lockfile
+                if [[ -n "''${PORT:-}" ]]; then
+                  set -- --port "$PORT" "$@"
+                fi
                 exec pnpm dev "$@"
               '';
               meta.description = "Install dependencies and start the kosu Vite dev server";

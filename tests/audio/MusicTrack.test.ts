@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicTrack, type StretchFactory } from "@/audio/MusicTrack";
+import { MusicTrack } from "@/audio/MusicTrack";
+import type { StretchFactory } from "@/audio/stretch";
 import { elementAt } from "@/core/typeHelpers";
 import { type ContextStub, lastSource, makeEngine, tick } from "./stubs";
 

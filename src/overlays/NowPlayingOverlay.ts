@@ -347,7 +347,7 @@ export class NowPlayingOverlay extends Overlay {
         const pos = music.position,
             dur = music.duration;
         const known = Number.isFinite(dur) && dur > 0;
-        this.bar.seekable = library && !!music.currentTrack && known;
+        this.bar.seekable = library && music.seekable && known;
         this.bar.value = known ? pos / dur : 0;
         const elapsedSeconds = Math.floor((known ? pos : 0) / MILLISECONDS_PER_SECOND),
             totalSeconds = known ? Math.floor(dur / MILLISECONDS_PER_SECOND) : 0;
