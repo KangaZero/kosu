@@ -1,4 +1,5 @@
 import { Game } from "@/app/Game";
+import { watchLongFrames } from "@/debug/longFrames";
 
 /**
  * Entry point: the whole game (menus included) is one PixiJS application
@@ -7,12 +8,16 @@ import { Game } from "@/app/Game";
 async function main(): Promise<void> {
     const host = document.getElementById("app");
     if (!host) throw new Error("#app host element missing");
+    // Dev builds report freezes to the console (src/debug/longFrames.ts). Not under automation:
+    // test browsers render on the CPU, so every frame would count as one.
+    if (import.meta.env.DEV && !navigator.webdriver)
+        watchLongFrames(() => window.game?.currentScreen?.constructor.name ?? "boot");
     try {
         const game = await Game.boot(host);
         if (import.meta.env.DEV) window.game = game;
-    } catch (e) {
-        console.error("failed to start", e);
-        showFatal(host, e);
+    } catch (error) {
+        console.error("failed to start", error);
+        showFatal(host, error);
     }
 }
 
