@@ -12,6 +12,7 @@
 
 import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam } from "@/audio/base";
+import { keepsPitch, type MusicRate, NORMAL_MUSIC_RATE, pitchFollowsRate } from "@/audio/musicRate";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp01 } from "@/core/math";
 import { Signal } from "@/core/Signal";
@@ -44,6 +45,8 @@ export interface PreviewPlayOptions {
     volume?: number;
     /** Start this far into the clip (ms). */
     startMs?: number;
+    /** Speed and pitch, one `canPlayAt` accepts (a library song streamed under rate mods); normal when left out. */
+    musicRate?: MusicRate;
 }
 
 type AudioCtor = new () => HTMLAudioElement;
@@ -92,6 +95,7 @@ export class PreviewPlayer {
         const fadeInMs = options.fadeInMs ?? DEFAULT_FADE_IN_MS;
         const volume = clamp01(options.volume ?? 1);
         const startMs = options.startMs ?? 0;
+        const musicRate = options.musicRate ?? NORMAL_MUSIC_RATE;
         if (this.current) {
             const old = this.current;
             this.current = null;
@@ -99,11 +103,11 @@ export class PreviewPlayer {
         }
         let clip: Clip;
         try {
-            clip = await this.startClip(source, true, signal, startMs);
+            clip = await this.startClip(source, true, signal, startMs, musicRate);
         } catch (routedError) {
             if (signal.aborted) throw new Error("preview superseded");
             // Likely a CORS failure on the routed attempt: retry unrouted.
-            clip = await this.startClip(source, false, signal, startMs).catch((retryError) => {
+            clip = await this.startClip(source, false, signal, startMs, musicRate).catch((retryError) => {
                 throw retryError instanceof Error ? retryError : new Error(String(routedError));
             });
         }
@@ -113,6 +117,19 @@ export class PreviewPlayer {
         }
         this.current = clip;
         this.fadeClip(clip, volume, fadeInMs);
+    }
+
+    /**
+     * Whether a clip can play at `musicRate`: the element resamples (the pitch follows the speed) or
+     * time-stretches (the pitch is kept). Any other pitch needs the decoded track.
+     */
+    canPlayAt(musicRate: MusicRate): boolean {
+        return pitchFollowsRate(musicRate) || keepsPitch(musicRate);
+    }
+
+    /** Play the current clip at `musicRate`, one `canPlayAt` accepts (a no-op when idle). */
+    setRate(musicRate: MusicRate): void {
+        if (this.current) applyMusicRate(this.current.el, musicRate);
     }
 
     /** Move the playing clip to `positionMs` (a no-op when idle). */
@@ -134,7 +151,13 @@ export class PreviewPlayer {
         this.ended.clear();
     }
 
-    private startClip(source: string | Blob, routed: boolean, signal: AbortSignal, startMs: number): Promise<Clip> {
+    private startClip(
+        source: string | Blob,
+        routed: boolean,
+        signal: AbortSignal,
+        startMs: number,
+        musicRate: MusicRate
+    ): Promise<Clip> {
         const el = this.createElement();
         const ownsUrl = typeof source !== "string";
         const url = typeof source === "string" ? source : URL.createObjectURL(source);
@@ -182,6 +205,7 @@ export class PreviewPlayer {
             el.addEventListener("error", onError);
             signal.addEventListener("abort", onAbort, { once: true });
             el.src = url;
+            applyMusicRate(el, musicRate);
             // Before metadata this sets the default playback start position, which play() seeks to.
             if (startMs > 0) el.currentTime = startMs / MILLISECONDS_PER_SECOND;
             let p: Promise<void> | undefined;
@@ -290,4 +314,15 @@ export class PreviewPlayer {
         }
         if (clip.ownsUrl) URL.revokeObjectURL(clip.url);
     }
+}
+
+/**
+ * Play `element` at `musicRate`. Both rates are set: loading a source resets `playbackRate` to
+ * `defaultPlaybackRate` (the HTML media element load algorithm).
+ */
+function applyMusicRate(element: HTMLAudioElement, musicRate: MusicRate): void {
+    element.defaultPlaybackRate = musicRate.rate;
+    element.playbackRate = musicRate.rate;
+    // A plain resample makes the pitch follow the speed; otherwise the browser time-stretches to keep it.
+    element.preservesPitch = !pitchFollowsRate(musicRate);
 }

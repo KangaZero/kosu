@@ -193,13 +193,24 @@ export class FakeAudioElement {
     ended = false;
     currentTime = 0;
     duration = Number.NaN;
-    src = "";
+    playbackRate = 1;
+    defaultPlaybackRate = 1;
+    preservesPitch = true;
     removed = false;
+    private source = "";
     private pausedWhilePlayPending = false;
     private listeners = new Map<string, ((event?: unknown) => void)[]>();
 
     constructor() {
         FakeAudioElement.created.push(this);
+    }
+    get src(): string {
+        return this.source;
+    }
+    /** Like a browser: setting src runs the load algorithm, which resets playbackRate to defaultPlaybackRate. */
+    set src(url: string) {
+        this.source = url;
+        this.playbackRate = this.defaultPlaybackRate;
     }
     addEventListener(type: string, listener: () => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);

@@ -37,6 +37,7 @@ import type { AudioEngine } from "@/audio/AudioEngine";
 import { rampParam, resolveAssetUrl } from "@/audio/base";
 import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
 import { analyzeAudio } from "@/audio/mp3Info";
+import { RATE_EPSILON } from "@/audio/musicRate";
 import { Easing } from "@/core/easing";
 import { Signal } from "@/core/Signal";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
@@ -60,8 +61,6 @@ const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
 /** Exponential smoothing: the fraction of the error still left after each half-life. */
 const REMAINING_PER_HALF_LIFE = 0.5;
-/** Rates and pitch ratios this close to each other (or to 1) count as equal. */
-const RATE_EPSILON = 1e-6;
 /** Pitch shift in semitones is this × log2 of the frequency ratio. */
 const SEMITONES_PER_OCTAVE = 12;
 /** Fail slowdown: the playback rate it ramps down to (just short of a stop). */

@@ -169,6 +169,29 @@ describe("PreviewPlayer", () => {
         revoke.mockRestore();
     });
 
+    it("plays a clip at its rate, which loading the source would otherwise reset", async () => {
+        FakeAudioElement.created = [];
+        const nightcore = { rate: 1.5, pitch: 1.5 };
+        const doubleTime = { rate: 1.5, pitch: 1 };
+        const player = makePlayer();
+        await player.play("a.mp3", { fadeInMs: 0, musicRate: nightcore });
+        const element = elementAt(FakeAudioElement.created, 0);
+        expect(element.playbackRate).toBe(nightcore.rate);
+        expect(element.preservesPitch).toBe(false);
+
+        player.setRate(doubleTime);
+        expect(element.playbackRate).toBe(doubleTime.rate);
+        expect(element.preservesPitch).toBe(true);
+        player.dispose();
+    });
+
+    it("plays rates whose pitch follows the speed or is kept, and no other pitch", () => {
+        const player = makePlayer();
+        expect(player.canPlayAt({ rate: 1.5, pitch: 1.5 })).toBe(true);
+        expect(player.canPlayAt({ rate: 0.75, pitch: 1 })).toBe(true);
+        expect(player.canPlayAt({ rate: 1.2, pitch: 1.5 })).toBe(false);
+    });
+
     it("a new clip replaces the old one and ended fires once", async () => {
         FakeAudioElement.created = [];
         const player = makePlayer();
