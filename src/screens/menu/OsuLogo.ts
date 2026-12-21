@@ -3,10 +3,11 @@ import type { BeatState } from "@/app/MusicController";
 import type { AudioLevels } from "@/audio/AudioEngine";
 import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
 import { clamp, damp } from "@/core/math";
-import { tween } from "@/core/Tweener";
+import { type TweenOptions, tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { DEFAULT_SAMPLE_RATE, LogoVisualiser } from "@/screens/menu/LogoVisualiser";
 import { brandGradient } from "@/ui/brandGradient";
+import { reducedMotion } from "@/ui/motion";
 import { Triangles } from "@/ui/Triangles";
 import { label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -49,6 +50,12 @@ const WORDMARK_OFFSET_Y_SCALE = 0.02;
 /** Hover and press scales of the whole logo. */
 const HOVER_SCALE = 1.1;
 const PRESSED_SCALE = 0.9;
+/**
+ * How the logo settles after a hover change or a release: lazer's elastic
+ * overshoot, or under reduced motion a plain ease-out with no bounce.
+ */
+const ELASTIC_SETTLE: TweenOptions = { duration: 500, ease: "OutElastic" };
+const REDUCED_SETTLE: TweenOptions = { duration: 300, ease: "OutQuint" };
 /** Flash alpha on a click, and per unit of impact strength. */
 const CLICK_FLASH_ALPHA = 0.4;
 const IMPACT_FLASH_ALPHA = 0.1;
@@ -90,6 +97,11 @@ const HEXAGON_DENSITY = 1.6;
 const HEXAGON_VELOCITY = 0.6;
 const HEXAGON_SCALE = 1.6;
 const HEXAGON_ALPHA = 0.55;
+
+/** The settle tween for hover and release, by the current motion setting. */
+function settle(): TweenOptions {
+    return reducedMotion.value ? REDUCED_SETTLE : ELASTIC_SETTLE;
+}
 
 /**
  * The menu logo (after lazer's OsuLogo): a dark card disc with drifting
@@ -230,14 +242,14 @@ export class OsuLogo extends UIComponent {
         if (hovered && !this.onClickLogo) return;
         // osu!stable skins: a heartbeat when hovering the cookie.
         if (hovered) uiSounds()?.playSkin(["heartbeat"], { throttle: 300 });
-        tween(this.hoverContainer, { scale: hovered ? HOVER_SCALE : 1 }, { duration: 500, ease: "OutElastic" });
+        tween(this.hoverContainer, { scale: hovered ? HOVER_SCALE : 1 }, settle());
     }
 
     protected override onPressChange(pressed: boolean): void {
         tween(
             this.bounceContainer,
             { scale: pressed ? PRESSED_SCALE : 1 },
-            pressed ? { duration: 1000, ease: "Out" } : { duration: 500, ease: "OutElastic" }
+            pressed ? { duration: 1000, ease: "Out" } : settle()
         );
     }
 
@@ -250,8 +262,10 @@ export class OsuLogo extends UIComponent {
 
     /** One beat pulse (also used for impact on transitions). */
     impact(strength: number): void {
-        this.beatContainer.scale.set(1 - BEAT_SHRINK * strength);
-        tween(this.beatContainer, { scale: 1 }, { duration: 600, ease: "OutQuint" });
+        if (!reducedMotion.value) {
+            this.beatContainer.scale.set(1 - BEAT_SHRINK * strength);
+            tween(this.beatContainer, { scale: 1 }, { duration: 600, ease: "OutQuint" });
+        }
         this.flash.alpha = IMPACT_FLASH_ALPHA * strength;
         tween(this.flash, { alpha: 0 }, { duration: 500, ease: "OutQuint" });
     }
@@ -290,15 +304,19 @@ export class OsuLogo extends UIComponent {
         if (isBeat) {
             this.sinceBeat = 0;
             const amp = clamp(levels.overall * BEAT_LOUDNESS_GAIN, MIN_BEAT_STRENGTH, 1);
-            this.beatContainer.scale.set(1 - BEAT_SHRINK * amp);
-            tween(
-                this.beatContainer,
-                { scale: 1 },
-                {
-                    duration: Math.max(MIN_BEAT_PULSE_DURATION, (beat.beatLength || DEFAULT_BEAT_LENGTH) * 2),
-                    ease: "OutQuint",
-                }
-            );
+            // Reduced motion keeps the beat as light (flash, visualiser flare) but drops the pulse and ripple.
+            const motionReduced = reducedMotion.value;
+            if (!motionReduced) {
+                this.beatContainer.scale.set(1 - BEAT_SHRINK * amp);
+                tween(
+                    this.beatContainer,
+                    { scale: 1 },
+                    {
+                        duration: Math.max(MIN_BEAT_PULSE_DURATION, (beat.beatLength || DEFAULT_BEAT_LENGTH) * 2),
+                        ease: "OutQuint",
+                    }
+                );
+            }
             this.flash.alpha = (kiai ? KIAI_BEAT_FLASH_ALPHA : BEAT_FLASH_ALPHA) * amp;
             tween(
                 this.flash,
@@ -306,14 +324,16 @@ export class OsuLogo extends UIComponent {
                 { duration: beat.beatLength || UNTIMED_BEAT_FADE_DURATION, ease: "OutQuint" }
             );
             if (kiai) {
-                this.rippleOut();
+                if (!motionReduced) this.rippleOut();
                 // lazer: the visualiser flares to 1.8× on kiai beats.
                 this.visualiserFlash.alpha = KIAI_VISUALISER_FLARE * amp;
                 tween(this.visualiserFlash, { alpha: 1 }, { duration: beat.beatLength || UNTIMED_BEAT_FADE_DURATION });
             }
         }
         // Loud passages shrink the logo slightly (lazer's amplitude scale).
-        const target = 1 - Math.max(0, levels.overall - LOUDNESS_SHRINK_THRESHOLD) * LOUDNESS_SHRINK;
+        const target = reducedMotion.value
+            ? 1
+            : 1 - Math.max(0, levels.overall - LOUDNESS_SHRINK_THRESHOLD) * LOUDNESS_SHRINK;
         this.amplitudeContainer.scale.set(damp(this.amplitudeContainer.scale.x, target, 60, dt));
     }
 }

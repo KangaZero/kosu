@@ -29,6 +29,15 @@ describe("GameSettings.apply", () => {
         expect(settings.keyBindings.value).toEqual({});
     });
 
+    it("keeps reduce motion to auto, on or off", () => {
+        const settings = new GameSettings();
+        expect(settings.reduceMotion.value).toBe("auto");
+        settings.apply({ reduceMotion: "sometimes" });
+        expect(settings.reduceMotion.value).toBe("auto");
+        settings.apply({ reduceMotion: "on" });
+        expect(settings.reduceMotion.value).toBe("on");
+    });
+
     it("keeps the renderer and song sort to their known values", () => {
         const settings = new GameSettings();
         settings.apply({ renderer: "vulkan", songSort: "rating" });

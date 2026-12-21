@@ -61,6 +61,7 @@ import { KnownVideos } from "@/storage/KnownVideos";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 import { safeLocalStorage } from "@/storage/safeStorage";
 import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
+import { REDUCED_MOTION_QUERY, reducedMotion, syncReducedMotion } from "@/ui/motion";
 import { TapGuard } from "@/ui/TapGuard";
 import { TooltipLayer } from "@/ui/Tooltip";
 import { Colors } from "@/ui/theme";
@@ -561,7 +562,12 @@ export class Game {
         s.frameLimit.bind((v) => this.app.setFrameLimit(v), true);
         s.uncappedInMenus.bind((v) => this.app.loop.setUncappedInMenus(v), true);
         s.showFps.bind((v) => (this.fps.visible = v), true);
-        s.parallax.bind((v) => (this.background.parallaxEnabled = v), true);
+        syncReducedMotion(s.reduceMotion, window.matchMedia(REDUCED_MOTION_QUERY), reducedMotion);
+        const applyParallax = (): void => {
+            this.background.parallaxEnabled = s.parallax.value && !reducedMotion.value;
+        };
+        s.parallax.bind(applyParallax);
+        reducedMotion.bind(applyParallax, true);
         s.menuCursorSize.bind((v) => {
             this.cursor.menu.setCursorSize(v);
             this.cursor.menuSkinned.userScale = v;

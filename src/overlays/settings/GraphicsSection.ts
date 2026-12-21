@@ -4,7 +4,7 @@ import { formatMultiplier, formatPercent } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
 import { checkboxRow, dropdownRow, noticeRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
-import { RENDERER_PREFERENCES } from "@/settings/Settings";
+import { REDUCE_MOTION_MODES, RENDERER_PREFERENCES } from "@/settings/Settings";
 import { Colors } from "@/ui/theme";
 
 export function graphicsSection(game: Game): SectionDef {
@@ -76,6 +76,21 @@ export function graphicsSection(game: Game): SectionDef {
                     }),
                     sliderRow("UI scale", s.uiScale, formatMultiplier, { keywords: "size interface" }),
                     checkboxRow("Background parallax", s.parallax, { keywords: "parallax motion" }),
+                    dropdownRow(
+                        "Reduce motion",
+                        labelledValues(REDUCE_MOTION_MODES, {
+                            auto: "Follow system setting",
+                            on: "On",
+                            off: "Off",
+                        }),
+                        s.reduceMotion,
+                        {
+                            keywords: "motion animation accessibility vestibular reduced",
+                            description:
+                                "Stills the menus' moving decoration: drifting triangles, the logo's beat pulse and bounce, " +
+                                "and background parallax. Gameplay animations are unchanged.",
+                        }
+                    ),
                 ],
             },
         ],

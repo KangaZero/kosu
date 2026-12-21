@@ -37,6 +37,9 @@ export const KEY_OVERLAY_STYLES = ["lazer", "stable"] as const;
  */
 export type ConfineMouseMode = (typeof CONFINE_MOUSE_MODES)[number];
 export const CONFINE_MOUSE_MODES = ["never", "duringGameplay", "always"] as const;
+/** Settings → Graphics → Reduce motion: follow the system's prefers-reduced-motion, or force it on or off. */
+export type ReduceMotionMode = (typeof REDUCE_MOTION_MODES)[number];
+export const REDUCE_MOTION_MODES = ["auto", "on", "off"] as const;
 
 /** String settings restricted to a fixed set of values. */
 const ENUM_VALUES = {
@@ -46,6 +49,7 @@ const ENUM_VALUES = {
     keyOverlayStyle: KEY_OVERLAY_STYLES,
     gameplayMechanics: GAMEPLAY_MECHANICS,
     confineMouse: CONFINE_MOUSE_MODES,
+    reduceMotion: REDUCE_MOTION_MODES,
     browseProvider: PROVIDER_IDS,
     downloadProvider: PROVIDER_IDS,
 } as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
@@ -138,6 +142,7 @@ export class GameSettings {
     readonly showFps = new Bindable(false);
     readonly antialias = new Bindable(true);
     readonly parallax = new Bindable(true);
+    readonly reduceMotion = new Bindable<ReduceMotionMode>("auto");
 
     // Gameplay
     readonly backgroundDim = new BindableNumber(DEFAULT_BACKGROUND_DIM, 0, 1, PERCENT_STEP);
