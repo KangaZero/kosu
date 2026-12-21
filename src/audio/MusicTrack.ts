@@ -34,28 +34,21 @@
  */
 
 import type { AudioEngine } from "@/audio/AudioEngine";
-import { rampParam, resolveAssetUrl } from "@/audio/base";
+import { rampParam } from "@/audio/base";
 import { measureMp3DecoderDelay } from "@/audio/decoderDelay";
 import { analyzeAudio } from "@/audio/mp3Info";
 import { RATE_EPSILON } from "@/audio/musicRate";
+import {
+    loadStretchModule,
+    releaseStretchNode,
+    STRETCH_TIMEOUT_MS,
+    type StretchFactory,
+    type StretchNode,
+    withTimeout,
+} from "@/audio/stretch";
 import { Easing } from "@/core/easing";
 import { Signal } from "@/core/Signal";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
-
-/** AudioWorkletNode extended with Signalsmith Stretch's remote methods. */
-export interface StretchNode extends AudioNode {
-    start(when?: number, offset?: number, duration?: number, rate?: number, semitones?: number): Promise<unknown>;
-    stop(when?: number): Promise<unknown>;
-    addBuffers(channels: Float32Array[], transfer?: Transferable[]): Promise<unknown>;
-    readonly port: MessagePort;
-}
-
-export type StretchFactory = ((
-    context: BaseAudioContext,
-    options?: AudioWorkletNodeOptions
-) => Promise<StretchNode>) & {
-    moduleUrl?: string;
-};
 
 const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
@@ -74,86 +67,6 @@ const FAIL_SWEEP_POINTS = 64;
 
 const perfNow = (): number =>
     typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
-
-function withTimeout<T>(
-    promise: Promise<T>,
-    timeoutMs: number,
-    label: string,
-    onLateResolve?: (value: T) => void
-): Promise<T> {
-    let timedOut = false;
-    const observed = Promise.resolve(promise);
-    // A late success after the timeout still owns resources (e.g. a worklet
-    // node); hand it to the cleanup callback instead of leaking it.
-    observed.then(
-        (value) => {
-            if (timedOut && onLateResolve) {
-                try {
-                    onLateResolve(value);
-                } catch {
-                    /* ignore late cleanup failure */
-                }
-            }
-        },
-        () => {
-            /* the raced path reports the original rejection */
-        }
-    );
-    return new Promise<T>((resolve, reject) => {
-        const timer = setTimeout(() => {
-            timedOut = true;
-            reject(new Error(`${label} timed out after ${timeoutMs} ms`));
-        }, timeoutMs);
-        observed.then(
-            (value) => {
-                if (timedOut) return;
-                clearTimeout(timer);
-                resolve(value);
-            },
-            (error) => {
-                if (timedOut) return;
-                clearTimeout(timer);
-                reject(error);
-            }
-        );
-    });
-}
-
-function releaseStretchNode(node: StretchNode | null | undefined): void {
-    if (!node) return;
-    try {
-        node.disconnect();
-    } catch {
-        /* ignore */
-    }
-    try {
-        node.port.close();
-    } catch {
-        /* ignore */
-    }
-}
-
-let stretchModule: Promise<StretchFactory> | null = null;
-
-/**
- * Load the vendored worklet module once. The same absolute URL is used for
- * the main-thread import and the AudioWorklet so only one file ships (and
- * strict CSPs that forbid blob: workers still work).
- */
-function defaultLoadStretch(): Promise<StretchFactory> {
-    if (!stretchModule) {
-        const url = resolveAssetUrl("vendor/SignalsmithStretch.mjs");
-        stretchModule = import(/* @vite-ignore */ url).then((mod: { default: StretchFactory }) => {
-            const factory = mod.default;
-            factory.moduleUrl = url;
-            return factory;
-        });
-        stretchModule.catch(() => {
-            stretchModule = null;
-        });
-    }
-    return stretchModule;
-}
 
 function decodeOnce(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
     return new Promise<AudioBuffer>((resolve, reject) => {
@@ -216,8 +129,8 @@ async function decodeWithResync(ctx: BaseAudioContext, buffer: ArrayBuffer, maxR
 
 export class MusicTrack {
     /** Overridable for tests and alternative hosting. */
-    static loadStretch: () => Promise<StretchFactory> = defaultLoadStretch;
-    static pitchStretchTimeoutMs = 10000;
+    static loadStretch: () => Promise<StretchFactory> = loadStretchModule;
+    static pitchStretchTimeoutMs = STRETCH_TIMEOUT_MS;
     /** User-facing problems (pitch fallback, clock glitches); the app shows toasts. */
     static readonly diagnostics = new Signal<[message: string]>();
 
