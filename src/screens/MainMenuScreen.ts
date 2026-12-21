@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, type Text, Texture } from "pixi.js";
+import { Color, Container, FillGradient, Graphics, Sprite, type Text, Texture } from "pixi.js";
 import type { NowPlaying } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
 import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
@@ -7,11 +7,17 @@ import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { LOGO_DISC_SCALE, LOGO_SPRITE } from "@/screens/menu/LogoVisualiser";
-import { MENU_BUTTON_HEIGHT, MENU_WEDGE, MenuButton, type MenuButtonState } from "@/screens/menu/MenuButton";
+import {
+    MENU_BUTTON_HEIGHT,
+    MENU_WEDGE,
+    MenuButton,
+    type MenuButtonColors,
+    type MenuButtonState,
+} from "@/screens/menu/MenuButton";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { menuSkin } from "@/skin/MenuSkin";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { uiSounds } from "@/ui/UIContext";
 
 type MenuState = "initial" | "top" | "play" | "exit";
@@ -31,14 +37,41 @@ const LOGO_DISC = LOGO_SPRITE * LOGO_DISC_SCALE;
 const LOGO_TOP_SCALE = 0.5;
 /** The flow's logo facade is drawn at 0.74 of the logo's size. */
 const FACADE_SCALE = 0.74;
-/** Menu button colours that aren't palette entries. */
-const IMPORT_BUTTON_COLOR = 0xee9900;
-const BROWSE_BUTTON_COLOR = 0xa5cc00;
-const EXIT_BUTTON_COLOR = 0xee3399;
-const BACK_BUTTON_COLOR = 0x333a5e;
-/** Button band: fill colour, and how far (px) it runs past each screen edge. */
-const BAND_COLOR = 0x323232;
+/**
+ * Menu button colours along the brand gradient: entering a mode (play, solo)
+ * takes the cyan end, the secondary actions (browse, import) the midpoint,
+ * exit the pink end; settings and back are neutral.
+ */
+const ENTER_BUTTON_COLORS: MenuButtonColors = { accent: KangaColors.strokeFrom, icon: KangaColors.strokeFrom };
+const SECONDARY_BUTTON_COLORS: MenuButtonColors = { accent: KangaColors.strokeMid, icon: KangaColors.strokeMid };
+const EXIT_BUTTON_COLORS: MenuButtonColors = { accent: KangaColors.strokeTo, icon: KangaColors.strokeTo };
+const NEUTRAL_BUTTON_COLORS: MenuButtonColors = { accent: KangaColors.border, icon: KangaColors.foreground };
+/** Button band: its alpha over the background, and how far (px) it runs past each screen edge. */
+const BAND_ALPHA = 0.82;
 const BAND_OVERHANG = 20;
+/** The gradient rail through the band's centre: its thickness (px, before menuScale). */
+const RAIL_THICKNESS = 2;
+/** Where along the band (0–1) the rail reaches full cyan and full pink; it fades out toward both screen edges. */
+const RAIL_FROM_STOP = 0.3;
+const RAIL_TO_STOP = 0.7;
+
+let rail: FillGradient | null = null;
+/** Transparent → cyan → pink → transparent across the band: created once, on first use, and shared (local texture space fits any width). */
+function railGradient(): FillGradient {
+    rail ??= new FillGradient({
+        type: "linear",
+        start: { x: 0, y: 0 },
+        end: { x: 1, y: 0 },
+        colorStops: [
+            { offset: 0, color: new Color(KangaColors.strokeFrom).setAlpha(0) },
+            { offset: RAIL_FROM_STOP, color: KangaColors.strokeFrom },
+            { offset: RAIL_TO_STOP, color: KangaColors.strokeTo },
+            { offset: 1, color: new Color(KangaColors.strokeTo).setAlpha(0) },
+        ],
+        textureSpace: "local",
+    });
+    return rail;
+}
 /** Logo visualiser and side-flash colour when the skin sets no MenuGlow. */
 const DEFAULT_MENU_GLOW = 0xffffff;
 /** Version text alpha, and its baseline's distance (px) above the screen bottom. */
@@ -136,7 +169,7 @@ export class MainMenuScreen extends Screen {
     override load(): void {
         const g = this.game;
         this.logo = new OsuLogo(
-            { triangle: g.skin.tex("triangle"), glow: g.skin.tex("glow"), white: Texture.WHITE },
+            { hexagon: g.skin.tex("hexagonOutline"), glow: g.skin.tex("glow"), white: Texture.WHITE },
             {
                 beat: () => g.music.beat(),
                 levels: () => g.audio.getLevels(),
@@ -150,21 +183,21 @@ export class MainMenuScreen extends Screen {
         const solo = new MenuButton(
             "solo",
             "user",
-            Colors.purpleDark,
+            ENTER_BUTTON_COLORS,
             ["KeyS", "KeyP"],
             { left: MENU_WEDGE },
             undefined,
             "freeplay"
         );
         solo.onActivate = () => this.game.openSongSelect();
-        const imp = new MenuButton("import", "fileImport", IMPORT_BUTTON_COLOR, ["KeyI"]);
+        const imp = new MenuButton("import", "fileImport", SECONDARY_BUTTON_COLORS, ["KeyI"]);
         imp.onActivate = () => this.game.pickFiles();
         this.playButtons = [solo, imp];
 
         const play = new MenuButton(
             "play",
             "play",
-            Colors.purpleDark,
+            ENTER_BUTTON_COLORS,
             ["KeyP"],
             { left: MENU_WEDGE },
             "Menu/button-play-select",
@@ -174,21 +207,21 @@ export class MainMenuScreen extends Screen {
         const browse = new MenuButton(
             "browse",
             "download",
-            BROWSE_BUTTON_COLOR,
+            SECONDARY_BUTTON_COLORS,
             ["KeyB", "KeyD"],
             {},
             undefined,
             "direct"
         );
         browse.onActivate = () => this.game.listing.show();
-        const exit = new MenuButton("exit", "signOut", EXIT_BUTTON_COLOR, ["KeyQ", "KeyX"], {}, undefined, "exit");
+        const exit = new MenuButton("exit", "signOut", EXIT_BUTTON_COLORS, ["KeyQ", "KeyX"], {}, undefined, "exit");
         exit.onActivate = () => this.doExit();
         this.topButtons = [play, browse, exit];
 
         this.settingsButton = new MenuButton(
             "settings",
             "gear",
-            Colors.gray5,
+            NEUTRAL_BUTTON_COLORS,
             ["KeyO"],
             { right: MENU_WEDGE },
             undefined,
@@ -198,7 +231,7 @@ export class MainMenuScreen extends Screen {
         this.backButton = new MenuButton(
             "back",
             "chevronLeft",
-            BACK_BUTTON_COLOR,
+            NEUTRAL_BUTTON_COLORS,
             [],
             { right: MENU_WEDGE },
             undefined,
@@ -404,7 +437,9 @@ export class MainMenuScreen extends Screen {
         this.band
             .clear()
             .rect(-BAND_OVERHANG, -bandH / 2, w + 2 * BAND_OVERHANG, bandH)
-            .fill(BAND_COLOR);
+            .fill({ color: KangaColors.background, alpha: BAND_ALPHA });
+        const railHeight = RAIL_THICKNESS * this.menuScale;
+        this.band.rect(-BAND_OVERHANG, -railHeight / 2, w + 2 * BAND_OVERHANG, railHeight).fill(railGradient());
         this.band.position.set(0, h / 2);
         const flashW = Math.min(SIDE_FLASH_MAX_WIDTH, w * SIDE_FLASH_WIDTH_SHARE);
         this.leftFlash.position.set(0, 0);

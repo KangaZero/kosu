@@ -78,6 +78,28 @@ export const Colors = {
     miss: 0xed1121,
 } as const;
 
+/** KangaFlow brand gradient's two ends, shared by the menu logo's ring and the menu buttons' accents. */
+const KANGA_STROKE_FROM = 0x1db8c3;
+const KANGA_STROKE_TO = 0xf570ae;
+/** Halfway along the gradient. */
+const GRADIENT_MIDPOINT = 0.5;
+
+/**
+ * kosu's own brand (KangaFlow's terminal theme): the dark surfaces and the
+ * cyan → pink gradient used by the built-in menu logo and buttons. Skins
+ * don't override these.
+ */
+export const KangaColors = {
+    strokeFrom: KANGA_STROKE_FROM,
+    strokeTo: KANGA_STROKE_TO,
+    /** The gradient's midpoint, for a third accent between the two ends. */
+    strokeMid: lerpColor(KANGA_STROKE_FROM, KANGA_STROKE_TO, GRADIENT_MIDPOINT),
+    background: 0x1e1e2e,
+    card: 0x313244,
+    border: 0x45475a,
+    foreground: 0xcdd6f4,
+} as const;
+
 /** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */
 export type ColorScheme = "red" | "pink" | "orange" | "lime" | "green" | "purple" | "blue" | "plum" | "aquamarine";
 

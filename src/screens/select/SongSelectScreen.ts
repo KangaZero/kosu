@@ -165,7 +165,7 @@ export class SongSelectScreen extends Screen {
         this.footerSlot.eventMode = "passive";
 
         this.logo = new OsuLogo(
-            { triangle: g.skin.tex("triangle"), glow: g.skin.tex("glow"), white: Texture.WHITE },
+            { hexagon: g.skin.tex("hexagonOutline"), glow: g.skin.tex("glow"), white: Texture.WHITE },
             {
                 beat: () => g.music.beat(),
                 levels: () => g.audio.getLevels(),
