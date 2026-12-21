@@ -2,7 +2,7 @@ import { FillGradient, type Graphics, Matrix, type Texture } from "pixi.js";
 import { cssRgba } from "@/core/color";
 import { clamp01 } from "@/core/math";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
-import { KangaColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 
 /**
  * Small rendering helpers shared by song select panels: cover-fit texture
@@ -52,18 +52,30 @@ export function wedgeCardGradient(): FillGradient {
     return wedgeGradient;
 }
 
-/** Left-to-right darkening used over thumbnails so text stays readable. */
+/** Shade gradients by their arguments: callers pass a few fixed alphas, so this stays small. */
+const shadeGradients = new Map<string, FillGradient>();
+
+/**
+ * Black darkening over thumbnails so text stays readable: left to right, or
+ * top to bottom when `vertical`. Shared per argument set, like wedgeCardGradient.
+ */
 export function shadeGradient(fromAlpha: number, toAlpha: number, vertical = false): FillGradient {
-    return new FillGradient({
-        type: "linear",
-        start: { x: 0, y: 0 },
-        end: vertical ? { x: 0, y: 1 } : { x: 1, y: 0 },
-        colorStops: [
-            { offset: 0, color: `rgba(0,0,0,${fromAlpha})` },
-            { offset: 1, color: `rgba(0,0,0,${toAlpha})` },
-        ],
-        textureSpace: "local",
-    });
+    const key = `${fromAlpha}|${toAlpha}|${vertical}`;
+    let gradient = shadeGradients.get(key);
+    if (gradient === undefined) {
+        gradient = new FillGradient({
+            type: "linear",
+            start: { x: 0, y: 0 },
+            end: vertical ? { x: 0, y: 1 } : { x: 1, y: 0 },
+            colorStops: [
+                { offset: 0, color: cssRgba(Colors.black, fromAlpha) },
+                { offset: 1, color: cssRgba(Colors.black, toAlpha) },
+            ],
+            textureSpace: "local",
+        });
+        shadeGradients.set(key, gradient);
+    }
+    return gradient;
 }
 
 /** Star row: distance between star centres, in multiples of the full star radius. */
