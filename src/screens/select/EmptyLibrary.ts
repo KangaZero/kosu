@@ -53,7 +53,7 @@ export class EmptyLibraryState extends UIComponent {
     private readonly hint: Text;
     private readonly hintIcon: Text;
 
-    constructor(triangles: Texture) {
+    constructor(driftTexture: Texture) {
         super();
         this.glyph = icon("music", MUSIC_ICON_SIZE, Colors.white);
         this.ring
@@ -75,7 +75,7 @@ export class EmptyLibraryState extends UIComponent {
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,
             fontSize: 18,
-            triangles,
+            driftTexture,
         });
         this.importFiles = new Button("Import .osz", {
             color: Colors.blueDarker,
@@ -83,7 +83,7 @@ export class EmptyLibraryState extends UIComponent {
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,
             fontSize: 18,
-            triangles,
+            driftTexture,
         });
         this.hintIcon = icon("upload", HINT_ICON_SIZE, Colors.grayA);
         this.hint = label("Tip: drag and drop .osz files anywhere onto this window to import them.", {

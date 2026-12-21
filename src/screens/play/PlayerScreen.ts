@@ -73,7 +73,7 @@ import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 
 /** Everything the player needs, prepared by the PlayerLoaderScreen. */
 export interface PlayerOptions {
@@ -510,7 +510,7 @@ export class PlayerScreen extends Screen {
         this.avatarOff = g.profile.avatar.bind((t) => hud.leaderboard.setAvatar(t, this.mode !== "autoplay"), true);
         const menu = LegacyGameplayMenu.available(chain)
             ? new LegacyGameplayMenu(chain, (names) => this.playSkinSample(names))
-            : new GameplayMenu(g.skin.tex("triangle"));
+            : new GameplayMenu(g.skin.tex("hexagonOutline"));
         const skipFrames = chain.frames("play-skip");
         const skip = new SkipButton(
             skipFrames.length ? { frames: skipFrames, frameDuration: chain.frameDuration(skipFrames.length) } : null
@@ -1308,9 +1308,14 @@ export class PlayerScreen extends Screen {
             title: "paused",
             description: "you're not going to do what i think you're going to do, are ya?",
             entries: [
-                { caption: "Continue", color: Colors.green, action: () => this.continuePlay(), element: "continue" },
-                { caption: "Retry", color: Colors.yellowDark, action: () => this.retry(), element: "retry" },
-                { caption: "Quit", color: 0xaa1b27, action: () => this.quit(), element: "back" },
+                {
+                    caption: "Continue",
+                    color: KangaColors.strokeFrom,
+                    action: () => this.continuePlay(),
+                    element: "continue",
+                },
+                { caption: "Retry", color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
+                { caption: "Quit", color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
             ],
             back: "first",
             ...this.menuInfo(),
@@ -1472,8 +1477,8 @@ export class PlayerScreen extends Screen {
                 title: "failed",
                 description: "you're dead, try again?",
                 entries: [
-                    { caption: "Retry", color: Colors.yellowDark, action: () => this.retry(), element: "retry" },
-                    { caption: "Quit", color: 0xaa1b27, action: () => this.quit(), element: "back" },
+                    { caption: "Retry", color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
+                    { caption: "Quit", color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
                 ],
                 // lazer's fail overlay: Back presses its last button (Quit).
                 back: "last",

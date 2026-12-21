@@ -3,7 +3,7 @@ import type { BindableNumber } from "@/core/Bindable";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -87,7 +87,7 @@ export class Slider extends UIComponent {
     private draw(): void {
         const w = this._w;
         const t = clamp(this.bindable.normalized, 0, 1);
-        const accent = this.opts.accent ?? Colors.pink;
+        const accent = this.opts.accent ?? KangaColors.strokeFrom;
         this.valueText.text = this.format(this.bindable.value);
         this.valueText.position.set(w, VALUE_TEXT_TOP);
         fitText(this.caption, w - this.valueText.width - CAPTION_VALUE_GAP, this.fullCaption);

@@ -14,17 +14,17 @@ import { onlineSection } from "@/overlays/settings/OnlineSection";
 import { ROW_PAD, type SettingsRow } from "@/overlays/settings/rows";
 import { skinSection } from "@/overlays/settings/SkinSection";
 import type { SectionDef } from "@/overlays/settings/types";
+import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
-import { ColorProvider, Colors, Metrics } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 const SIDEBAR = Metrics.settingsSidebarWidth;
 const CONTENT = Metrics.settingsWidth;
 const HEADER = 136;
-const colors = new ColorProvider("purple");
 
 /** Sidebar section button: its icon size and height (px). */
 const SIDEBAR_ICON_SIZE = 18;
@@ -98,7 +98,7 @@ class SidebarButton extends UIComponent {
         if (v === this._selected) return;
         this._selected = v;
         tween(this.bar, { alpha: v ? 1 : 0 }, { duration: SIDEBAR_SELECT_DURATION });
-        tweenTint(this.glyph, v ? Colors.pink : Colors.white, SIDEBAR_SELECT_DURATION);
+        tweenTint(this.glyph, v ? KangaColors.strokeFrom : Colors.white, SIDEBAR_SELECT_DURATION);
         tween(
             this.wash,
             { alpha: v ? SELECTED_WASH_ALPHA : this.hovered ? HOVERED_WASH_ALPHA : 0 },
@@ -111,7 +111,7 @@ class SidebarButton extends UIComponent {
         this.bar
             .clear()
             .rect(0, SELECTION_BAR_INSET, SELECTION_BAR_WIDTH, h - SELECTION_BAR_INSET * 2)
-            .fill(Colors.pink);
+            .fill(brandGradient("vertical"));
         this.glyph.position.set(w / 2, h / 2);
     }
 
@@ -160,11 +160,11 @@ export class SettingsOverlay extends Overlay {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
         this.title = label("settings", { size: 30, weight: "700" });
-        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: colors.light3 });
+        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: Colors.grayA });
         this.search = new TextBox({
             placeholder: "type to search",
             icon: "search",
-            color: colors.background6,
+            color: KangaColors.background,
             alpha: 1,
             keepFocusOnCommit: true,
         });
@@ -216,7 +216,7 @@ export class SettingsOverlay extends Overlay {
         const title = label(def.title, { size: 24, weight: "700" });
         const underline = new Graphics()
             .roundRect(0, 0, UNDERLINE_WIDTH, UNDERLINE_THICKNESS, UNDERLINE_THICKNESS / 2)
-            .fill(Colors.pink);
+            .fill(brandGradient("horizontal"));
         underline.position.set(0, UNDERLINE_TOP);
         header.addChild(title, underline);
         this.scroll.content.addChild(header);
@@ -225,7 +225,7 @@ export class SettingsOverlay extends Overlay {
             const t = label(sub.title.toUpperCase(), {
                 size: 12,
                 weight: "800",
-                color: Colors.pinkLight,
+                color: KangaColors.strokeFrom,
                 letterSpacing: 1,
             });
             subheaders.push(t);
@@ -337,8 +337,13 @@ export class SettingsOverlay extends Overlay {
         this.panel.hitArea = {
             contains: (x: number, y: number) => x >= 0 && x <= SIDEBAR + CONTENT && y >= 0 && y <= ph,
         };
-        this.sidebarBg.clear().rect(0, 0, SIDEBAR, ph).fill(colors.background6);
-        this.contentBg.clear().rect(SIDEBAR, 0, CONTENT, ph).fill(colors.background5);
+        this.sidebarBg.clear().rect(0, 0, SIDEBAR, ph).fill(KangaColors.background);
+        this.contentBg
+            .clear()
+            .rect(SIDEBAR, 0, CONTENT, ph)
+            .fill(KangaColors.card)
+            .rect(SIDEBAR, 0, CONTENT, KangaMetrics.accentEdgeHeight)
+            .fill(brandGradient("horizontal"));
         this.edge
             .clear()
             .rect(SIDEBAR + CONTENT, 0, 2, ph)

@@ -155,7 +155,7 @@ export class SongSelectScreen extends Screen {
         this.rightArea.addChild(this.carousel, this.noMatches, this.filter);
         this.rightArea.eventMode = "passive";
 
-        this.empty = new EmptyLibraryState(g.skin.tex("triangle"));
+        this.empty = new EmptyLibraryState(g.skin.tex("hexagonOutline"));
         this.empty.browse.onActivate = () => g.listing.show();
         this.empty.importFiles.onActivate = () => g.pickFiles();
         this.empty.visible = false;

@@ -8,7 +8,7 @@ import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
 import { fitText, label } from "@/ui/text";
-import { Colors, Metrics } from "@/ui/theme";
+import { Colors, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap, uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -45,8 +45,7 @@ const MENU_MAX_HEIGHT = 300;
 const MENU_MIN_HEIGHT = 120;
 /** Menu fade-in and fade-out duration, ms. */
 const MENU_FADE_DURATION = 150;
-/** Menu background colour and alpha. */
-const MENU_BACKGROUND_COLOR = 0x1a1a1a;
+/** Menu background alpha (its colour is KangaColors.background). */
 const MENU_BACKGROUND_ALPHA = 0.97;
 /** Corner radius of the sheared menu, px. */
 const SHEARED_MENU_CORNER_RADIUS = 6;
@@ -74,7 +73,7 @@ export class Dropdown<T> extends UIComponent {
     constructor(
         private items: Labelled<T>[],
         private readonly bindable: Bindable<T>,
-        private readonly accent: number = Colors.pink,
+        private readonly accent: number = KangaColors.strokeFrom,
         opts: DropdownOptions = {}
     ) {
         super();
@@ -227,7 +226,7 @@ class DropdownMenu<T> extends UIComponent {
     ) {
         super();
         this.scroll = new ScrollContainer({ shear });
-        this.bg.tint = MENU_BACKGROUND_COLOR;
+        this.bg.tint = KangaColors.background;
         this.bg.alpha = MENU_BACKGROUND_ALPHA;
         this.addChild(this.bg, this.scroll);
         this.eventMode = "static";

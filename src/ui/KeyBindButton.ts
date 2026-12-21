@@ -5,7 +5,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { codeLabel } from "@/input/bindings";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -68,7 +68,7 @@ export class KeyBindButton extends UIComponent {
             return;
         }
         this.listening = true;
-        this.keyBox.setBorder({ width: 2, color: Colors.yellow });
+        this.keyBox.setBorder({ width: 2, color: KangaColors.strokeFrom });
         this.refresh();
         this.release = uiContext().keys.capture((event) => {
             if (event.code !== "Escape") this.bindable.value = event.code;

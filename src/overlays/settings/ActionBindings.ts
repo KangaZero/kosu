@@ -22,7 +22,7 @@ import { buttonRow, INITIAL_CONTROL_WIDTH, SettingsRow } from "@/overlays/settin
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -90,7 +90,7 @@ class BindingSlot extends UIComponent {
     setListening(on: boolean): void {
         if (this.listening === on) return;
         this.listening = on;
-        this.box.setBorder(on ? { width: 2, color: Colors.yellow } : undefined);
+        this.box.setBorder(on ? { width: 2, color: KangaColors.strokeFrom } : undefined);
         this.refresh();
         if (!on) {
             this.text.scale.set(RELEASE_POP_SCALE);
@@ -281,7 +281,7 @@ export function actionBindingSubsections(game: Game): SubsectionDef[] {
                 game.settings.keyBindings.value = {};
                 game.notifications.info("Key bindings were reset to their defaults.");
             },
-            { color: Colors.pinkDark, icon: "rotate", keywords: "restore default hotkeys shortcuts" }
+            { icon: "rotate", keywords: "restore default hotkeys shortcuts" }
         )
     );
     return subsections;

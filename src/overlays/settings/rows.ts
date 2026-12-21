@@ -11,7 +11,7 @@ import { KeyBindButton } from "@/ui/KeyBindButton";
 import { Slider } from "@/ui/Slider";
 import { TextBox } from "@/ui/TextBox";
 import { label, textStyle } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
@@ -356,7 +356,12 @@ export function buttonRow(
     onClick: () => void,
     opts: RowOptions & { color?: number; icon?: IconName }
 ): SettingsRow {
-    const btn = new Button(text, { color: opts.color ?? Colors.pinkDark, height: 38, icon: opts.icon, fontSize: 14 });
+    const btn = new Button(text, {
+        color: opts.color ?? KangaColors.strokeFrom,
+        height: 38,
+        icon: opts.icon,
+        fontSize: 14,
+    });
     btn.onActivate = onClick;
     return new SettingsRow(btn, text, null, opts);
 }

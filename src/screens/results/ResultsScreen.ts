@@ -202,14 +202,14 @@ export class ResultsScreen extends Screen {
             this.statsWrap.addChild(this.stats);
         }
 
-        const triangles = g.skin.tex("triangle");
+        const driftTexture = g.skin.tex("hexagonOutline");
         // The footer's back button already returns to song select (lazer has just Retry and the replay here).
         // The stable screen has the skin's ranking-retry / ranking-replay; ours stand in for any it lacks.
         if (this.options.allowRetry !== false && !this.legacy?.skinnedRetry) {
             this.retryButton = new Button("Retry", {
                 color: Colors.pink,
                 icon: "retry",
-                triangles,
+                driftTexture,
                 width: 170,
                 height: 44,
             });
@@ -220,7 +220,7 @@ export class ResultsScreen extends Screen {
             this.replayButton = new Button("Watch replay", {
                 color: Colors.blueDarker,
                 icon: "circlePlay",
-                triangles,
+                driftTexture,
                 width: 190,
                 height: 44,
             });

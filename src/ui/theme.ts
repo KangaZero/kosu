@@ -100,6 +100,14 @@ export const KangaColors = {
     foreground: 0xcdd6f4,
 } as const;
 
+/** Sizes shared by kosu's branded surfaces (buttons, dialog, settings, pause menu). */
+export const KangaMetrics = {
+    /** Height of the accent or gradient strip along a surface's top edge, px. */
+    accentEdgeHeight: 3,
+    /** Opacity of drifting outline hexagons over a card. */
+    driftAlpha: 0.45,
+} as const;
+
 /** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */
 export type ColorScheme = "red" | "pink" | "orange" | "lime" | "green" | "purple" | "blue" | "plum" | "aquamarine";
 

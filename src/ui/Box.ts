@@ -17,16 +17,18 @@ export interface BoxOptions {
 
 /**
  * Resizable rectangle/rounded panel. The fill is drawn white and tinted,
- * so colour changes (hover states, tweens) never re-tessellate.
+ * so colour changes (hover states, tweens) never re-tessellate. The border
+ * has its own Graphics, so the fill's tint never darkens it.
  */
 export class Box extends UIComponent {
     readonly g = new Graphics();
+    private readonly borderLine = new Graphics();
     private opts: BoxOptions;
 
     constructor(opts: BoxOptions, w = 0, h = 0) {
         super();
         this.opts = opts;
-        this.addChild(this.g);
+        this.addChild(this.g, this.borderLine);
         this.g.tint = opts.gradientTo === undefined ? (opts.color ?? Colors.white) : Colors.white;
         this.g.alpha = opts.alpha ?? 1;
         this.resize(w, h);
@@ -62,6 +64,7 @@ export class Box extends UIComponent {
         const g = this.g;
         const o = this.opts;
         g.clear();
+        this.borderLine.clear();
         if (w <= 0 || h <= 0) return;
         const r = Math.min(o.radius ?? 0, w / 2, h / 2);
         drawRoundedRect(g, 0, 0, w, h, r, o.corners ?? "all");
@@ -82,8 +85,16 @@ export class Box extends UIComponent {
         }
         if (o.border && o.border.width > 0) {
             const bw = o.border.width;
-            drawRoundedRect(g, bw / 2, bw / 2, w - bw, h - bw, Math.max(0, r - bw / 2), o.corners ?? "all");
-            g.stroke({ width: bw, color: o.border.color, alpha: o.border.alpha ?? 1 });
+            drawRoundedRect(
+                this.borderLine,
+                bw / 2,
+                bw / 2,
+                w - bw,
+                h - bw,
+                Math.max(0, r - bw / 2),
+                o.corners ?? "all"
+            );
+            this.borderLine.stroke({ width: bw, color: o.border.color, alpha: o.border.alpha ?? 1 });
         }
     }
 }

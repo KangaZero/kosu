@@ -9,13 +9,12 @@ import { icon } from "@/ui/icons";
 import { onPointerDownOutside } from "@/ui/outsideClick";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { counterText, label } from "@/ui/text";
-import { ColorProvider, Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 const WIDTH = 320;
 const PAD = 10;
 const ITEM_GAP = 6;
-const colors = new ColorProvider("purple");
 
 /** Extra width (px) added to a text action's label for its hit area. */
 const TEXT_ACTION_PADDING = 8;
@@ -53,7 +52,7 @@ class TextAction extends UIComponent {
     constructor(caption: string) {
         super();
         this.text = label(caption, { size: 12, weight: "700" });
-        this.text.tint = colors.light3;
+        this.text.tint = Colors.grayA;
         this.addChild(this.text);
         this.makeInteractive();
         this.resize(this.text.width + TEXT_ACTION_PADDING, TEXT_ACTION_HEIGHT);
@@ -65,7 +64,7 @@ class TextAction extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.text, hovered ? Colors.white : colors.light3, HOVER_TINT_DURATION);
+        tweenTint(this.text, hovered ? Colors.white : Colors.grayA, HOVER_TINT_DURATION);
     }
 }
 
@@ -78,7 +77,7 @@ class SectionHeader extends Container {
     constructor(title: string, actionText: string) {
         super();
         this.title = label(title.toUpperCase(), { size: 13, weight: "800", letterSpacing: 1 });
-        this.count = counterText("0", { size: 13, color: Colors.yellow });
+        this.count = counterText("0", { size: 13, color: KangaColors.strokeFrom });
         this.action = new TextAction(actionText);
         this.addChild(this.title, this.count, this.action);
     }
@@ -123,8 +122,8 @@ export class NotificationOverlay extends Overlay {
         this.panel.eventMode = "static";
         this.addChild(this.panel);
 
-        const bell = icon("bell", EMPTY_ICON_SIZE, colors.light4);
-        const caption = label("no notifications", { size: 14, weight: "600", color: colors.light4 });
+        const bell = icon("bell", EMPTY_ICON_SIZE, Colors.gray9);
+        const caption = label("no notifications", { size: 14, weight: "600", color: Colors.gray9 });
         bell.position.set(WIDTH / 2, 0);
         caption.anchor.set(ANCHOR_CENTRE, 0);
         caption.position.set(WIDTH / 2, EMPTY_CAPTION_TOP);
@@ -155,7 +154,7 @@ export class NotificationOverlay extends Overlay {
 
     private add(n: Notification): void {
         if (this.items.has(n)) return;
-        const item = new NotificationItem(n, this.game.notifications, colors, WIDTH - PAD * 2);
+        const item = new NotificationItem(n, this.game.notifications, WIDTH - PAD * 2);
         item.onLayoutChange = () => (this.layoutQueued = true);
         this.items.set(n, item);
         this.scroll.content.addChild(item);
@@ -230,7 +229,7 @@ export class NotificationOverlay extends Overlay {
         const ph = Math.max(0, h - top);
         this.panel.position.set(w - WIDTH, top);
         this.panel.hitArea = new Rectangle(0, 0, WIDTH, ph);
-        this.bg.clear().rect(0, 0, WIDTH, ph).fill(colors.background4);
+        this.bg.clear().rect(0, 0, WIDTH, ph).fill(KangaColors.background);
         // Soft shadow cast to the left.
         this.edge.scale.set(-24 / this.edge.texture.width, ph / this.edge.texture.height);
         this.edge.position.set(0, 0);
