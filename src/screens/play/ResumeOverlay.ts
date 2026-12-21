@@ -1,4 +1,5 @@
 import { Container, Graphics, type Text } from "pixi.js";
+import { snapToStep } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { brandGradient } from "@/ui/brandGradient";
 import { label } from "@/ui/text";
@@ -17,6 +18,8 @@ const HOVER_FILL_ALPHA = 0.85;
 const IDLE_FILL_ALPHA = 0.7;
 /** The ring's stroke width (px). */
 const RING_WIDTH = 4;
+/** The ring's radius snaps to this many steps per pixel, so the pulse redraws only on a visible change. */
+const RING_STEPS_PER_PIXEL = 4;
 /** The prompt's centre, as a fraction of the view height from the top. */
 const PROMPT_TOP_FRACTION = 0.25;
 
@@ -31,10 +34,12 @@ export class ResumeOverlay extends Container {
     private readonly text: Text;
     private clock = 0;
     private radius = 30;
+    private drawnRingRadius = Number.NaN;
+    private drawnHover = false;
     active = false;
-    /** Target position in logical px. */
-    targetX = 0;
-    targetY = 0;
+    /** Target position in logical px: set only by show(), which also places the ring there. */
+    private targetX = 0;
+    private targetY = 0;
 
     constructor() {
         super();
@@ -57,6 +62,7 @@ export class ResumeOverlay extends Container {
         this.targetY = y;
         this.radius = Math.max(24, radius);
         this.clock = 0;
+        this.ring.position.set(x, y);
     }
 
     hide(): void {
@@ -74,13 +80,18 @@ export class ResumeOverlay extends Container {
         this.clock += dt;
         const over = this.hits(cursorX, cursorY);
         const pulse = 1 + PULSE_AMPLITUDE * Math.sin(this.clock / PULSE_MILLISECONDS_PER_RADIAN);
-        const ringRadius = this.radius * (over ? HOVER_SCALE : pulse);
-        this.ring
-            .clear()
-            .circle(this.targetX, this.targetY, ringRadius)
-            .fill({ color: KangaColors.card, alpha: over ? HOVER_FILL_ALPHA : IDLE_FILL_ALPHA })
-            .circle(this.targetX, this.targetY, ringRadius)
-            .stroke({ width: RING_WIDTH, fill: brandGradient("diagonal") });
+        const ringRadius = snapToStep(this.radius * (over ? HOVER_SCALE : pulse), RING_STEPS_PER_PIXEL);
+        // Rebuilding the geometry allocates (triangulation, buffer upload): only when the ring visibly changes.
+        if (ringRadius !== this.drawnRingRadius || over !== this.drawnHover) {
+            this.drawnRingRadius = ringRadius;
+            this.drawnHover = over;
+            this.ring
+                .clear()
+                .circle(0, 0, ringRadius)
+                .fill({ color: KangaColors.card, alpha: over ? HOVER_FILL_ALPHA : IDLE_FILL_ALPHA })
+                .circle(0, 0, ringRadius)
+                .stroke({ width: RING_WIDTH, fill: brandGradient("diagonal") });
+        }
         this.text.position.set(viewW / 2, viewH * PROMPT_TOP_FRACTION);
     }
 }
