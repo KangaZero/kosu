@@ -32,11 +32,12 @@ import { coverFill } from "@/screens/select/visuals";
 import { SETTING_SLIDERS, type SliderDisplay } from "@/settings/settingSliders";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
+import { Box } from "@/ui/Box";
 import { Checkbox } from "@/ui/Checkbox";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { ColorProvider, Colors, PlayColors, starColor, starTextColor } from "@/ui/theme";
+import { Colors, KangaColors, Metrics, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** The loader shows at least this long so the metadata can be read (lazer: PlayerPushDelay). */
@@ -47,7 +48,6 @@ const THUMB_H = 60;
 /** The settings panel's gap from the screen edges (px). */
 const PANEL_PAD = 25;
 const CONTENT_OUT = 300;
-const colours = new ColorProvider("purple");
 /** The mod icons under the metadata: height and gap (px). */
 const MOD_ICON_HEIGHT = 26;
 const MOD_ICON_GAP = 4;
@@ -72,7 +72,12 @@ const STAR_PILL_PADDING = 16;
 const METADATA_LINES_TOP_GAP = 40;
 const METADATA_LINES_BOTTOM_GAP = 20;
 /** The thumbnail's backing until the beatmap art loads. */
-const THUMB_PLACEHOLDER_COLOR = PlayColors.loaderThumbPlaceholder;
+const THUMB_PLACEHOLDER_COLOR = KangaColors.background;
+/** The thumbnail's corner radius (px). */
+const THUMB_RADIUS = Metrics.cornerRadius;
+/** The beatmap card behind the metadata: its outline width and its padding around the content (px). */
+const METADATA_CARD_BORDER_WIDTH = 1;
+const METADATA_CARD_PADDING = 20;
 /** The settings panel shows only on screens at least this wide (px). */
 const MIN_WIDTH_FOR_PANEL = 760;
 /** Total space kept clear around the metadata vertically and horizontally when it scales down (px). */
@@ -110,6 +115,12 @@ export class PlayerLoaderScreen extends Screen {
 
     private readonly content = new Container();
     private readonly meta = new Container();
+    /** The beatmap card: the metadata's backing, sized to it in layoutMeta. */
+    private readonly metaCard = new Box({
+        color: KangaColors.card,
+        radius: Metrics.cornerRadius,
+        border: { width: METADATA_CARD_BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly thumb = new Graphics();
     private readonly thumbShade = new Graphics();
     private spinner!: LoadingSpinner;
@@ -159,9 +170,10 @@ export class PlayerLoaderScreen extends Screen {
             void enterDocumentFullscreen();
         }
 
-        this.title = label(set.titleUnicode || set.title, { size: 36, weight: "500", italic: true, shadow: true });
-        this.artist = label(set.artistUnicode || set.artist, { size: 26, weight: "500", italic: true, shadow: true });
-        this.version = label(diff.version, { size: 26, weight: "500", italic: true, shadow: true });
+        const metadataStyle = { weight: "500", color: KangaColors.foreground, italic: true, shadow: true } as const;
+        this.title = label(set.titleUnicode || set.title, { size: 36, ...metadataStyle });
+        this.artist = label(set.artistUnicode || set.artist, { size: 26, ...metadataStyle });
+        this.version = label(diff.version, { size: 26, ...metadataStyle });
         this.stars = diff.stars;
         this.starText = label(`★ ${formatStars(diff.stars)}`, { size: 13, weight: "800" });
         this.starText.tint = starTextColor(diff.stars);
@@ -170,6 +182,7 @@ export class PlayerLoaderScreen extends Screen {
         this.buildLines(set.source, set.creator);
         this.modRow.setMods(sortedMods(this.mods), this.mods.settings);
         this.meta.addChild(
+            this.metaCard,
             this.title,
             this.artist,
             this.thumb,
@@ -228,8 +241,8 @@ export class PlayerLoaderScreen extends Screen {
         if (source) rows.push(["Source", source]);
         rows.push(["Mapper", mapper]);
         const cells = rows.map(([k, v]) => {
-            const key = label(k, { size: 16, weight: "500", color: Colors.grayA, shadow: true });
-            const value = label(v, { size: 16, weight: "700", shadow: true });
+            const key = label(k, { size: 16, weight: "500", color: KangaColors.muted, shadow: true });
+            const value = label(v, { size: 16, weight: "700", color: KangaColors.foreground, shadow: true });
             fitText(value, METADATA_VALUE_MAX_WIDTH, v);
             key.anchor.set(1, 0);
             return { key, value };
@@ -343,13 +356,13 @@ export class PlayerLoaderScreen extends Screen {
 
     // ------------------------------------------------------------------
 
-    /** Stack the metadata top to bottom around x = 0 (lazer's vertical fill flow). */
+    /** Stack the metadata top to bottom around x = 0 (lazer's vertical fill flow), on the beatmap card. */
     private layoutMeta(): void {
         const maxW = THUMB_W + METADATA_EXTRA_WIDTH;
         fitText(this.title, maxW, this.selection.set.titleUnicode || this.selection.set.title);
         fitText(this.artist, maxW, this.selection.set.artistUnicode || this.selection.set.artist);
         fitText(this.version, maxW, this.selection.diff.version);
-        let y = 0;
+        let y = METADATA_CARD_PADDING;
         this.title.position.set(0, y);
         y += this.title.height;
         this.artist.position.set(0, y);
@@ -370,7 +383,23 @@ export class PlayerLoaderScreen extends Screen {
         y += this.lines.height + METADATA_LINES_BOTTOM_GAP;
         this.modRow.position.set(-this.modRow.rowWidth / 2, y);
         y += this.modRow.rowWidth > 0 ? MOD_ICON_HEIGHT : 0;
-        this.metaH = y;
+        this.metaH = y + METADATA_CARD_PADDING;
+        this.layoutMetaCard();
+    }
+
+    /** The beatmap card fits the widest metadata line, centred on x = 0, and the full height. */
+    private layoutMetaCard(): void {
+        const contentWidth = Math.max(
+            THUMB_W,
+            this.title.width,
+            this.artist.width,
+            this.version.width,
+            this.lines.width,
+            this.modRow.rowWidth
+        );
+        const cardWidth = contentWidth + METADATA_CARD_PADDING * 2;
+        this.metaCard.resize(cardWidth, this.metaH);
+        this.metaCard.position.set(-cardWidth / 2, 0);
     }
 
     private thumbY = 0;
@@ -380,10 +409,15 @@ export class PlayerLoaderScreen extends Screen {
         const x = -THUMB_W / 2;
         this.thumb.clear();
         if (this.thumbTexture)
-            this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(coverFill(this.thumbTexture, x, y, THUMB_W, THUMB_H));
-        else this.thumb.roundRect(x, y, THUMB_W, THUMB_H, 10).fill(THUMB_PLACEHOLDER_COLOR);
+            this.thumb
+                .roundRect(x, y, THUMB_W, THUMB_H, THUMB_RADIUS)
+                .fill(coverFill(this.thumbTexture, x, y, THUMB_W, THUMB_H));
+        else this.thumb.roundRect(x, y, THUMB_W, THUMB_H, THUMB_RADIUS).fill(THUMB_PLACEHOLDER_COLOR);
         // lazer's LoadingLayer(dimBackground: true) over the thumbnail.
-        this.thumbShade.clear().roundRect(x, y, THUMB_W, THUMB_H, 10).fill({ color: Colors.black, alpha: 0.5 });
+        this.thumbShade
+            .clear()
+            .roundRect(x, y, THUMB_W, THUMB_H, THUMB_RADIUS)
+            .fill({ color: Colors.black, alpha: 0.5 });
     }
 
     protected override onResize(w: number, h: number): void {
@@ -606,32 +640,20 @@ class SettingsPanel extends UIComponent {
         this.disposer.add(this.disableMouse.bind((v) => (s.mouseButtons.value = !v)));
         this.disposer.add(s.mouseButtons.bind((v) => (this.disableMouse.value = !v)));
         this.groups = [
-            new SettingsToolboxGroup(
-                "Visual settings",
-                [
-                    slider(SETTING_SLIDERS.backgroundDim, s.backgroundDim),
-                    slider(SETTING_SLIDERS.backgroundBlur, s.backgroundBlur),
-                    new Checkbox("Storyboard", s.storyboard),
-                    new Checkbox("Beatmap skins", s.beatmapSkin),
-                    new Checkbox("Background video", s.backgroundVideo),
-                    new Checkbox("Kiai flashes on hit objects", s.kiaiFlash),
-                ],
-                colours
-            ),
-            new SettingsToolboxGroup(
-                "Audio settings",
-                [
-                    new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
-                    slider(SETTING_SLIDERS.audioOffset, s.audioOffset),
-                    ...(loader.replay ? [] : [this.offsetControl(loader)]),
-                ],
-                colours
-            ),
-            new SettingsToolboxGroup(
-                "Input settings",
-                [new Checkbox("Disable mouse buttons", this.disableMouse)],
-                colours
-            ),
+            new SettingsToolboxGroup("Visual settings", [
+                slider(SETTING_SLIDERS.backgroundDim, s.backgroundDim),
+                slider(SETTING_SLIDERS.backgroundBlur, s.backgroundBlur),
+                new Checkbox("Storyboard", s.storyboard),
+                new Checkbox("Beatmap skins", s.beatmapSkin),
+                new Checkbox("Background video", s.backgroundVideo),
+                new Checkbox("Kiai flashes on hit objects", s.kiaiFlash),
+            ]),
+            new SettingsToolboxGroup("Audio settings", [
+                new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
+                slider(SETTING_SLIDERS.audioOffset, s.audioOffset),
+                ...(loader.replay ? [] : [this.offsetControl(loader)]),
+            ]),
+            new SettingsToolboxGroup("Input settings", [new Checkbox("Disable mouse buttons", this.disableMouse)]),
         ];
         this.addChild(...this.groups);
         this.eventMode = "static";

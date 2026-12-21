@@ -2,10 +2,11 @@ import { Container, Graphics, type Text } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
-/** The "REPLAY" pill's height (px). */
+/** The "REPLAY" pill's height and outline width (px). */
 const PILL_HEIGHT = 20;
+const PILL_BORDER_WIDTH = 1;
 /** Gap between the pill's play glyph and its "REPLAY" tag (px). */
 const PILL_ICON_GAP = 5;
 /** The pill's top edge sits this fraction of the view height down (at least 10 px). */
@@ -16,7 +17,7 @@ const LINE_OFFSET = 26;
 const LINE_MIN_WIDTH = 100;
 
 /**
- * Shown while watching a replay: a "REPLAY" tag and osu!'s "Watching
+ * Shown while watching a replay: an outlined "REPLAY" tag and osu!'s "Watching
  * <player> play <map>" line at the top centre of gameplay.
  */
 export class ReplayIndicator extends Container {
@@ -27,11 +28,11 @@ export class ReplayIndicator extends Container {
 
     constructor(private readonly text: string) {
         super();
-        this.glyph = icon("play", 10, Colors.gray2);
+        this.glyph = icon("play", 10, KangaColors.strokeFrom);
         this.glyph.anchor.set(0, ANCHOR_CENTRE);
-        this.tag = label("REPLAY", { size: 12, weight: "800", color: Colors.gray2, letterSpacing: 1 });
+        this.tag = label("REPLAY", { size: 12, weight: "800", color: KangaColors.strokeFrom, letterSpacing: 1 });
         this.tag.anchor.set(0, ANCHOR_CENTRE);
-        this.line = label(text, { size: 15, weight: "600", shadow: true });
+        this.line = label(text, { size: 15, weight: "600", color: KangaColors.foreground, shadow: true });
         this.line.anchor.set(ANCHOR_CENTRE, 0);
         this.addChild(this.pill, this.glyph, this.tag, this.line);
         this.eventMode = "none";
@@ -43,7 +44,8 @@ export class ReplayIndicator extends Container {
         this.pill
             .clear()
             .roundRect(-pillW / 2, top, pillW, PILL_HEIGHT, 10)
-            .fill(Colors.yellow);
+            .fill(KangaColors.card)
+            .stroke({ width: PILL_BORDER_WIDTH, color: KangaColors.strokeFrom, alignment: 1 });
         this.glyph.position.set(-pillW / 2 + 10, top + 10);
         this.tag.position.set(this.glyph.x + this.glyph.width + PILL_ICON_GAP, top + 10);
         fitText(this.line, Math.max(LINE_MIN_WIDTH, w / 2), this.text);

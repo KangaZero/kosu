@@ -14,16 +14,19 @@ import { easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "@/screens/res
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { Avatar } from "@/ui/Avatar";
+import { Box, drawRoundedRect } from "@/ui/Box";
 import { icon } from "@/ui/icons";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, ResultsColors, starColor, starTextColor } from "@/ui/theme";
+import { Colors, KangaColors, KangaStatusColors, Metrics, ResultsColors, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
 export const PANEL_W = 360;
 export const PANEL_H = 700;
 const HEADER_H = 128;
-const RADIUS = 18;
+const RADIUS = Metrics.cornerRadius;
+/** Width of the panel's outline, px; the header art stays inside it. */
+const BORDER_WIDTH = 1;
 const PAD = 20;
 const CONTENT_W = PANEL_W - PAD * 2;
 /** Vertical layout (design px). Badges reach 15px past the ring, so the
@@ -45,7 +48,7 @@ const MAPPER_Y = 98;
 /** The accuracy circle's outer radius (px). */
 const CIRCLE_RADIUS = 105;
 /** The header's background colour; the art's bottom shade fades into it. */
-const HEADER_BACKGROUND_COLOR = ResultsColors.panelHeader;
+const HEADER_BACKGROUND_COLOR = KangaColors.background;
 /** Header art: decoded no larger than this (px), and faded in to THUMBNAIL_ALPHA over THUMBNAIL_FADE_DURATION (ms). */
 const THUMBNAIL_MAX_SIZE = 640;
 const THUMBNAIL_ALPHA = 0.9;
@@ -124,7 +127,11 @@ interface StatCell {
  */
 export class ScorePanel extends UIComponent {
     readonly circle: AccuracyCircle;
-    private readonly bg = new Graphics();
+    private readonly background = new Box({
+        color: KangaColors.card,
+        radius: RADIUS,
+        border: { width: BORDER_WIDTH, color: KangaColors.border },
+    });
     private readonly header = new Container();
     private readonly headerMask = new Graphics();
     private readonly scoreText: BitmapText;
@@ -146,31 +153,35 @@ export class ScorePanel extends UIComponent {
     ) {
         super();
         const r = result;
-        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).fill({ color: ResultsColors.panel, alpha: 0.94 });
-        this.bg.roundRect(0, 0, PANEL_W, PANEL_H, RADIUS).stroke({ width: 1, color: Colors.white, alpha: 0.06 });
-        // Exactly the header: rounded top corners, square bottom (the art must not spill below).
-        this.headerMask
-            .roundRect(0, 0, PANEL_W, HEADER_H, RADIUS)
-            .rect(0, RADIUS, PANEL_W, HEADER_H - RADIUS)
-            .fill(Colors.white);
+        this.background.resize(PANEL_W, PANEL_H);
+        // Exactly the header inside the outline: rounded top corners, square bottom (the art must not spill below).
+        drawRoundedRect(
+            this.headerMask,
+            BORDER_WIDTH,
+            BORDER_WIDTH,
+            PANEL_W - BORDER_WIDTH * 2,
+            HEADER_H - BORDER_WIDTH,
+            RADIUS - BORDER_WIDTH,
+            "top"
+        ).fill(Colors.white);
         this.header.mask = this.headerMask;
-        const headerBg = new Graphics().rect(0, 0, PANEL_W, HEADER_H).fill(HEADER_BACKGROUND_COLOR);
-        this.header.addChild(headerBg);
-        this.addChild(this.bg, this.header, this.headerMask);
+        const headerBackground = new Graphics().rect(0, 0, PANEL_W, HEADER_H).fill(HEADER_BACKGROUND_COLOR);
+        this.header.addChild(headerBackground);
+        this.addChild(this.background, this.header, this.headerMask);
         this.loadThumbnail(selection);
 
         // --- beatmap metadata -------------------------------------------
-        const title = label("", { size: 20, weight: "700", shadow: true });
+        const title = label("", { size: 20, weight: "700", color: KangaColors.foreground, shadow: true });
         fitText(title, CONTENT_W, r.title);
         title.anchor.set(ANCHOR_CENTRE, 0);
         title.position.set(PANEL_W / 2, TITLE_Y);
-        const artist = label("", { size: 14, weight: "600", color: Colors.grayD, shadow: true });
+        const artist = label("", { size: 14, weight: "600", color: KangaColors.foreground, shadow: true });
         fitText(artist, CONTENT_W, r.artist);
         artist.anchor.set(ANCHOR_CENTRE, 0);
         artist.position.set(PANEL_W / 2, ARTIST_Y);
         const diffRow = this.difficultyRow(r.stars ?? selection.diff.stars ?? null, r.version);
         diffRow.position.set(PANEL_W / 2 - diffRow.width / 2, DIFFICULTY_ROW_Y);
-        const mapper = label("", { size: 12, weight: "500", color: Colors.grayB });
+        const mapper = label("", { size: 12, weight: "500", color: KangaColors.muted });
         fitText(mapper, CONTENT_W, `mapped by ${r.creator || "unknown"}`);
         mapper.anchor.set(ANCHOR_CENTRE, 0);
         mapper.position.set(PANEL_W / 2, MAPPER_Y);
@@ -179,7 +190,7 @@ export class ScorePanel extends UIComponent {
         // --- accuracy circle ---------------------------------------------
         const skin = game.skin;
         this.circle = new AccuracyCircle(
-            { triangle: skin.tex("triangle"), glow: skin.tex("glow"), circle: skin.tex("circle") },
+            { particle: skin.tex("hexagonOutline"), glow: skin.tex("glow") },
             r.passed ? r.grade : "F",
             r.passed,
             CIRCLE_RADIUS,
@@ -190,7 +201,7 @@ export class ScorePanel extends UIComponent {
         this.gauge = gaugeTarget(r.accuracy, r.grade, r.passed);
 
         // --- score ------------------------------------------------------------
-        this.scoreText = counterText(formatNumber(r.score), { size: 46, light: true });
+        this.scoreText = counterText(formatNumber(r.score), { size: 46, color: KangaColors.foreground, light: true });
         this.scoreText.anchor.set(ANCHOR_CENTRE);
         // Huge scores shrink to fit instead of running off the panel.
         const scoreFit = Math.min(1, CONTENT_W / Math.max(1, this.scoreText.width));
@@ -204,11 +215,11 @@ export class ScorePanel extends UIComponent {
         const pills = new Container();
         let px = 0;
         if (!r.passed) {
-            const t = label("FAILED", { size: 11, weight: "800", color: Colors.white, letterSpacing: 1.5 });
+            const t = label("FAILED", { size: 11, weight: "800", color: ResultsColors.badgeText, letterSpacing: 1.5 });
             t.anchor.set(ANCHOR_CENTRE);
             const width = Math.round(t.width + FAILED_PILL_PADDING);
             t.position.set(width / 2, PILL_HEIGHT / 2 + PILL_CAPTION_NUDGE);
-            pills.addChild(new Graphics().roundRect(0, 0, width, PILL_HEIGHT, 10).fill(Colors.red), t);
+            pills.addChild(new Graphics().roundRect(0, 0, width, PILL_HEIGHT, 10).fill(KangaStatusColors.danger), t);
             px = width + FAILED_PILL_GAP;
         }
         for (const m of mods) {
@@ -231,12 +242,18 @@ export class ScorePanel extends UIComponent {
         const int = (v: number) => formatNumber(v);
         this.grid(
             [
-                { title: "ACCURACY", value: r.accuracy, format: formatAccuracy, color: Colors.grayC, integer: false },
+                {
+                    title: "ACCURACY",
+                    value: r.accuracy,
+                    format: formatAccuracy,
+                    color: KangaColors.muted,
+                    integer: false,
+                },
                 {
                     title: "MAX COMBO",
                     value: r.maxCombo,
                     format: (v) => `${formatNumber(v)}x`,
-                    color: Colors.grayC,
+                    color: KangaColors.muted,
                     badge: r.perfect ? "PERFECT" : null,
                 },
                 // lazer's third top statistic. kosu's estimate of the osu! formula; "-" when unknown.
@@ -244,7 +261,7 @@ export class ScorePanel extends UIComponent {
                     title: "PP",
                     value: r.pp ?? 0,
                     format: (v) => (r.pp == null ? "-" : formatNumber(Math.round(v))),
-                    color: Colors.grayC,
+                    color: KangaColors.muted,
                 },
             ],
             GRID_Y,
@@ -267,7 +284,7 @@ export class ScorePanel extends UIComponent {
                     title: "SLIDER TICKS",
                     value: r.sliderTicksHit,
                     format: (v) => `${int(v)}/${int(r.sliderTicksTotal)}`,
-                    color: Colors.grayC,
+                    color: KangaColors.muted,
                 },
                 // lazer mechanics: its "Slider End" statistic (tails count toward accuracy there).
                 ...(endsTotal !== undefined
@@ -276,7 +293,7 @@ export class ScorePanel extends UIComponent {
                               title: "SLIDER ENDS",
                               value: r.sliderEndsHit ?? 0,
                               format: (v: number) => `${int(v)}/${int(endsTotal)}`,
-                              color: Colors.grayC,
+                              color: KangaColors.muted,
                           },
                       ]
                     : []),
@@ -284,7 +301,7 @@ export class ScorePanel extends UIComponent {
                     title: "UNSTABLE RATE",
                     value: r.unstableRate,
                     format: (v) => v.toFixed(2),
-                    color: Colors.grayC,
+                    color: KangaColors.muted,
                     integer: false,
                 },
             ],
@@ -294,13 +311,13 @@ export class ScorePanel extends UIComponent {
 
         // --- footer ----------------------------------------------------------
         const footer = new Container();
-        const date = label(formatDate(r.date), { size: 12, weight: "500", color: Colors.gray9 });
+        const date = label(formatDate(r.date), { size: 12, weight: "500", color: KangaColors.muted });
         date.anchor.set(1, 0);
         date.position.set(PANEL_W - PAD, FOOTER_TEXT_Y);
         // Every local score is this device's player: their picture beside the stored name.
         const avatar = new Avatar(AVATAR_SIZE, game.profile.avatar, { radius: 5 });
         avatar.position.set(PAD, AVATAR_Y);
-        const player = label("", { size: 12, weight: "600", color: Colors.grayB });
+        const player = label("", { size: 12, weight: "600", color: KangaColors.muted });
         fitText(
             player,
             CONTENT_W - date.width - PLAYER_DATE_GAP - PLAYER_NAME_INDENT,
@@ -308,7 +325,7 @@ export class ScorePanel extends UIComponent {
         );
         player.position.set(PAD + PLAYER_NAME_INDENT, FOOTER_TEXT_Y);
         footer.addChild(
-            new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: Colors.white, alpha: 0.08 }),
+            new Graphics().rect(PAD, 0, CONTENT_W, BORDER_WIDTH).fill(KangaColors.border),
             avatar,
             player,
             date
@@ -339,7 +356,7 @@ export class ScorePanel extends UIComponent {
             row.addChild(pill, star, num);
             x = width + DIFFICULTY_ROW_GAP;
         }
-        const v = label("", { size: 14, weight: "700", color: Colors.white, shadow: true });
+        const v = label("", { size: 14, weight: "700", color: KangaColors.foreground, shadow: true });
         fitText(v, CONTENT_W - x, version);
         v.anchor.set(0, ANCHOR_CENTRE);
         v.position.set(x, 0);
@@ -363,7 +380,7 @@ export class ScorePanel extends UIComponent {
         const row = new Container();
         const colW = CONTENT_W / items.length;
         // Hairline separator at the top of each row.
-        row.addChild(new Graphics().rect(PAD, 0, CONTENT_W, 1).fill({ color: Colors.white, alpha: 0.06 }));
+        row.addChild(new Graphics().rect(PAD, 0, CONTENT_W, BORDER_WIDTH).fill(KangaColors.border));
         items.forEach((it, i) => {
             const cell = new Container();
             const title = label(it.title, { size: 10, weight: "800", color: it.color, letterSpacing: 1 });
@@ -384,7 +401,7 @@ export class ScorePanel extends UIComponent {
                 badge.addChild(
                     new Graphics()
                         .roundRect(-bw / 2, -BADGE_HEIGHT / 2, bw, BADGE_HEIGHT, BADGE_HEIGHT / 2)
-                        .fill(Colors.yellow),
+                        .fill(KangaStatusColors.warning),
                     b
                 );
                 const shift = (bw + BADGE_GAP) / 2;
@@ -392,7 +409,7 @@ export class ScorePanel extends UIComponent {
                 badge.position.set(title.x + title.width / 2 + BADGE_GAP + bw / 2, title.y + title.height / 2);
                 cell.addChild(badge);
             }
-            const value = counterText(it.format(it.value), { size: 19 });
+            const value = counterText(it.format(it.value), { size: 19, color: KangaColors.foreground });
             const fit = Math.min(1, (colW - CELL_VALUE_MARGIN) / Math.max(1, value.width));
             value.text = it.format(0);
             value.anchor.set(ANCHOR_CENTRE, 0);

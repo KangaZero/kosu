@@ -3,7 +3,7 @@ import { damp } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const SIZE = 44;
@@ -48,9 +48,9 @@ export class HoldForMenuButton extends UIComponent {
 
     constructor() {
         super();
-        this.caption = label("hold for menu", { size: 13, weight: "600" });
+        this.caption = label("hold for menu", { size: 13, weight: "600", color: KangaColors.muted });
         this.caption.anchor.set(1, ANCHOR_CENTRE);
-        this.glyph = icon("pause", GLYPH_SIZE, Colors.white);
+        this.glyph = icon("pause", GLYPH_SIZE, KangaColors.foreground);
         this.addChild(this.caption, this.ring, this.glyph);
         this.makeInteractive({ sounds: false, rectHitArea: false });
         this.on("pointerdown", () => this.beginHold());
@@ -115,11 +115,11 @@ export class HoldForMenuButton extends UIComponent {
             .circle(SIZE / 2, SIZE / 2, r)
             .fill({ color: Colors.black, alpha: 0.4 })
             .circle(SIZE / 2, SIZE / 2, r)
-            .stroke({ width: 2, color: Colors.white, alpha: 0.35 });
+            .stroke({ width: 2, color: KangaColors.border });
         if (p > 0) {
             this.ring
                 .arc(SIZE / 2, SIZE / 2, r, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2)
-                .stroke({ width: 3, color: Colors.white });
+                .stroke({ width: 3, color: KangaColors.strokeFrom });
         }
     }
 }

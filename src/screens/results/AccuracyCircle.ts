@@ -10,7 +10,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds } from "@/skin/opaqueBounds";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
-import { Colors, Fonts, gradeColor, gradeLabel, ResultsColors } from "@/ui/theme";
+import { Colors, Fonts, gradeColor, gradeLabel, KangaColors, ResultsColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -61,9 +61,9 @@ function bandOf(grade: Grade): BandGrade | null {
 }
 
 export interface CircleTextures {
-    triangle: Texture;
+    /** The rank-pass burst's particle shape (kosu's outline hexagon). */
+    particle: Texture;
     glow: Texture;
-    circle: Texture;
 }
 
 interface Particle {
@@ -84,7 +84,7 @@ const BANDS_W = 0.05;
 /** Rank-pass particles: how long each lives, and the time constant its drift slows by (ms). */
 const PARTICLE_LIFETIME_MS = 1100;
 const PARTICLE_DAMPING_MS = 500;
-/** Rank-pass burst: particle counts for S/SS and for other ranks; every WHITE_PARTICLE_EVERY-th particle is white. */
+/** Rank-pass burst: particle counts for S/SS and for other ranks; every WHITE_PARTICLE_EVERY-th particle is foreground (near white). */
 const S_RANK_BURST_COUNT = 36;
 const BURST_COUNT = 20;
 const WHITE_PARTICLE_EVERY = 3;
@@ -206,8 +206,8 @@ export class AccuracyCircle extends UIComponent {
             end: { x: 0, y: r },
             colorStops: passed
                 ? [
-                      { offset: 0, color: ResultsColors.accuracyPassFrom },
-                      { offset: 1, color: ResultsColors.accuracyPassTo },
+                      { offset: 0, color: KangaColors.strokeFrom },
+                      { offset: 1, color: KangaColors.strokeTo },
                   ]
                 : [
                       { offset: 0, color: ResultsColors.accuracyFailFrom },
@@ -221,7 +221,7 @@ export class AccuracyCircle extends UIComponent {
         // Background track: a touch wider inwards so no seam shows under the gauge.
         this.track
             .circle(0, 0, r - gaugeW / 2 - TRACK_SEAM_OVERLAP)
-            .stroke({ width: gaugeW + 1, color: ResultsColors.accuracyTrack, alpha: 0.5 });
+            .stroke({ width: gaugeW + 1, color: KangaColors.border });
 
         for (const b of BADGES) {
             const c = new Container();
@@ -426,11 +426,11 @@ export class AccuracyCircle extends UIComponent {
 
     private burst(color: number, n: number): void {
         for (let i = 0; i < n; i++) {
-            const s = new Sprite(this.textures.triangle);
+            const s = new Sprite(this.textures.particle);
             s.anchor.set(ANCHOR_CENTRE);
-            s.tint = i % WHITE_PARTICLE_EVERY === 0 ? Colors.white : color;
+            s.tint = i % WHITE_PARTICLE_EVERY === 0 ? KangaColors.foreground : color;
             const size = PARTICLE_MIN_SIZE + Math.random() * PARTICLE_SIZE_RANGE;
-            s.scale.set(size / this.textures.triangle.width);
+            s.scale.set(size / this.textures.particle.width);
             s.rotation = Math.random() * Math.PI * 2;
             const a = (i / n) * Math.PI * 2 + Math.random() * PARTICLE_ANGLE_JITTER;
             const speed = PARTICLE_MIN_SPEED + Math.random() * PARTICLE_SPEED_RANGE;

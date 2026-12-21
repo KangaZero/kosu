@@ -16,6 +16,8 @@ const TRACK_BOTTOM_OFFSET = 12;
 const VALUE_TEXT_TOP = 3;
 /** Space kept between the caption and the value text, px. */
 const CAPTION_VALUE_GAP = 12;
+/** Colour of the filled track and of the nub at rest. */
+const TRACK_ACCENT = KangaColors.strokeFrom;
 /** Thickness of the track on either side of the nub, px. */
 const TRACK_THICKNESS = 4;
 /** Height of the pill nub, px. */
@@ -35,7 +37,6 @@ const KEY_STEPS_PER_RANGE = 100;
 
 export interface SliderOptions {
     format?: (v: number) => string;
-    accent?: number;
     /** Keyboard step when hovered (defaults to precision or 1% of range). */
     keyStep?: number;
 }
@@ -87,7 +88,6 @@ export class Slider extends UIComponent {
     private draw(): void {
         const w = this._w;
         const t = clamp(this.bindable.normalized, 0, 1);
-        const accent = this.opts.accent ?? KangaColors.strokeFrom;
         this.valueText.text = this.format(this.bindable.value);
         this.valueText.position.set(w, VALUE_TEXT_TOP);
         fitText(this.caption, w - this.valueText.width - CAPTION_VALUE_GAP, this.fullCaption);
@@ -96,15 +96,18 @@ export class Slider extends UIComponent {
         const x = t * (w - nubW);
         const g = this.bar;
         g.clear();
-        if (x > 2) g.roundRect(0, y - 2, x - 2, TRACK_THICKNESS, 2).fill(accent);
+        if (x > 2) g.roundRect(0, y - 2, x - 2, TRACK_THICKNESS, 2).fill(TRACK_ACCENT);
         if (x + nubW + 2 < w)
-            g.roundRect(x + nubW + 2, y - 2, w - x - nubW - 2, TRACK_THICKNESS, 2).fill({ color: accent, alpha: 0.35 });
+            g.roundRect(x + nubW + 2, y - 2, w - x - nubW - 2, TRACK_THICKNESS, 2).fill({
+                color: TRACK_ACCENT,
+                alpha: 0.35,
+            });
         // Drawn around its own origin and placed on the track centre, so the
         // hover scale grows symmetrically instead of pushing the nub down.
         this.nub
             .clear()
             .roundRect(-nubW / 2, -NUB_HEIGHT / 2, nubW, NUB_HEIGHT, NUB_HEIGHT / 2)
-            .fill(this.dragging || this.hovered ? Colors.white : accent);
+            .fill(this.dragging || this.hovered ? Colors.white : TRACK_ACCENT);
         this.nub.position.set(x + nubW / 2, y);
     }
 

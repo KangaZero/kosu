@@ -181,8 +181,6 @@ export const SelectColors = {
 
 /** Gameplay, its HUD and the pause/loading screens. */
 export const PlayColors = {
-    /** Thumbnail backing on the loading screen until the beatmap art loads. */
-    loaderThumbPlaceholder: 0x2a2a35,
     /** Fail animation flash. */
     failFlash: 0xff0000,
     /** play-warningarrow: tinted by skin.ini Version 2, and the blue it takes standing in for arrow-pause. */
@@ -211,15 +209,9 @@ export const PlayColors = {
 
 /** Results screen. */
 export const ResultsColors = {
-    /** Score and statistics panel fill, and the score panel's header. */
-    panel: 0x1b1b22,
-    panelHeader: 0x262630,
     /** Dark text on light badges and pills (grade badges, mod pills). */
     badgeText: 0x16161c,
-    /** Accuracy circle: the gauge's track, and its fill gradients for a pass and a fail. */
-    accuracyTrack: 0x2f2f2f,
-    accuracyPassFrom: 0x7cf6ff,
-    accuracyPassTo: 0xbaffa9,
+    /** Accuracy circle: the gauge's fill gradient for a fail (a pass takes the brand gradient). */
     accuracyFailFrom: 0xff8a8a,
     accuracyFailTo: 0xff5a5a,
     /** osu!stable ranking HP graph: at or above half health, and below. */
