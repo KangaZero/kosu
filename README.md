@@ -34,8 +34,8 @@ it saves stays in your browser.
 
 <sub>YOASOBI - Yoru ni Kakeru [Keirelia's Insane], mapped by [Petal](https://osu.ppy.sh/beatmapsets/1238759) (Autoplay).</sub>
 
-> **Faithful to osu!, built for the browser:** lazer's rules and look, no
-> download, no account.
+> **A custom osu!lazer replication, built for the browser:** lazer's rules and
+> look plus kosu's own touches, no download, no account.
 
 </div>
 
@@ -107,6 +107,26 @@ Keys can be rebound in Settings → Input.
 > from a site root or any sub-path (GitHub Pages serves it under `/kosu/`).
 
 ## Getting Started
+
+### Quick start with Nix
+
+Play a local production build, no clone needed (Nix with flakes enabled):
+
+```bash
+nix run github:KangaZero/kosu              # http://localhost:4173
+PORT=5074 nix run github:KangaZero/kosu    # on another port
+```
+
+Or, from a checkout, install the dependencies and start the dev server
+(`just dev`) in one command:
+
+```bash
+git clone https://github.com/KangaZero/kosu.git && cd kosu
+nix run .#dev                              # http://localhost:5173
+PORT=5074 nix run .#dev                    # on another port; Vite flags go after --
+```
+
+### Development
 
 With **Nix** (recommended):
 
