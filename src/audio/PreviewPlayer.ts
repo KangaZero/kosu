@@ -115,6 +115,11 @@ export class PreviewPlayer {
         this.fadeClip(clip, volume, fadeInMs);
     }
 
+    /** Move the playing clip to `positionMs` (a no-op when idle). */
+    seek(positionMs: number): void {
+        if (this.current) this.current.el.currentTime = positionMs / MILLISECONDS_PER_SECOND;
+    }
+
     stop(fadeOutMs: number): void {
         this.playRequest.cancel();
         const c = this.current;
