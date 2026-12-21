@@ -3,7 +3,7 @@ import { AudioEngine } from "@/audio/AudioEngine";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { LATER_UI_SAMPLES, UI_SAMPLES, UISounds } from "@/audio/UISounds";
 import { elementAt } from "@/core/typeHelpers";
-import { type ContextStub, makeContext, makeEngine, tick } from "./stubs";
+import { type ContextStub, createFakeAudioElement, FakeAudioElement, makeContext, makeEngine, tick } from "./stubs";
 
 describe("AudioEngine", () => {
     it("routes music through the analyser (before its volume) and both buses into master", () => {
@@ -63,56 +63,6 @@ describe("AudioEngine", () => {
     });
 });
 
-class FakeAudioElement {
-    static created: FakeAudioElement[] = [];
-    crossOrigin: string | null = null;
-    preload = "";
-    volume = 1;
-    paused = true;
-    ended = false;
-    currentTime = 0;
-    duration = Number.NaN;
-    src = "";
-    removed = false;
-    private listeners = new Map<string, ((e?: unknown) => void)[]>();
-    /** Simulate a host without CORS headers: crossOrigin loads fail. */
-    static corsBlocked = false;
-
-    constructor() {
-        FakeAudioElement.created.push(this);
-    }
-    addEventListener(type: string, fn: () => void): void {
-        this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]);
-    }
-    removeEventListener(type: string, fn: () => void): void {
-        this.listeners.set(
-            type,
-            (this.listeners.get(type) ?? []).filter((f) => f !== fn)
-        );
-    }
-    emit(type: string): void {
-        for (const fn of this.listeners.get(type) ?? []) fn();
-    }
-    play(): Promise<void> {
-        if (FakeAudioElement.corsBlocked && this.crossOrigin) {
-            setTimeout(() => this.emit("error"), 0);
-            return Promise.reject(new Error("NotSupportedError"));
-        }
-        this.paused = false;
-        return Promise.resolve();
-    }
-    pause(): void {
-        this.paused = true;
-    }
-    removeAttribute(name: string): void {
-        if (name === "src") {
-            this.src = "";
-            this.removed = true;
-        }
-    }
-    load(): void {}
-}
-
 describe("AudioEngine context creation", () => {
     afterEach(() => vi.unstubAllGlobals());
 
@@ -165,7 +115,7 @@ describe("PreviewPlayer", () => {
     function makePlayer() {
         const { engine } = makeEngine();
         const player = new PreviewPlayer(engine);
-        player.createElement = () => new FakeAudioElement() as unknown as HTMLAudioElement;
+        player.createElement = createFakeAudioElement;
         return player;
     }
 
@@ -198,6 +148,25 @@ describe("PreviewPlayer", () => {
         player.dispose();
         expect(retry.paused).toBe(true);
         FakeAudioElement.corsBlocked = false;
+    });
+
+    it("plays a Blob from an object URL of its own, from startMs, and revokes the URL with the clip", async () => {
+        FakeAudioElement.created = [];
+        const revoke = vi.spyOn(URL, "revokeObjectURL");
+        const player = makePlayer();
+        await player.play(new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }), {
+            fadeInMs: 0,
+            startMs: 1500,
+        });
+        const element = elementAt(FakeAudioElement.created, 0);
+        const objectUrl = element.src;
+        expect(objectUrl).toMatch(/^blob:/);
+        expect(element.currentTime).toBe(1.5);
+        expect(player.playing).toBe(true);
+        player.stop(0);
+        await tick(50);
+        expect(revoke).toHaveBeenCalledWith(objectUrl);
+        revoke.mockRestore();
     });
 
     it("a new clip replaces the old one and ended fires once", async () => {

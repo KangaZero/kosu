@@ -1,5 +1,6 @@
 /**
- * Online preview clips (beatmap listing, menu music fallback).
+ * Online preview clips (beatmap listing, menu music fallback), and a library
+ * song streamed from its file while the full decode runs (MusicController).
  *
  * Clips stream through an HTMLAudioElement that is never attached to the
  * document. With CORS (sayobot sends `Access-Control-Allow-Origin: *`) the
@@ -27,6 +28,8 @@ const DISPOSE_GRACE_MS = 30;
 interface Clip {
     el: HTMLAudioElement;
     url: string;
+    /** `url` is an object URL made for this clip, revoked when it is disposed. */
+    ownsUrl: boolean;
     source: MediaElementAudioSourceNode | null;
     gain: GainNode | null;
     /** Unrouted fallback: element volume animation. */
@@ -39,6 +42,8 @@ export interface PreviewPlayOptions {
     fadeInMs?: number;
     /** Clip volume (0..1) on top of the music/master buses. */
     volume?: number;
+    /** Start this far into the clip (ms). */
+    startMs?: number;
 }
 
 type AudioCtor = new () => HTMLAudioElement;
@@ -78,14 +83,15 @@ export class PreviewPlayer {
     }
 
     /**
-     * Play `url`, fading out whatever was playing. Resolves once playback
-     * has started; rejects when the clip cannot play (network, autoplay
-     * policy) or was superseded by a newer call.
+     * Play `source` (a URL, or a file's bytes), fading out whatever was
+     * playing. Resolves once playback has started; rejects when the clip
+     * cannot play (network, autoplay policy) or was superseded by a newer call.
      */
-    async play(url: string, opts: PreviewPlayOptions): Promise<void> {
+    async play(source: string | Blob, options: PreviewPlayOptions): Promise<void> {
         const signal = this.playRequest.start();
-        const fadeInMs = opts.fadeInMs ?? DEFAULT_FADE_IN_MS;
-        const volume = clamp01(opts.volume ?? 1);
+        const fadeInMs = options.fadeInMs ?? DEFAULT_FADE_IN_MS;
+        const volume = clamp01(options.volume ?? 1);
+        const startMs = options.startMs ?? 0;
         if (this.current) {
             const old = this.current;
             this.current = null;
@@ -93,12 +99,12 @@ export class PreviewPlayer {
         }
         let clip: Clip;
         try {
-            clip = await this.startClip(url, true, signal);
-        } catch (e) {
+            clip = await this.startClip(source, true, signal, startMs);
+        } catch (routedError) {
             if (signal.aborted) throw new Error("preview superseded");
             // Likely a CORS failure on the routed attempt: retry unrouted.
-            clip = await this.startClip(url, false, signal).catch((err) => {
-                throw err instanceof Error ? err : new Error(String(e));
+            clip = await this.startClip(source, false, signal, startMs).catch((retryError) => {
+                throw retryError instanceof Error ? retryError : new Error(String(routedError));
             });
         }
         if (signal.aborted) {
@@ -123,9 +129,11 @@ export class PreviewPlayer {
         this.ended.clear();
     }
 
-    private startClip(url: string, routed: boolean, signal: AbortSignal): Promise<Clip> {
+    private startClip(source: string | Blob, routed: boolean, signal: AbortSignal, startMs: number): Promise<Clip> {
         const el = this.createElement();
-        const clip: Clip = { el, url, source: null, gain: null, fadeTimer: null, level: 0, disposed: false };
+        const ownsUrl = typeof source !== "string";
+        const url = typeof source === "string" ? source : URL.createObjectURL(source);
+        const clip: Clip = { el, url, ownsUrl, source: null, gain: null, fadeTimer: null, level: 0, disposed: false };
         el.preload = "auto";
         if (routed) {
             el.crossOrigin = "anonymous";
@@ -169,6 +177,8 @@ export class PreviewPlayer {
             el.addEventListener("error", onError);
             signal.addEventListener("abort", onAbort, { once: true });
             el.src = url;
+            // Before metadata this sets the default playback start position, which play() seeks to.
+            if (startMs > 0) el.currentTime = startMs / MILLISECONDS_PER_SECOND;
             let p: Promise<void> | undefined;
             try {
                 p = el.play();
@@ -273,5 +283,6 @@ export class PreviewPlayer {
         } catch {
             /* ignore */
         }
+        if (clip.ownsUrl) URL.revokeObjectURL(clip.url);
     }
 }

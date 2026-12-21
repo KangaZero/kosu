@@ -178,3 +178,66 @@ export function makeEngine(opts: ContextStubOptions = {}): { engine: AudioEngine
 }
 
 export const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/** An HTMLAudioElement stand-in for PreviewPlayer: records what it was told and plays at once. */
+export class FakeAudioElement {
+    static created: FakeAudioElement[] = [];
+    /** Simulate a host without CORS headers: crossOrigin loads fail. */
+    static corsBlocked = false;
+    /** While set, play() waits for it (a slow start). */
+    static playGate: Promise<void> | null = null;
+    crossOrigin: string | null = null;
+    preload = "";
+    volume = 1;
+    paused = true;
+    ended = false;
+    currentTime = 0;
+    duration = Number.NaN;
+    src = "";
+    removed = false;
+    private pausedWhilePlayPending = false;
+    private listeners = new Map<string, ((event?: unknown) => void)[]>();
+
+    constructor() {
+        FakeAudioElement.created.push(this);
+    }
+    addEventListener(type: string, listener: () => void): void {
+        this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    removeEventListener(type: string, listener: () => void): void {
+        this.listeners.set(
+            type,
+            (this.listeners.get(type) ?? []).filter((registered) => registered !== listener)
+        );
+    }
+    emit(type: string): void {
+        for (const listener of this.listeners.get(type) ?? []) listener();
+    }
+    play(): Promise<void> {
+        if (FakeAudioElement.corsBlocked && this.crossOrigin) {
+            setTimeout(() => this.emit("error"), 0);
+            return Promise.reject(new Error("NotSupportedError"));
+        }
+        this.pausedWhilePlayPending = false;
+        // Like a browser: pause() before play() settles rejects it, and the element stays paused.
+        const start = (): void => {
+            if (this.pausedWhilePlayPending) throw new Error("AbortError: play() was interrupted by pause()");
+            this.paused = false;
+        };
+        return FakeAudioElement.playGate ? FakeAudioElement.playGate.then(start) : Promise.resolve().then(start);
+    }
+    pause(): void {
+        this.paused = true;
+        this.pausedWhilePlayPending = true;
+    }
+    removeAttribute(name: string): void {
+        if (name === "src") {
+            this.src = "";
+            this.removed = true;
+        }
+    }
+    load(): void {}
+}
+
+/** PreviewPlayer's `createElement` for node tests. */
+export const createFakeAudioElement = (): HTMLAudioElement => new FakeAudioElement() as unknown as HTMLAudioElement;
