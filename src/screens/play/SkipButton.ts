@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
 import { lerpColor } from "@/core/color";
-import { clamp01, damp } from "@/core/math";
+import { clamp01, damp, snapToStep } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -191,8 +191,7 @@ export class SkipButton extends UIComponent {
         const w = this._w,
             h = this._h;
         // Redraw the countdown bar only when its width moves by a visible amount (each rebuild allocates geometry).
-        const barW =
-            Math.round((w - BAR_MARGIN * 2) * clamp01(this.remaining) * BAR_STEPS_PER_PIXEL) / BAR_STEPS_PER_PIXEL;
+        const barW = snapToStep((w - BAR_MARGIN * 2) * clamp01(this.remaining), BAR_STEPS_PER_PIXEL);
         if (barW === this.drawnBarW && h === this.drawnBarH) return;
         this.drawnBarW = barW;
         this.drawnBarH = h;
