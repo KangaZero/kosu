@@ -6,7 +6,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Box } from "@/ui/Box";
 import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
-import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
+import { drawSheared, shearedHitArea } from "@/ui/shearedShape";
 import { fitText, label } from "@/ui/text";
 import { Colors, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";

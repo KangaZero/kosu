@@ -135,23 +135,24 @@ export const KangaMetrics = {
  * the colours-in-theme lint rule (biome-plugins/) keeps it that way.
  */
 
-/** lazer's OsuColour.ForModType: one accent per mod category (mod icons, results pills). */
+/**
+ * One accent per mod category (mod select columns and panels, mod icons,
+ * results pills): Catppuccin Mocha hues that sit with KangaColors (green,
+ * red, mauve, sapphire).
+ */
 export const ModTypeColors: Readonly<Record<ModCategory, number>> = {
-    reduction: 0xb2ff66,
-    increase: 0xff6666,
-    conversion: 0x8c66ff,
-    automation: 0x66ccff,
+    reduction: 0xa6e3a1,
+    increase: 0xf38ba8,
+    conversion: 0xcba6f7,
+    automation: 0x74c7ec,
 };
 
 /** Shared widgets and overlays. */
 export const UiColors = {
     /** A destructive action's accent (delete buttons). */
     danger: 0xc23a5a,
-    /** Sheared button body when no colour is given. */
-    shearedButton: 0x2b3a2e,
-    /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), additive header hover wash, extended-text tab, acronym text, and a skin's mod image while the mod is off. */
+    /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), extended-text tab, acronym text, and a skin's mod image while the mod is off. */
     modsDimmedColumn: 0x808080,
-    modsHeaderHoverWash: 0x323232,
     modIconExtendedTab: 0x1f1f24,
     modIconAcronym: 0x1f1f1f,
     modSkinIconIdle: 0x9a9a9a,

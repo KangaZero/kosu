@@ -15,6 +15,8 @@ const INITIAL_HEIGHT = 34;
 const MAX_FILL_OVERSHOOT = 1.15;
 /** Duration of the nub's colour change on hover and unhover, ms. */
 const HOVER_TINT_DURATION = 200;
+/** Colour of the nub's outline and fill (the hover colour aside). */
+const NUB_ACCENT = KangaColors.strokeFrom;
 
 /**
  * osu!lazer's OsuCheckbox: label on the left, a pill "nub" on the right
@@ -30,8 +32,7 @@ export class Checkbox extends UIComponent {
 
     constructor(
         caption: string,
-        private readonly bindable: Bindable<boolean>,
-        private readonly accent: number = KangaColors.strokeFrom
+        private readonly bindable: Bindable<boolean>
     ) {
         super();
         this.fullLabel = caption;
@@ -63,13 +64,13 @@ export class Checkbox extends UIComponent {
             .clear()
             .roundRect(x + 1, y + 1, w - 2, nubH - 2, nubH / 2)
             .stroke({ width: 2, color: Colors.white });
-        this.nub.tint = this.hovered ? KangaColors.foreground : this.accent;
+        this.nub.tint = this.hovered ? KangaColors.foreground : NUB_ACCENT;
         this.nubFill
             .clear()
             .roundRect(x, y, w, nubH, nubH / 2)
             .fill(Colors.white);
         this.nubFill.alpha = this.fillProgress;
-        this.nubFill.tint = this.accent;
+        this.nubFill.tint = NUB_ACCENT;
     }
 
     private animate(on: boolean, sound: boolean): void {
@@ -94,7 +95,7 @@ export class Checkbox extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.nub, hovered ? KangaColors.foreground : this.accent, HOVER_TINT_DURATION);
+        tweenTint(this.nub, hovered ? KangaColors.foreground : NUB_ACCENT, HOVER_TINT_DURATION);
     }
 
     protected override onClick(): void {

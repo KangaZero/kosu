@@ -8,7 +8,7 @@ import type { Action } from "@/input/bindings";
 import { FOOTER_HEIGHT } from "@/screens/select/Footer";
 import { shadeGradient } from "@/screens/select/visuals";
 import { type IconName, icon } from "@/ui/icons";
-import { drawSheared, shearedHitArea } from "@/ui/ShearedButton";
+import { drawSheared, shearedHitArea } from "@/ui/shearedShape";
 import { label } from "@/ui/text";
 import { Colors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";

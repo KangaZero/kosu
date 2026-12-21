@@ -19,12 +19,11 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
 import { MOD_COLUMN_SPAN, ModColumn } from "@/overlays/mods/ModColumn";
 import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "@/overlays/mods/ModCustomisationPanel";
-import { modCategoryColor } from "@/overlays/mods/ModIcon";
-import { ModPanel, modColors } from "@/overlays/mods/ModPanel";
-import { BackButton } from "@/ui/Button";
-import { drawSheared, ShearedButton } from "@/ui/ShearedButton";
+import { ModPanel } from "@/overlays/mods/ModPanel";
+import { Box } from "@/ui/Box";
+import { BackButton, Button } from "@/ui/Button";
 import { label } from "@/ui/text";
-import { Colors, Metrics, SHEAR, UiColors } from "@/ui/theme";
+import { Colors, KangaColors, Metrics, UiColors } from "@/ui/theme";
 import { tweenTint } from "@/ui/UIComponent";
 
 const HEADER = 78;
@@ -66,21 +65,15 @@ const DESELECT_BUTTON_X = 170;
 const COLUMN_SLIDE_DISTANCE = 120;
 /** Delay (ms) between successive columns popping in. */
 const COLUMN_STAGGER_DELAY = 40;
-/** Multiplier pill layout (px): box corner radius, value pill corner radius, inset from the right and top, caption indent past the lean. */
+/** Width (px) of the line between the header or footer and the columns, and of the multiplier card's outline. */
+const EDGE_LINE_WIDTH = 1;
+/** Multiplier card layout (px): corner radius, and the caption's and value's inset from the left and right edges. */
 const MULTIPLIER_CORNER_RADIUS = 8;
-const VALUE_PILL_CORNER_RADIUS = 6;
-const VALUE_PILL_RIGHT_INSET = 6;
-const VALUE_PILL_TOP = 5;
-const CAPTION_INDENT = 12;
-/** Multipliers above / below these read as an increase / reduction and get that tint; in between stays white. */
-const MULTIPLIER_INCREASE_THRESHOLD = 1.0001;
-const MULTIPLIER_REDUCTION_THRESHOLD = 0.9999;
-/** Duration (ms) of the multiplier value's tint change. */
-const VALUE_TINT_DURATION = 200;
+const MULTIPLIER_SIDE_PADDING = 14;
 
 /**
  * lazer's ModSelectOverlay: slides up over song select with a header,
- * three leaning columns of mod panels (one per mod type) and a footer
+ * a row of mod panel columns (one per mod type) and a footer
  * with back / deselect-all. Toggling goes through `toggleMod`, so
  * incompatible mods drop out immediately and the panels follow
  * `game.mods`. Each column's mods also toggle from one keyboard row.
@@ -102,7 +95,7 @@ export class ModSelectOverlay extends Overlay {
     private readonly footerLayer = new Container();
     private readonly footerBg = new Graphics();
     private readonly back = new BackButton();
-    private readonly deselect: ShearedButton;
+    private readonly deselect: Button;
     private readonly panels: ModPanel[] = [];
     private readonly hotkeys = new Map<string, ModPanel>();
     private readonly customisation = new ModCustomisationPanel();
@@ -114,10 +107,10 @@ export class ModSelectOverlay extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
-        this.title = label("Mod Select", { size: 26, weight: "700" });
+        this.title = label("Mod Select", { size: 26, weight: "700", color: KangaColors.foreground });
         this.description = label(
             "Mods provide different ways to enjoy gameplay. Some have an effect on the score you can achieve. Others are just for fun.",
-            { size: 13, weight: "500", color: modColors.content2 }
+            { size: 13, weight: "500", color: KangaColors.muted }
         );
         this.headerLayer.addChild(this.headerBg, this.title, this.description, this.multiplier);
         this.headerLayer.eventMode = "static";
@@ -144,8 +137,8 @@ export class ModSelectOverlay extends Overlay {
         this.back.onActivate = () => {
             this.hide();
         };
-        this.deselect = new ShearedButton("Deselect All", {
-            color: modColors.background3,
+        this.deselect = new Button("Deselect All", {
+            color: KangaColors.strokeFrom,
             height: 38,
             width: 190,
             fontSize: 15,
@@ -212,9 +205,9 @@ export class ModSelectOverlay extends Overlay {
         this.headerBg
             .clear()
             .rect(0, top, w, HEADER)
-            .fill(modColors.background6)
-            .rect(0, top + HEADER, w, 2)
-            .fill({ color: Colors.black, alpha: 0.3 });
+            .fill(KangaColors.background)
+            .rect(0, top + HEADER, w, EDGE_LINE_WIDTH)
+            .fill(KangaColors.border);
         this.title.position.set(margin, top + TITLE_TOP);
         this.description.position.set(margin, top + DESCRIPTION_TOP);
         this.multiplier.position.set(w - margin - this.multiplier.w, top + (HEADER - this.multiplier.h) / 2);
@@ -244,47 +237,40 @@ export class ModSelectOverlay extends Overlay {
         const heights = this.columns.map((c) => c.contentHeight);
         const colH = Math.max(...heights);
         const stackH = heights.reduce((a, b) => a + b, 0) + (n - 1) * COLUMN_GAP;
-        // The lean (and so the width) depends on the extension, which is
-        // fixed in screen px: settle the scale in two passes.
-        const wideWidth = (s: number) => n * MOD_COLUMN_SPAN + (n - 1) * COLUMN_GAP + (colH + behind / s) * SHEAR;
-        const stackWidth = (s: number) => MOD_COLUMN_SPAN + (elementAt(heights, n - 1) + behind / s) * SHEAR;
-        const fit = (width: (s: number) => number, contentH: number) => {
-            let sc = Math.min(1, availH / contentH);
-            for (let k = 0; k < 2; k++)
-                sc = Math.max(
-                    MIN_COLUMN_SCALE,
-                    Math.min(1, (w - COLUMN_GROUP_HORIZONTAL_PADDING) / width(sc), availH / contentH)
-                );
-            return sc;
-        };
-        const wideScale = fit(wideWidth, colH);
-        const stackScale = fit(stackWidth, stackH);
+        const wideWidth = n * MOD_COLUMN_SPAN + (n - 1) * COLUMN_GAP;
+        const stackWidth = MOD_COLUMN_SPAN;
+        const fitScale = (groupWidth: number, groupHeight: number) =>
+            Math.max(
+                MIN_COLUMN_SCALE,
+                Math.min(1, (w - COLUMN_GROUP_HORIZONTAL_PADDING) / groupWidth, availH / groupHeight)
+            );
+        const wideScale = fitScale(wideWidth, colH);
+        const stackScale = fitScale(stackWidth, stackH);
         this.columnY.length = 0;
         if (stackScale > wideScale * STACK_PREFERENCE_RATIO) {
-            const ext = behind / stackScale;
-            const stackW = stackWidth(stackScale);
+            const extension = behind / stackScale;
             let y = 0;
-            this.columns.forEach((c, i) => {
-                c.setHeight(c.contentHeight + (i === n - 1 ? ext : 0));
-                c.x = Math.round((stackW - c.w) / 2);
+            this.columns.forEach((column, index) => {
+                column.setHeight(column.contentHeight + (index === n - 1 ? extension : 0));
+                column.x = 0;
                 this.columnY.push(y);
-                y += c.h + COLUMN_GAP;
+                y += column.h + COLUMN_GAP;
             });
             this.columnLayer.scale.set(stackScale);
             this.columnLayer.position.set(
-                Math.round((w - stackW * stackScale) / 2),
+                Math.round((w - stackWidth * stackScale) / 2),
                 Math.round(availBottom - stackH * stackScale)
             );
         } else {
-            const ext = behind / wideScale;
-            this.columns.forEach((c, i) => {
-                c.setHeight(colH + ext);
-                c.x = i * (MOD_COLUMN_SPAN + COLUMN_GAP);
+            const extension = behind / wideScale;
+            this.columns.forEach((column, index) => {
+                column.setHeight(colH + extension);
+                column.x = index * (MOD_COLUMN_SPAN + COLUMN_GAP);
                 this.columnY.push(0);
             });
             this.columnLayer.scale.set(wideScale);
             this.columnLayer.position.set(
-                Math.round((w - wideWidth(wideScale) * wideScale) / 2),
+                Math.round((w - wideWidth * wideScale) / 2),
                 Math.round(availBottom - colH * wideScale)
             );
         }
@@ -295,9 +281,9 @@ export class ModSelectOverlay extends Overlay {
         this.footerBg
             .clear()
             .rect(0, h - FOOTER, w, FOOTER)
-            .fill(modColors.background6)
-            .rect(0, h - FOOTER - 2, w, 2)
-            .fill({ color: Colors.black, alpha: 0.3 });
+            .fill(KangaColors.background)
+            .rect(0, h - FOOTER, w, EDGE_LINE_WIDTH)
+            .fill(KangaColors.border);
         this.back.position.set(0, h - FOOTER);
         this.deselect.position.set(DESELECT_BUTTON_X, h - FOOTER + (FOOTER - this.deselect.h) / 2);
     }
@@ -361,45 +347,32 @@ export class ModSelectOverlay extends Overlay {
     }
 }
 
-/** lazer's score multiplier pill: caption + value tinted by direction. */
+/** lazer's score multiplier, as a kosu card: a muted caption and the value. */
 class MultiplierDisplay extends Container {
     readonly w = 230;
     readonly h = 42;
-    private readonly bg = new Graphics();
-    private readonly pill = new Graphics();
+    private readonly card = new Box({
+        color: KangaColors.card,
+        radius: MULTIPLIER_CORNER_RADIUS,
+        border: { width: EDGE_LINE_WIDTH, color: KangaColors.border },
+    });
     private readonly caption: Text;
     private readonly value: Text;
 
     constructor() {
         super();
-        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: Colors.white });
+        this.card.resize(this.w, this.h);
+        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: KangaColors.muted });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
-        this.value = label("1.00x", { size: 16, weight: "800", color: Colors.white });
-        this.value.anchor.set(ANCHOR_CENTRE);
-        drawSheared(this.bg, 0, 0, this.w, this.h, MULTIPLIER_CORNER_RADIUS).fill(modColors.background4);
-        const pw = 82;
-        drawSheared(
-            this.pill,
-            this.w - pw - VALUE_PILL_RIGHT_INSET,
-            VALUE_PILL_TOP,
-            pw,
-            this.h - 2 * VALUE_PILL_TOP,
-            VALUE_PILL_CORNER_RADIUS
-        ).fill(modColors.background6);
-        this.caption.position.set(this.h * SHEAR + CAPTION_INDENT, this.h / 2);
-        this.value.position.set(this.w - pw / 2 - VALUE_PILL_RIGHT_INSET - 2, this.h / 2);
-        this.addChild(this.bg, this.pill, this.caption, this.value);
+        this.caption.position.set(MULTIPLIER_SIDE_PADDING, this.h / 2);
+        this.value = label("1.00x", { size: 16, weight: "800", color: KangaColors.foreground });
+        this.value.anchor.set(1, ANCHOR_CENTRE);
+        this.value.position.set(this.w - MULTIPLIER_SIDE_PADDING, this.h / 2);
+        this.addChild(this.card, this.caption, this.value);
         this.eventMode = "none";
     }
 
-    setValue(m: number): void {
-        this.value.text = formatMultiplier(m);
-        const color =
-            m > MULTIPLIER_INCREASE_THRESHOLD
-                ? modCategoryColor("increase")
-                : m < MULTIPLIER_REDUCTION_THRESHOLD
-                  ? modCategoryColor("reduction")
-                  : Colors.white;
-        tweenTint(this.value, color, VALUE_TINT_DURATION);
+    setValue(multiplier: number): void {
+        this.value.text = formatMultiplier(multiplier);
     }
 }
