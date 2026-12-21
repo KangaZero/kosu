@@ -31,6 +31,10 @@ const RAIL_WIDTH = KangaMetrics.accentEdgeHeight;
 const OTHER_PANEL_ALPHA = 0.85;
 /** Inset of the avatar tile inside the panel's height, px. */
 const AVATAR_TILE_PADDING = 1.3;
+/** Width of the ring framing the avatar tile (gradient on a highlighted panel, border on the rest), px. */
+const AVATAR_RING_WIDTH = 1.5;
+/** Stroke alignment that keeps the avatar ring inside the tile (Pixi centres strokes on the path by default). */
+const STROKE_INSIDE = 1;
 /** Room left of the avatar for the position text on a regular panel, px. */
 const POSITION_SLOT_WIDTH = REGULAR_LEFT - AVATAR_SIZE / 2;
 /** Score box insets inside the right layer: left (past the avatar), right, top and bottom. */
@@ -169,11 +173,8 @@ class LeaderboardPanel extends Container {
         this.eventMode = "none";
         this.positionText = label("", { size: 14, weight: "600" });
         this.positionText.anchor.set(ANCHOR_CENTRE);
-        this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), {
-            size: 18,
-            weight: "700",
-            color: KangaColors.muted,
-        });
+        // White glyph, tinted by updatePanelState: brighter on a highlighted panel.
+        this.initial = label((entry.name.trim()[0] ?? "?").toUpperCase(), { size: 18, weight: "700" });
         this.initial.anchor.set(ANCHOR_CENTRE);
         this.nameText = label(entry.name, { size: 14, weight: "600", color: KangaColors.foreground });
         this.nameText.anchor.set(0, 1);
@@ -223,6 +224,7 @@ class LeaderboardPanel extends Container {
         const isFirst = entry.position === 1;
         this.positionText.tint = isFirst ? KangaStatusColors.success : KangaColors.foreground;
         this.highlighted = isFirst || entry.tracked;
+        this.initial.tint = this.highlighted ? KangaColors.foreground : KangaColors.muted;
         this.panelX.set(this.highlighted ? 0 : LEFT_EXTENSION, PANEL_TRANSITION, Easing.OutElastic);
         this.leftWidth.set(this.highlighted ? EXTENDED_LEFT : REGULAR_LEFT, PANEL_TRANSITION, Easing.OutElastic);
         this.dirty = true;
@@ -283,7 +285,8 @@ class LeaderboardPanel extends Container {
         drawRoundedRect(graphics, 0, 0, RAIL_WIDTH, PANEL_HEIGHT, Math.min(CORNER_RADIUS, RAIL_WIDTH), "left").fill(
             this.highlighted ? brandGradient("vertical") : KangaColors.border
         );
-        // Avatar tile (in front of the card): the profile picture, else the initial.
+        // Avatar tile (in front of the card): the profile picture, else a background well for the initial,
+        // framed by a ring so the tile keeps an edge on a card-coloured panel.
         const avatarLeft = left - AVATAR_SIZE / 2 + AVATAR_TILE_PADDING;
         const tileSize = AVATAR_SIZE - AVATAR_TILE_PADDING * 2;
         if (this._avatar)
@@ -291,7 +294,12 @@ class LeaderboardPanel extends Container {
         else
             graphics
                 .roundRect(avatarLeft, AVATAR_TILE_PADDING, tileSize, tileSize, CORNER_RADIUS)
-                .fill(KangaColors.card);
+                .fill(KangaColors.background);
+        graphics.roundRect(avatarLeft, AVATAR_TILE_PADDING, tileSize, tileSize, CORNER_RADIUS).stroke({
+            width: AVATAR_RING_WIDTH,
+            alignment: STROKE_INSIDE,
+            ...(this.highlighted ? { fill: brandGradient("vertical") } : { color: KangaColors.border }),
+        });
         const middle = PANEL_HEIGHT / 2;
         this.positionText.position.set(x + left - AVATAR_SIZE / 2 - POSITION_SLOT_WIDTH / 2, middle);
         this.initial.position.set(x + left, middle);
