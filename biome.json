@@ -18,6 +18,7 @@
             "!!dist",
             "!!public/vendor",
             "!!tests/fixtures",
+            "!!docs/understand",
             "!pnpm-lock.yaml",
             "!.playwright-mcp",
             "!!**/LICENCE.md",
