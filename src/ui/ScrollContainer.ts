@@ -1,5 +1,5 @@
 import { Container, type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Rectangle } from "pixi.js";
-import { clamp, damp } from "@/core/math";
+import { clamp, damp, snapToStep } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -32,10 +32,12 @@ const SCROLL_HALF_LIFE = 45;
 const BAR_SHOW_DURATION = 900;
 /** Scrollbar alpha while visible. */
 const BAR_VISIBLE_ALPHA = 0.5;
-/** The scrollbar fade stops once its alpha is this close to the goal. */
+/** The scrollbar fade snaps to its goal once its alpha is this close. */
 const BAR_ALPHA_EPSILON = 0.01;
-/** Fixed step the scrollbar fade advances each frame, ms. */
-const BAR_FADE_STEP = 16;
+/** Content offsets snap to this many steps per pixel, so a settling scroll stops moving the content once the change is invisible. */
+const SCROLL_STEPS_PER_PIXEL = 2;
+/** Half-life of the scrollbar fade, ms. */
+const BAR_FADE_HALF_LIFE = 60;
 /** Shortest the scrollbar gets, px. */
 const MIN_BAR_HEIGHT = 30;
 /** Scrollbar width, its gap to the right edge, and its inset from its own top and bottom ends, px. */
@@ -73,6 +75,10 @@ export class ScrollContainer extends UIComponent {
     private lastMoveY = 0;
     private lastMoveTime = 0;
     private barVisibleUntil = 0;
+    /** The bar geometry last drawn (top, height, container width), so an unchanged bar isn't rebuilt. */
+    private drawnBarTop = Number.NaN;
+    private drawnBarHeight = Number.NaN;
+    private drawnBarWidth = Number.NaN;
     private clock = 0;
     /** Extra space past the content end (e.g. footer clearance). */
     padBottom = 0;
@@ -236,26 +242,35 @@ export class ScrollContainer extends UIComponent {
                     ? this.target
                     : damp(this.current, this.target, SCROLL_HALF_LIFE, dt);
         }
-        const y = Math.round(this.current * 2) / 2;
+        const y = snapToStep(this.current, SCROLL_STEPS_PER_PIXEL);
         if (this.content.y !== -y) {
             this.content.y = -y;
             this.scrolled.emit(this.current);
         }
-        this.drawBar();
+        this.drawBar(dt);
     }
 
-    private drawBar(): void {
+    private drawBar(dt: number): void {
         const max = this.maxScroll;
         const visible = max > 0 && (this.clock < this.barVisibleUntil || this.hovered || this.dragging);
         const want = visible ? BAR_VISIBLE_ALPHA : 0;
-        if (Math.abs(this.bar.alpha - want) > BAR_ALPHA_EPSILON)
-            this.bar.alpha = damp(this.bar.alpha, want, 60, BAR_FADE_STEP);
-        if (max <= 0) return;
+        if (this.bar.alpha !== want) {
+            const faded = damp(this.bar.alpha, want, BAR_FADE_HALF_LIFE, dt);
+            this.bar.alpha = Math.abs(faded - want) <= BAR_ALPHA_EPSILON ? want : faded;
+        }
+        this.bar.visible = this.bar.alpha > 0;
+        // Hidden or nothing to scroll: leave the geometry until the bar shows again.
+        if (!this.bar.visible || max <= 0) return;
         const h = this._h;
         const total = this._contentHeight + this.padBottom;
         const barH = Math.max(MIN_BAR_HEIGHT, (h * h) / total);
         const t = clamp(this.current / max, 0, 1);
         const y = t * (h - barH);
+        // Rebuilding the geometry allocates (triangulation, buffer upload): only when the bar moved or resized.
+        if (y === this.drawnBarTop && barH === this.drawnBarHeight && this._w === this.drawnBarWidth) return;
+        this.drawnBarTop = y;
+        this.drawnBarHeight = barH;
+        this.drawnBarWidth = this._w;
         this.bar
             .clear()
             .roundRect(this._w - BAR_LEFT_INSET, y + BAR_END_INSET, BAR_WIDTH, barH - BAR_END_INSET * 2, 2)
