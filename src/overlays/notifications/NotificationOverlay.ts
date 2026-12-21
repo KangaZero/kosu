@@ -32,6 +32,8 @@ const HEADER_SPACING = 32;
 const SECTION_GAP = 14;
 /** Opacity (0–1) of the shadow cast to the left of the panel. */
 const SHADOW_ALPHA = 0.35;
+/** Width (px) of the panel's border along its left edge. */
+const PANEL_BORDER_WIDTH = 1;
 /** Size (px) of the bell icon in the empty state. */
 const EMPTY_ICON_SIZE = 30;
 /** Top offset (px) of the "no notifications" caption, below the bell. */
@@ -52,7 +54,7 @@ class TextAction extends UIComponent {
     constructor(caption: string) {
         super();
         this.text = label(caption, { size: 12, weight: "700" });
-        this.text.tint = Colors.grayA;
+        this.text.tint = KangaColors.muted;
         this.addChild(this.text);
         this.makeInteractive();
         this.resize(this.text.width + TEXT_ACTION_PADDING, TEXT_ACTION_HEIGHT);
@@ -64,7 +66,7 @@ class TextAction extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.text, hovered ? Colors.white : Colors.grayA, HOVER_TINT_DURATION);
+        tweenTint(this.text, hovered ? KangaColors.foreground : KangaColors.muted, HOVER_TINT_DURATION);
     }
 }
 
@@ -122,8 +124,8 @@ export class NotificationOverlay extends Overlay {
         this.panel.eventMode = "static";
         this.addChild(this.panel);
 
-        const bell = icon("bell", EMPTY_ICON_SIZE, Colors.gray9);
-        const caption = label("no notifications", { size: 14, weight: "600", color: Colors.gray9 });
+        const bell = icon("bell", EMPTY_ICON_SIZE, KangaColors.muted);
+        const caption = label("no notifications", { size: 14, weight: "600", color: KangaColors.muted });
         bell.position.set(WIDTH / 2, 0);
         caption.anchor.set(ANCHOR_CENTRE, 0);
         caption.position.set(WIDTH / 2, EMPTY_CAPTION_TOP);
@@ -229,7 +231,13 @@ export class NotificationOverlay extends Overlay {
         const ph = Math.max(0, h - top);
         this.panel.position.set(w - WIDTH, top);
         this.panel.hitArea = new Rectangle(0, 0, WIDTH, ph);
-        this.bg.clear().rect(0, 0, WIDTH, ph).fill(KangaColors.background);
+        this.bg
+            .clear()
+            .rect(0, 0, WIDTH, ph)
+            .fill(KangaColors.background)
+            // The card-rail border along the edge facing the screen.
+            .rect(0, 0, PANEL_BORDER_WIDTH, ph)
+            .fill(KangaColors.border);
         // Soft shadow cast to the left.
         this.edge.scale.set(-24 / this.edge.texture.width, ph / this.edge.texture.height);
         this.edge.position.set(0, 0);

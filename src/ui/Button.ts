@@ -4,6 +4,7 @@ import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Box, drawRoundedRect } from "@/ui/Box";
+import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
@@ -18,8 +19,6 @@ const DEFAULT_WIDTH = 140;
 const DRIFT_SHADE_AMOUNT = 0.12;
 /** The card's outline: its width (px) and colour, so a button stands out on a card-coloured panel. */
 const CARD_BORDER_WIDTH = 1;
-/** How much of the accent is laid over a hovered button's card (alpha). */
-const HOVER_ACCENT_ALPHA = 0.3;
 /** Gap between a button's icon and its caption, px. */
 const ICON_GAP = 8;
 /** Width kept free around a button's caption, both sides together, px. */
@@ -64,9 +63,17 @@ const BACK_EDGE_OVERHANG = 4;
 /** How far the back button's tab slides out on hover, px. */
 const BACK_HOVER_EXTEND = 20;
 
+/** A button's accent: a colour, or "brand" for the cyan → pink gradient strip (a screen's primary action). */
+export type ButtonAccent = number | "brand";
+
+/** The single colour standing in for an accent where a gradient can't go (icon, hover tint, drifting shapes). */
+function accentTint(accent: ButtonAccent): number {
+    return accent === "brand" ? KangaColors.strokeMid : accent;
+}
+
 export interface ButtonOptions {
     /** Accent: the top edge strip, the icon, the hover tint and the drifting shapes. */
-    color?: number;
+    color?: ButtonAccent;
     textColor?: number;
     radius?: number;
     fontSize?: number;
@@ -94,14 +101,14 @@ export interface ButtonOptions {
  */
 export class Button extends UIComponent {
     protected readonly body = new Container();
-    private readonly edge: Box;
+    private readonly edge = new Graphics();
     protected readonly bg: Box;
     private readonly hoverTint: Box;
     protected readonly flash = new Graphics();
     protected readonly text: Text;
     protected readonly iconText: Text | null = null;
     protected drift: Triangles | null = null;
-    private baseColor: number;
+    private accent: ButtonAccent;
     private fullText: string;
 
     constructor(
@@ -110,21 +117,21 @@ export class Button extends UIComponent {
     ) {
         super();
         this.fullText = content;
-        this.baseColor = opts.color ?? KangaColors.strokeFrom;
+        this.accent = opts.color ?? KangaColors.strokeFrom;
+        const tint = accentTint(this.accent);
         const radius = opts.radius ?? Metrics.cornerRadius;
-        this.edge = new Box({ color: this.baseColor, radius });
         this.bg = new Box({
             color: KangaColors.card,
             radius,
             border: { width: CARD_BORDER_WIDTH, color: KangaColors.border },
         });
-        this.hoverTint = new Box({ color: this.baseColor, radius, alpha: 0 });
+        this.hoverTint = new Box({ color: tint, radius, alpha: 0 });
         this.bg.y = this.hoverTint.y = KangaMetrics.accentEdgeHeight;
         this.body.addChild(this.edge, this.bg, this.hoverTint);
         if (opts.driftTexture) {
             this.drift = new Triangles(opts.driftTexture, {
-                colorLight: lerpColor(this.baseColor, Colors.white, DRIFT_SHADE_AMOUNT),
-                colorDark: lerpColor(this.baseColor, Colors.black, DRIFT_SHADE_AMOUNT),
+                colorLight: lerpColor(tint, Colors.white, DRIFT_SHADE_AMOUNT),
+                colorDark: lerpColor(tint, Colors.black, DRIFT_SHADE_AMOUNT),
                 maskRadius: radius,
                 velocity: 0.6,
                 density: 0.9,
@@ -145,7 +152,7 @@ export class Button extends UIComponent {
         if (opts.icon) {
             // Drawn white and tinted, so the color setter can swap the tint without multiplying two colours.
             this.iconText = icon(opts.icon, (opts.fontSize ?? DEFAULT_FONT_SIZE) + 1, Colors.white);
-            this.iconText.tint = opts.textColor ?? this.baseColor;
+            this.iconText.tint = opts.textColor ?? tint;
             this.body.addChild(this.iconText);
         }
         this.addChild(this.body);
@@ -162,25 +169,35 @@ export class Button extends UIComponent {
         return this.fullText;
     }
 
-    set color(c: number) {
-        this.baseColor = c;
-        this.edge.color = c;
-        this.hoverTint.color = c;
-        if (this.iconText && this.opts.textColor === undefined) this.iconText.tint = c;
+    set color(accent: ButtonAccent) {
+        this.accent = accent;
+        const tint = accentTint(accent);
+        this.hoverTint.color = tint;
+        if (this.iconText && this.opts.textColor === undefined) this.iconText.tint = tint;
         this.drift?.setColors(
-            lerpColor(c, Colors.white, DRIFT_SHADE_AMOUNT),
-            lerpColor(c, Colors.black, DRIFT_SHADE_AMOUNT)
+            lerpColor(tint, Colors.white, DRIFT_SHADE_AMOUNT),
+            lerpColor(tint, Colors.black, DRIFT_SHADE_AMOUNT)
         );
+        this.drawEdge(this._w, this._h);
     }
 
-    get color(): number {
-        return this.baseColor;
+    get color(): ButtonAccent {
+        return this.accent;
+    }
+
+    /** The accent strip, as a full-size rounded shape under the card (which covers all but its top). */
+    private drawEdge(width: number, height: number): void {
+        const edge = this.edge.clear();
+        if (width <= 0 || height <= 0) return;
+        drawRoundedRect(edge, 0, 0, width, height, this.opts.radius ?? Metrics.cornerRadius).fill(
+            this.accent === "brand" ? brandGradient("horizontal") : this.accent
+        );
     }
 
     protected override onResize(w: number, h: number): void {
         this.body.pivot.set(w / 2, h / 2);
         this.body.position.set(w / 2, h / 2);
-        this.edge.resize(w, h);
+        this.drawEdge(w, h);
         const cardHeight = h - KangaMetrics.accentEdgeHeight;
         this.bg.resize(w, cardHeight);
         this.hoverTint.resize(w, cardHeight);
@@ -198,7 +215,7 @@ export class Button extends UIComponent {
     protected override onHoverChange(hovered: boolean): void {
         tween(
             this.hoverTint,
-            { fillAlpha: hovered ? HOVER_ACCENT_ALPHA : 0 },
+            { fillAlpha: hovered ? KangaMetrics.hoverAccent : 0 },
             { duration: hovered ? HOVER_FADE_IN_DURATION : HOVER_FADE_OUT_DURATION }
         );
     }

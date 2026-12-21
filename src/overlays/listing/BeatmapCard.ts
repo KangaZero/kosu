@@ -148,7 +148,7 @@ export class BeatmapCard extends UIComponent {
     private readonly buttons = new Container();
     private readonly favButton: IconButton;
     private readonly dlButton: IconButton;
-    private readonly dlSpinner = new LoadingSpinner(DOWNLOAD_SPINNER_RADIUS, Colors.white, 2);
+    private readonly dlSpinner = new LoadingSpinner(DOWNLOAD_SPINNER_RADIUS, 2);
     private coverTex: Texture | null = null;
     private diffs: OnlineDifficulty[] | null = null;
     private expand = 0;

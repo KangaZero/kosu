@@ -9,7 +9,7 @@ import type { SkinTexture } from "@/skin/LegacySkin";
 import { SkinChain } from "@/skin/SkinChain";
 import type { SkinManager } from "@/skin/SkinManager";
 import { Box } from "@/ui/Box";
-import { Colors, UiColors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** A hit circle's diameter in osu! units. */
@@ -88,9 +88,9 @@ const TRAIL_FADE_EXPONENT = 1.7;
  */
 export class KosuSkinPreview extends UIComponent {
     private readonly bg = new Box({
-        color: UiColors.skinPreviewBackground,
+        color: KangaColors.background,
         radius: 8,
-        border: { width: 1, color: Colors.white, alpha: 0.08 },
+        border: { width: 1, color: KangaColors.border },
     });
     private readonly scene = new Container();
 
@@ -163,7 +163,7 @@ export class KosuSkinPreview extends UIComponent {
             .stroke({ width: R * 2, color: border, cap: "round" })
             .moveTo(sliderStartX, sliderY)
             .lineTo(sliderEndX, sliderY)
-            .stroke({ width: inner * 2, color: UiColors.skinPreviewBackground, cap: "round" })
+            .stroke({ width: inner * 2, color: KangaColors.background, cap: "round" })
             .moveTo(sliderStartX, sliderY)
             .lineTo(sliderEndX, sliderY)
             .stroke({

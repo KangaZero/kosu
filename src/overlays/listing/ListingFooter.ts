@@ -38,7 +38,7 @@ export type FooterState =
  * an error with a Retry button, or the empty-results message.
  */
 export class ListingFooter extends UIComponent {
-    private readonly spinner = new LoadingSpinner(SPINNER_RADIUS, Colors.white, SPINNER_THICKNESS);
+    private readonly spinner = new LoadingSpinner(SPINNER_RADIUS, SPINNER_THICKNESS);
     private readonly notice = new Container();
     private readonly glyph: Text;
     private readonly message: Text;

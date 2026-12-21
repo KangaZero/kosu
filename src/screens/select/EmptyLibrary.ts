@@ -3,7 +3,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Button } from "@/ui/Button";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Size before the screen's first layout gives the real one (px). */
@@ -70,7 +70,7 @@ export class EmptyLibraryState extends UIComponent {
             lineHeight: 26,
         });
         this.browse = new Button("Browse beatmaps", {
-            color: Colors.purple,
+            color: "brand",
             icon: "download",
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,
@@ -78,7 +78,7 @@ export class EmptyLibraryState extends UIComponent {
             driftTexture,
         });
         this.importFiles = new Button("Import .osz", {
-            color: Colors.blueDarker,
+            color: KangaColors.strokeFrom,
             icon: "fileImport",
             width: BUTTON_WIDTH,
             height: BUTTON_HEIGHT,

@@ -22,7 +22,7 @@ import { fillCover } from "@/ui/coverFill";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { type ColorProvider, Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const MAX_W = 760;
@@ -130,7 +130,7 @@ class DifficultyRow extends UIComponent {
     private readonly versionText: Text;
     private readonly info: Text;
     private readonly attrs: Text;
-    private readonly spinner = new LoadingSpinner(ROW_SPINNER_RADIUS, Colors.white, 2);
+    private readonly spinner = new LoadingSpinner(ROW_SPINNER_RADIUS, 2);
 
     constructor(
         readonly diff: OnlineDifficulty,
@@ -207,7 +207,7 @@ export class DetailsPanel extends UIComponent {
     private readonly summary: Text;
     private readonly listCaption: Text;
     private readonly list = new ScrollContainer();
-    private readonly listSpinner = new LoadingSpinner(LIST_SPINNER_RADIUS, Colors.white, LIST_SPINNER_THICKNESS);
+    private readonly listSpinner = new LoadingSpinner(LIST_SPINNER_RADIUS, LIST_SPINNER_THICKNESS);
     private readonly listMessage: Text;
     private rows: DifficultyRow[] = [];
     private set: OnlineSet | null = null;
@@ -244,7 +244,7 @@ export class DetailsPanel extends UIComponent {
         this.favButton = new IconButton("heart", { size: ACTION_BUTTON_SIZE, iconSize: 17, circle: true });
         this.favButton.onActivate = () => this.set && controller.toggleFavourite(this.set.sid);
         this.downloadButton = new Button("download", {
-            color: Colors.blueDarker,
+            color: KangaColors.strokeFrom,
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
@@ -252,7 +252,7 @@ export class DetailsPanel extends UIComponent {
         });
         this.downloadButton.onActivate = () => this.set && void controller.download(this.set);
         this.playButton = new Button("play", {
-            color: Colors.pink,
+            color: "brand",
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,

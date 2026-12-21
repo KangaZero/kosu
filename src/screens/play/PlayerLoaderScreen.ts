@@ -166,7 +166,7 @@ export class PlayerLoaderScreen extends Screen {
         this.starText = label(`★ ${formatStars(diff.stars)}`, { size: 13, weight: "800" });
         this.starText.tint = starTextColor(diff.stars);
         for (const t of [this.title, this.artist, this.version, this.starText]) t.anchor.set(ANCHOR_CENTRE, 0);
-        this.spinner = new LoadingSpinner(SPINNER_RADIUS, Colors.white, SPINNER_THICKNESS);
+        this.spinner = new LoadingSpinner(SPINNER_RADIUS, SPINNER_THICKNESS);
         this.buildLines(set.source, set.creator);
         this.modRow.setMods(sortedMods(this.mods), this.mods.settings);
         this.meta.addChild(

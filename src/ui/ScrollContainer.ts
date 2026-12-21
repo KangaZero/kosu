@@ -2,7 +2,7 @@ import { Container, type FederatedPointerEvent, type FederatedWheelEvent, Graphi
 import { clamp, damp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext } from "@/ui/UIContext";
 
@@ -288,12 +288,12 @@ export class ScrollContainer extends UIComponent {
                 { x: w - y1 * k - BAR_RIGHT_GAP, y: y1 },
                 { x: w - y1 * k - BAR_LEFT_INSET, y: y1 },
             ];
-            this.bar.clear().roundShape(pts, 2).fill(Colors.white);
+            this.bar.clear().roundShape(pts, 2).fill(KangaColors.strokeFrom);
         } else {
             this.bar
                 .clear()
                 .roundRect(this._w - BAR_LEFT_INSET, y + BAR_END_INSET, BAR_WIDTH, barH - BAR_END_INSET * 2, 2)
-                .fill(Colors.white);
+                .fill(KangaColors.strokeFrom);
         }
     }
 

@@ -99,14 +99,34 @@ export const KangaColors = {
     card: 0x313244,
     border: 0x45475a,
     foreground: 0xcdd6f4,
+    /** Secondary text on those surfaces (timestamps, captions, headings): Catppuccin Mocha's subtext0, next to the four above (its base, surface0, surface1 and text). */
+    muted: 0xa6adc8,
+} as const;
+
+/**
+ * Status colours for kosu's own UI (notifications, toasts, context menus):
+ * the Catppuccin Mocha hues that sit with KangaColors, instead of lazer's
+ * OsuColour ones.
+ */
+export const KangaStatusColors = {
+    success: 0xa6e3a1,
+    warning: 0xf9e2af,
+    danger: 0xf38ba8,
+    info: 0x89b4fa,
+    /** A plain message with no status (Mocha mauve). */
+    plain: 0xcba6f7,
+    /** A cancelled task (Mocha overlay0). */
+    neutral: 0x6c7086,
 } as const;
 
 /** Sizes shared by kosu's branded surfaces (buttons, dialog, settings, pause menu). */
 export const KangaMetrics = {
     /** Height of the accent or gradient strip along a surface's top edge, px. */
-    accentEdgeHeight: 3,
+    accentEdgeHeight: 4,
     /** Opacity of drifting outline hexagons over a card. */
-    driftAlpha: 0.45,
+    driftAlpha: 0.7,
+    /** How far a hovered surface's colour mixes toward the accent, 0–1. */
+    hoverAccent: 0.3,
 } as const;
 
 /*
@@ -127,10 +147,6 @@ export const ModTypeColors: Readonly<Record<ModCategory, number>> = {
 export const UiColors = {
     /** A destructive action's accent (delete buttons). */
     danger: 0xc23a5a,
-    /** Context menu: background (OsuColour.ContextMenuGray), hovered item, destructive item (OsuColour.Red1). */
-    contextMenu: 0x223034,
-    contextMenuHover: 0x172023,
-    contextMenuDestructive: 0xff6666,
     /** Sheared button body when no colour is given. */
     shearedButton: 0x2b3a2e,
     /** Mod select: column tint behind the customisation panel (lazer's Gray(0.5)), additive header hover wash, extended-text tab, acronym text, and a skin's mod image while the mod is off. */
@@ -144,8 +160,6 @@ export const UiColors = {
     listingCoverHovered: 0xa0a0a0,
     /** Now playing: panel fill under the cover art. */
     nowPlayingPanel: 0x26222c,
-    /** Settings → kosu skin preview: its backing panel. */
-    skinPreviewBackground: 0x15151c,
     /** Canvas key-overlay fallback (when the skin has no key images): key face gradient bottom, face outline, and the well behind the keys. */
     keyOverlayFaceBottom: 0xd9d9e0,
     keyOverlayOutline: 0x28283c,

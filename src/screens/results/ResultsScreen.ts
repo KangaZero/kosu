@@ -17,7 +17,7 @@ import type { LegacySkin } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import type { Grade } from "@/storage/ScoreStore";
 import { BackButton, Button } from "@/ui/Button";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 
 const GAP = 24;
 const MAX_SCALE = 1.3;
@@ -207,7 +207,7 @@ export class ResultsScreen extends Screen {
         // The stable screen has the skin's ranking-retry / ranking-replay; ours stand in for any it lacks.
         if (this.options.allowRetry !== false && !this.legacy?.skinnedRetry) {
             this.retryButton = new Button("Retry", {
-                color: Colors.pink,
+                color: "brand",
                 icon: "retry",
                 driftTexture,
                 width: 170,
@@ -218,7 +218,7 @@ export class ResultsScreen extends Screen {
         }
         if (this.options.replay && !this.legacy?.skinnedReplay) {
             this.replayButton = new Button("Watch replay", {
-                color: Colors.blueDarker,
+                color: KangaColors.strokeFrom,
                 icon: "circlePlay",
                 driftTexture,
                 width: 190,
