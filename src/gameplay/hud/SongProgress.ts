@@ -29,7 +29,13 @@ const UPCOMING_COLUMN_ALPHA = 0.15;
  */
 export class SongProgress extends Container {
     private readonly graph = new Graphics();
-    private readonly bar = new Graphics();
+    /** The bar's full-width track, redrawn only on layout. */
+    private readonly progressTrack = new Graphics();
+    /**
+     * The bar's fill: a rect one unit wide, drawn once and stretched with scale.x, so progress never
+     * rebuilds geometry. In local texture space the brand gradient stretches with it across the filled width.
+     */
+    private readonly progressFill = new Graphics().rect(0, -BAR_H, 1, BAR_H).fill(brandGradient("horizontal"));
     private readonly elapsed: BitmapText;
     private readonly percent: BitmapText;
     private readonly remaining: BitmapText;
@@ -38,8 +44,6 @@ export class SongProgress extends Container {
     private readonly end: number;
     private w = 800;
     private drawnColumn = -2;
-    private drawnFill = NaN;
-    private drawnWidth = NaN;
     private lastSecond = NaN;
     private _showGraph = true;
 
@@ -62,7 +66,8 @@ export class SongProgress extends Container {
         this.percent.anchor.set(ANCHOR_CENTRE, 1);
         this.elapsed.anchor.set(0, 1);
         this.remaining.anchor.set(1, 1);
-        this.addChild(this.graph, this.bar, this.elapsed, this.percent, this.remaining);
+        this.progressFill.scale.x = 0;
+        this.addChild(this.graph, this.progressTrack, this.progressFill, this.elapsed, this.percent, this.remaining);
     }
 
     /** lazer's "show difficulty graph": without it only the bar and times remain. */
@@ -87,6 +92,7 @@ export class SongProgress extends Container {
     layout(width: number): void {
         this.w = width;
         this.drawnColumn = -2;
+        this.progressTrack.clear().rect(0, -BAR_H, width, BAR_H).fill(KangaColors.border);
         const y = -BAR_H - (this._showGraph ? GRAPH_H : 0) - LABEL_GAP;
         this.elapsed.position.set(LABEL_SIDE_INSET, y);
         this.percent.position.set(width / 2, y);
@@ -109,15 +115,7 @@ export class SongProgress extends Container {
                 });
             }
         }
-        // Redraw the bar only when its fill moves by half a unit (each rebuild allocates geometry).
-        const fill = Math.round(this.w * p * 2) / 2;
-        if (fill !== this.drawnFill || this.w !== this.drawnWidth) {
-            this.drawnFill = fill;
-            this.drawnWidth = this.w;
-            this.bar.clear().rect(0, -BAR_H, this.w, BAR_H).fill(KangaColors.border);
-            // In local texture space the gradient stretches across the filled width.
-            if (fill > 0) this.bar.rect(0, -BAR_H, fill, BAR_H).fill(brandGradient("horizontal"));
-        }
+        this.progressFill.scale.x = this.w * p;
         const second = Math.floor(time / MILLISECONDS_PER_SECOND);
         if (second !== this.lastSecond) {
             this.lastSecond = second;
