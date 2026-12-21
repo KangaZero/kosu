@@ -1,10 +1,12 @@
 language js
 
 // Colours live in src/ui/theme.ts, named by role, so the look is managed in
-// one file. Hex numbers (0xrrggbb) and CSS colour strings ("#rgb", "rgba(…)")
-// anywhere else in src/ are errors (tests and benches keep literal fixtures). Exempt: the theme itself, colour maths
-// (src/core/color.ts), and the skin code (src/skin/), whose colours are osu!
-// skin-format defaults (data that defines a skin), not the app's theme.
+// one file. In src/, a hex number (0xrrggbb) or a CSS colour string ("#rgb",
+// "rgba(…)", or the same built in a template literal) is an error anywhere
+// else. Tests and benches keep literal fixtures. Exempt: the theme itself,
+// colour maths (src/core/color.ts), and the skin code (src/skin/), whose
+// colours are osu! skin-format defaults (data that defines a skin), not the
+// app's theme.
 or {
     JsNumberLiteralExpression() as $literal where {
         $literal <: r"^0[xX][0-9a-fA-F]{6}$",
@@ -17,5 +19,12 @@ or {
         $filename <: r".*/src/.*",
         not $filename <: r".*src/(?:ui/theme\.ts|core/color\.ts|skin/.*)$",
         register_diagnostic(span=$literal, message="Colour string outside the theme: build it from a theme colour, e.g. cssRgba(Colors.black, alpha).", severity="error")
+    },
+    JsTemplateExpression() as $template where {
+        // "#" plus a whole hex run (so "#beatmap" or a "#${rank}" label don't count), or rgb(a)(…).
+        $template <: r"(?s)^`(?:#[0-9a-fA-F]{3,8}(?:[^0-9a-zA-Z_].*)?|rgba?\(.*)`$",
+        $filename <: r".*/src/.*",
+        not $filename <: r".*src/(?:ui/theme\.ts|core/color\.ts|skin/.*)$",
+        register_diagnostic(span=$template, message="Colour template outside the theme: build it from a theme colour, e.g. cssRgba(Colors.white, alpha).", severity="error")
     }
 }

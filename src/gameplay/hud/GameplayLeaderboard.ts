@@ -122,10 +122,10 @@ function fadeMask(top: boolean, bottom: boolean): Texture {
     const mask = canvasTexture(1, LEADERBOARD_HEIGHT, (context, width, height) => {
         const gradient = context.createLinearGradient(0, 0, 0, height);
         const edge = PANEL_HEIGHT / height;
-        gradient.addColorStop(0, `rgba(255,255,255,${top ? 0 : 1})`);
+        gradient.addColorStop(0, cssRgba(Colors.white, top ? 0 : 1));
         gradient.addColorStop(edge, cssRgba(Colors.white, 1));
         gradient.addColorStop(1 - edge, cssRgba(Colors.white, 1));
-        gradient.addColorStop(1, `rgba(255,255,255,${bottom ? 0 : 1})`);
+        gradient.addColorStop(1, cssRgba(Colors.white, bottom ? 0 : 1));
         context.fillStyle = gradient;
         context.fillRect(0, 0, width, height);
     });
