@@ -21,8 +21,10 @@ const REPLACE_FADE_MS = 250;
 const PREVIEW_FADE_IN_MS = REPLACE_FADE_MS;
 /** The song streamed while decoding crossfades into the decoded track over this long (ms). */
 const HANDOVER_FADE_MS = 100;
-/** Without a preview time, the preview point is this far into the song (fraction of its length). */
+/** Without a preview time (or with one past the end), the preview point is this far into the song (fraction of its length). */
 const FALLBACK_PREVIEW_POSITION = 0.4;
+/** An online preview clip fades in over this long (ms). */
+const ONLINE_PREVIEW_FADE_IN_MS = 300;
 /** Previous restarts the song instead once it has played this long (ms), like osu!. */
 const RESTART_THRESHOLD_MS = 4000;
 /** Sets remembered for previous / next. */
@@ -174,7 +176,7 @@ export class MusicController {
             if (signal.aborted) return;
             const fadeInMs = options.fadeInMs ?? (options.fromPreview ? PREVIEW_FADE_IN_MS : 0);
             // The fallback preview point needs the song's length, known only once it's decoded.
-            const streamFromMs = options.fromPreview ? (set.previewTime > 0 ? set.previewTime : null) : 0;
+            const streamFromMs = options.fromPreview ? ownPreviewPointMs(set.previewTime) : 0;
             if (this.streamWhileDecoding && streamFromMs !== null) {
                 stream = this.startDecodingStream(bytes, file, streamFromMs, fadeInMs, signal);
                 // Beat sync follows the stream, so it needs this song's timing points now.
@@ -197,10 +199,7 @@ export class MusicController {
                 return;
             }
             const start =
-                handover?.positionMs ??
-                (options.fromPreview
-                    ? Math.max(0, set.previewTime > 0 ? set.previewTime : track.duration * FALLBACK_PREVIEW_POSITION)
-                    : 0);
+                handover?.positionMs ?? (options.fromPreview ? previewPointMs(set.previewTime, track.duration) : 0);
             track.playFrom(start, handover?.audible ? HANDOVER_FADE_MS : fadeInMs);
             this.playingState.value = true;
         } catch (error) {
@@ -218,7 +217,7 @@ export class MusicController {
         this.timeline = null;
         this.setNow({ kind: "online", sid: set.sid, title: set.title, artist: set.artist, cover: coverUrl(set.sid) });
         try {
-            await this.preview.play(previewUrl(set.sid), { fadeInMs: 300 });
+            await this.preview.play(previewUrl(set.sid), { fadeInMs: ONLINE_PREVIEW_FADE_IN_MS });
             this.playingState.value = true;
         } catch {
             // Superseded (a newer request owns the state) or blocked.
@@ -443,7 +442,7 @@ export class MusicController {
             if (track !== this.track || this.lent) return;
             if (this.loopFromPreview && this.current.value?.kind === "library") {
                 const set = this.current.value.set;
-                track.playFrom(Math.max(0, set.previewTime), PREVIEW_FADE_IN_MS);
+                track.playFrom(previewPointMs(set.previewTime, track.duration), PREVIEW_FADE_IN_MS);
             } else if (this.enabled) {
                 void this.next();
             } else {
@@ -464,6 +463,20 @@ export class MusicController {
         this.stopTrack(0);
         this.preview.stop(0);
     }
+}
+
+/**
+ * Where a song's preview starts (ms): the map's PreviewTime, or 40 % in when it has none or it lies past
+ * the end (lazer's WorkingBeatmap.PrepareTrackForPreview).
+ */
+export function previewPointMs(previewTimeMs: number, durationMs: number): number {
+    const own = ownPreviewPointMs(previewTimeMs);
+    return own !== null && own <= durationMs ? own : durationMs * FALLBACK_PREVIEW_POSITION;
+}
+
+/** The map's own preview point (ms), or null when it has none (PreviewTime is -1 when unset). */
+function ownPreviewPointMs(previewTimeMs: number): number | null {
+    return previewTimeMs >= 0 ? previewTimeMs : null;
 }
 
 function findTimingStart(timeline: ControlPointTimeline, time: number): number {

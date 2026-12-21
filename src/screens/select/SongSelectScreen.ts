@@ -1,6 +1,6 @@
 import { Container, type FederatedPointerEvent, type Text, Texture } from "pixi.js";
 import type { Selection } from "@/app/Game";
-import type { NowPlaying } from "@/app/MusicController";
+import { type NowPlaying, previewPointMs } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
 import type { MusicTrack } from "@/audio/MusicTrack";
 import type { LibrarySet } from "@/beatmap/Library";
@@ -93,8 +93,6 @@ const RESUME_BACKGROUND_DURATION = 600;
 /** Fade-out length when another screen is pushed on top, and when leaving song select (ms). */
 const SUSPEND_DURATION = 300;
 const EXIT_DURATION = 350;
-/** Without a preview point, the preview restarts this far (0–1) into the track. */
-const PREVIEW_FALLBACK_POSITION = 0.4;
 
 /**
  * The selection object song select last published to `game.selection`;
@@ -868,7 +866,7 @@ export class SongSelectScreen extends Screen {
         this.appliedSetKey = set.key;
         if (loaded && !music.isPlaying) {
             void music.playSet(set);
-            music.seek(set.previewTime > 0 ? set.previewTime : music.duration * PREVIEW_FALLBACK_POSITION);
+            music.seek(previewPointMs(set.previewTime, music.duration));
         } else {
             void music.playSet(set, { fromPreview: true });
         }

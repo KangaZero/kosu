@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicController } from "@/app/MusicController";
+import { MusicController, previewPointMs } from "@/app/MusicController";
 import { PreviewPlayer } from "@/audio/PreviewPlayer";
 import { BeatmapLibrary, type LibrarySet } from "@/beatmap/Library";
 import { elementAt } from "@/core/typeHelpers";
@@ -322,5 +322,26 @@ describe("MusicController while the stream stands in for the track", () => {
         decodes.release();
         await playing;
         expect(music.isPlaying).toBe(false);
+    });
+});
+
+describe("previewPointMs (lazer's WorkingBeatmap.PrepareTrackForPreview)", () => {
+    const SONG_LENGTH_MS = 90_000;
+    const FALLBACK_POINT_MS = 36_000;
+
+    it("starts at the map's PreviewTime", () => {
+        expect(previewPointMs(PREVIEW_TIME_MS, SONG_LENGTH_MS)).toBe(PREVIEW_TIME_MS);
+    });
+
+    it("starts at the song's start for a PreviewTime of 0", () => {
+        expect(previewPointMs(0, SONG_LENGTH_MS)).toBe(0);
+    });
+
+    it("falls back to 40 % in without a PreviewTime (-1)", () => {
+        expect(previewPointMs(-1, SONG_LENGTH_MS)).toBeCloseTo(FALLBACK_POINT_MS);
+    });
+
+    it("falls back to 40 % in when the PreviewTime lies past the end", () => {
+        expect(previewPointMs(SONG_LENGTH_MS + 1, SONG_LENGTH_MS)).toBeCloseTo(FALLBACK_POINT_MS);
     });
 });
