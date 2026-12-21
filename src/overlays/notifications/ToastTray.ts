@@ -5,7 +5,7 @@ import type { Notification, NotificationManager } from "@/overlays/notifications
 import { Box } from "@/ui/Box";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -60,7 +60,7 @@ function kindColor(n: Notification): number {
 
 /** One toast card: icon tile, text, optional progress bar. */
 class Toast extends UIComponent {
-    private readonly bg = new Box({ color: 0x1c1c22, alpha: 0.96, radius: 6 });
+    private readonly bg = new Box({ color: KangaColors.background, alpha: 0.96, radius: 6 });
     private readonly tile = new Graphics();
     private readonly glyph: Text;
     private readonly body: Text;

@@ -1,4 +1,4 @@
-import { Container, FillGradient, Graphics, Sprite, type Text, type Texture } from "pixi.js";
+import { Container, Graphics, Sprite, type Text, type Texture } from "pixi.js";
 import type { BeatState } from "@/app/MusicController";
 import type { AudioLevels } from "@/audio/AudioEngine";
 import { DEFAULT_BEAT_LENGTH } from "@/beatmap/controlPoints";
@@ -6,6 +6,7 @@ import { clamp, damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { DEFAULT_SAMPLE_RATE, LogoVisualiser } from "@/screens/menu/LogoVisualiser";
+import { brandGradient } from "@/ui/brandGradient";
 import { Triangles } from "@/ui/Triangles";
 import { label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -89,29 +90,6 @@ const HEXAGON_DENSITY = 1.6;
 const HEXAGON_VELOCITY = 0.6;
 const HEXAGON_SCALE = 1.6;
 const HEXAGON_ALPHA = 0.55;
-/** The gradient runs corner to corner, top left (cyan) to bottom right (pink), in the shape's local 0–1 space. */
-const GRADIENT_START = { x: 0, y: 0 };
-const GRADIENT_END = { x: 1, y: 1 };
-
-let ring: FillGradient | null = null;
-/**
- * The ring's cyan → pink stroke, created once (on first use, when Pixi is
- * ready) and shared: in local texture space one gradient fits any size, so
- * resizing never allocates another.
- */
-function ringGradient(): FillGradient {
-    ring ??= new FillGradient({
-        type: "linear",
-        start: GRADIENT_START,
-        end: GRADIENT_END,
-        colorStops: [
-            { offset: 0, color: KangaColors.strokeFrom },
-            { offset: 1, color: KangaColors.strokeTo },
-        ],
-        textureSpace: "local",
-    });
-    return ring;
-}
 
 /**
  * The menu logo (after lazer's OsuLogo): a dark card disc with drifting
@@ -222,7 +200,7 @@ export class OsuLogo extends UIComponent {
         this.ring
             .clear()
             .circle(0, 0, r - ringW / 2)
-            .stroke({ width: ringW, fill: ringGradient() });
+            .stroke({ width: ringW, fill: brandGradient("diagonal") });
         this.flash.clear().circle(0, 0, r).fill(Colors.white);
         this.ripple
             .clear()

@@ -244,7 +244,7 @@ export class DetailsPanel extends UIComponent {
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
             fontSize: 15,
-            triangles: game.skin.tex("triangle"),
+            driftTexture: game.skin.tex("hexagonOutline"),
         });
         this.downloadButton.onActivate = () => this.set && void controller.download(this.set);
         this.playButton = new Button("play", {
@@ -253,7 +253,7 @@ export class DetailsPanel extends UIComponent {
             height: 40,
             fontSize: 15,
             icon: "play",
-            triangles: game.skin.tex("triangle"),
+            driftTexture: game.skin.tex("hexagonOutline"),
         });
         this.playButton.onActivate = () => this.set && void controller.open(this.set);
         this.summary = label("", { size: 13, weight: "600", color: colors.light2 });

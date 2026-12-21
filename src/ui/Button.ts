@@ -7,28 +7,28 @@ import { Box, drawRoundedRect } from "@/ui/Box";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
-import { Colors, Metrics, SHEAR } from "@/ui/theme";
-import { tweenTint, UIComponent } from "@/ui/UIComponent";
+import { Colors, KangaColors, KangaMetrics, Metrics, SHEAR } from "@/ui/theme";
+import { UIComponent } from "@/ui/UIComponent";
 
 /** Button caption size when `fontSize` isn't given, px. */
 const DEFAULT_FONT_SIZE = 15;
 /** Button width when `width` isn't given, px. */
 const DEFAULT_WIDTH = 140;
-/** How far the drifting triangles' light and dark colours mix toward white and black, 0–1. */
-const TRIANGLE_SHADE_AMOUNT = 0.12;
+/** How far the drifting shapes' light and dark colours mix toward white and black, 0–1. */
+const DRIFT_SHADE_AMOUNT = 0.12;
+/** The card's outline: its width (px) and colour, so a button stands out on a card-coloured panel. */
+const CARD_BORDER_WIDTH = 1;
+/** How much of the accent is laid over a hovered button's card (alpha). */
+const HOVER_ACCENT_ALPHA = 0.3;
 /** Gap between a button's icon and its caption, px. */
 const ICON_GAP = 8;
 /** Width kept free around a button's caption, both sides together, px. */
 const CAPTION_HORIZONTAL_PADDING = 16;
-/** Alpha of the white overlay on a hovered button or icon button. */
+/** Alpha of the white overlay on a hovered icon button. */
 const HOVER_HIGHLIGHT_ALPHA = 0.12;
-/** Button hover flash: fade-in and fade-out durations, ms. */
-const HOVER_FLASH_IN_DURATION = 200;
-const HOVER_FLASH_OUT_DURATION = 500;
-/** How far a hovered button's body colour mixes toward white, 0–1. */
-const HOVER_LIGHTEN_AMOUNT = 0.1;
-/** Duration of the body colour change on hover and unhover, ms. */
-const HOVER_TINT_DURATION = 200;
+/** Button hover accent: fade-in and fade-out durations, ms. */
+const HOVER_FADE_IN_DURATION = 200;
+const HOVER_FADE_OUT_DURATION = 500;
 /** Scale of a held button's body. */
 const PRESSED_SCALE = 0.95;
 /** Alpha of the white flash the moment a button is clicked. */
@@ -65,14 +65,15 @@ const BACK_EDGE_OVERHANG = 4;
 const BACK_HOVER_EXTEND = 20;
 
 export interface ButtonOptions {
+    /** Accent: the top edge strip, the icon, the hover tint and the drifting shapes. */
     color?: number;
     textColor?: number;
     radius?: number;
     fontSize?: number;
     weight?: "400" | "500" | "600" | "700" | "800";
     icon?: IconName | undefined;
-    /** Texture for lazer-style drifting triangles (pass skin.tex('triangle')). */
-    triangles?: Texture;
+    /** Texture of the drifting outline shapes over the card (pass skin.tex("hexagonOutline")). */
+    driftTexture?: Texture;
     width?: number;
     height?: number;
     /** Sample played when pressed (default: lazer's button-select). */
@@ -80,17 +81,26 @@ export interface ButtonOptions {
 }
 
 /**
- * osu!lazer's rounded (triangle) button: coloured body, white flash on
- * hover, elastic squash on press. Content scales around the centre via
- * an inner container so the button's own position stays put.
+ * kosu's rounded button (after osu!lazer's): a dark card with an accent
+ * strip along its top edge, the accent faded over the card on hover, a
+ * white flash on click and an elastic squash on press. Content scales
+ * around the centre via an inner container so the button's own position
+ * stays put.
+ *
+ * The strip needs no mask: an accent box sits under the card, and the card
+ * (with the hover tint and the drifting shapes) starts accentEdgeHeight lower
+ * with the same rounding, so the accent shows along the top, tapers around
+ * the corners and is never covered.
  */
 export class Button extends UIComponent {
     protected readonly body = new Container();
+    private readonly edge: Box;
     protected readonly bg: Box;
+    private readonly hoverTint: Box;
     protected readonly flash = new Graphics();
     protected readonly text: Text;
     protected readonly iconText: Text | null = null;
-    protected triangles: Triangles | null = null;
+    protected drift: Triangles | null = null;
     private baseColor: number;
     private fullText: string;
 
@@ -100,30 +110,42 @@ export class Button extends UIComponent {
     ) {
         super();
         this.fullText = content;
-        this.baseColor = opts.color ?? Colors.pink;
-        this.bg = new Box({ color: this.baseColor, radius: opts.radius ?? Metrics.cornerRadius });
-        this.body.addChild(this.bg);
-        if (opts.triangles) {
-            this.triangles = new Triangles(opts.triangles, {
-                colorLight: lerpColor(this.baseColor, Colors.white, TRIANGLE_SHADE_AMOUNT),
-                colorDark: lerpColor(this.baseColor, Colors.black, TRIANGLE_SHADE_AMOUNT),
-                maskRadius: opts.radius ?? Metrics.cornerRadius,
+        this.baseColor = opts.color ?? KangaColors.strokeFrom;
+        const radius = opts.radius ?? Metrics.cornerRadius;
+        this.edge = new Box({ color: this.baseColor, radius });
+        this.bg = new Box({
+            color: KangaColors.card,
+            radius,
+            border: { width: CARD_BORDER_WIDTH, color: KangaColors.border },
+        });
+        this.hoverTint = new Box({ color: this.baseColor, radius, alpha: 0 });
+        this.bg.y = this.hoverTint.y = KangaMetrics.accentEdgeHeight;
+        this.body.addChild(this.edge, this.bg, this.hoverTint);
+        if (opts.driftTexture) {
+            this.drift = new Triangles(opts.driftTexture, {
+                colorLight: lerpColor(this.baseColor, Colors.white, DRIFT_SHADE_AMOUNT),
+                colorDark: lerpColor(this.baseColor, Colors.black, DRIFT_SHADE_AMOUNT),
+                maskRadius: radius,
                 velocity: 0.6,
                 density: 0.9,
+                alpha: KangaMetrics.driftAlpha,
             });
-            this.body.addChild(this.triangles);
+            this.drift.y = KangaMetrics.accentEdgeHeight;
+            this.body.addChild(this.drift);
         }
         this.flash.alpha = 0;
         this.body.addChild(this.flash);
         this.text = label(content, {
             size: opts.fontSize ?? DEFAULT_FONT_SIZE,
             weight: opts.weight ?? "700",
-            color: opts.textColor ?? Colors.white,
+            color: opts.textColor ?? KangaColors.foreground,
         });
         this.text.anchor.set(ANCHOR_CENTRE);
         this.body.addChild(this.text);
         if (opts.icon) {
-            this.iconText = icon(opts.icon, (opts.fontSize ?? DEFAULT_FONT_SIZE) + 1, opts.textColor ?? Colors.white);
+            // Drawn white and tinted, so the color setter can swap the tint without multiplying two colours.
+            this.iconText = icon(opts.icon, (opts.fontSize ?? DEFAULT_FONT_SIZE) + 1, Colors.white);
+            this.iconText.tint = opts.textColor ?? this.baseColor;
             this.body.addChild(this.iconText);
         }
         this.addChild(this.body);
@@ -142,10 +164,12 @@ export class Button extends UIComponent {
 
     set color(c: number) {
         this.baseColor = c;
-        this.bg.color = c;
-        this.triangles?.setColors(
-            lerpColor(c, Colors.white, TRIANGLE_SHADE_AMOUNT),
-            lerpColor(c, Colors.black, TRIANGLE_SHADE_AMOUNT)
+        this.edge.color = c;
+        this.hoverTint.color = c;
+        if (this.iconText && this.opts.textColor === undefined) this.iconText.tint = c;
+        this.drift?.setColors(
+            lerpColor(c, Colors.white, DRIFT_SHADE_AMOUNT),
+            lerpColor(c, Colors.black, DRIFT_SHADE_AMOUNT)
         );
     }
 
@@ -156,8 +180,11 @@ export class Button extends UIComponent {
     protected override onResize(w: number, h: number): void {
         this.body.pivot.set(w / 2, h / 2);
         this.body.position.set(w / 2, h / 2);
-        this.bg.resize(w, h);
-        this.triangles?.resize(w, h);
+        this.edge.resize(w, h);
+        const cardHeight = h - KangaMetrics.accentEdgeHeight;
+        this.bg.resize(w, cardHeight);
+        this.hoverTint.resize(w, cardHeight);
+        this.drift?.resize(w, cardHeight);
         this.flash.clear();
         drawRoundedRect(this.flash, 0, 0, w, h, this.opts.radius ?? Metrics.cornerRadius).fill(Colors.white);
         const iconW = this.iconText ? this.iconText.width + ICON_GAP : 0;
@@ -170,14 +197,9 @@ export class Button extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         tween(
-            this.flash,
-            { alpha: hovered ? HOVER_HIGHLIGHT_ALPHA : 0 },
-            { duration: hovered ? HOVER_FLASH_IN_DURATION : HOVER_FLASH_OUT_DURATION }
-        );
-        tweenTint(
-            this.bg.g,
-            hovered ? lerpColor(this.baseColor, Colors.white, HOVER_LIGHTEN_AMOUNT) : this.baseColor,
-            HOVER_TINT_DURATION
+            this.hoverTint,
+            { fillAlpha: hovered ? HOVER_ACCENT_ALPHA : 0 },
+            { duration: hovered ? HOVER_FADE_IN_DURATION : HOVER_FADE_OUT_DURATION }
         );
     }
 
@@ -191,7 +213,7 @@ export class Button extends UIComponent {
 
     protected override onClick(): void {
         this.flash.alpha = CLICK_FLASH_ALPHA;
-        tween(this.flash, { alpha: this.hovered ? HOVER_HIGHLIGHT_ALPHA : 0 }, { duration: 400 });
+        tween(this.flash, { alpha: 0 }, { duration: 400 });
     }
 
     protected override onEnabledChange(enabled: boolean): void {

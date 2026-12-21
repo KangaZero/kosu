@@ -4,9 +4,10 @@ import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { canvasTexture } from "@/graphics/canvasTexture";
 import type { Action } from "@/input/bindings";
+import { type IconName, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { Colors, SHEAR } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics, SHEAR } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -51,10 +52,15 @@ const BUTTON_HEIGHT_FRACTION = 0.11;
 const MIN_BUTTON_WIDTH = 200;
 /** Gap between the header's title and its description (px). */
 const HEADER_GAP = 8;
+/** Each button's icon, by the role it plays. */
+const ELEMENT_ICONS: Readonly<Record<MenuElement, IconName>> = { continue: "play", retry: "retry", back: "signOut" };
+/** Button icon size, and its gap to the caption's left edge, px. */
+const BUTTON_ICON_SIZE = 26;
+const BUTTON_ICON_GAP = 14;
 
 /**
  * lazer's GameplayMenuOverlay (PauseOverlay / FailOverlay): the screen
- * dims, a yellow lowercase header sits centred above a stack of wide
+ * dims, a lowercase header sits centred above a stack of wide
  * DialogButtons, and the retry count, song progress and accuracy sit
  * below them. ↑/↓ cycle the selection (the mouse selects what it moves
  * over), Enter presses it, Back presses Continue when paused and Quit when
@@ -72,10 +78,10 @@ export class GameplayMenu extends UIComponent {
     private back: "first" | "last" = "last";
     shown = false;
 
-    constructor(private readonly triangles: Texture) {
+    constructor(private readonly hexagons: Texture) {
         super();
         this.label = GAMEPLAY_MENU_LABEL;
-        this.title = label("", { size: 48, weight: "600", letterSpacing: 5, color: Colors.yellow });
+        this.title = label("", { size: 48, weight: "600", letterSpacing: 5, color: KangaColors.foreground });
         this.description = label("", { size: 18, weight: "500", color: Colors.grayC });
         this.title.anchor.set(ANCHOR_CENTRE);
         this.description.anchor.set(ANCHOR_CENTRE, 0);
@@ -95,7 +101,7 @@ export class GameplayMenu extends UIComponent {
         for (const b of this.buttons) b.destroy();
         this.entries = c.entries;
         this.buttons = c.entries.map((e, i) => {
-            const b = new DialogButton(e.caption, e.color, this.triangles);
+            const b = new DialogButton(e.caption, e.color, ELEMENT_ICONS[e.element], this.hexagons);
             b.onActivate = () => this.choose(i);
             b.onPointerSelect = (sel) => (sel ? this.select(i, false) : this.deselect(i));
             this.buttonFlow.addChild(b);
@@ -243,10 +249,11 @@ function rampTexture(): Texture {
 }
 
 /**
- * lazer's DialogButton: a sheared colour bar at 80% of the row that
- * widens to 90% when selected, with drifting additive triangles inside, a
- * soft glow of the same colour behind it, and a 28 px caption that gains
- * letter spacing on selection. Clicking flashes and kicks the bar wider.
+ * After lazer's DialogButton: a sheared dark card bar at 80% of the row
+ * that widens to 90% when selected, with an accent strip along its top
+ * edge, drifting outline hexagons inside, a soft accent glow behind it, and
+ * an accent icon beside a 28 px caption that gains letter spacing on
+ * selection. Clicking flashes and kicks the bar wider.
  */
 class DialogButton extends UIComponent {
     private readonly glow = new Container();
@@ -254,10 +261,14 @@ class DialogButton extends UIComponent {
     private readonly glowM: Sprite;
     private readonly glowR: Sprite;
     private readonly bar = new Graphics();
+    /** The accent strip: the bar's shape in the accent, clipped to its top accentEdgeHeight by edgeMask. */
+    private readonly edge = new Graphics();
+    private readonly edgeMask = new Graphics();
     private readonly triMask = new Graphics();
     private readonly tris: Triangles;
     private readonly flash = new Graphics();
     private readonly caption: Text;
+    private readonly glyph: Text;
     private readonly st = {
         bar: IDLE_WIDTH,
         glow: IDLE_WIDTH * GLOW_WIDTH_SCALE,
@@ -273,8 +284,10 @@ class DialogButton extends UIComponent {
 
     constructor(
         text: string,
+        /** The accent: top edge, icon, hover glow and click flash (the hexagons stay the brand gradient's two ends). */
         private readonly color: number,
-        triangles: Texture
+        iconName: IconName,
+        hexagons: Texture
     ) {
         super();
         // Its caption: tools and the browser tests find a button by what it says.
@@ -290,28 +303,44 @@ class DialogButton extends UIComponent {
         // Shear the glow like the bar; undo the height loss skew brings.
         this.glow.skew.x = -Math.asin(SHEAR);
         this.glow.scale.y = 1 / Math.cos(this.glow.skew.x);
-        this.tris = new Triangles(triangles, {
-            colorLight: 0xffffff,
-            colorDark: 0xffffff,
+        this.tris = new Triangles(hexagons, {
+            colorLight: KangaColors.strokeFrom,
+            colorDark: KangaColors.strokeTo,
             velocity: 0.7,
             density: 1,
             maskRadius: null,
-            alpha: 0.1,
+            alpha: KangaMetrics.driftAlpha,
             seed:
                 [...text].reduce(
                     (hash, character) => hash * CAPTION_HASH_MULTIPLIER + character.charCodeAt(0),
                     CAPTION_HASH_START
                 ) >>> 0,
         });
-        this.tris.blendMode = "add";
         this.tris.mask = this.triMask;
+        this.edge.mask = this.edgeMask;
         this.flash.blendMode = "add";
         this.flash.alpha = 0;
-        const style: TextStyle = textStyle({ size: 28, weight: "700", shadow: true }).clone();
+        const style: TextStyle = textStyle({
+            size: 28,
+            weight: "700",
+            color: KangaColors.foreground,
+            shadow: true,
+        }).clone();
         this.caption = label(text);
         this.caption.style = style;
         this.caption.anchor.set(ANCHOR_CENTRE);
-        this.addChild(this.glow, this.bar, this.tris, this.triMask, this.flash, this.caption);
+        this.glyph = icon(iconName, BUTTON_ICON_SIZE, color);
+        this.addChild(
+            this.glow,
+            this.bar,
+            this.tris,
+            this.triMask,
+            this.edge,
+            this.edgeMask,
+            this.flash,
+            this.caption,
+            this.glyph
+        );
         this.makeInteractive({ sounds: "button" });
         this.on("pointermove", () => {
             if (!this.selected) this.onPointerSelect?.(true);
@@ -376,7 +405,9 @@ class DialogButton extends UIComponent {
         const w = this._w,
             h = this._h,
             st = this.st;
-        this.parallelogram(this.bar, st.bar).fill(this.color);
+        this.parallelogram(this.bar, st.bar).fill(KangaColors.card);
+        this.parallelogram(this.edge, st.bar).fill(this.color);
+        this.edgeMask.clear().rect(0, 0, w, KangaMetrics.accentEdgeHeight).fill(Colors.white);
         this.parallelogram(this.triMask, st.bar).fill(Colors.white);
         this.parallelogram(this.flash, st.bar).fill(this.color);
         this.flash.alpha = st.flash;
@@ -395,6 +426,11 @@ class DialogButton extends UIComponent {
         const spacing = Math.round(st.spacing * 10) / 10;
         if (this.caption.style.letterSpacing !== spacing) this.caption.style.letterSpacing = spacing;
         this.caption.scale.set(st.textScale);
+        // The icon sits left of the caption, and only while it fits inside the bar (narrow screens drop it).
+        const glyphX = this.caption.x - this.caption.width / 2 - BUTTON_ICON_GAP - BUTTON_ICON_SIZE / 2;
+        const barLeft = (w - w * st.bar) / 2 + (SHEAR * h) / 2;
+        this.glyph.position.set(glyphX, h / 2);
+        this.glyph.visible = glyphX - BUTTON_ICON_SIZE / 2 >= barLeft + BUTTON_ICON_GAP;
     }
 
     protected override onHoverChange(hovered: boolean): void {

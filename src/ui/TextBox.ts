@@ -6,7 +6,7 @@ import { tween } from "@/core/Tweener";
 import { Box } from "@/ui/Box";
 import { type IconName, icon } from "@/ui/icons";
 import { label, textStyle } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { type TextSink, uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -145,7 +145,7 @@ export class TextBox extends UIComponent implements TextSink {
         this.release = uiContext().textInput.focus(this);
         this.focusedState = true;
         this.blinkClock = 0;
-        this.bg.setBorder({ width: 2, color: this.opts.accent ?? Colors.yellow, alpha: 1 });
+        this.bg.setBorder({ width: 2, color: this.opts.accent ?? KangaColors.strokeFrom, alpha: 1 });
         this.render();
         this.focusChanged.emit(true);
     }
@@ -272,7 +272,7 @@ export class TextBox extends UIComponent implements TextSink {
             const x1 = this.measure(this._value.slice(0, b));
             this.selection
                 .rect(x0, (h - ch) / 2, x1 - x0, ch)
-                .fill({ color: this.opts.accent ?? Colors.yellow, alpha: 0.4 });
+                .fill({ color: this.opts.accent ?? KangaColors.strokeFrom, alpha: 0.4 });
         }
     }
 

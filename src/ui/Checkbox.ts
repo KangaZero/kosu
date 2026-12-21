@@ -4,7 +4,7 @@ import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { fitText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -31,7 +31,7 @@ export class Checkbox extends UIComponent {
     constructor(
         caption: string,
         private readonly bindable: Bindable<boolean>,
-        private readonly accent: number = Colors.pink
+        private readonly accent: number = KangaColors.strokeFrom
     ) {
         super();
         this.fullLabel = caption;
@@ -63,7 +63,7 @@ export class Checkbox extends UIComponent {
             .clear()
             .roundRect(x + 1, y + 1, w - 2, nubH - 2, nubH / 2)
             .stroke({ width: 2, color: 0xffffff });
-        this.nub.tint = this.hovered ? Colors.pinkLighter : this.accent;
+        this.nub.tint = this.hovered ? KangaColors.foreground : this.accent;
         this.nubFill
             .clear()
             .roundRect(x, y, w, nubH, nubH / 2)
@@ -94,7 +94,7 @@ export class Checkbox extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        tweenTint(this.nub, hovered ? Colors.pinkLighter : this.accent, HOVER_TINT_DURATION);
+        tweenTint(this.nub, hovered ? KangaColors.foreground : this.accent, HOVER_TINT_DURATION);
     }
 
     protected override onClick(): void {

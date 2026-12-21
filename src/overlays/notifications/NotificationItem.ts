@@ -7,7 +7,7 @@ import { Box } from "@/ui/Box";
 import { IconButton } from "@/ui/Button";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { type ColorProvider, Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TILE = 36;
@@ -95,16 +95,15 @@ export class NotificationItem extends UIComponent {
     constructor(
         readonly n: Notification,
         private readonly manager: NotificationManager,
-        private readonly colors: ColorProvider,
         width: number
     ) {
         super();
-        this.bg = new Box({ color: colors.background3, radius: 6 });
+        this.bg = new Box({ color: KangaColors.card, radius: 6 });
         this.glyph = icon(notificationIcon(n), GLYPH_SIZE, Colors.white);
         const wrap = width - TEXT_X - CLOSE_BUTTON_INSET;
         this.titleText = n.title ? label(n.title, { size: 13, weight: "700", wrap, lineHeight: 17 }) : null;
         this.body = label("", { size: 13, weight: "500", color: Colors.grayE, wrap, lineHeight: 17 });
-        this.time = label("", { size: 11, weight: "600", color: colors.foreground1 });
+        this.time = label("", { size: 11, weight: "600", color: Colors.gray9 });
         this.closeButton = new IconButton("close", { size: 24, iconSize: 11, circle: true });
         this.closeButton.alpha = 0;
         this.closeButton.onActivate = () => this.dismiss();
@@ -220,7 +219,7 @@ export class NotificationItem extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         this.syncHover();
-        const base = this.colors.background3;
+        const base = KangaColors.card;
         this.bg.color = hovered
             ? lerpColor(base, Colors.white, this.clickable ? CLICKABLE_HOVER_LIGHTEN : HOVER_LIGHTEN)
             : base;

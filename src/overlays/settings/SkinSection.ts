@@ -73,7 +73,6 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
     // lazer's "Skin layout editor" button.
     const layoutEditor = buttonRow("Skin layout editor", () => game.openSkinEditor(), {
         icon: "brush",
-        color: Colors.pinkDark,
         keywords: "hud layout editor position move drag components",
     });
     const importSkin = buttonRow("Import skin", () => game.pickFiles(".osk,.zip"), {

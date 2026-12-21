@@ -7,10 +7,11 @@ import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
 import { Avatar } from "@/ui/Avatar";
+import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { counterText, fitText, label } from "@/ui/text";
-import { Colors, Metrics } from "@/ui/theme";
+import { Colors, KangaColors, Metrics } from "@/ui/theme";
 import { type TooltipText, UIComponent } from "@/ui/UIComponent";
 
 /** The user chip: room after the name, and the widest name before it is trimmed. */
@@ -59,8 +60,8 @@ const CLOCK_RUNNING_TOP = 22;
 const CLOCK_REFRESH_INTERVAL = 500;
 /** User chip avatar size, px. */
 const AVATAR_SIZE = 26;
-/** Toolbar fill. */
-const BACKGROUND_COLOR = 0x1a1a1f;
+/** Height of the brand gradient line along the toolbar's bottom edge, px. */
+const BOTTOM_LINE_HEIGHT = 1;
 /** The fade-down shadow under the toolbar: 0–1 alpha and height, px. */
 const SHADOW_ALPHA = 0.5;
 const SHADOW_HEIGHT = 40;
@@ -110,7 +111,7 @@ class ToolbarButton extends UIComponent {
         this.activeBar
             .clear()
             .rect(ACTIVE_BAR_INSET, h - ACTIVE_BAR_HEIGHT, w - ACTIVE_BAR_INSET * 2, ACTIVE_BAR_HEIGHT)
-            .fill(Colors.pink);
+            .fill(brandGradient("horizontal"));
         if (this.caption) {
             this.glyph.position.set(CAPTIONED_ICON_CENTRE_X, h / 2);
             this.caption.position.set(CAPTION_LEFT, h / 2);
@@ -148,7 +149,7 @@ class NotificationButton extends ToolbarButton {
             null,
             game.notificationOverlay.state
         );
-        this.count = counterText("", { size: 10 });
+        this.count = counterText("", { size: 10, color: KangaColors.background });
         this.count.anchor.set(ANCHOR_CENTRE);
         this.addChild(this.badge, this.count);
         this.onActivate = () => game.notificationOverlay.toggle();
@@ -174,7 +175,7 @@ class NotificationButton extends ToolbarButton {
         this.badge
             .clear()
             .roundRect(-badgeWidth / 2, -BADGE_HEIGHT / 2, badgeWidth, BADGE_HEIGHT, BADGE_HEIGHT / 2)
-            .fill(Colors.red);
+            .fill(KangaColors.strokeTo);
         this.badge.position.set(x + badgeWidth / 2 - BADGE_OFFSET_X, y);
         this.count.position.set(x + badgeWidth / 2 - BADGE_OFFSET_X, y);
     }
@@ -340,7 +341,12 @@ export class Toolbar extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.clear().rect(0, 0, w, h).fill(BACKGROUND_COLOR);
+        this.bg
+            .clear()
+            .rect(0, 0, w, h)
+            .fill(KangaColors.background)
+            .rect(0, h - BOTTOM_LINE_HEIGHT, w, BOTTOM_LINE_HEIGHT)
+            .fill(brandGradient("horizontal"));
         this.shadow.position.set(0, h);
         this.shadow.width = w;
         this.shadow.height = SHADOW_HEIGHT;

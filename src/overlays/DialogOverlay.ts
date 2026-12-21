@@ -1,16 +1,16 @@
 import { Container, Graphics } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
-import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
-import { Box } from "@/ui/Box";
+import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button } from "@/ui/Button";
+import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
 
 export interface ConfirmOptions {
     title: string;
@@ -25,13 +25,10 @@ export interface ConfirmOptions {
 const WIDTH = 440;
 /** Backdrop dimming behind the card, 0–1 alpha. */
 const BACKDROP_ALPHA = 0.6;
-/** Header accent for a dangerous (destructive) confirm. */
-const DANGER_ACCENT = 0xc23a5a;
+/** Card corner radius, px. */
+const CARD_RADIUS = 10;
 /** Gap between the icon ring and the title, px. */
 const RING_TITLE_GAP = 18;
-/** How far the header triangles blend from the accent towards white (light) and black (dark), 0–1. */
-const TRIANGLE_LIGHTEN = 0.15;
-const TRIANGLE_DARKEN = 0.2;
 /** Icon size inside the header ring, px. */
 const GLYPH_SIZE = 26;
 /** Footer buttons: inset from the card's sides and footer edges, height, and gap between them, px. */
@@ -42,9 +39,11 @@ const BUTTON_GAP = 8;
 const COLLAPSED_SCALE = 0.7;
 
 /**
- * osu!lazer's PopupDialog: a centred card with a triangle-filled header
- * (icon in a ring, title, body) over stacked full-width buttons. Enter
- * confirms, Esc / clicking outside cancels. Calls are queued.
+ * A centred card (after osu!lazer's PopupDialog): a dark header with
+ * drifting hexagons, a gradient top edge and an icon in a gradient ring,
+ * over stacked full-width buttons. Enter confirms, except on a dangerous
+ * confirm, where it takes the safe action (cancel): destroying something
+ * needs a deliberate click. Esc / clicking outside cancels. Calls are queued.
  */
 export class DialogOverlay extends Overlay {
     protected override readonly popInSample = "UI/dialog-pop-in";
@@ -93,7 +92,7 @@ export class DialogOverlay extends Overlay {
     private build(o: ConfirmOptions): void {
         this.danger = !!o.danger;
         for (const c of this.card.removeChildren()) c.destroy({ children: true });
-        const accent = o.danger ? DANGER_ACCENT : Colors.purpleDark;
+        const accent = o.danger ? KangaColors.strokeTo : KangaColors.strokeFrom;
         const pad = 28;
         const titleText = label(o.title, { size: 22, weight: "700", align: "center", wrap: WIDTH - pad * 2 });
         const body = label(o.text, {
@@ -109,31 +108,39 @@ export class DialogOverlay extends Overlay {
         const ringR = 34;
         const headerH = pad + ringR * 2 + RING_TITLE_GAP + titleText.height + 10 + body.height + pad;
 
-        const header = new Box({ color: accent, radius: 10, corners: "top" }, WIDTH, headerH);
-        const tris = new Triangles(this.game.skin.tex("triangle"), {
-            colorLight: lerpColor(accent, Colors.white, TRIANGLE_LIGHTEN),
-            colorDark: lerpColor(accent, Colors.black, TRIANGLE_DARKEN),
-            maskRadius: 10,
+        // The edge shows above the card, which starts accentEdgeHeight lower with the same rounded top, so the edge tapers around the corners (as in Button).
+        const edge = drawRoundedRect(new Graphics(), 0, 0, WIDTH, headerH, CARD_RADIUS, "top").fill(
+            o.danger ? KangaColors.strokeTo : brandGradient("horizontal")
+        );
+        const cardHeight = headerH - KangaMetrics.accentEdgeHeight;
+        const header = new Box({ color: KangaColors.card, radius: CARD_RADIUS, corners: "top" }, WIDTH, cardHeight);
+        header.y = KangaMetrics.accentEdgeHeight;
+        const hexagons = new Triangles(this.game.skin.tex("hexagonOutline"), {
+            colorLight: KangaColors.strokeFrom,
+            colorDark: KangaColors.strokeTo,
+            maskRadius: CARD_RADIUS,
             velocity: 0.5,
             density: 1.2,
+            alpha: KangaMetrics.driftAlpha,
         });
-        tris.resize(WIDTH, headerH);
-        const ring = new Graphics().circle(0, 0, ringR).stroke({ width: 4, color: Colors.white });
+        hexagons.resize(WIDTH, cardHeight);
+        hexagons.y = KangaMetrics.accentEdgeHeight;
+        const ring = new Graphics().circle(0, 0, ringR).stroke({ width: 4, fill: brandGradient("diagonal") });
         ring.position.set(WIDTH / 2, pad + ringR);
-        const glyph = icon(o.icon ?? (o.danger ? "warning" : "question"), GLYPH_SIZE, Colors.white);
+        const glyph = icon(o.icon ?? (o.danger ? "warning" : "question"), GLYPH_SIZE, accent);
         glyph.position.copyFrom(ring.position);
         titleText.position.set(WIDTH / 2, pad + ringR * 2 + RING_TITLE_GAP);
         body.position.set(WIDTH / 2, titleText.y + titleText.height + 10);
-        this.card.addChild(header, tris, ring, glyph, titleText, body);
+        this.card.addChild(edge, header, hexagons, ring, glyph, titleText, body);
 
-        const footer = new Box({ color: 0x1e1c24, radius: 10, corners: "bottom" });
+        const footer = new Box({ color: KangaColors.background, radius: CARD_RADIUS, corners: "bottom" });
         this.card.addChild(footer);
         let y = headerH + BUTTON_INSET;
         const confirm = new Button(o.confirmText, {
-            color: o.danger ? Colors.red : Colors.pink,
+            color: accent,
             width: WIDTH - BUTTON_INSET * 2,
             height: BUTTON_HEIGHT,
-            triangles: this.game.skin.tex("triangle"),
+            driftTexture: this.game.skin.tex("hexagonOutline"),
             fontSize: 16,
             selectSample: o.danger ? "UI/dialog-dangerous-select" : "UI/dialog-ok-select",
         });
@@ -141,7 +148,7 @@ export class DialogOverlay extends Overlay {
         confirm.onActivate = () => this.settle(true);
         y += BUTTON_HEIGHT + BUTTON_GAP;
         const cancel = new Button(o.cancelText ?? "Cancel", {
-            color: Colors.gray4,
+            color: KangaColors.border,
             width: WIDTH - BUTTON_INSET * 2,
             height: BUTTON_HEIGHT,
             fontSize: 16,
@@ -187,12 +194,13 @@ export class DialogOverlay extends Overlay {
     }
 
     override onKey(_e: KeyboardEvent, action: Action | null): boolean {
-        if (action === "select") {
-            this.game.uiSounds.play(this.danger ? "UI/dialog-dangerous-select" : "UI/dialog-ok-select");
+        if (action === "select" && !this.danger) {
+            this.game.uiSounds.play("UI/dialog-ok-select");
             this.settle(true);
             return true;
         }
-        if (action === "back") {
+        // Back, or Enter on a dangerous confirm: the safe action.
+        if (action === "back" || action === "select") {
             this.game.uiSounds.play("UI/dialog-cancel-select");
             this.settle(false);
             return true;
