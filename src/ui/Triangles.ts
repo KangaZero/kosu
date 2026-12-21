@@ -2,6 +2,7 @@ import { Container, Graphics, Particle, ParticleContainer, Rectangle, type Textu
 import { lerpColor } from "@/core/color";
 import { clamp, mulberry32 } from "@/core/math";
 import { drawRoundedRect } from "@/ui/Box";
+import { reducedMotion } from "@/ui/motion";
 import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
@@ -133,7 +134,8 @@ export class Triangles extends UIComponent {
     }
 
     update(dt: number): void {
-        if (this.paused) return;
+        // Reduced motion: the triangles stay where they are, as a still pattern.
+        if (this.paused || reducedMotion.value) return;
         const v = this.opts.velocity * dt * BASE_SPEED;
         const h = this._h;
         for (const t of this.tris) {
