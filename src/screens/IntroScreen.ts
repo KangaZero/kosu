@@ -79,7 +79,7 @@ export class IntroScreen extends Screen {
     override load(): void {
         const g = this.game;
         this.logo = new OsuLogo(
-            { triangle: g.skin.tex("triangle"), glow: g.skin.tex("glow"), white: Texture.WHITE },
+            { hexagon: g.skin.tex("hexagonOutline"), glow: g.skin.tex("glow"), white: Texture.WHITE },
             {
                 beat: () => g.music.beat(),
                 levels: () => g.audio.getLevels(),

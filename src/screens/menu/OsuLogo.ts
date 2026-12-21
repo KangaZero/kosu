@@ -8,7 +8,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { DEFAULT_SAMPLE_RATE, LogoVisualiser } from "@/screens/menu/LogoVisualiser";
 import { Triangles } from "@/ui/Triangles";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -31,9 +31,9 @@ const INITIAL_DIAMETER = 400;
 /** Glow shadow behind the disc: its alpha, and its size as a multiple of the diameter. */
 const SHADOW_ALPHA = 0.6;
 const SHADOW_SIZE_SCALE = 1.45;
-/** The triangles' mask radius as a fraction of the disc's, keeping them just inside the rim. */
+/** The hexagons' mask radius as a fraction of the disc's, keeping them just inside the rim. */
 const MASK_RADIUS_SCALE = 0.97;
-/** White ring width as a fraction of the diameter; the kiai ripple's stroke as a fraction of the ring's. */
+/** Gradient ring width as a fraction of the diameter; the kiai ripple's stroke as a fraction of the ring's. */
 const RING_WIDTH_SCALE = 0.055;
 const RIPPLE_WIDTH_SCALE = 0.8;
 /**
@@ -81,10 +81,41 @@ const KIAI_VISUALISER_FLARE = 1.8;
 /** Loudness scale: overall loudness (0–1) above the threshold shrinks the logo by this fraction per unit. */
 const LOUDNESS_SHRINK_THRESHOLD = 0.4;
 const LOUDNESS_SHRINK = 0.06;
+/**
+ * Drifting hexagon backdrop: shapes per 100 × 100 px, upward speed and size
+ * multipliers (Triangles' options), and the layer's alpha (from the mockup's tuning).
+ */
+const HEXAGON_DENSITY = 1.6;
+const HEXAGON_VELOCITY = 0.6;
+const HEXAGON_SCALE = 1.6;
+const HEXAGON_ALPHA = 0.55;
+/** The gradient runs corner to corner, top left (cyan) to bottom right (pink), in the shape's local 0–1 space. */
+const GRADIENT_START = { x: 0, y: 0 };
+const GRADIENT_END = { x: 1, y: 1 };
+
+let ring: FillGradient | null = null;
+/**
+ * The ring's cyan → pink stroke, created once (on first use, when Pixi is
+ * ready) and shared: in local texture space one gradient fits any size, so
+ * resizing never allocates another.
+ */
+function ringGradient(): FillGradient {
+    ring ??= new FillGradient({
+        type: "linear",
+        start: GRADIENT_START,
+        end: GRADIENT_END,
+        colorStops: [
+            { offset: 0, color: KangaColors.strokeFrom },
+            { offset: 1, color: KangaColors.strokeTo },
+        ],
+        textureSpace: "local",
+    });
+    return ring;
+}
 
 /**
- * The menu logo (lazer's OsuLogo): pink disc with drifting triangles, a
- * white ring and the wordmark, pulsing on the beat, rippling in kiai,
+ * The menu logo (after lazer's OsuLogo): a dark card disc with drifting
+ * outline hexagons, a cyan → pink gradient ring and the wordmark, pulsing on the beat, rippling in kiai,
  * surrounded by the spectrum visualiser. Diameter = `size`.
  */
 export class OsuLogo extends UIComponent {
@@ -99,7 +130,7 @@ export class OsuLogo extends UIComponent {
     private readonly shadow: Sprite;
     private readonly disc = new Graphics();
     private readonly discMask = new Graphics();
-    private readonly triangles: Triangles;
+    private readonly hexagons: Triangles;
     private readonly ring = new Graphics();
     private readonly flash = new Graphics();
     private readonly ripple = new Graphics();
@@ -113,7 +144,7 @@ export class OsuLogo extends UIComponent {
     onClickLogo: (() => void) | null = null;
 
     constructor(
-        textures: { triangle: Texture; glow: Texture; white: Texture },
+        textures: { hexagon: Texture; glow: Texture; white: Texture },
         private readonly audio: LogoAudio
     ) {
         super();
@@ -125,16 +156,18 @@ export class OsuLogo extends UIComponent {
         this.shadow.anchor.set(ANCHOR_CENTRE);
         this.shadow.tint = Colors.black;
         this.shadow.alpha = SHADOW_ALPHA;
-        this.triangles = new Triangles(textures.triangle, {
-            colorLight: 0xff8fc5,
-            colorDark: 0xe2558f,
-            density: 1.6,
-            velocity: 0.6,
+        // Triangles drifts any texture; each shape is tinted somewhere between the two ends.
+        this.hexagons = new Triangles(textures.hexagon, {
+            colorLight: KangaColors.strokeFrom,
+            colorDark: KangaColors.strokeTo,
+            density: HEXAGON_DENSITY,
+            velocity: HEXAGON_VELOCITY,
             maskRadius: null,
-            scale: 1.6,
+            scale: HEXAGON_SCALE,
+            alpha: HEXAGON_ALPHA,
         });
-        this.triangles.mask = this.discMask;
-        this.wordmark = label("kosu", { size: 120, weight: "800", color: 0xffffff });
+        this.hexagons.mask = this.discMask;
+        this.wordmark = label("kosu", { size: 120, weight: "800", color: KangaColors.foreground });
         this.wordmark.anchor.set(ANCHOR_CENTRE, WORDMARK_ANCHOR_Y);
         this.flash.alpha = 0;
         this.ripple.alpha = 0;
@@ -145,7 +178,7 @@ export class OsuLogo extends UIComponent {
             this.visualiserFlash,
             this.shadow,
             this.disc,
-            this.triangles,
+            this.hexagons,
             this.discMask,
             this.flash,
             this.ring,
@@ -178,31 +211,18 @@ export class OsuLogo extends UIComponent {
         this.size = size;
         const r = size / 2;
         const g = this.disc;
-        g.clear()
-            .circle(0, 0, r)
-            .fill(
-                new FillGradient({
-                    type: "linear",
-                    start: { x: 0, y: 0 },
-                    end: { x: 0, y: 1 },
-                    colorStops: [
-                        { offset: 0, color: "#ff8ec6" },
-                        { offset: 1, color: "#ef5b9b" },
-                    ],
-                    textureSpace: "local",
-                })
-            );
+        g.clear().circle(0, 0, r).fill(KangaColors.card);
         this.discMask
             .clear()
             .circle(0, 0, r * MASK_RADIUS_SCALE)
             .fill(Colors.white);
-        this.triangles.position.set(-r, -r);
-        this.triangles.resize(size, size);
+        this.hexagons.position.set(-r, -r);
+        this.hexagons.resize(size, size);
         const ringW = size * RING_WIDTH_SCALE;
         this.ring
             .clear()
             .circle(0, 0, r - ringW / 2)
-            .stroke({ width: ringW, color: 0xffffff });
+            .stroke({ width: ringW, fill: ringGradient() });
         this.flash.clear().circle(0, 0, r).fill(Colors.white);
         this.ripple
             .clear()
@@ -317,9 +337,5 @@ export class OsuLogo extends UIComponent {
         // Loud passages shrink the logo slightly (lazer's amplitude scale).
         const target = 1 - Math.max(0, levels.overall - LOUDNESS_SHRINK_THRESHOLD) * LOUDNESS_SHRINK;
         this.amplitudeContainer.scale.set(damp(this.amplitudeContainer.scale.x, target, 60, dt));
-    }
-
-    get accent(): number {
-        return Colors.pink;
     }
 }

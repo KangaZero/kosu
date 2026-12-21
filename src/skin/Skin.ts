@@ -3,10 +3,13 @@ import { canvasTexture } from "@/graphics/canvasTexture";
 import { BALL_SIZE, makeSliderBallData } from "@/skin/ballData";
 
 const BASE = import.meta.env.BASE_URL;
-/** Generated shape textures (px): the circle, ring and glow squares, and the triangle (equilateral, rounded height). */
+/** Generated shape textures (px): the circle, ring, glow and hexagon-outline squares, and the triangle (equilateral, rounded height). */
 const SHAPE_TEXTURE_SIZE = 256;
 const TRIANGLE_TEXTURE_HEIGHT = 222;
 const RING_STROKE_WIDTH = 16;
+/** Generated outline hexagon (pointy top): its stroke width (px), and its number of corners. */
+const HEXAGON_STROKE_WIDTH = 14;
+const HEXAGON_CORNERS = 6;
 /** The glow's gradient stop where it has faded to 45% (fraction of the radius). */
 const GLOW_FALLOFF_STOP = 0.35;
 /** Fade ramp textures (px): the length the ramp runs and the thickness across it. */
@@ -82,6 +85,24 @@ export class Skin {
             })
         );
         this.generated.set(
+            "hexagonOutline",
+            canvasTexture(SHAPE_TEXTURE_SIZE, SHAPE_TEXTURE_SIZE, (context, width) => {
+                const centre = width / 2;
+                const radius = centre - HEXAGON_STROKE_WIDTH / 2 - 1;
+                context.beginPath();
+                for (let corner = 0; corner < HEXAGON_CORNERS; corner++) {
+                    // Start at the top corner (−90°) and go clockwise.
+                    const angle = -Math.PI / 2 + (corner * 2 * Math.PI) / HEXAGON_CORNERS;
+                    context.lineTo(centre + radius * Math.cos(angle), centre + radius * Math.sin(angle));
+                }
+                context.closePath();
+                context.lineJoin = "round";
+                context.lineWidth = HEXAGON_STROKE_WIDTH;
+                context.strokeStyle = "#fff";
+                context.stroke();
+            })
+        );
+        this.generated.set(
             "circle",
             canvasTexture(SHAPE_TEXTURE_SIZE, SHAPE_TEXTURE_SIZE, (g, w) => {
                 g.beginPath();
@@ -148,7 +169,15 @@ export class Skin {
 }
 
 export type GeneratedTexture =
-    "triangle" | "circle" | "ring" | "glow" | "fadeRight" | "fadeDown" | "flashlight" | "sliderb.png";
+    | "triangle"
+    | "hexagonOutline"
+    | "circle"
+    | "ring"
+    | "glow"
+    | "fadeRight"
+    | "fadeDown"
+    | "flashlight"
+    | "sliderb.png";
 
 function premultipliedTexture(data: Uint8Array, width: number, height: number): Texture {
     return new Texture({
