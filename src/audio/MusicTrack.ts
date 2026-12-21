@@ -350,12 +350,16 @@ export class MusicTrack {
     }
 
     /**
-     * Start from song time `ms` with an optional fade-in (song select previews). The fade-in can wait
-     * `fadeInDelayMs` first: a stream handing over through a lagging worklet is heard that much later.
+     * Start from song time `requestedMs` (kept inside the song) with an optional fade-in (song select
+     * previews). The fade-in can wait `fadeInDelayMs` first: a stream handing over through a lagging
+     * worklet is heard that much later.
      */
-    playFrom(ms: number, fadeInMs = 0, fadeInDelayMs = 0): void {
+    playFrom(requestedMs: number, fadeInMs = 0, fadeInDelayMs = 0): void {
         if (this.disposed) return;
-        const startMs = Math.min(Math.max(0, Number.isFinite(ms) ? ms : 0), Math.max(0, this.duration - 1));
+        const startMs = Math.min(
+            Math.max(0, Number.isFinite(requestedMs) ? requestedMs : 0),
+            Math.max(0, this.duration - 1)
+        );
         this.stopSource();
         this.playing = false;
         this.position = Math.max(0, (startMs + this.posoffsetMs) / MILLISECONDS_PER_SECOND);
