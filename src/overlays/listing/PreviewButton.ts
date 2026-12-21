@@ -2,7 +2,7 @@ import { Graphics, type Text } from "pixi.js";
 import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { Icons, icon } from "@/ui/icons";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export type PreviewState = "idle" | "loading" | "playing";
@@ -48,16 +48,15 @@ export class PreviewButton extends UIComponent {
 
     /**
      * @param radius button radius; the ring's outer edge sits on it
-     * @param ringColor lazer uses the overlay's Highlight1
      */
     constructor(
         private readonly radius: number,
         private readonly iconSize: number,
-        private readonly discAlpha: number,
-        private readonly ringColor: number
+        private readonly discAlpha: number
     ) {
         super();
         this.glyph = icon("play", iconSize, Colors.white);
+        this.glyph.tint = KangaColors.foreground;
         this.spinner.alpha = 0;
         this.addChild(this.disc, this.ring, this.glyph, this.spinner);
         this.makeInteractive();
@@ -126,7 +125,7 @@ export class PreviewButton extends UIComponent {
         const r = this.radius - w / 2;
         const c = this.radius;
         if (p >= 1) {
-            g.circle(c, c, r).stroke({ width: w, color: this.ringColor });
+            g.circle(c, c, r).stroke({ width: w, color: KangaColors.strokeFrom });
             return;
         }
         const a0 = -Math.PI / 2;
@@ -135,7 +134,7 @@ export class PreviewButton extends UIComponent {
         // point by a straight segment (the old stray line from the left).
         g.moveTo(c + Math.cos(a0) * r, c + Math.sin(a0) * r)
             .arc(c, c, r, a0, a1)
-            .stroke({ width: w, color: this.ringColor, cap: "butt" });
+            .stroke({ width: w, color: KangaColors.strokeFrom, cap: "butt" });
     }
 
     private drawSpinner(dt: number): void {
@@ -148,7 +147,11 @@ export class PreviewButton extends UIComponent {
             .clear()
             .moveTo(c + Math.cos(a0) * r, c + Math.sin(a0) * r)
             .arc(c, c, r, a0, a1)
-            .stroke({ width: Math.max(2, this.iconSize * SPINNER_STROKE_SCALE), color: Colors.white, cap: "round" });
+            .stroke({
+                width: Math.max(2, this.iconSize * SPINNER_STROKE_SCALE),
+                color: KangaColors.foreground,
+                cap: "round",
+            });
     }
 
     private layoutGlyph(): void {
@@ -167,8 +170,8 @@ export class PreviewButton extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        // lazer's OsuHoverContainer turns the icon yellow on hover.
-        this.glyph.tint = hovered ? Colors.yellow : Colors.white;
+        // The glyph lights up in the accent on hover (lazer's OsuHoverContainer).
+        this.glyph.tint = hovered ? KangaColors.strokeFrom : KangaColors.foreground;
         tween(this.glyph, { scale: hovered ? HOVERED_GLYPH_SCALE : 1 }, { duration: 300, ease: "OutQuint" });
         tween(
             this.disc,

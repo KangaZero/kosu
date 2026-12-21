@@ -1,7 +1,7 @@
 import { type BitmapText, Container, type FederatedWheelEvent, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { BindableNumber } from "@/core/Bindable";
-import { lerpColor, scaleColor } from "@/core/color";
+import { lerpColor } from "@/core/color";
 import { damp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { PERCENT_PER_UNIT } from "@/core/units";
@@ -9,7 +9,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
 import { IconButton } from "@/ui/Button";
 import { counterText, label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { Colors, KangaColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /**
@@ -43,16 +43,14 @@ const EMPTY_GAUGE_MAX = 0.001;
 /** Redraw key: the displayed value counts as changed in steps of 1 / this; muting adds the offset (half a step) so it redraws. */
 const REDRAW_RESOLUTION = 1000;
 const MUTED_REDRAW_OFFSET = 0.5;
-/** The unlit track is the meter colour scaled to this brightness (0–1). */
-const TRACK_BRIGHTNESS = 0.3;
+/** Width of the outline around a meter's disc and the mute button, px. */
+const DISC_BORDER_WIDTH = 1;
 /** Glow under the lit arc: stroke widths as multiples of the gauge thickness, 0–1 alphas, and how far it blends toward white (0–1). */
 const OUTER_GLOW_WIDTH_RATIO = 2.6;
 const INNER_GLOW_WIDTH_RATIO = 1.6;
 const OUTER_GLOW_ALPHA = 0.12;
 const INNER_GLOW_ALPHA = 0.2;
 const GLOW_LIGHTEN = 0.2;
-/** The lit arc blends from the meter colour toward white by this, 0–1. */
-const ARC_LIGHTEN = 0.15;
 /** Hovered meter scale, and how long the caption takes to tint on hover, ms. */
 const HOVER_SCALE = 1.05;
 const CAPTION_TINT_DURATION = 200;
@@ -84,6 +82,15 @@ export function wheelSteps(event: WheelEvent): number {
     return -Math.sign(event.deltaY);
 }
 
+/** A round surface of `radius` centred at (radius, radius): background with a 1 px border (meter discs, the mute button). */
+function drawDisc(g: Graphics, radius: number): Graphics {
+    return g
+        .circle(radius, radius, radius)
+        .fill(KangaColors.background)
+        .circle(radius, radius, radius - DISC_BORDER_WIDTH / 2)
+        .stroke({ width: DISC_BORDER_WIDTH, color: KangaColors.border });
+}
+
 /**
  * One circular meter (lazer's VolumeMeter): a dark disc, a 270° gauge in
  * the meter colour with a soft glow, the percentage in the middle and the
@@ -105,11 +112,14 @@ class VolumeMeter extends UIComponent {
         readonly bindable: BindableNumber
     ) {
         super();
-        this.number = counterText("0", { size: Math.round(size * READOUT_FONT_SIZE_RATIO) });
+        this.number = counterText("0", {
+            size: Math.round(size * READOUT_FONT_SIZE_RATIO),
+            color: KangaColors.foreground,
+        });
         this.number.anchor.set(ANCHOR_CENTRE);
         this.caption = label(name, { size: 11, weight: "800", letterSpacing: 1.5 });
         this.caption.anchor.set(ANCHOR_CENTRE);
-        this.caption.tint = Colors.grayB;
+        this.caption.tint = KangaColors.muted;
         this.addChild(this.disc, this.gauge, this.number, this.caption);
         this.shown = bindable.value;
         this.makeInteractive({ sounds: false });
@@ -119,12 +129,7 @@ class VolumeMeter extends UIComponent {
 
     protected override onResize(w: number, h: number): void {
         const c = w / 2;
-        this.disc
-            .clear()
-            .circle(c, c, c)
-            .fill({ color: Colors.black, alpha: 0.75 })
-            .circle(c, c, c - 1)
-            .stroke({ width: 2, color: Colors.white, alpha: 0.08 });
+        drawDisc(this.disc.clear(), c);
         this.number.position.set(c, c - h * READOUT_LIFT_RATIO);
         this.caption.position.set(c, c + this.radius * CAPTION_DROP_RATIO);
         this.drawn = -1;
@@ -157,12 +162,9 @@ class VolumeMeter extends UIComponent {
         const c = this.size / 2;
         const r = this.radius;
         const thickness = this.size * GAUGE_THICKNESS_RATIO;
-        const col = this.muted ? Colors.gray6 : this.color;
+        const col = this.muted ? KangaColors.border : this.color;
         const g = this.gauge.clear();
-        g.arc(c, c, r, ARC_START, ARC_START + ARC_SWEEP).stroke({
-            width: thickness,
-            color: scaleColor(col, TRACK_BRIGHTNESS),
-        });
+        g.arc(c, c, r, ARC_START, ARC_START + ARC_SWEEP).stroke({ width: thickness, color: KangaColors.border });
         if (v > EMPTY_GAUGE_MAX) {
             const end = ARC_START + ARC_SWEEP * v;
             // Glow: wider, faint strokes under the solid arc.
@@ -176,17 +178,14 @@ class VolumeMeter extends UIComponent {
                 color: lerpColor(col, Colors.white, GLOW_LIGHTEN),
                 alpha: INNER_GLOW_ALPHA,
             });
-            g.arc(c, c, r, ARC_START, end).stroke({
-                width: thickness,
-                color: lerpColor(col, Colors.white, ARC_LIGHTEN),
-            });
+            g.arc(c, c, r, ARC_START, end).stroke({ width: thickness, color: col });
         }
         this.number.text = String(Math.round(v * PERCENT_PER_UNIT));
     }
 
     protected override onHoverChange(hovered: boolean): void {
         tween(this, { scale: hovered ? HOVER_SCALE : 1 }, { duration: 300, ease: "OutQuint" });
-        tweenTint(this.caption, hovered ? Colors.white : Colors.grayB, CAPTION_TINT_DURATION);
+        tweenTint(this.caption, hovered ? KangaColors.foreground : KangaColors.muted, CAPTION_TINT_DURATION);
     }
 }
 
@@ -218,16 +217,14 @@ export class VolumeOverlay extends UIComponent {
         this.shade.tint = Colors.black;
         this.shade.alpha = SHADE_ALPHA;
         this.shade.eventMode = "none";
-        this.effectsMeter = new VolumeMeter("EFFECTS", SIDE_METER_SIZE, Colors.blueDarker, s.effectsVolume);
-        this.masterMeter = new VolumeMeter("MASTER", MASTER_METER_SIZE, Colors.pinkDarker, s.masterVolume);
-        this.musicMeter = new VolumeMeter("MUSIC", SIDE_METER_SIZE, Colors.blueDarker, s.musicVolume);
+        this.effectsMeter = new VolumeMeter("EFFECTS", SIDE_METER_SIZE, KangaColors.strokeFrom, s.effectsVolume);
+        this.masterMeter = new VolumeMeter("MASTER", MASTER_METER_SIZE, KangaColors.strokeFrom, s.masterVolume);
+        this.musicMeter = new VolumeMeter("MUSIC", SIDE_METER_SIZE, KangaColors.strokeTo, s.musicVolume);
         this.meters = [this.effectsMeter, this.masterMeter, this.musicMeter];
         this.mute = new IconButton("volumeHigh", { size: MUTE_BUTTON_SIZE, iconSize: 16, circle: true });
         this.mute.tooltip = shortcutTooltip(game.input, "toggle mute", "toggleMute");
         this.mute.onActivate = () => this.toggleMute();
-        this.muteBg
-            .circle(MUTE_BUTTON_RADIUS, MUTE_BUTTON_RADIUS, MUTE_BUTTON_RADIUS)
-            .fill({ color: Colors.black, alpha: 0.75 });
+        drawDisc(this.muteBg, MUTE_BUTTON_RADIUS);
         this.mute.addChildAt(this.muteBg, 0);
         this.stack.addChild(this.mute, ...this.meters);
         this.slide.addChild(this.stack);

@@ -8,7 +8,7 @@ import type { Action } from "@/input/bindings";
 import { type IconName, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, SHEAR } from "@/ui/theme";
+import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
@@ -250,7 +250,7 @@ function rampTexture(): Texture {
 }
 
 /**
- * After lazer's DialogButton: a sheared dark card bar at 80% of the row
+ * After lazer's DialogButton: an upright dark card bar at 80% of the row
  * that widens to 90% when selected, with an accent strip along its top
  * edge, drifting outline hexagons inside, a soft accent glow behind it, and
  * an accent icon beside a 28 px caption that gains letter spacing on
@@ -301,9 +301,6 @@ class DialogButton extends UIComponent {
         for (const s of [this.glowL, this.glowM, this.glowR]) s.tint = color;
         this.glow.addChild(this.glowL, this.glowM, this.glowR);
         this.glow.alpha = 0;
-        // Shear the glow like the bar; undo the height loss skew brings.
-        this.glow.skew.x = -Math.asin(SHEAR);
-        this.glow.scale.y = 1 / Math.cos(this.glow.skew.x);
         this.tris = new Triangles(hexagons, {
             colorLight: KangaColors.strokeFrom,
             colorDark: KangaColors.strokeTo,
@@ -385,32 +382,21 @@ class DialogButton extends UIComponent {
         this.redraw();
     }
 
-    private parallelogram(g: Graphics, frac: number): Graphics {
-        const w = this._w,
-            h = this._h;
-        const bw = w * frac;
-        const x0 = (w - bw) / 2;
-        const s = (SHEAR * h) / 2;
-        return g.clear().roundShape(
-            [
-                { x: x0 + s, y: 0 },
-                { x: x0 + bw + s, y: 0 },
-                { x: x0 + bw - s, y: h },
-                { x: x0 - s, y: h },
-            ],
-            BAR_CORNER_RADIUS
-        );
+    /** The bar's upright rounded rectangle, `widthFraction` of the button wide and centred. */
+    private barShape(g: Graphics, widthFraction: number): Graphics {
+        const barWidth = this._w * widthFraction;
+        return g.clear().roundRect((this._w - barWidth) / 2, 0, barWidth, this._h, BAR_CORNER_RADIUS);
     }
 
     private redraw(): void {
         const w = this._w,
             h = this._h,
             st = this.st;
-        this.parallelogram(this.bar, st.bar).fill(KangaColors.card);
-        this.parallelogram(this.edge, st.bar).fill(this.color);
+        this.barShape(this.bar, st.bar).fill(KangaColors.card);
+        this.barShape(this.edge, st.bar).fill(this.color);
         this.edgeMask.clear().rect(0, 0, w, KangaMetrics.accentEdgeHeight).fill(Colors.white);
-        this.parallelogram(this.triMask, st.bar).fill(Colors.white);
-        this.parallelogram(this.flash, st.bar).fill(this.color);
+        this.barShape(this.triMask, st.bar).fill(Colors.white);
+        this.barShape(this.flash, st.bar).fill(this.color);
         this.flash.alpha = st.flash;
         const gw = w * st.glow;
         const edge = gw * GLOW_EDGE_FRACTION;
@@ -429,7 +415,7 @@ class DialogButton extends UIComponent {
         this.caption.scale.set(st.textScale);
         // The icon sits left of the caption, and only while it fits inside the bar (narrow screens drop it).
         const glyphX = this.caption.x - this.caption.width / 2 - BUTTON_ICON_GAP - BUTTON_ICON_SIZE / 2;
-        const barLeft = (w - w * st.bar) / 2 + (SHEAR * h) / 2;
+        const barLeft = (w - w * st.bar) / 2;
         this.glyph.position.set(glyphX, h / 2);
         this.glyph.visible = glyphX - BUTTON_ICON_SIZE / 2 >= barLeft + BUTTON_ICON_GAP;
     }

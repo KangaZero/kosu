@@ -5,7 +5,7 @@ import { elementAt } from "@/core/typeHelpers";
 import { CROP_ZOOM_MAX, CROP_ZOOM_MIN, type CropRect, cropRect, panCrop } from "@/storage/profile";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
-import { Colors } from "@/ui/theme";
+import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 /** Live preview sizes (px), largest first: the crop at the sizes the avatar is shown. */
@@ -18,8 +18,9 @@ const PREVIEW_COLUMN_GAP = 24;
 const PREVIEW_GAP = 14;
 /** Corner radius of a preview as a fraction of its size. */
 const PREVIEW_CORNER_RATIO = 0.2;
-/** Corner radius of the crop frame (px). */
+/** Corner radius of the crop frame (px), and the width of its accent outline (px). */
 const FRAME_CORNER_RADIUS = 8;
+const FRAME_OUTLINE_WIDTH = 2;
 /**
  * Below the frame (px): the zoom slider's gap above it and its height, the
  * hint's top, and the height the slider and hint take together.
@@ -60,7 +61,7 @@ export class AvatarCropper extends UIComponent {
         this.hint = label("Drag to move the picture, scroll or use the slider to zoom.", {
             size: 12,
             weight: "500",
-            color: Colors.grayA,
+            color: KangaColors.muted,
         });
         this.frame.eventMode = "static";
         this.frame.cursor = "grab";
@@ -110,7 +111,7 @@ export class AvatarCropper extends UIComponent {
         this.outline
             .clear()
             .roundRect(0, 0, f, f, FRAME_CORNER_RADIUS)
-            .stroke({ width: 2, color: Colors.white, alpha: 0.6 });
+            .stroke({ width: FRAME_OUTLINE_WIDTH, color: KangaColors.strokeFrom });
         this.previews.forEach((g, i) => {
             const previewSize = elementAt(PREVIEW_SIZES, i);
             this.fill(g, previewSize, Math.round(previewSize * PREVIEW_CORNER_RATIO));

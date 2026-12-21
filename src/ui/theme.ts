@@ -1,4 +1,4 @@
-import { hslColor, lerpColor } from "@/core/color";
+import { lerpColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
 import type { ModCategory } from "@/gameplay/mods";
 import { RankStatus } from "@/online/rankStatus";
@@ -161,8 +161,6 @@ export const UiColors = {
     /** Beatmap listing card cover tint, at rest and hovered (dimmed so the text stays legible). */
     listingCoverIdle: 0x707070,
     listingCoverHovered: 0xa0a0a0,
-    /** Now playing: panel fill under the cover art. */
-    nowPlayingPanel: 0x26222c,
     /** Canvas key-overlay fallback (when the skin has no key images): key face gradient bottom, face outline, and the well behind the keys. */
     keyOverlayFaceBottom: 0xd9d9e0,
     keyOverlayOutline: 0x28283c,
@@ -218,121 +216,6 @@ export const ResultsColors = {
     healthHigh: 0x99ff33,
     healthLow: 0xff3333,
 } as const;
-
-/** Overlay palettes keyed by hue, like lazer's OverlayColourScheme. */
-export type ColorScheme = "red" | "pink" | "orange" | "lime" | "green" | "purple" | "blue" | "plum" | "aquamarine";
-
-const SCHEME_HUE: Record<ColorScheme, number> = {
-    red: 0,
-    pink: 333,
-    orange: 45,
-    lime: 90,
-    green: 125,
-    aquamarine: 160,
-    purple: 255,
-    blue: 200,
-    plum: 320,
-};
-
-/** One overlay tone: HSL saturation and lightness, each 0–1, applied to the scheme's hue. */
-interface ToneLevels {
-    readonly saturation: number;
-    readonly lightness: number;
-}
-
-/** Saturation and lightness of each overlay tone, like lazer's OverlayColourProvider. */
-const OVERLAY_TONES = {
-    highlight1: { saturation: 1, lightness: 0.7 },
-    content1: { saturation: 0.4, lightness: 1 },
-    content2: { saturation: 0.4, lightness: 0.9 },
-    light1: { saturation: 0.4, lightness: 0.8 },
-    light2: { saturation: 0.4, lightness: 0.75 },
-    light3: { saturation: 0.4, lightness: 0.7 },
-    light4: { saturation: 0.4, lightness: 0.5 },
-    dark1: { saturation: 0.2, lightness: 0.35 },
-    dark2: { saturation: 0.2, lightness: 0.3 },
-    dark3: { saturation: 0.2, lightness: 0.25 },
-    dark4: { saturation: 0.2, lightness: 0.2 },
-    dark5: { saturation: 0.2, lightness: 0.15 },
-    dark6: { saturation: 0.2, lightness: 0.1 },
-    foreground1: { saturation: 0.1, lightness: 0.6 },
-    background1: { saturation: 0.1, lightness: 0.4 },
-    background2: { saturation: 0.1, lightness: 0.3 },
-    background3: { saturation: 0.1, lightness: 0.25 },
-    background4: { saturation: 0.1, lightness: 0.2 },
-    background5: { saturation: 0.1, lightness: 0.15 },
-    background6: { saturation: 0.1, lightness: 0.1 },
-} satisfies Record<string, ToneLevels>;
-
-export class ColorProvider {
-    readonly hue: number;
-    constructor(scheme: ColorScheme) {
-        this.hue = SCHEME_HUE[scheme];
-    }
-    private toneColor({ saturation, lightness }: ToneLevels): number {
-        return hslColor(this.hue, saturation, lightness);
-    }
-    get highlight1() {
-        return this.toneColor(OVERLAY_TONES.highlight1);
-    }
-    get content1() {
-        return this.toneColor(OVERLAY_TONES.content1);
-    }
-    get content2() {
-        return this.toneColor(OVERLAY_TONES.content2);
-    }
-    get light1() {
-        return this.toneColor(OVERLAY_TONES.light1);
-    }
-    get light2() {
-        return this.toneColor(OVERLAY_TONES.light2);
-    }
-    get light3() {
-        return this.toneColor(OVERLAY_TONES.light3);
-    }
-    get light4() {
-        return this.toneColor(OVERLAY_TONES.light4);
-    }
-    get dark1() {
-        return this.toneColor(OVERLAY_TONES.dark1);
-    }
-    get dark2() {
-        return this.toneColor(OVERLAY_TONES.dark2);
-    }
-    get dark3() {
-        return this.toneColor(OVERLAY_TONES.dark3);
-    }
-    get dark4() {
-        return this.toneColor(OVERLAY_TONES.dark4);
-    }
-    get dark5() {
-        return this.toneColor(OVERLAY_TONES.dark5);
-    }
-    get dark6() {
-        return this.toneColor(OVERLAY_TONES.dark6);
-    }
-    get foreground1() {
-        return this.toneColor(OVERLAY_TONES.foreground1);
-    }
-    get background1() {
-        return this.toneColor(OVERLAY_TONES.background1);
-    }
-    get background2() {
-        return this.toneColor(OVERLAY_TONES.background2);
-    }
-    get background3() {
-        return this.toneColor(OVERLAY_TONES.background3);
-    }
-    get background4() {
-        return this.toneColor(OVERLAY_TONES.background4);
-    }
-    get background5() {
-        return this.toneColor(OVERLAY_TONES.background5);
-    }
-    get background6() {
-        return this.toneColor(OVERLAY_TONES.background6);
-    }
-}
 
 export const Fonts = {
     /** UI font (variable weight 100–900). */
