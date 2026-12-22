@@ -6,11 +6,10 @@ import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
-import { userMenuEntries } from "@/overlays/profile/userMenu";
+import { UserCard } from "@/overlays/profile/UserCard";
 import { StatisticsUpdateDisplay } from "@/overlays/toolbar/StatisticsUpdateDisplay";
 import { Avatar } from "@/ui/Avatar";
 import { brandGradient } from "@/ui/brandGradient";
-import { ContextMenu } from "@/ui/ContextMenu";
 import { type IconName, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { counterText, fitText, label } from "@/ui/text";
@@ -249,18 +248,22 @@ class ToolbarClock extends UIComponent {
     }
 }
 
-/** The player's chip: avatar and name; opens the user menu below it (lazer's ToolbarUserButton). */
+/** The user chip's scene label (the e2e clicks it by this). */
+export const USER_CHIP_LABEL = "user chip";
+
+/** The player's chip: avatar and name; opens the user card below it (lazer's ToolbarUserButton). */
 class UserButton extends ToolbarButton {
     private readonly avatar: Avatar;
 
     constructor(game: Game) {
         super("user", "your profile and users", game.profile.name.value, game.profileOverlay.state);
+        this.label = USER_CHIP_LABEL;
         this.glyph.visible = false;
         this.avatar = new Avatar(AVATAR_SIZE, game.profile.avatar, { radius: 6 });
         this.addChildAt(this.avatar, 2);
         this.onActivate = () => {
             const below = this.toGlobal({ x: 0, y: Metrics.toolbarHeight });
-            ContextMenu.open(userMenuEntries(game), below.x, below.y);
+            UserCard.toggle(game, below);
         };
         // Immediate: the startup name is trimmed and sized like any later rename (this also sizes the chip).
         this.disposer.add(

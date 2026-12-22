@@ -18,11 +18,16 @@ export interface StatRow {
 /** Decimal places of the profile's accuracy (osu-web shows 97.31%). */
 const PROFILE_ACCURACY_DECIMALS = 2;
 
+/** Local accuracy as the profile shows it (a 0–100 percentage): "97.31%". */
+export function formatProfileAccuracy(percent: number): string {
+    return `${percent.toFixed(PROFILE_ACCURACY_DECIMALS)}%`;
+}
+
 /** osu-web's profile stats list, in its order. */
 export function statRowsOf(statistics: UserStatisticsSnapshot): StatRow[] {
     return [
         { label: "Ranked score", value: formatNumber(statistics.rankedScore) },
-        { label: "Accuracy", value: `${statistics.performance.accuracy.toFixed(PROFILE_ACCURACY_DECIMALS)}%` },
+        { label: "Accuracy", value: formatProfileAccuracy(statistics.performance.accuracy) },
         { label: "Play count", value: formatNumber(statistics.playCount) },
         { label: "Total score", value: formatNumber(statistics.totalScore) },
         { label: "Total hits", value: formatNumber(statistics.totalHits) },

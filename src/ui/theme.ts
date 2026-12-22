@@ -128,6 +128,9 @@ export const KangaMetrics = {
     selectionGlow: 10,
 } as const;
 
+/** A hovered card or row: the card mixed toward the brand's midpoint by {@link KangaMetrics.hoverAccent}. */
+export const HOVERED_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+
 /*
  * Colours by role. Every colour the app draws lives in this file (the skin
  * code's osu!-format defaults excepted), so the look is tuned in one place;
