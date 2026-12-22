@@ -262,7 +262,10 @@ describe("ScoreStore users", () => {
         const store = new ScoreStore(database, ownedByKanga, { legacy: legacyWith([]) });
         await store.add(record(), new Uint8Array([1]));
         await database.store("plays").put({ userId: KANGA, playTime: 1 });
+        const cleared = vi.fn();
+        store.cleared.add(cleared);
         await store.clear();
+        expect(cleared).toHaveBeenCalledOnce();
         expect(await database.store("scores").getAll()).toEqual([]);
         expect(await database.store("replays").getAll()).toEqual([]);
         expect(await database.store("plays").getAll()).toEqual([]);
