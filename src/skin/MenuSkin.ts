@@ -9,8 +9,9 @@ import { modIconElement } from "@/skin/modIcons";
  * "Use skin in menus" is on, otherwise null (kosu's own lazer-style
  * menus). Game keeps it in sync; menu components read it and follow its
  * changes. Only the parts that fit kosu's lazer layout use it: the menu
- * cursor, interface sounds, the menu background, MenuGlow, mod icons and
- * the carousel text colours.
+ * cursor, interface sounds, the menu background, MenuGlow and mod icons.
+ * (skin.ini's SongSelectActiveText / SongSelectInactiveText aren't read:
+ * lazer ignores them too.)
  */
 export const menuSkin = new Bindable<LegacySkin | null>(null);
 
