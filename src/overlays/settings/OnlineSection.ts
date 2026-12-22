@@ -30,7 +30,7 @@ export function onlineSection(game: Game): SectionDef {
             {
                 title: "Profile",
                 rows: [
-                    buttonRow("Edit profile", () => game.profileOverlay.show(), {
+                    buttonRow("Edit profile", () => game.openProfile("edit"), {
                         icon: "user",
                         color: "brand",
                         keywords: "player name username nickname avatar picture banner cover",

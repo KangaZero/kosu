@@ -9,6 +9,7 @@ import {
     formatNumber,
     formatOffsetMs,
     formatPercent,
+    formatPlayTime,
     formatStars,
     formatTime,
     formatTimeAgo,
@@ -109,5 +110,18 @@ describe("relative time", () => {
         expect(formatAge(-minute)).toBe("now");
         expect(formatTimeAgo(30_000)).toBe("just now");
         expect(formatTimeAgo(5 * minute)).toBe("5m ago");
+    });
+});
+
+describe("formatPlayTime: osu-web's play time", () => {
+    it.each([
+        [0, "0m"],
+        [59_999, "0m"],
+        [42 * 60_000, "42m"],
+        [(7 * 60 + 42) * 60_000, "7h 42m"],
+        [((5 * 24 + 7) * 60 + 42) * 60_000, "5d 7h 42m"],
+        [24 * 60 * 60_000, "1d 0h 0m"],
+    ])("%d ms reads %s", (milliseconds, expected) => {
+        expect(formatPlayTime(milliseconds)).toBe(expected);
     });
 });

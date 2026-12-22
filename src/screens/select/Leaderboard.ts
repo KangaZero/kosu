@@ -21,7 +21,7 @@ import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, KangaColors, KangaMetrics, SelectColors } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, gradeTextColor, KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const ROW_HEIGHT = 58;
@@ -49,8 +49,6 @@ const GRADE_BADGE_HEIGHT = 24;
 const GRADE_BADGE_CENTRE_X = GRADE_BADGE_LEFT + GRADE_BADGE_WIDTH / 2;
 /** Score row: tallest a skin's small grade image is drawn; it also fits the pill's width (px). */
 const GRADE_IMAGE_MAX_HEIGHT = 34;
-/** Score row: grade letter tint on coloured pills (silver and failed pills use dark grey). */
-const GRADE_TEXT_TINT = SelectColors.gradeTextOnPill;
 /** Score row: avatar size and its left offset inside the strip (px). */
 const AVATAR_SIZE = 40;
 const AVATAR_LEFT = 66;
@@ -243,7 +241,7 @@ class ScoreRow extends UIComponent {
                 GRADE_BADGE_HEIGHT / 2
             )
             .fill(gradeFill);
-        this.grade.tint = record.grade.endsWith("H") || record.grade === "F" ? Colors.gray2 : GRADE_TEXT_TINT;
+        this.grade.tint = gradeTextColor(record.grade);
         this.grade.position.set(boxX + GRADE_BADGE_CENTRE_X, height / 2);
         this.avatar.position.set(boxX + AVATAR_LEFT, (height - this.avatar.h) / 2);
         const textX = boxX + AVATAR_LEFT + this.avatar.w + 10;

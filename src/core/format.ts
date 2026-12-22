@@ -1,6 +1,12 @@
 /** Display text for numbers shown in more than one place, so every screen agrees. */
 import { clamp01 } from "@/core/math";
-import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
+import {
+    MILLISECONDS_PER_DAY,
+    MILLISECONDS_PER_HOUR,
+    MILLISECONDS_PER_MINUTE,
+    MILLISECONDS_PER_SECOND,
+    PERCENT_PER_UNIT,
+} from "@/core/units";
 
 /** Absorbs float error: 0.29 × 10 000 is 2899.9999…, which must still floor to 2900. */
 const FLOAT_TOLERANCE = 1e-6;
@@ -118,6 +124,16 @@ const DAYS_PER_MONTH = 30;
 const DAYS_PER_YEAR = 365;
 const SECONDS_PER_MONTH = SECONDS_PER_DAY * DAYS_PER_MONTH;
 const SECONDS_PER_YEAR = SECONDS_PER_DAY * DAYS_PER_YEAR;
+
+/** Total play time as osu-web's profile shows it: "5d 7h 42m" (whole minutes; days and hours only once reached). */
+export function formatPlayTime(milliseconds: number): string {
+    const played = Math.max(0, milliseconds);
+    const days = Math.floor(played / MILLISECONDS_PER_DAY);
+    const hours = Math.floor((played % MILLISECONDS_PER_DAY) / MILLISECONDS_PER_HOUR);
+    const minutes = Math.floor((played % MILLISECONDS_PER_HOUR) / MILLISECONDS_PER_MINUTE);
+    const parts = [days > 0 ? `${days}d` : "", days > 0 || hours > 0 ? `${hours}h` : "", `${minutes}m`];
+    return parts.filter((part) => part !== "").join(" ");
+}
 
 /** How long ago, compactly: "now", "5m", "3h", "2d", "4mo", "1y". */
 export function formatAge(elapsedMs: number): string {

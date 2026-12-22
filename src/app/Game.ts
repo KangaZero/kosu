@@ -47,7 +47,7 @@ import { NowPlayingOverlay } from "@/overlays/NowPlayingOverlay";
 import { NotificationOverlay } from "@/overlays/notifications/NotificationOverlay";
 import { type Notification, NotificationManager } from "@/overlays/notifications/Notifications";
 import { ToastTray } from "@/overlays/notifications/ToastTray";
-import type { ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
+import type { ProfileMode, ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
 import type { SettingsOverlay } from "@/overlays/settings/SettingsOverlay";
 import { Toolbar } from "@/overlays/Toolbar";
 import { VolumeOverlay, wheelSteps } from "@/overlays/VolumeOverlay";
@@ -969,6 +969,16 @@ export class Game {
     }
 
     /** Return to the main menu (toolbar home button). */
+    /**
+     * Open the profile on its stats page or its editor. It opens through the lazy
+     * wrapper, which lays the overlay out before it animates in; the mode is set
+     * once the overlay's code has loaded.
+     */
+    openProfile(mode: ProfileMode): void {
+        this.profileOverlay.use((profile) => profile.setMode(mode));
+        this.profileOverlay.show();
+    }
+
     goHome(): void {
         this.overlays.hideAll();
         const menu = this.screens.screens.find((s) => s instanceof MainMenuScreen);

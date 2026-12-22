@@ -13,7 +13,7 @@
  */
 import { roundHalfToEven } from "@/core/math";
 import { isOneOf } from "@/core/typeHelpers";
-import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import { AUTOMATION_MODS, type ModAcronym, type ModSettingsMap, RATE_MODS } from "@/gameplay/mods";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { Grade, ScoreRecord } from "@/storage/ScoreStore";
@@ -138,7 +138,8 @@ export function rankedScore(scores: readonly ScoreRecord[]): number {
 
 /** The grades lazer's profile counts (SS silver, SS, S silver, S, A). */
 export type CountedGrade = Extract<Grade, "XH" | "X" | "SH" | "S" | "A">;
-const COUNTED_GRADES: readonly CountedGrade[] = ["XH", "X", "SH", "S", "A"];
+/** The counted grades in the profile's order. */
+export const COUNTED_GRADES: readonly CountedGrade[] = ["XH", "X", "SH", "S", "A"];
 
 /** UserRankCountProcessor: the grade of each map's best passed score without an Automation mod. */
 export function gradeCounts(scores: readonly ScoreRecord[]): Record<CountedGrade, number> {
@@ -163,7 +164,6 @@ const PP_BONUS_DECAY = 0.995;
 const PP_MAX_SCORES = 1_000;
 /** Accuracy normalisation: Σ weights tends to 20 (= 1 ÷ (1 − 0.95)). */
 const ACCURACY_WEIGHT_TOTAL = 20;
-const PERCENT = 100;
 
 /**
  * Whether a score's mods allow pp: no Automation mod, and no rate mod at a
@@ -234,8 +234,8 @@ export function totalPerformance(ranking: PerformanceRanking): TotalPerformance 
     weightedPerformance += PP_BONUS_CAP * (1 - PP_BONUS_DECAY ** ranking.rankedCount);
     const maps = ranking.best.length;
     const accuracy =
-        maps > 0 ? (weightedAccuracy * PERCENT) / (ACCURACY_WEIGHT_TOTAL * (1 - PP_WEIGHT_DECAY ** maps)) : 0;
-    return { pp: weightedPerformance, accuracy: Math.min(PERCENT, Math.max(0, accuracy)) };
+        maps > 0 ? (weightedAccuracy * PERCENT_PER_UNIT) / (ACCURACY_WEIGHT_TOTAL * (1 - PP_WEIGHT_DECAY ** maps)) : 0;
+    return { pp: weightedPerformance, accuracy: Math.min(PERCENT_PER_UNIT, Math.max(0, accuracy)) };
 }
 
 /** Passed scores saved before kosu stored pp: left out of local pp (no recalculation), and the profile says how many. */

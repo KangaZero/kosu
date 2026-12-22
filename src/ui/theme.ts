@@ -325,6 +325,11 @@ export function gradeColor(grade: Grade): number {
     }
 }
 
+/** The label colour on a grade's pill: grey on the silver grades and F, dark on the rest. */
+export function gradeTextColor(grade: Grade): number {
+    return grade.endsWith("H") || grade === "F" ? Colors.gray2 : SelectColors.gradeTextOnPill;
+}
+
 export function gradeLabel(grade: Grade): string {
     switch (grade) {
         case "XH":

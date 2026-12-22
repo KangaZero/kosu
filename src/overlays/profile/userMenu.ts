@@ -24,7 +24,7 @@ export function userMenuEntries(game: Game): MenuEntry[] {
         action: () => void switchUser(game, user),
     }));
     return [
-        { text: "View profile", action: () => game.profileOverlay.show() },
+        { text: "View profile", action: () => game.openProfile("view") },
         MENU_SPACER,
         ...userRows,
         MENU_SPACER,
