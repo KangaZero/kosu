@@ -14,6 +14,7 @@ import { clamp01 } from "@/core/math";
 import { tween, tweener } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
+import { attemptEntryOf, isRecordableAttempt } from "@/gameplay/attemptRecording";
 import { comboColor } from "@/gameplay/drawables/context";
 import { Playfield } from "@/gameplay/drawables/Playfield";
 import { SmokeLayer } from "@/gameplay/drawables/Smoke";
@@ -44,6 +45,7 @@ import {
 } from "@/gameplay/mods";
 import { NightcoreBeats, nightcorePlaysHats } from "@/gameplay/NightcoreBeats";
 import { formatBeatmapOffset, type PlayTiming } from "@/gameplay/offsetCalibration";
+import { PlayTimer } from "@/gameplay/PlayTimer";
 import { playfieldFrame } from "@/gameplay/playfieldFrame";
 import { RulesDriver } from "@/gameplay/RulesDriver";
 import { buttonMask, type ReplayInfo, SMOKE_BIT } from "@/gameplay/replay/Replay";
@@ -70,6 +72,7 @@ import { ratingMods } from "@/screens/select/modStars";
 import type { LegacySkin } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
+import type { PlayOutcome } from "@/storage/PlayLog";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
 import type { UserId } from "@/storage/users";
@@ -271,6 +274,10 @@ export class PlayerScreen extends Screen {
     private buildStarted = false;
     /** Who is playing, fixed when the play is built: the score belongs to them even if something switched since. */
     private userId: UserId | null = null;
+    /** Time actually spent playing this attempt (pauses excluded), for its play-log entry. */
+    private readonly playTimer = new PlayTimer();
+    /** Set once this attempt has ended (passed, failed or left): each attempt gives at most one play. */
+    private attemptEnded = false;
     /** Everything build() makes, set once it all exists: null before then, and after a build that threw. */
     private session: PlaySession | null = null;
     /** Backing, video and storyboard in the background layer (null until built). */
@@ -806,6 +813,7 @@ export class PlayerScreen extends Screen {
         this.phase = "playing";
         this.play.input.enabled = this.mode !== "autoplay" && !this.replay;
         this.play.clock.start();
+        this.playTimer.start();
         this.replayViewer?.start();
     }
 
@@ -817,6 +825,8 @@ export class PlayerScreen extends Screen {
 
     override onExiting(): number {
         // The loader offers "Calibrate using last play" from this (also after results → song select → play again).
+        // Quit, retry or back: the attempt ends as left (a pass or fail already ended it).
+        if (this.phase !== "loading") this.endAttempt("quit");
         const timing = this.playTiming;
         if (timing && this.phase !== "loading")
             beatmapOffsets().recordPlay(offsetKeyFor(this.options.selection.set, this.options.selection.diff), timing);
@@ -1306,6 +1316,7 @@ export class PlayerScreen extends Screen {
     pause(): void {
         if (this.phase !== "playing" && this.phase !== "resuming") return;
         this.phase = "paused";
+        this.playTimer.pause();
         this.play.clock.pause();
         this.play.hitsounds.stopAll();
         this.play.input.enabled = false;
@@ -1424,6 +1435,7 @@ export class PlayerScreen extends Screen {
         else if (!this.replay) this.play.driver.resume();
         this.play.input.enabled = this.mode !== "autoplay" && !this.replay;
         this.play.clock.resume();
+        this.playTimer.resume();
     }
 
     // ------------------------------------------------------------------
@@ -1432,6 +1444,8 @@ export class PlayerScreen extends Screen {
 
     private startFail(): void {
         if (this.phase === "failed" || this.phase === "completed") return;
+        // At the fail itself, not when its animation ends (lazer submits the fail here too).
+        this.endAttempt("failed");
         if (restartOnFail(this.options.mods)) {
             // lazer's Player.onFail: a fail override with RestartOnFail (SD / PF
             // "Restart on fail") restarts at once (quick restart), with no fail animation.
@@ -1500,6 +1514,7 @@ export class PlayerScreen extends Screen {
         if (this.phase !== "playing") return;
         this.phase = "completed";
         this._exitReason = { kind: "completed" };
+        this.endAttempt("passed");
         this.play.input.enabled = false;
         this.play.hitsounds.stopAll();
         // lazer: results of a replay show that score, and nothing new is saved.
@@ -1637,6 +1652,34 @@ export class PlayerScreen extends Screen {
             rate: session.clock.rate,
             offset: beatmapOffsets().get(offsetKeyFor(this.options.selection.set, this.options.selection.diff)),
         };
+    }
+
+    /**
+     * End this attempt once: stop its timer and log it, as lazer submits a
+     * pass, a fail or a quit. Only the player's own plays count (not
+     * autoplay or a watched replay), and an attempt without a hit or with a
+     * zero score leaves no entry (lazer's no-hit rule).
+     */
+    private endAttempt(outcome: PlayOutcome): void {
+        if (this.attemptEnded) return;
+        this.attemptEnded = true;
+        const playTimeMs = this.playTimer.stop();
+        const userId = this.userId;
+        if (this.options.replay || this.mode === "autoplay" || userId === null) return;
+        const score = this.play.score;
+        if (!isRecordableAttempt(score)) return;
+        const entry = attemptEntryOf({
+            set: this.options.selection.set,
+            difficulty: this.options.selection.diff,
+            beatmap: this.play.beatmap,
+            mods: this.options.mods,
+            score,
+            userId,
+            outcome,
+            playTimeMs,
+            date: Date.now(),
+        });
+        this.game.plays.add(entry).catch((error) => console.error("[plays] saving the attempt failed", error));
     }
 
     private quit(): void {
