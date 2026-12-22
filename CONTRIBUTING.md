@@ -38,6 +38,7 @@ Before opening a pull request:
 2. Gameplay changes keep judgement and scoring faithful to osu!. Add a test in `tests/gameplay/` where you can.
 3. Visual changes come with a screenshot or short clip in the PR.
 4. Keep PRs focused. One fix or feature per PR is easiest to review.
+5. Used an AI tool? You still own the code: read it, run it and say so in the PR. See [AI-assisted contributions](CODE_OF_CONDUCT.md#ai-assisted-contributions).
 
 ## Looking for something to do?
 
