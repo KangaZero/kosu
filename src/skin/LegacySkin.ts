@@ -77,6 +77,7 @@ const ELEMENTS = [
     "particle100",
     "particle300",
     "slidertickmiss",
+    "sliderendmiss",
     "sliderpoint10",
     "sliderpoint30",
     // spinners (new and old style)

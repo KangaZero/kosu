@@ -166,7 +166,14 @@ const PARTICLE: Record<HitResult, string | null> = {
  * head, tick or repeat; `smallTickHit` is a hit tick, which osu!stable
  * shows apart from heads and repeats).
  */
-export type JudgementKind = HitResult | ComboEndKind | "tickHit" | "smallTickHit" | "tickMiss";
+export type JudgementKind = HitResult | ComboEndKind | "tickHit" | "smallTickHit" | "tickMiss" | "tailMiss";
+
+/**
+ * lazer's LegacyJudgementPieceOld.isMissedTick: any miss but a hit
+ * object's own (a slider tick, repeat or tail) shrinks in place rather
+ * than dropping and turning.
+ */
+const isMissedTick = (kind: JudgementKind): boolean => kind === "tickMiss" || kind === "tailMiss";
 
 /** The combo-end images and the particles they share with their plain judgement (osu! wiki, Skinning/osu!). */
 const VARIANT_IMAGE: Record<ComboEndKind, string> = { geki: "hit300g", katuGreat: "hit300k", katuOk: "hit100k" };
@@ -326,6 +333,7 @@ export class Judgements extends Container {
             "tickHit",
             "smallTickHit",
             "tickMiss",
+            "tailMiss",
             "geki",
             "katuGreat",
             "katuOk",
@@ -374,6 +382,12 @@ export class Judgements extends Container {
                 if (t) return { frames: [t], particle: null, style: "tickHit", defaultLook };
                 continue;
             }
+            if (kind === "tailMiss") {
+                // lazer's IgnoreMiss (a missed slider tail): only from a skin with the image.
+                const frames = skin.frames("sliderendmiss");
+                if (frames.length) return { frames, particle: null, style: "old", defaultLook };
+                continue;
+            }
             if (kind === "tickMiss") {
                 const frames = skin.frames("slidertickmiss");
                 if (frames.length) return { frames, particle: null, style: "old", defaultLook };
@@ -415,6 +429,11 @@ export class Judgements extends Container {
     /** A slider head, tick (`tick`) or repeat was hit or missed (shown only if the skin has art for it). */
     addNested(hit: boolean, x: number, y: number, time: number, tick: boolean): void {
         this.addPiece(!hit ? "tickMiss" : tick ? "smallTickHit" : "tickHit", x, y, time);
+    }
+
+    /** A missed slider tail (lazer's IgnoreMiss): sliderendmiss, shown only if a skin has it. */
+    addTailMiss(x: number, y: number, time: number): void {
+        this.addPiece("tailMiss", x, y, time);
     }
 
     private addPiece(kind: JudgementKind, x: number, y: number, time: number): boolean {
@@ -501,7 +520,7 @@ export class Judgements extends Container {
             1 - clamp01((dt - DEFAULT_FADE_OUT_START) / DEFAULT_FADE_OUT)
         );
         let pop: number;
-        if (e.kind === "miss" || e.kind === "tickMiss") {
+        if (e.kind === "miss" || isMissedTick(e.kind)) {
             pop = MISS_START_SCALE - MISS_SHRINK * ease.OutQuad(clamp01(dt / MISS_SHRINK_DURATION));
             s.rotation = e.spin * clamp01(dt / LIFETIME);
             s.y = e.y + DEFAULT_MISS_DROP * ease.InQuad(clamp01(dt / LIFETIME));
@@ -591,7 +610,7 @@ export class Judgements extends Container {
             s.scale.set(scale);
             return;
         }
-        if (e.kind === "tickMiss") {
+        if (isMissedTick(e.kind)) {
             s.alpha = Math.min(clamp01(dt / FADE_IN), 1 - clamp01((dt - FADE_OUT_DELAY / 2) / FADE_OUT));
             s.scale.set(
                 scale * (TICK_MISS_START_SCALE - TICK_MISS_SHRINK * ease.InQuad(clamp01(dt / MISS_SHRINK_DURATION)))
