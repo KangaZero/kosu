@@ -1,5 +1,4 @@
 import { Container, Graphics, Sprite, type Text } from "pixi.js";
-import { lerpColor } from "@/core/color";
 import { clamp01, damp, snapToStep } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
@@ -9,7 +8,7 @@ import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
 import { AccentCard } from "@/ui/AccentCard";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { HOVERED_CARD_COLOR, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const BUTTON_WIDTH = 220;
@@ -48,8 +47,6 @@ const BAR_BOTTOM_OFFSET = 7;
 const BAR_STEPS_PER_PIXEL = 4;
 /** The unskinned button's content scale while hovered. */
 const HOVER_SCALE = 1.05;
-/** The unskinned button's card fill while hovered: mixed toward the brand like a Button's hover. */
-const HOVER_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 
 /** A skin's play-skip (play-skip-N frames) and how fast they animate. */
 export interface SkinSkip {
@@ -204,6 +201,6 @@ export class SkipButton extends UIComponent {
     protected override onHoverChange(hovered: boolean): void {
         if (this.skinned) return;
         this.content.scale.set(hovered ? HOVER_SCALE : 1);
-        this.card.cardColor = hovered ? HOVER_CARD_COLOR : KangaColors.card;
+        this.card.cardColor = hovered ? HOVERED_CARD_COLOR : KangaColors.card;
     }
 }

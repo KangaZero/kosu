@@ -3,7 +3,6 @@ import type { Game } from "@/app/Game";
 import type { ProfileManager } from "@/app/Profile";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
-import { lerpColor } from "@/core/color";
 import { formatAccuracy, formatAge, formatNumber, formatPerformance } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
@@ -21,7 +20,7 @@ import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, gradeTextColor, KangaColors, KangaMetrics } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, gradeTextColor, HOVERED_CARD_COLOR, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const ROW_HEIGHT = 58;
@@ -38,7 +37,6 @@ const CASCADE_STAGGERED_ROWS = 10;
 /** Score row: card corner radius and outline width (px); hovered with a replay to watch, the card mixes toward the brand. */
 const ROW_CORNER_RADIUS = 6;
 const ROW_BORDER_WIDTH = 1;
-const ROW_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 /** Score row: width of the rank column left of the card (px). */
 const RANK_COLUMN_WIDTH = 36;
 /** Score row: grade pill's left offset inside the strip, and its size (px); the pill is fully rounded. */
@@ -215,7 +213,7 @@ class ScoreRow extends UIComponent {
         const boxX = RANK_COLUMN_WIDTH;
         this.card.position.set(boxX, 0);
         this.card.resize(width - boxX, height);
-        this.card.color = this.hovered && record.hasReplay ? ROW_HOVER_COLOR : KangaColors.card;
+        this.card.color = this.hovered && record.hasReplay ? HOVERED_CARD_COLOR : KangaColors.card;
         this.position_.position.set(boxX / 2, height / 2);
         // Grade: a pill in the grade colour (lazer's DrawableRank), or the skin's small grade image.
         const skinned = smallGradeTexture(this.skin(), record.grade);

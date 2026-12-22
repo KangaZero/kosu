@@ -8,7 +8,7 @@ import { menuModIcon, menuSkin } from "@/skin/MenuSkin";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, UiColors } from "@/ui/theme";
+import { Colors, hoveredColor, KangaColors, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap, uiSounds } from "@/ui/UIContext";
 
@@ -258,7 +258,7 @@ export class ModPanel extends UIComponent {
     /** Card fill: mixed toward the mod-type colour while selected, then toward the brand while hovered. */
     private cardColor(): number {
         const base = this.active ? lerpColor(KangaColors.card, this.accent, SELECTED_CARD_MIX) : KangaColors.card;
-        return this.hovered ? lerpColor(base, KangaColors.strokeMid, KangaMetrics.hoverAccent) : base;
+        return this.hovered ? hoveredColor(base) : base;
     }
 
     private applyColors(duration: number): void {

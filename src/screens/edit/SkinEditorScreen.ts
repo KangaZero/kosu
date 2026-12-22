@@ -55,7 +55,15 @@ import { type IconName, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, KangaStatusColors, Metrics, UiColors } from "@/ui/theme";
+import {
+    Colors,
+    HOVERED_CARD_COLOR,
+    KangaColors,
+    KangaMetrics,
+    KangaStatusColors,
+    Metrics,
+    UiColors,
+} from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TOP = 56;
@@ -107,9 +115,8 @@ const ROW_RIGHT_PADDING = 4;
 const CAPTION_BUTTON_GAP = 4;
 /** How far (0–1) a selected row's card mixes toward the brand accent. */
 const SELECTED_ROW_ACCENT = 0.22;
-/** List row card at rest, hovered, and selected (the selected one also gets the gradient rail). */
+/** List row card at rest and selected (the selected one also gets the gradient rail); hovered is the theme's HOVERED_CARD_COLOR. */
 const ROW_COLOUR = KangaColors.card;
-const ROW_HOVER_COLOUR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 const SELECTED_ROW_COLOUR = lerpColor(KangaColors.card, KangaColors.strokeMid, SELECTED_ROW_ACCENT);
 /** Width of the border lines: the panels' edges facing the preview, and the undo/redo buttons' outline (px). */
 const BORDER_WIDTH = 1;
@@ -304,7 +311,7 @@ class ListRow extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        if (!this.selected) this.background.tint = hovered ? ROW_HOVER_COLOUR : ROW_COLOUR;
+        if (!this.selected) this.background.tint = hovered ? HOVERED_CARD_COLOR : ROW_COLOUR;
     }
 }
 

@@ -1,7 +1,6 @@
 import { BlurFilter, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { DifficultySummary } from "@/beatmap/types";
-import { lerpColor } from "@/core/color";
 import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
@@ -14,7 +13,7 @@ import type { Grade } from "@/storage/ScoreStore";
 import { Box } from "@/ui/Box";
 import { brandGradient } from "@/ui/brandGradient";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, starColor, starTextColor } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, KangaMetrics, starColor, starTextColor } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const DIFF_HEIGHT = 56;
@@ -58,8 +57,6 @@ const SELECTION_RING_WIDTH = 2;
 const SELECTION_GLOW_ALPHA = 0.6;
 /** Difficulty icon: opacity of the dark core behind the star-colour ring, 0–1. */
 const ICON_CORE_ALPHA = 0.6;
-/** Card colour while hovered: mixed toward the brand midpoint. */
-const HOVERED_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 
 /**
  * lazer's DrawableCarouselBeatmap as a kosu card: difficulty icon in the

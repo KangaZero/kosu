@@ -1,6 +1,5 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
 import type { Bindable } from "@/core/Bindable";
-import { lerpColor } from "@/core/color";
 import type { Labelled } from "@/core/labelled";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -10,14 +9,12 @@ import { icon } from "@/ui/icons";
 import { reducedMotion } from "@/ui/motion";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { onTap, uiContext, uiSounds } from "@/ui/UIContext";
 
 /** Open header's outline and the selected row's text and check. */
 const ACCENT = KangaColors.strokeFrom;
-/** A hovered header or row: the card mixed toward the accent. */
-const HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 /** Width of the header's and the menu's outline, px. */
 const BORDER_WIDTH = 1;
 /** Outline of a closed header and of the menu. */
@@ -113,7 +110,7 @@ export class Dropdown<T> extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        this.header.color = hovered ? HOVER_COLOR : KangaColors.card;
+        this.header.color = hovered ? HOVERED_CARD_COLOR : KangaColors.card;
         this.chevron.tint = hovered ? KangaColors.foreground : KangaColors.muted;
     }
 
@@ -210,7 +207,7 @@ class DropdownMenu<T> extends UIComponent {
         row.eventMode = "static";
         row.cursor = "pointer";
         const highlight = new Graphics();
-        highlight.tint = HOVER_COLOR;
+        highlight.tint = HOVERED_CARD_COLOR;
         highlight.alpha = 0;
         const text = label(item.label, {
             size: 14,

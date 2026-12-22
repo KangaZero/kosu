@@ -1,6 +1,5 @@
 import { Container, type FederatedPointerEvent, Graphics, type Text } from "pixi.js";
 import { Bindable, BindableNumber } from "@/core/Bindable";
-import { lerpColor } from "@/core/color";
 import { tween, tweener } from "@/core/Tweener";
 import {
     type DifficultySettingDef,
@@ -25,7 +24,7 @@ import { icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 
 /** lazer's ModCustomisationPanel constants. */
@@ -462,11 +461,7 @@ class CustomisationHeader extends UIComponent {
     /** Card fill: mixed toward the brand while expanded, or hovered while enabled. */
     private applyCardColor(): void {
         const lit = this.expanded || (this.hovered && this.enabledLook);
-        tweenTint(
-            this.card.g,
-            lit ? lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent) : KangaColors.card,
-            HEADER_TINT_DURATION
-        );
+        tweenTint(this.card.g, lit ? HOVERED_CARD_COLOR : KangaColors.card, HEADER_TINT_DURATION);
     }
 
     setEnabledLook(enabled: boolean): void {

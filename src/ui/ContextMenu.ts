@@ -1,11 +1,10 @@
 import { Container, Graphics, Rectangle, type Text } from "pixi.js";
-import { lerpColor } from "@/core/color";
 import { delay, type Tween, tween, tweener } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { Icons, icon } from "@/ui/icons";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, KangaStatusColors } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, KangaStatusColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiContext, uiSounds } from "@/ui/UIContext";
 
@@ -40,8 +39,6 @@ export type MenuEntry = MenuAction | typeof MENU_SPACER;
 /** Menu panel fill and outline. */
 const BACKGROUND = KangaColors.card;
 const BORDER_WIDTH = 1;
-/** A hovered row: the card mixed toward the accent. */
-const HOVER = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 /** Text of a destructive item and of a highlighted one. */
 const DESTRUCTIVE_TEXT = KangaStatusColors.danger;
 const HIGHLIGHTED_TEXT = KangaStatusColors.warning;
@@ -92,7 +89,7 @@ export function nextToggleState(s: MenuItemState | undefined): boolean {
 }
 
 class MenuRow extends UIComponent {
-    private readonly hl = new Graphics();
+    private readonly highlight = new Graphics();
     private readonly normal: Text;
     private readonly bold: Text;
     private readonly check: Text | null = null;
@@ -112,8 +109,8 @@ class MenuRow extends UIComponent {
         this.bold = label(item.text, { size: TEXT_SIZE, weight: "700", color });
         for (const t of [this.normal, this.bold]) t.anchor.set(0, ANCHOR_CENTRE);
         this.bold.alpha = 0;
-        this.hl.alpha = 0;
-        this.addChild(this.hl, this.normal, this.bold);
+        this.highlight.alpha = 0;
+        this.addChild(this.highlight, this.normal, this.bold);
         if (showCheck) {
             this.check = icon("check", CHECK_ICON_SIZE, KangaColors.foreground);
             this.addChild(this.check);
@@ -144,21 +141,21 @@ class MenuRow extends UIComponent {
         c.visible = s === true || s === "indeterminate";
     }
 
-    protected override onResize(w: number, h: number): void {
-        this.hl.clear().rect(0, 0, w, h).fill(HOVER);
-        const tl = this.textLeft;
-        const maxText = w - tl - MARGIN_H - (this.chevron ? CHEVRON_COLUMN_WIDTH : 0);
+    protected override onResize(width: number, height: number): void {
+        this.highlight.clear().rect(0, 0, width, height).fill(HOVERED_CARD_COLOR);
+        const { textLeft } = this;
+        const maxText = width - textLeft - MARGIN_H - (this.chevron ? CHEVRON_COLUMN_WIDTH : 0);
         fitText(this.normal, maxText, this.item.text);
         fitText(this.bold, maxText, this.item.text);
-        this.normal.position.set(tl, h / 2);
-        this.bold.position.set(tl, h / 2);
-        this.check?.position.set(MARGIN_H + CHECK_ICON_SIZE / 2, h / 2);
-        this.chevron?.position.set(w - MARGIN_H - CHEVRON_ICON_SIZE / 2, h / 2);
+        this.normal.position.set(textLeft, height / 2);
+        this.bold.position.set(textLeft, height / 2);
+        this.check?.position.set(MARGIN_H + CHECK_ICON_SIZE / 2, height / 2);
+        this.chevron?.position.set(width - MARGIN_H - CHEVRON_ICON_SIZE / 2, height / 2);
     }
 
     protected override onHoverChange(hovered: boolean): void {
         // lazer: the hovered item turns bold over a darker background.
-        tween(this.hl, { alpha: hovered ? 1 : 0 }, { duration: 80 });
+        tween(this.highlight, { alpha: hovered ? 1 : 0 }, { duration: 80 });
         tween(this.bold, { alpha: hovered ? 1 : 0 }, { duration: 80 });
         tween(this.normal, { alpha: hovered ? 0 : 1 }, { duration: 80 });
         this.hoverTimer?.cancel();
@@ -172,7 +169,7 @@ class MenuRow extends UIComponent {
 
     /** Persistent highlight while this row's sub-menu is open. */
     set open(v: boolean) {
-        if (!this.hovered) tween(this.hl, { alpha: v ? 1 : 0 }, { duration: 80 });
+        if (!this.hovered) tween(this.highlight, { alpha: v ? 1 : 0 }, { duration: 80 });
     }
 }
 
@@ -186,7 +183,7 @@ class SpacerRow extends Container {
         this.line
             .clear()
             .rect(w * SPACER_LINE_START_FRACTION, SPACER_H / 2 - 1, w * SPACER_LINE_WIDTH_FRACTION, 2)
-            .fill(HOVER);
+            .fill(HOVERED_CARD_COLOR);
     }
 }
 

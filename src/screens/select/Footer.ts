@@ -1,5 +1,4 @@
 import { Graphics, type Text } from "pixi.js";
-import { lerpColor } from "@/core/color";
 import { formatMultiplier } from "@/core/format";
 import { type ModSet, scoreMultiplier, sortedMods } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -8,7 +7,7 @@ import { menuSkin } from "@/skin/MenuSkin";
 import { AccentCard } from "@/ui/AccentCard";
 import { BackButton, type ButtonAccent } from "@/ui/Button";
 import { label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 export const FOOTER_HEIGHT = Metrics.footerHeight;
@@ -94,10 +93,7 @@ export class FooterButton extends UIComponent {
     }
 
     private applyCardColor(): void {
-        this.card.cardColor =
-            this.hovered || this.isSelected
-                ? lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent)
-                : KangaColors.card;
+        this.card.cardColor = this.hovered || this.isSelected ? HOVERED_CARD_COLOR : KangaColors.card;
     }
 }
 

@@ -1,7 +1,6 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
-import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
@@ -10,7 +9,7 @@ import { shadeGradient } from "@/screens/select/visuals";
 import { AccentCard } from "@/ui/AccentCard";
 import { type IconName, icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { KangaColors, KangaMetrics, Metrics } from "@/ui/theme";
+import { HOVERED_CARD_COLOR, KangaColors, Metrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const BAND = 120;
@@ -79,9 +78,7 @@ class OptionButton extends UIComponent {
     }
 
     protected override onHoverChange(hovered: boolean): void {
-        this.card.cardColor = hovered
-            ? lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent)
-            : KangaColors.card;
+        this.card.cardColor = hovered ? HOVERED_CARD_COLOR : KangaColors.card;
     }
 
     protected override onPressChange(pressed: boolean): void {

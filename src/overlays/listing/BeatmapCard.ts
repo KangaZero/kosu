@@ -8,7 +8,7 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { cssRgba, lerpColor } from "@/core/color";
+import { cssRgba } from "@/core/color";
 import { formatCompactNumber } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
@@ -21,7 +21,7 @@ import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, KangaStatusColors, UiColors } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, KangaStatusColors, UiColors } from "@/ui/theme";
 import { tweenTint, UIComponent } from "@/ui/UIComponent";
 import { onTap } from "@/ui/UIContext";
 
@@ -64,8 +64,6 @@ const COVER_TINT_DURATION = 300;
 const HOVER_FADE_DURATION = 200;
 /** How long a cover that just arrived takes to fade in (and the placeholder to fade out), ms. */
 const COVER_FADE_IN_DURATION = 400;
-/** The card's fill while hovered: mixed toward the brand. */
-const CARD_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 /** Width of the card's outline, px. */
 const CARD_BORDER_WIDTH = 1;
 
@@ -540,7 +538,7 @@ export class BeatmapCard extends UIComponent {
         }
         tween(this.buttons, { alpha: on ? 1 : 0 }, { duration: instant ? 0 : HOVER_FADE_DURATION });
         this.buttons.eventMode = on ? "passive" : "none";
-        tweenTint(this.contentBg, on ? CARD_HOVER_COLOR : KangaColors.card, instant ? 0 : HOVER_FADE_DURATION);
+        tweenTint(this.contentBg, on ? HOVERED_CARD_COLOR : KangaColors.card, instant ? 0 : HOVER_FADE_DURATION);
         tweenTint(this.coverG, on ? COVER_TINT_HOVERED : COVER_TINT_IDLE, instant ? 0 : COVER_TINT_DURATION);
         this.syncPreviewVisibility(instant);
     }

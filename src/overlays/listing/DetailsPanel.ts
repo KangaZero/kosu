@@ -8,7 +8,7 @@ import {
     type Texture,
 } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { cssRgba, lerpColor } from "@/core/color";
+import { cssRgba } from "@/core/color";
 import { formatCompactNumber, formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
@@ -22,7 +22,7 @@ import { fillCover } from "@/ui/coverFill";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const MAX_W = 760;
@@ -37,8 +37,6 @@ const STAR_COLUMN_WIDTH = 78;
 /** Difficulty row background: inset from the row's top and bottom (px) and corner radius (px). */
 const ROW_BACKGROUND_INSET = 2;
 const ROW_BACKGROUND_RADIUS = 6;
-/** Difficulty row background while hovered: the card mixed toward the brand. */
-const ROW_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
 /** Width of the details card's outline, px. */
 const CARD_BORDER_WIDTH = 1;
 /** Difficulty row text: right padding, gap between length/BPM and the attributes, gap after the name, and the name's minimum width, px. */
@@ -163,7 +161,7 @@ class DifficultyRow extends UIComponent {
         this.bg
             .clear()
             .roundRect(0, ROW_BACKGROUND_INSET, w, h - ROW_BACKGROUND_INSET * 2, ROW_BACKGROUND_RADIUS)
-            .fill(ROW_HOVER_COLOR);
+            .fill(HOVERED_CARD_COLOR);
         this.star.position.set(10, (h - STAR_PILL_HEIGHT) / 2);
         const nameX = 10 + STAR_COLUMN_WIDTH;
         this.attrs.position.set(w - ROW_RIGHT_PADDING - this.attrs.width, (h - this.attrs.height) / 2);

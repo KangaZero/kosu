@@ -9,7 +9,7 @@ import { IconButton } from "@/ui/Button";
 import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { label } from "@/ui/text";
-import { Colors, KangaColors, KangaMetrics, KangaStatusColors } from "@/ui/theme";
+import { Colors, HOVERED_CARD_COLOR, KangaColors, KangaStatusColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const TILE = 36;
@@ -42,8 +42,10 @@ const BAR_BOTTOM_MARGIN = 8;
 const INDETERMINATE_CYCLE_DURATION = 1200;
 /** How often (ms) the relative-time label ("5 minutes ago") is refreshed. */
 const TIME_REFRESH_INTERVAL = 15000;
-/** Hover tint of an entry that does nothing when clicked: how far (0–1) the card mixes toward the accent (clickable ones take KangaMetrics.hoverAccent). */
+/** Hover tint of an entry that does nothing when clicked: how far (0–1) the card mixes toward the accent (clickable ones take {@link HOVERED_CARD_COLOR}). */
 const PLAIN_HOVER_ACCENT = 0.08;
+/** That entry's hovered card: fainter than {@link HOVERED_CARD_COLOR}, so only clickable entries look clickable. */
+const PLAIN_HOVER_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, PLAIN_HOVER_ACCENT);
 
 /** Status colour by kind, following a progress task through its states (the panel entry and its toast share it). */
 export function notificationColor(notification: Notification): number {
@@ -103,7 +105,7 @@ function notificationIcon(n: Notification): IconName {
  * Finished entries with an action are clickable.
  */
 export class NotificationItem extends UIComponent {
-    private readonly bg: AccentCard;
+    private readonly background: AccentCard;
     private readonly tile = new Graphics();
     private readonly glyph: Text;
     private readonly titleText: Text | null;
@@ -122,7 +124,7 @@ export class NotificationItem extends UIComponent {
         width: number
     ) {
         super();
-        this.bg = new AccentCard(notificationColor(n), CARD_CORNER_RADIUS);
+        this.background = new AccentCard(notificationColor(n), CARD_CORNER_RADIUS);
         this.glyph = icon(notificationIcon(n), GLYPH_SIZE, Colors.white);
         const wrap = width - TEXT_X - CLOSE_BUTTON_INSET;
         this.titleText = n.title
@@ -135,7 +137,7 @@ export class NotificationItem extends UIComponent {
         this.closeButton.onActivate = () => this.dismiss();
         // Don't let the close click also activate the item.
         this.closeButton.on("pointertap", (e) => e.stopPropagation());
-        this.addChild(this.bg, this.tile, this.glyph, this.body, this.time, this.bar, this.closeButton);
+        this.addChild(this.background, this.tile, this.glyph, this.body, this.time, this.bar, this.closeButton);
         if (this.titleText) this.addChild(this.titleText);
         this.makeInteractive({ sounds: false });
         this.updateTime();
@@ -182,9 +184,9 @@ export class NotificationItem extends UIComponent {
     }
 
     protected override onResize(w: number, h: number): void {
-        this.bg.resize(w, h);
+        this.background.resize(w, h);
         const statusColor = notificationColor(this.n);
-        this.bg.accent = statusColor;
+        this.background.accent = statusColor;
         this.glyph.tint = statusColor;
         drawStatusTile(
             this.tile.clear(),
@@ -253,10 +255,8 @@ export class NotificationItem extends UIComponent {
 
     protected override onHoverChange(hovered: boolean): void {
         this.syncHover();
-        const hoverAccent = this.clickable ? KangaMetrics.hoverAccent : PLAIN_HOVER_ACCENT;
-        this.bg.cardColor = hovered
-            ? lerpColor(KangaColors.card, KangaColors.strokeMid, hoverAccent)
-            : KangaColors.card;
+        const hoverColor = this.clickable ? HOVERED_CARD_COLOR : PLAIN_HOVER_COLOR;
+        this.background.cardColor = hovered ? hoverColor : KangaColors.card;
     }
 
     protected override onClick(): void {

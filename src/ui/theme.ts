@@ -128,8 +128,13 @@ export const KangaMetrics = {
     selectionGlow: 10,
 } as const;
 
-/** A hovered card or row: the card mixed toward the brand's midpoint by {@link KangaMetrics.hoverAccent}. */
-export const HOVERED_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+/** Any fill while hovered: mixed toward the brand's midpoint by {@link KangaMetrics.hoverAccent}. */
+export function hoveredColor(base: number): number {
+    return lerpColor(base, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+}
+
+/** A hovered card or row: {@link hoveredColor} of the plain card. */
+export const HOVERED_CARD_COLOR = hoveredColor(KangaColors.card);
 
 /*
  * Colours by role. Every colour the app draws lives in this file (the skin
