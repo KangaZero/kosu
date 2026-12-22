@@ -7,8 +7,10 @@ import {
     maximumCombo,
     monthlyPlayCounts,
     mostPlayed,
+    performanceRanking,
     rankedScore,
     recentPlays,
+    scoresWithoutPerformance,
     totalHits,
     totalPerformance,
     totalPlayTimeMs,
@@ -153,15 +155,37 @@ describe("best passed scores", () => {
     });
 });
 
+/** Total pp and accuracy straight from scores. */
+const totalOf = (scores: ScoreRecord[]) => totalPerformance(performanceRanking(scores));
+
+describe("performanceRanking: the scores local pp is made of", () => {
+    it("keeps each map's best, highest pp first, weighted 0.95 per place", () => {
+        const ranking = performanceRanking([
+            score({ beatmapKey: "bid:1", pp: 90 }),
+            score({ beatmapKey: "bid:2", pp: 50 }),
+            score({ beatmapKey: "bid:1", pp: 100 }),
+        ]);
+        expect(ranking.best.map(({ score: best, weight }) => [best.beatmapKey, best.pp, weight])).toEqual([
+            ["bid:1", 100, 1],
+            ["bid:2", 50, 0.95],
+        ]);
+        expect(ranking.rankedCount).toBe(3);
+    });
+
+    it("counts passed scores saved without pp", () => {
+        expect(scoresWithoutPerformance([score(), score({ pp: 10 }), score({ passed: false })])).toBe(1);
+    });
+});
+
 describe("totalPerformance: lazer's weighted pp and accuracy", () => {
     it("gives a single 100pp score 102.083pp (the bonus for one score)", () => {
-        const total = totalPerformance([score({ pp: 100, accuracy: 0.98 })]);
+        const total = totalOf([score({ pp: 100, accuracy: 0.98 })]);
         expect(total.pp).toBeCloseTo(102.083, 3);
         expect(total.accuracy).toBeCloseTo(98, 6);
     });
 
     it("weights the second map's best by 0.95 and ignores a worse score on the same map", () => {
-        const total = totalPerformance([
+        const total = totalOf([
             score({ beatmapKey: "bid:1", pp: 100 }),
             score({ beatmapKey: "bid:1", pp: 90 }),
             score({ beatmapKey: "bid:2", pp: 50 }),
@@ -171,7 +195,7 @@ describe("totalPerformance: lazer's weighted pp and accuracy", () => {
     });
 
     it("leaves out unranked mods and rate mods at a custom speed", () => {
-        const total = totalPerformance([
+        const total = totalOf([
             score({ beatmapKey: "bid:1", pp: 300, mods: ["RX"] }),
             score({ beatmapKey: "bid:2", pp: 300, mods: ["DT"], modSettings: { DT: { speedChange: 1.3 } } }),
             score({ beatmapKey: "bid:3", pp: 100, mods: ["DT"] }),
@@ -180,7 +204,7 @@ describe("totalPerformance: lazer's weighted pp and accuracy", () => {
     });
 
     it("is zero with no ranked scores", () => {
-        expect(totalPerformance([score({ passed: false, pp: 100 })])).toEqual({ pp: 0, accuracy: 0 });
+        expect(totalOf([score({ passed: false, pp: 100 })])).toEqual({ pp: 0, accuracy: 0 });
     });
 });
 
