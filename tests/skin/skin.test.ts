@@ -46,6 +46,46 @@ describe("skin.ini", () => {
         });
         expect(c.cursorExpand).toBeUndefined();
     });
+
+    it("reads settings from any section but [Colours], like lazer's one ConfigDictionary", () => {
+        const config = parseSkinIni(
+            [
+                "[General]",
+                "ScorePrefix: numbers",
+                "[Fonts]",
+                "CursorExpand: 0",
+                "Name: not a name",
+                "[Mania]",
+                "ComboOverlap: 4",
+                "[CatchTheBeat]",
+                "CursorCentre: 0",
+                "[Colours]",
+                "CursorRotate: 0",
+            ].join("\n")
+        );
+        expect(config).toMatchObject({ scorePrefix: "numbers", cursorExpand: false, comboOverlap: 4 });
+        // Name, Author and Version count in [General] only; [CatchTheBeat] and [Colours] hold no settings.
+        expect(config.name).toBeUndefined();
+        expect(config.cursorCentre).toBeUndefined();
+        expect(config.cursorRotate).toBeUndefined();
+    });
+
+    it("reads booleans as lazer does: true/false in any case, else an integer that isn't 0", () => {
+        const flags = (value: string) => parseSkinIni(`[General]\nCursorRotate: ${value}`).cursorRotate;
+        expect(flags("2")).toBe(true);
+        expect(flags("-1")).toBe(true);
+        expect(flags("0")).toBe(false);
+        expect(flags("TRUE")).toBe(true);
+        expect(flags("False")).toBe(false);
+        expect(flags("yes")).toBeUndefined();
+        expect(flags("")).toBeUndefined();
+    });
+
+    it("gives a skin.ini without a Version line, even an empty one, Version 1.0", () => {
+        expect(parseSkinIni("").version).toBe(1);
+        expect(parseSkinIni("[General]\nName: Old").version).toBe(1);
+        expect(parseSkinIni("[General]\nVersion: 2.5").version).toBe(2.5);
+    });
 });
 
 describe("legacy skins and the chain", () => {

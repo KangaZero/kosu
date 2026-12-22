@@ -155,11 +155,16 @@ describe("skin lookups", () => {
 
     it("treats a skin.ini without Version as 1.0, a missing skin.ini as latest", () => {
         expect(layerVersion({})).toBe(2.7);
-        expect(layerVersion({ name: "x" })).toBe(1);
-        const v1 = new SkinChain([{ skin: fakeSkin({}, { name: "old" }) }, { skin: fakeSkin({}, { version: 2.7 }) }]);
+        expect(layerVersion(parseSkinIni("[General]\nName: x"))).toBe(1);
+        // An empty skin.ini is still a skin.ini (lazer's CreateTemplateObject).
+        expect(layerVersion(parseSkinIni(""))).toBe(1);
+        const v1 = new SkinChain([
+            { skin: fakeSkin({}, parseSkinIni("[General]\nName: old")) },
+            { skin: fakeSkin({}, { version: 2.7 }) },
+        ]);
         expect(legacyVersion(v1)).toBe(1);
-        // chain.config falls through to the default skin's 2.7, which is why StablePlayOverlay uses legacyVersion.
-        expect(v1.config("version")).toBe(2.7);
+        // The parsed skin.ini carries its 1.0, so the chain no longer falls through to the default skin's 2.7.
+        expect(v1.config("version")).toBe(1);
     });
 
     it("reads StarBreakAdditive", () => {

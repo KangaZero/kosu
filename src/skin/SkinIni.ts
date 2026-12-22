@@ -92,8 +92,21 @@ export const SKIN_DEFAULTS: Required<Omit<SkinConfig, OptionalKeys>> & Pick<Skin
     customComboBurstSounds: [],
 };
 
+/**
+ * The Version a skin.ini without a Version line means (lazer's
+ * LegacySkinDecoder.CreateTemplateObject). A skin with no skin.ini at all
+ * is the latest version instead (see layerVersion).
+ */
+export const SKIN_INI_DEFAULT_VERSION = 1;
+
+/**
+ * Like lazer's LegacySkinDecoder, every key outside [Colours] lands in one
+ * dictionary whatever its section, so a [Fonts] key written under
+ * [General] still counts. Name, Author and Version are read from [General]
+ * only, and [CatchTheBeat] holds colours, not settings.
+ */
 export function parseSkinIni(text: string): SkinConfig {
-    const out: SkinConfig = {};
+    const config: SkinConfig = { version: SKIN_INI_DEFAULT_VERSION };
     const combos: [number, number][] = [];
     let section = "";
     for (const raw of text.split(/\r?\n/)) {
@@ -107,121 +120,141 @@ export function parseSkinIni(text: string): SkinConfig {
         if (colon < 0) continue;
         const key = line.slice(0, colon).trim().toLowerCase();
         const value = line.slice(colon + 1).trim();
-        if (section === "general") {
-            switch (key) {
-                case "name":
-                    out.name = value;
-                    break;
-                case "author":
-                    out.author = value;
-                    break;
-                case "version": {
-                    const version = value.toLowerCase() === "latest" ? LATEST_SKIN_VERSION : Number(value);
-                    if (Number.isFinite(version)) out.version = version;
-                    break;
-                }
-                case "animationframerate":
-                    setNum(out, "animationFramerate", value);
-                    break;
-                case "allowsliderballtint":
-                    out.allowSliderBallTint = bool(value);
-                    break;
-                case "sliderballflip":
-                    out.sliderBallFlip = bool(value);
-                    break;
-                case "cursorrotate":
-                    out.cursorRotate = bool(value);
-                    break;
-                case "cursorexpand":
-                    out.cursorExpand = bool(value);
-                    break;
-                case "cursorcentre":
-                    out.cursorCentre = bool(value);
-                    break;
-                case "cursortrailrotate":
-                    out.cursorTrailRotate = bool(value);
-                    break;
-                case "hitcircleoverlayabovenumber":
-                case "hitcircleoverlayabovenumer": // a typo osu! also accepts
-                    out.hitCircleOverlayAboveNumber = bool(value);
-                    break;
-                case "layeredhitsounds":
-                    out.layeredHitSounds = bool(value);
-                    break;
-                case "spinnerfadeplayfield":
-                    out.spinnerFadePlayfield = bool(value);
-                    break;
-                case "spinnernoblink":
-                    out.spinnerNoBlink = bool(value);
-                    break;
-                case "spinnerfrequencymodulate":
-                    out.spinnerFrequencyModulate = bool(value);
-                    break;
-                case "comboburstrandom":
-                    out.comboBurstRandom = bool(value);
-                    break;
-                case "customcomboburstsounds": {
-                    const list = value
-                        .split(",")
-                        .map((v) => Number(v.trim()))
-                        .filter((n) => Number.isInteger(n) && n > 0);
-                    if (list.length) out.customComboBurstSounds = list;
-                    break;
-                }
-            }
-        } else if (section === "colours") {
-            const c = parseRgbTriplet(value);
-            if (c === null) continue;
-            const m = /^combo(\d+)$/.exec(key);
-            if (m) combos.push([Number(m[1]), c]);
-            else if (key === "slidertrackoverride") out.sliderTrackOverride = c;
-            else if (key === "sliderborder") out.sliderBorder = c;
-            else if (key === "sliderball") out.sliderBall = c;
-            else if (key === "spinnerbackground") out.spinnerBackground = c;
-            else if (key === "inputoverlaytext") out.inputOverlayText = c;
-            else if (key === "starbreakadditive") out.starBreakAdditive = c;
-            else if (key === "menuglow") out.menuGlow = c;
-        } else if (section === "fonts") {
-            switch (key) {
-                case "hitcircleprefix":
-                    out.hitCirclePrefix = path(value);
-                    break;
-                case "hitcircleoverlap":
-                    setNum(out, "hitCircleOverlap", value);
-                    break;
-                case "scoreprefix":
-                    out.scorePrefix = path(value);
-                    break;
-                case "scoreoverlap":
-                    setNum(out, "scoreOverlap", value);
-                    break;
-                case "comboprefix":
-                    out.comboPrefix = path(value);
-                    break;
-                case "combooverlap":
-                    setNum(out, "comboOverlap", value);
-                    break;
-            }
+        if (section === "colours") {
+            const colour = parseRgbTriplet(value);
+            if (colour === null) continue;
+            const combo = /^combo(\d+)$/.exec(key);
+            if (combo) combos.push([Number(combo[1]), colour]);
+            else applyColour(config, key, colour);
+        } else if (section !== "catchthebeat" && !(section === "general" && applyMetadata(config, key, value))) {
+            applySetting(config, key, value);
         }
     }
     if (combos.length)
-        out.comboColours = combos
-            .sort((a, b) => a[0] - b[0])
+        config.comboColours = combos
+            .sort((first, second) => first[0] - second[0])
             .slice(0, MAX_COMBO_COLOURS)
-            .map((c) => c[1]);
-    return out;
+            .map(([, colour]) => colour);
+    return config;
 }
 
-function bool(v: string): boolean {
-    return v === "1" || v.toLowerCase() === "true";
+/** [General] Name, Author and Version; false when `key` is none of them. */
+function applyMetadata(config: SkinConfig, key: string, value: string): boolean {
+    switch (key) {
+        case "name":
+            config.name = value;
+            return true;
+        case "author":
+            config.author = value;
+            return true;
+        case "version": {
+            const version = value.toLowerCase() === "latest" ? LATEST_SKIN_VERSION : Number(value);
+            if (Number.isFinite(version)) config.version = version;
+            return true;
+        }
+        default:
+            return false;
+    }
 }
 
-function setNum<K extends keyof SkinConfig>(out: SkinConfig, key: K, v: string): void {
-    const n = Number(v);
-    if (Number.isFinite(n)) (out as Record<string, unknown>)[key] = n;
+/** A [Colours] key other than Combo1–Combo8. */
+function applyColour(config: SkinConfig, key: string, colour: number): void {
+    switch (key) {
+        case "slidertrackoverride":
+            config.sliderTrackOverride = colour;
+            break;
+        case "sliderborder":
+            config.sliderBorder = colour;
+            break;
+        case "sliderball":
+            config.sliderBall = colour;
+            break;
+        case "spinnerbackground":
+            config.spinnerBackground = colour;
+            break;
+        case "inputoverlaytext":
+            config.inputOverlayText = colour;
+            break;
+        case "starbreakadditive":
+            config.starBreakAdditive = colour;
+            break;
+        case "menuglow":
+            config.menuGlow = colour;
+            break;
+    }
+}
+
+/** skin.ini's boolean keys, by their lower-case name. */
+const BOOLEAN_SETTINGS = {
+    allowsliderballtint: "allowSliderBallTint",
+    sliderballflip: "sliderBallFlip",
+    cursorrotate: "cursorRotate",
+    cursorexpand: "cursorExpand",
+    cursorcentre: "cursorCentre",
+    cursortrailrotate: "cursorTrailRotate",
+    hitcircleoverlayabovenumber: "hitCircleOverlayAboveNumber",
+    // A typo osu! also accepts.
+    hitcircleoverlayabovenumer: "hitCircleOverlayAboveNumber",
+    layeredhitsounds: "layeredHitSounds",
+    spinnerfadeplayfield: "spinnerFadePlayfield",
+    spinnernoblink: "spinnerNoBlink",
+    spinnerfrequencymodulate: "spinnerFrequencyModulate",
+    comboburstrandom: "comboBurstRandom",
+} as const satisfies Record<string, keyof SkinConfig>;
+
+/** skin.ini's numeric keys, by their lower-case name. */
+const NUMBER_SETTINGS = {
+    animationframerate: "animationFramerate",
+    hitcircleoverlap: "hitCircleOverlap",
+    scoreoverlap: "scoreOverlap",
+    combooverlap: "comboOverlap",
+} as const satisfies Record<string, keyof SkinConfig>;
+
+/** skin.ini's font prefix keys, by their lower-case name. */
+const PREFIX_SETTINGS = {
+    hitcircleprefix: "hitCirclePrefix",
+    scoreprefix: "scorePrefix",
+    comboprefix: "comboPrefix",
+} as const satisfies Record<string, keyof SkinConfig>;
+
+const isKeyOf = <Table extends Record<string, string>>(
+    table: Table,
+    key: string
+): key is Extract<keyof Table, string> => Object.hasOwn(table, key);
+
+/** A setting from any section but [Colours] (lazer's ConfigDictionary). */
+function applySetting(config: SkinConfig, key: string, value: string): void {
+    if (isKeyOf(BOOLEAN_SETTINGS, key)) {
+        const flag = parseBoolean(value);
+        if (flag !== undefined) config[BOOLEAN_SETTINGS[key]] = flag;
+    } else if (isKeyOf(NUMBER_SETTINGS, key)) {
+        const number = Number(value);
+        if (value !== "" && Number.isFinite(number)) config[NUMBER_SETTINGS[key]] = number;
+    } else if (isKeyOf(PREFIX_SETTINGS, key)) {
+        config[PREFIX_SETTINGS[key]] = prefixPath(value);
+    } else if (key === "customcomboburstsounds") {
+        const combos = value
+            .split(",")
+            .map((entry) => Number(entry.trim()))
+            .filter((combo) => Number.isInteger(combo) && combo > 0);
+        if (combos.length) config.customComboBurstSounds = combos;
+    }
+}
+
+/**
+ * lazer's LegacySkin boolean lookup: "true"/"false" in any case, else an
+ * integer where anything but 0 is true ("2" turns a setting on).
+ * Anything else leaves the setting unset.
+ */
+export function parseBoolean(value: string): boolean | undefined {
+    const lower = value.toLowerCase();
+    if (lower === "true") return true;
+    if (lower === "false") return false;
+    const number = Number(value);
+    return value !== "" && Number.isInteger(number) ? number !== 0 : undefined;
 }
 
 /** Font prefixes are paths inside the skin ("fonts\\score" → "fonts/score"). */
-function path(v: string): string {
-    return v.replace(/\\/g, "/").replace(/^\/+/, "");
+function prefixPath(value: string): string {
+    return value.replace(/\\/g, "/").replace(/^\/+/, "");
 }
