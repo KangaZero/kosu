@@ -130,6 +130,43 @@ const importFixtureBeatmap = registerCustomAction("importFixtureBeatmap", async 
 export const importBeatmap = actions(() => (libraryEmpty.current ? [importFixtureBeatmap()] : []));
 
 // ---------------------------------------------------------------------------
+// Local users
+// ---------------------------------------------------------------------------
+
+/** The current user's id and every local user's, once the users have loaded. */
+const localUsers = extract((state) => {
+    const profile = state.window.game?.profile;
+    if (profile === undefined) return null;
+    return { currentId: profile.current.value?.id ?? null, ids: profile.users.value.map((user) => user.id) };
+}).setStateKeyBehavior("excluded");
+
+/** Users the fuzzer keeps around, so the toolbar's user menu has someone to switch to. */
+const FUZZ_USER_COUNT = 3;
+
+/** Add a local user directly: the menu's Add user prompt is reachable, but typing a fresh name by chance is rare. */
+const addLocalUser = registerCustomAction("addLocalUser", async (_document, window) => {
+    const { game } = window;
+    if (game === undefined) throw new Error("window.game is missing: fuzz a dev build");
+    // A name another tab or an earlier run took is refused (name-taken): a fine outcome to fuzz past.
+    await game.profile.create(`Fuzz ${game.profile.users.value.length + 1}`);
+});
+
+/** Offered while booted with fewer than {@link FUZZ_USER_COUNT} users. */
+export const addUser = actions(() =>
+    booted.current && (localUsers.current?.ids.length ?? FUZZ_USER_COUNT) < FUZZ_USER_COUNT ? [addLocalUser()] : []
+);
+
+/**
+ * Once booted, someone is always playing, and it is one of the local users: switching,
+ * adding, renaming and removing users (and every reload) never leave the game without one.
+ */
+export const alwaysPlayingAsALocalUser = always(() => {
+    const users = localUsers.current;
+    if (!booted.current || users === null) return true;
+    return users.currentId !== null && users.ids.includes(users.currentId);
+});
+
+// ---------------------------------------------------------------------------
 // Pointer: anywhere on the canvas
 // ---------------------------------------------------------------------------
 
