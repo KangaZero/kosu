@@ -81,6 +81,11 @@ const BILLION = 1e9;
 /** From this value on, a compact number drops its decimal ("123k", not "123.4k"). */
 const COMPACT_WHOLE_FROM = 100;
 
+/** Performance points as lazer shows them on a score: whole points with separators, "1,204pp". */
+export function formatPerformance(pp: number): string {
+    return `${formatNumber(pp)}pp`;
+}
+
 /** lazer's compact statistic: 1234 → "1.2k", 12345678 → "12.3M". */
 export function formatCompactNumber(value: number): string {
     if (!Number.isFinite(value) || value < 0) return "0";

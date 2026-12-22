@@ -4,7 +4,7 @@ import type { ProfileManager } from "@/app/Profile";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { lerpColor } from "@/core/color";
-import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
+import { formatAccuracy, formatAge, formatNumber, formatPerformance } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
@@ -107,6 +107,16 @@ export function scoreKeyFor(set: LibrarySet, diff: DifficultySummary): string {
     });
 }
 
+/** Separates the facts on a score row's stats line. */
+const STATS_SEPARATOR = "  ·  ";
+
+/** A score row's stats line: accuracy, max combo, then pp (when it was saved) or "failed". */
+export function scoreStatsLine(record: ScoreRecord): string {
+    const facts = [formatAccuracy(record.accuracy), `${formatNumber(record.maxCombo)}x`];
+    if (!record.passed) facts.push("failed");
+    else if (record.pp !== undefined) facts.push(formatPerformance(record.pp));
+    return facts.join(STATS_SEPARATOR);
+}
 /**
  * lazer's LeaderboardScore, local flavour: position, grade badge, the
  * player's avatar, name and stats on a bordered card, total score and
@@ -194,7 +204,7 @@ class ScoreRow extends UIComponent {
         this.unbindAvatar?.();
         this.unbindAvatar = this.users.avatarOf(record.userId).bind((texture) => this.avatar.setTexture(texture), true);
         this.score.text = formatNumber(record.score);
-        this.stats.text = `${formatAccuracy(record.accuracy)}  ·  ${formatNumber(record.maxCombo)}x${record.passed ? "" : "  ·  failed"}`;
+        this.stats.text = scoreStatsLine(record);
         this.date.text = record.date ? formatAge(Date.now() - record.date) : "";
         this.mods.setMods(record.mods, record.modSettings);
         this.replayGlyph.visible = !!record.hasReplay;
