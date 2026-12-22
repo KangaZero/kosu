@@ -162,6 +162,24 @@ describe("HitsoundPlayer", () => {
         });
     });
 
+    it("plays spinnerbonus-max past the bonus limit, falling back to spinnerbonus (lazer's SpinnerBonusMaxSampleInfo)", () => {
+        const spinner = beatmap.hitObjects.find((hitObject) => hitObject.kind === "spinner");
+        assert.isDefined(spinner, "the fixture has a spinner");
+        const atDefaultIndex = { ...spinner, hitSample: { ...spinner.hitSample, index: 0 } };
+        const bonusSound = (skin: LegacySkin | null, max: boolean) => {
+            const { bank, calls } = fakeBank();
+            new HitsoundPlayer(bank, beatmap, null, skin).spinnerBonus(atDefaultIndex, max);
+            const [first] = calls;
+            return first?.fn === "playBuffer" ? (first.args[0] as { name: string }).name : String(first?.args[0]);
+        };
+        const both = fakeSkin({ "spinnerbonus-max": { name: "max" }, spinnerbonus: { name: "plain" } });
+        expect(bonusSound(both, true)).toBe("max");
+        expect(bonusSound(both, false)).toBe("plain");
+        expect(bonusSound(fakeSkin({ spinnerbonus: { name: "plain" } }), true)).toBe("plain");
+        // No skin sound: kosu's own spinnerbonus (it has no max variant).
+        expect(bonusSound(null, true)).toMatch(/-spinnerbonus$/);
+    });
+
     it("pans by horizontal position", () => {
         const { bank, calls } = fakeBank();
         const player = new HitsoundPlayer(bank, beatmap, null, null);

@@ -25,6 +25,13 @@ const SPINNER_SPIN_VOLUME = 0.5;
 /** Volume of the combo break sound (0–1). */
 const COMBO_BREAK_VOLUME = 0.8;
 
+/** The sound for a spin past the bonus limit (lazer's SpinnerBonusMaxSampleInfo). */
+const SPINNER_BONUS_MAX = "spinnerbonus-max";
+/** Every sample name a skin may provide for hit objects: kosu's own, plus the max-bonus spin. */
+type SkinSampleName = HitsoundName | typeof SPINNER_BONUS_MAX;
+/** Sounds skins also ship without a sample set prefix ("spinnerbonus.wav"). */
+const UNBANKED_SAMPLES: ReadonlySet<SkinSampleName> = new Set(["spinnerspin", "spinnerbonus", SPINNER_BONUS_MAX]);
+
 /**
  * osu!stable's spinnerspin frequency (AudioEngine, as lazer's
  * DrawableSpinner ports it): 20 kHz plus 40 kHz per spin progress (past 1
@@ -92,20 +99,29 @@ export class HitsoundPlayer {
     }
 
     /** The beatmap's own sample for a custom index (null = silenced), or undefined when it has none. */
-    private beatmapSample(set: number, name: HitsoundName, index: number): AudioBuffer | null | undefined {
+    private beatmapSample(set: number, name: SkinSampleName, index: number): AudioBuffer | null | undefined {
         if (!this.custom || !this.useBeatmapSamples || index === 0) return undefined;
         return this.custom.sample(`${sampleSetName(set)}-${name}`, index);
     }
 
-    /** The map's override for a sample (null = silenced), or undefined to use ours. */
-    private override(set: number, name: HitsoundName, index: number): AudioBuffer | null | undefined {
-        const key = `${sampleSetName(set)}-${name}`;
-        const fromBeatmap = this.beatmapSample(set, name, index);
-        if (fromBeatmap !== undefined) return fromBeatmap;
-        const skin = this.userSkin?.sample(key);
-        if (skin !== undefined) return skin;
-        // Skins name the spinner sounds without a sample set ("spinnerspin.wav").
-        return name === "spinnerspin" || name === "spinnerbonus" ? this.userSkin?.sample(name) : undefined;
+    /**
+     * The map's or skin's sample (null = silenced), or undefined to use
+     * ours. Each layer tries every name in turn before the next layer, as
+     * lazer's skin chain tries a sample's LookupNames per skin.
+     */
+    private override(set: number, names: readonly SkinSampleName[], index: number): AudioBuffer | null | undefined {
+        for (const name of names) {
+            const fromBeatmap = this.beatmapSample(set, name, index);
+            if (fromBeatmap !== undefined) return fromBeatmap;
+        }
+        for (const name of names) {
+            const skin = this.userSkin?.sample(`${sampleSetName(set)}-${name}`);
+            if (skin !== undefined) return skin;
+            // Skins name the spinner sounds without a sample set ("spinnerspin.wav").
+            const plain = UNBANKED_SAMPLES.has(name) ? this.userSkin?.sample(name) : undefined;
+            if (plain !== undefined) return plain;
+        }
+        return undefined;
     }
 
     /** `when`: audio-context time to start at (0: now). */
@@ -117,10 +133,21 @@ export class HitsoundPlayer {
         pan: number,
         when = 0
     ): ScheduledSample | null {
-        const o = this.override(set, name, index);
-        if (o === undefined)
+        return this.playResolved(this.override(set, [name], index), set, name, volume, pan, when);
+    }
+
+    /** A sample `override` resolved (undefined: our own `name`, null: silence), started at `when`. */
+    private playResolved(
+        own: AudioBuffer | null | undefined,
+        set: number,
+        name: HitsoundName,
+        volume: number,
+        pan: number,
+        when: number
+    ): ScheduledSample | null {
+        if (own === undefined)
             return this.samples.play(`${sampleSetName(set)}-${name}` as SampleName, volume, { pan, when });
-        return o ? this.samples.playBuffer(o, volume, { pan, when }) : null;
+        return own ? this.samples.playBuffer(own, volume, { pan, when }) : null;
     }
 
     /** The beatmap's own sample, or nothing: no skin or built-in sample stands in. */
@@ -137,7 +164,7 @@ export class HitsoundPlayer {
     }
 
     private loop(set: number, name: HitsoundName, index: number, volume: number): LoopHandle {
-        const o = this.override(set, name, index);
+        const o = this.override(set, [name], index);
         if (o === undefined) return this.samples.startLoop(`${sampleSetName(set)}-${name}` as SampleName, volume);
         return this.samples.startLoopBuffer(o, volume);
     }
@@ -305,14 +332,24 @@ export class HitsoundPlayer {
         this.spin?.setRate(spinnerSpinRate(progress, this.spinnerFrequencyModulate));
     }
 
-    spinnerBonus(h: PlayableHitObject): void {
-        const s = this.sets(h.endTime, h.hitSample.normalSet, h.hitSample.additionSet);
-        this.playOne(
-            s.normal,
+    /**
+     * A bonus spin's sound. Past the bonus limit (`max`) lazer plays
+     * spinnerbonus-max, falling back to spinnerbonus in each skin
+     * (DrawableSpinner.SpinnerBonusMaxSampleInfo); kosu's own sounds have
+     * no max variant.
+     */
+    spinnerBonus(spinner: PlayableHitObject, max: boolean): void {
+        const sets = this.sets(spinner.endTime, spinner.hitSample.normalSet, spinner.hitSample.additionSet);
+        const names = max ? ([SPINNER_BONUS_MAX, "spinnerbonus"] as const) : (["spinnerbonus"] as const);
+        const index = this.indexAt(spinner.endTime, spinner.hitSample.index);
+        const own = this.override(sets.normal, names, index);
+        this.playResolved(
+            own,
+            sets.normal,
             "spinnerbonus",
-            this.indexAt(h.endTime, h.hitSample.index),
-            this.volumeFor(h, s.volume),
-            this.pan(h.x)
+            this.volumeFor(spinner, sets.volume),
+            this.pan(spinner.x),
+            0
         );
     }
 

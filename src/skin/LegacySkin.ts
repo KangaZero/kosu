@@ -155,11 +155,12 @@ const OTHER_SAMPLE_RANK = 3;
 const IMAGE_RE = /\.(png|jpe?g)$/i;
 const AUDIO_RE = /\.(wav|ogg|mp3)$/i;
 const HITSOUND_RE =
-    /^(normal|soft|drum)-(hitnormal|hitwhistle|hitfinish|hitclap|slidertick|sliderslide|sliderwhistle|spinnerspin|spinnerbonus)(\d*)$/;
+    /^(normal|soft|drum)-(hitnormal|hitwhistle|hitfinish|hitclap|slidertick|sliderslide|sliderwhistle|spinnerspin|spinnerbonus|spinnerbonus-max)(\d*)$/;
 const OTHER_SAMPLES = new Set([
     "combobreak",
     "spinnerspin",
     "spinnerbonus",
+    "spinnerbonus-max",
     "failsound",
     "sectionpass",
     "sectionfail",
