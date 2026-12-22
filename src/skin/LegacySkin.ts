@@ -152,6 +152,11 @@ const ELEMENTS = [
 const GLYPHS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "comma", "dot", "percent", "x"];
 
 /** High-resolution images end in this, and draw at this scale (osu!'s @2x convention). */
+/** lazer's GetAnimation default animationSeparator: frames are name-0, name-1… */
+const ANIMATION_SEPARATOR = "-";
+/** Animations whose frames have no separator: LegacySliderBall asks GetTextures for sliderb0, sliderb1… */
+const UNSEPARATED_ANIMATIONS = new Set(["sliderb"]);
+
 /** lazer's GetFontPrefix(LegacyFont.ScoreEntry): the key counter's font, fixed (no skin.ini setting). */
 export const SCORE_ENTRY_PREFIX = "scoreentry";
 
@@ -330,21 +335,21 @@ export class LegacySkin {
     }
 
     /**
-     * An animation's frames (name-0, name-1… or name0, name1…), else the
-     * single image, else []. `animatable: false` only returns the still.
+     * An animation's frames (lazer's GetTextures: name-0, name-1…, or
+     * sliderb0, sliderb1… for the slider ball), else the single image,
+     * else []. `animatable: false` only returns the still.
      */
     frames(name: string, animatable = true): SkinTexture[] {
         const key = name.toLowerCase();
         if (animatable) {
-            for (const sep of ["-", ""]) {
-                const out: SkinTexture[] = [];
-                for (let i = 0; ; i++) {
-                    const t = this.textures.get(`${key}${sep}${i}`);
-                    if (!t) break;
-                    out.push(t);
-                }
-                if (out.length) return out;
+            const separator = UNSEPARATED_ANIMATIONS.has(key) ? "" : ANIMATION_SEPARATOR;
+            const out: SkinTexture[] = [];
+            for (let frame = 0; ; frame++) {
+                const texture = this.textures.get(`${key}${separator}${frame}`);
+                if (!texture) break;
+                out.push(texture);
             }
+            if (out.length) return out;
         }
         const single = this.textures.get(key);
         return single ? [single] : [];
