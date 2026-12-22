@@ -7,6 +7,7 @@ import {
     legacyRankingLayout,
     legacyRankingScale,
     legacyRankingSource,
+    rankingButtonImage,
     rankingGradeElement,
     rankingGradeElements,
     usesNewRankingLayout,
@@ -160,5 +161,16 @@ describe("ranking screen values", () => {
         ).points;
         expect(Math.max(...late.map((p) => p.x))).toBe(110);
         expect(late[2]).toEqual({ x: 110, y: 45 });
+    });
+});
+
+describe("ranking buttons (lazer's LegacyRankingButton)", () => {
+    const lookupOf = (images: readonly string[]) => (element: string) => (images.includes(element) ? element : null);
+
+    it("uses the ranking screen's image, else the pause menu's", () => {
+        expect(rankingButtonImage("retry", lookupOf(["ranking-retry", "pause-retry"]))).toBe("ranking-retry");
+        expect(rankingButtonImage("retry", lookupOf(["pause-retry"]))).toBe("pause-retry");
+        expect(rankingButtonImage("replay", lookupOf(["pause-replay"]))).toBe("pause-replay");
+        expect(rankingButtonImage("replay", lookupOf([]))).toBeNull();
     });
 });
