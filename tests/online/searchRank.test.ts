@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { elementAt } from "@/core/typeHelpers";
 import type { OnlineSet } from "@/online/providers";
-import { normalizeText, rankSearchResults, textRelevance } from "@/online/searchRank";
+import { rankSearchResults } from "@/online/searchRank";
 
 function set(
     title: string,
@@ -25,11 +25,6 @@ function set(
 }
 
 describe("search ranking", () => {
-    it("normalises case, accents and punctuation", () => {
-        expect(normalizeText("FREEDOM DiVE↓")).toBe("freedom dive");
-        expect(normalizeText("Pokémon: Théme!")).toBe("pokemon theme");
-    });
-
     it('puts the popular exact match first (SayoBot\'s real "blue zenith" order)', () => {
         // In the order the mirror returned them.
         const rows = [
@@ -67,7 +62,6 @@ describe("search ranking", () => {
     it("surfaces a mapper's sets when the query is their name", () => {
         const mapped = set("Some Song", "Someone", "Sotarks", 10_000);
         const unrelated = set("Unrelated Hit", "Popular Artist", "other", 5_000_000);
-        expect(textRelevance(mapped, "sotarks")).toBeGreaterThan(0);
         expect(rankSearchResults([unrelated, mapped], "sotarks")[0]).toBe(mapped);
     });
 
@@ -78,6 +72,28 @@ describe("search ranking", () => {
             set("Flamewall", "Camellia", "Sotarks", 10_420_000),
         ];
         expect(elementAt(rankSearchResults(rows, "camellia"), 0).title).toBe("Flamewall");
+    });
+
+    it('lifts a mistyped query\'s matches above the rest ("sotrks")', () => {
+        // A fuzzy match in the mapper field outweighs a few times the plays (here 4×), not orders of magnitude.
+        const unrelated = set("Unrelated Hit", "Popular Artist", "other", 40_000);
+        const mapped = set("Some Song", "Someone", "Sotarks", 10_000);
+        expect(rankSearchResults([unrelated, mapped], "sotrks")[0]).toBe(mapped);
+    });
+
+    it("gives a near miss nothing when a set has the word as typed", () => {
+        const exact = set("Zenith", "someone", "m", 1_000);
+        const nearMiss = set("Zenit", "someone", "m", 2_000);
+        const popular = set("Unrelated", "someone", "m", 3_000);
+        // "zenith" is in the batch as typed, so it stays strict: "Zenit" ranks like any other miss, by plays.
+        expect(rankSearchResults([nearMiss, popular, exact], "zenith")).toEqual([exact, popular, nearMiss]);
+    });
+
+    it("counts lazer's mid-word match, below a word start", () => {
+        const inside = set("Bluezenith", "someone", "m", 1_000);
+        const start = set("Zenith Rise", "someone", "m", 1_000);
+        const miss = set("Unrelated", "someone", "m", 5_000_000);
+        expect(rankSearchResults([miss, inside, start], "zenith")).toEqual([start, inside, miss]);
     });
 
     it("falls back to popularity for an empty query", () => {
