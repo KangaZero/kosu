@@ -752,6 +752,11 @@ export function inputMode(mods: ModSet): InputMode {
     return "normal";
 }
 
+/** lazer's ModHidden and ModFlashlight adjust the rank: SS and S become their silver versions. */
+export function hasSilverGrades(mods: ModSet): boolean {
+    return mods.has("HD") || mods.has("FL");
+}
+
 export function isAutomated(mods: ModSet): boolean {
     return AUTOMATION_MODS.some((acronym) => mods.has(acronym));
 }

@@ -1,6 +1,6 @@
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary, PlayableBeatmap } from "@/beatmap/types";
-import { type ModSet, sortedMods } from "@/gameplay/mods";
+import { hasSilverGrades, type ModSet, sortedMods } from "@/gameplay/mods";
 import type { ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import type { PlayEntry, PlayOutcome } from "@/storage/PlayLog";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
@@ -9,7 +9,7 @@ import type { UserId } from "@/storage/users";
 /** The live score fields an attempt keeps. */
 export type AttemptScore = Pick<
     ScoreProcessor,
-    "score" | "accuracy" | "maxCombo" | "count300" | "count100" | "count50" | "countMiss" | "judgedCount"
+    "score" | "accuracy" | "maxCombo" | "count300" | "count100" | "count50" | "countMiss" | "judgedCount" | "grade"
 >;
 
 /** One attempt as the player screen knows it when the attempt ends. */
@@ -24,6 +24,8 @@ export interface EndedAttempt {
     /** {@link PlayTimer}'s time for the attempt (ms). */
     readonly playTimeMs: number;
     readonly date: number;
+    /** The pass's performance points, or null (a fail or quit, or pp couldn't be calculated). */
+    readonly pp: number | null;
 }
 
 /**
@@ -64,5 +66,7 @@ export function attemptEntryOf(attempt: EndedAttempt): PlayEntry {
         judgedObjects: score.judgedCount,
         totalObjects: attempt.beatmap.hitObjects.length,
         mods: sortedMods(attempt.mods),
+        grade: score.grade(hasSilverGrades(attempt.mods), attempt.outcome !== "passed"),
+        ...(attempt.outcome === "passed" && attempt.pp !== null && { pp: attempt.pp }),
     };
 }

@@ -12,6 +12,8 @@ function liveScore(overrides: Partial<AttemptScore> = {}): AttemptScore {
         score: 254_000,
         accuracy: 0.93,
         maxCombo: 88,
+        // The processor's rank rules, reduced to what the entry needs: F when failed, silver with HD / FL.
+        grade: (silver: boolean, failed = false) => (failed ? "F" : silver ? "SH" : "S"),
         judgedCount: counts.count300 + counts.count100 + counts.count50 + counts.countMiss,
         ...counts,
         ...overrides,
@@ -38,6 +40,7 @@ describe("attempt recording (lazer SubmittingPlayer's pass / fail / quit submiss
             outcome: "quit",
             playTimeMs: 61_500,
             date: 1_800_000_000_000,
+            pp: null,
         });
         expect(isPlayEntry(entry)).toBe(true);
         expect(entry.beatmapKey).toBe(
@@ -64,7 +67,28 @@ describe("attempt recording (lazer SubmittingPlayer's pass / fail / quit submiss
             outcome: "failed",
             playTimeMs: 1,
             date: 1,
+            pp: null,
         });
         expect(entry.beatmapKey).toBe("t:0|local song|hard");
+    });
+
+    it("keeps a pass's grade (silver with HD) and pp, and gives a quit F and no pp", () => {
+        const attempt = {
+            set: { onlineSetId: 1, title: "Blue Zenith", artist: "xi" },
+            difficulty: { beatmapId: 2, version: "FOUR DIMENSIONS" },
+            beatmap: { hitObjects: new Array(135) },
+            mods: new Set<ModAcronym>(["HD"]),
+            score: liveScore(),
+            userId: KANGA,
+            playTimeMs: 90_000,
+            date: 1_800_000_000_000,
+            pp: 312.4,
+        };
+        const passed = attemptEntryOf({ ...attempt, outcome: "passed" });
+        expect(passed).toMatchObject({ grade: "SH", pp: 312.4 });
+        expect(isPlayEntry(passed)).toBe(true);
+        const quit = attemptEntryOf({ ...attempt, outcome: "quit" });
+        expect(quit.grade).toBe("F");
+        expect(quit.pp).toBeUndefined();
     });
 });
