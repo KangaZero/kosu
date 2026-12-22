@@ -53,17 +53,15 @@ export interface SpinnerBody extends Container {
 /**
  * lazer's OsuLegacySkinTransformer choice, per skin in the chain (the first
  * skin that has spinner art decides): spinner-background → old style;
- * spinner-top (and no background) → new style. Additionally, as in
- * osu!stable, a skin.ini Version below 2 with old-style art
- * (spinner-circle) is old style. Null if no skin has spinner art.
+ * spinner-top (and no background) → new style. osu!stable also chose old
+ * style for a Version below 2 with spinner-circle; lazer doesn't, so
+ * neither does kosu. Null if no skin has spinner art.
  */
 export function spinnerStyle(chain: SkinChain): SpinnerStyle | null {
     for (const l of chain.layers) {
         if (!l.skin || l.textures === false) continue;
         const s = l.skin;
         if (s.texture("spinner-background")) return "old";
-        const version = s.config.version;
-        if (version !== undefined && version < 2 && s.texture("spinner-circle")) return "old";
         if (s.texture("spinner-top")) return "new";
     }
     return null;
