@@ -40,3 +40,18 @@ export interface Vec2 {
 }
 
 export const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Distance from a whole number to the midpoint between it and the next. */
+const HALF = 0.5;
+
+/**
+ * Round to the nearest integer, a tie going to the even neighbour: C#'s
+ * default `Math.Round` (MidpointRounding.ToEven), for values ported from
+ * lazer. JavaScript's `Math.round` sends every tie up instead.
+ */
+export function roundHalfToEven(value: number): number {
+    const floor = Math.floor(value);
+    const fraction = value - floor;
+    if (fraction !== HALF) return Math.round(value);
+    return floor % 2 === 0 ? floor : floor + 1;
+}
