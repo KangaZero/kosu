@@ -2,14 +2,11 @@
  * Settings search matches through `@/core/textMatch`: every word must match
  * the row or the subsection and section it sits in (lazer's SearchContainer),
  * and a word no row has as typed matches loosely ("bakground" finds
- * "Background"). A letter typed on the open panel starts the search; the rest
- * arrives through the hidden input like a paste (one key press costs seconds
- * on the software renderer).
+ * "Background"). A letter typed on the open panel starts the search
+ * (type-to-search); the rest arrives through the hidden input.
  */
 import { expect, test as it, type Page } from "@playwright/test";
-
-/** The one hidden input every kosu text box types through (`TextInputProxy`). */
-const TEXT_INPUT = "input[aria-hidden=true]";
+import { TEXT_INPUT } from "../support/textInput.ts";
 
 /** Boot the game (dev build: window.game exists), open the settings panel and start a search. */
 async function openSearch(page: Page): Promise<void> {
