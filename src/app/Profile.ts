@@ -157,6 +157,14 @@ export class ProfileManager {
         return this.store.byId(id)?.name ?? null;
     }
 
+    /**
+     * The name to show for a score: its user's current name, or the name it
+     * was set under once that user is gone.
+     */
+    playerNameOf(record: { readonly userId: UserId; readonly player: string }): string {
+        return this.nameOf(record.userId) ?? (record.player || DEFAULT_PLAYER_NAME);
+    }
+
     /** A user's profile picture (loaded on first use, shared by every row showing them). */
     avatarOf(id: UserId): Bindable<Texture | null> {
         return this.picturesOf(id).avatar;

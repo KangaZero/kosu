@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
@@ -8,9 +8,10 @@ import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button } from "@/ui/Button";
 import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, icon } from "@/ui/icons";
+import { TextBox } from "@/ui/TextBox";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
-import { KangaColors, KangaMetrics } from "@/ui/theme";
+import { KangaColors, KangaMetrics, KangaStatusColors } from "@/ui/theme";
 
 export interface ConfirmOptions {
     title: string;
@@ -19,6 +20,26 @@ export interface ConfirmOptions {
     cancelText?: string;
     danger?: boolean;
     icon?: IconName;
+}
+
+/** A dialog that asks for one line of text (a name, say) before it confirms. */
+export interface PromptOptions extends Omit<ConfirmOptions, "danger"> {
+    initial: string;
+    placeholder: string;
+    maxLength: number;
+    /** Checked as the player types: the problem to show, or null when the value may be submitted. */
+    validate: (raw: string) => string | null;
+    /** Runs on confirm: resolves the problem to show (the card stays open), or null when it is done. */
+    submit: (raw: string) => Promise<string | null>;
+}
+
+/** The text field of an open prompt. */
+interface PromptField {
+    readonly box: TextBox;
+    readonly hint: Text;
+    readonly confirm: Button;
+    readonly options: PromptOptions;
+    busy: boolean;
 }
 
 /** Card width, px. */
@@ -35,6 +56,11 @@ const GLYPH_SIZE = 26;
 const BUTTON_INSET = 16;
 const BUTTON_HEIGHT = 46;
 const BUTTON_GAP = 8;
+/** Prompt text field height, the gap above it, and the gap to its hint line, px. */
+const FIELD_HEIGHT = 40;
+const FIELD_TOP_GAP = 16;
+const FIELD_HINT_GAP = 6;
+const FIELD_HINT_SIZE = 13;
 /** Card scale the pop-in grows from and the pop-out shrinks to. */
 const COLLAPSED_SCALE = 0.7;
 
@@ -65,17 +91,25 @@ export class DialogOverlay extends Overlay {
         });
     }
 
-    confirm(opts: ConfirmOptions): Promise<boolean> {
-        const run = this.queue.then(() => this.present(opts));
+    confirm(options: ConfirmOptions): Promise<boolean> {
+        const run = this.queue.then(() => this.present(options, null));
         this.queue = run.catch(() => false);
         return run;
     }
 
-    private present(opts: ConfirmOptions): Promise<boolean> {
+    /** Ask for a line of text; resolves true once `submit` accepted it, false when cancelled. */
+    prompt(options: PromptOptions): Promise<boolean> {
+        const run = this.queue.then(() => this.present(options, options));
+        this.queue = run.catch(() => false);
+        return run;
+    }
+
+    private present(options: ConfirmOptions, prompt: PromptOptions | null): Promise<boolean> {
         return new Promise<boolean>((resolve) => {
             this.resolver = resolve;
-            this.build(opts);
+            this.build(options, prompt);
             this.show();
+            this.field?.box.focus();
         });
     }
 
@@ -83,19 +117,24 @@ export class DialogOverlay extends Overlay {
         const r = this.resolver;
         if (!r) return;
         this.resolver = null;
+        // Let go of the keyboard now: the card stays on screen while it pops out.
+        this.field?.box.blur();
+        this.field = null;
         r(v);
         if (this.state.value) this.hide();
     }
 
     private danger = false;
+    private field: PromptField | null = null;
 
-    private build(o: ConfirmOptions): void {
-        this.danger = !!o.danger;
+    private build(options: ConfirmOptions, prompt: PromptOptions | null): void {
+        this.danger = !!options.danger;
+        this.field = null;
         for (const c of this.card.removeChildren()) c.destroy({ children: true });
-        const accent = o.danger ? KangaColors.strokeTo : KangaColors.strokeFrom;
+        const accent = options.danger ? KangaColors.strokeTo : KangaColors.strokeFrom;
         const pad = 28;
-        const titleText = label(o.title, { size: 22, weight: "700", align: "center", wrap: WIDTH - pad * 2 });
-        const body = label(o.text, {
+        const titleText = label(options.title, { size: 22, weight: "700", align: "center", wrap: WIDTH - pad * 2 });
+        const body = label(options.text, {
             size: 14,
             weight: "500",
             color: KangaColors.foreground,
@@ -106,11 +145,13 @@ export class DialogOverlay extends Overlay {
         titleText.anchor.set(ANCHOR_CENTRE, 0);
         body.anchor.set(ANCHOR_CENTRE, 0);
         const ringR = 34;
-        const headerH = pad + ringR * 2 + RING_TITLE_GAP + titleText.height + 10 + body.height + pad;
+        const bodyBottom = pad + ringR * 2 + RING_TITLE_GAP + titleText.height + 10 + body.height;
+        const fieldH = prompt ? FIELD_TOP_GAP + FIELD_HEIGHT + FIELD_HINT_GAP + FIELD_HINT_SIZE : 0;
+        const headerH = bodyBottom + fieldH + pad;
 
         // The edge shows above the card, which starts accentEdgeHeight lower with the same rounded top, so the edge tapers around the corners (as in Button).
         const edge = drawRoundedRect(new Graphics(), 0, 0, WIDTH, headerH, CARD_RADIUS, "top").fill(
-            o.danger ? KangaColors.strokeTo : brandGradient("horizontal")
+            options.danger ? KangaColors.strokeTo : brandGradient("horizontal")
         );
         const cardHeight = headerH - KangaMetrics.accentEdgeHeight;
         const header = new Box({ color: KangaColors.card, radius: CARD_RADIUS, corners: "top" }, WIDTH, cardHeight);
@@ -127,27 +168,38 @@ export class DialogOverlay extends Overlay {
         hexagons.y = KangaMetrics.accentEdgeHeight;
         const ring = new Graphics().circle(0, 0, ringR).stroke({ width: 4, fill: brandGradient("diagonal") });
         ring.position.set(WIDTH / 2, pad + ringR);
-        const glyph = icon(o.icon ?? (o.danger ? "warning" : "question"), GLYPH_SIZE, accent);
+        const glyph = icon(options.icon ?? (options.danger ? "warning" : "question"), GLYPH_SIZE, accent);
         glyph.position.copyFrom(ring.position);
         titleText.position.set(WIDTH / 2, pad + ringR * 2 + RING_TITLE_GAP);
         body.position.set(WIDTH / 2, titleText.y + titleText.height + 10);
         this.card.addChild(edge, header, hexagons, ring, glyph, titleText, body);
+        // Enter on a refused name keeps the caret, so the player can fix it without clicking back in.
+        const box = prompt
+            ? new TextBox({ placeholder: prompt.placeholder, maxLength: prompt.maxLength, keepFocusOnCommit: true })
+            : null;
+        const hint = label("", { size: FIELD_HINT_SIZE, weight: "500", color: KangaStatusColors.danger });
+        if (box) {
+            box.resize(WIDTH - pad * 2, FIELD_HEIGHT);
+            box.position.set(pad, bodyBottom + FIELD_TOP_GAP);
+            hint.position.set(pad, box.y + FIELD_HEIGHT + FIELD_HINT_GAP);
+            this.card.addChild(box, hint);
+        }
 
         const footer = new Box({ color: KangaColors.background, radius: CARD_RADIUS, corners: "bottom" });
         this.card.addChild(footer);
         let y = headerH + BUTTON_INSET;
-        const confirm = new Button(o.confirmText, {
+        const confirm = new Button(options.confirmText, {
             color: accent,
             width: WIDTH - BUTTON_INSET * 2,
             height: BUTTON_HEIGHT,
             driftTexture: this.game.skin.tex("hexagonOutline"),
             fontSize: 16,
-            selectSample: o.danger ? "UI/dialog-dangerous-select" : "UI/dialog-ok-select",
+            selectSample: options.danger ? "UI/dialog-dangerous-select" : "UI/dialog-ok-select",
         });
         confirm.position.set(BUTTON_INSET, y);
-        confirm.onActivate = () => this.settle(true);
+        confirm.onActivate = () => (this.field ? void this.submitField() : this.settle(true));
         y += BUTTON_HEIGHT + BUTTON_GAP;
-        const cancel = new Button(o.cancelText ?? "Cancel", {
+        const cancel = new Button(options.cancelText ?? "Cancel", {
             color: KangaColors.border,
             width: WIDTH - BUTTON_INSET * 2,
             height: BUTTON_HEIGHT,
@@ -160,6 +212,14 @@ export class DialogOverlay extends Overlay {
         footer.position.set(0, headerH);
         footer.resize(WIDTH, y - headerH);
         this.card.addChild(confirm, cancel);
+        if (box && prompt) {
+            const field: PromptField = { box, hint, confirm, options: prompt, busy: false };
+            this.field = field;
+            box.changed.add(() => this.checkField(field));
+            box.committed.add(() => void this.submitField());
+            box.setValue(prompt.initial, false);
+            this.checkField(field);
+        }
         this.card.pivot.set(WIDTH / 2, y / 2);
         this.place();
         // Keep text crisp-wrapped even if styles were cached at other widths.
@@ -171,6 +231,34 @@ export class DialogOverlay extends Overlay {
             wrap: WIDTH - pad * 2,
             lineHeight: 20,
         });
+    }
+
+    /** Show the typed value's problem, and allow confirming only when it has none. */
+    private checkField(field: PromptField): void {
+        const problem = field.options.validate(field.box.value);
+        // An empty field only disables confirming: no error before the player has typed.
+        field.hint.text = field.box.value === "" ? "" : (problem ?? "");
+        field.confirm.enabled = problem === null && !field.busy;
+    }
+
+    /** Hand the typed value to `submit`; close on success, or show why it was refused and stay open. */
+    private async submitField(): Promise<void> {
+        const field = this.field;
+        if (!field || field.busy || field.options.validate(field.box.value) !== null) return;
+        field.busy = true;
+        field.confirm.enabled = false;
+        const problem = await field.options.submit(field.box.value);
+        field.busy = false;
+        // Cancelled, or replaced by the next dialog, while submit ran.
+        if (this.field !== field) return;
+        if (problem === null) {
+            this.settle(true);
+            return;
+        }
+        this.game.uiSounds.play("UI/generic-error");
+        field.hint.text = problem;
+        field.confirm.enabled = true;
+        field.box.focus();
     }
 
     private place(): void {
@@ -194,6 +282,10 @@ export class DialogOverlay extends Overlay {
     }
 
     override onKey(_e: KeyboardEvent, action: Action | null): boolean {
+        if (action === "select" && this.field) {
+            void this.submitField();
+            return true;
+        }
         if (action === "select" && !this.danger) {
             this.game.uiSounds.play("UI/dialog-ok-select");
             this.settle(true);

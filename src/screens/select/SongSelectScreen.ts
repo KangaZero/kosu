@@ -29,7 +29,6 @@ import { filterSets, parseQuery, sortEntries } from "@/screens/select/filter";
 import { LocalLeaderboard, scoreKeyFor } from "@/screens/select/Leaderboard";
 import { ManageCollectionsDialog } from "@/screens/select/ManageCollectionsDialog";
 import { collections } from "@/storage/Collections";
-import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import { ContextMenu } from "@/ui/ContextMenu";
 import { label } from "@/ui/text";
@@ -521,55 +520,58 @@ export class SongSelectScreen extends Screen {
     }
 
     /** lazer's "Export" (LegacyScoreExporter): the score as an osu! .osr replay. */
-    private async exportReplay(r: ScoreRecord): Promise<void> {
-        const sel = this.current;
-        if (!sel || r.id === undefined || scoreKeyFor(sel.set, sel.diff) !== r.beatmapKey) return;
+    private async exportReplay(score: ScoreRecord): Promise<void> {
+        const selection = this.current;
+        if (!selection || score.id === undefined || scoreKeyFor(selection.set, selection.diff) !== score.beatmapKey)
+            return;
         try {
-            const data = await this.game.scores.replay(r.id);
+            const data = await this.game.scores.replay(score.id);
             if (!data) throw new Error("this score has no replay");
-            const archive = await this.game.library.openArchive(sel.set.key);
+            const archive = await this.game.library.openArchive(selection.set.key);
             // osu! finds the beatmap by the .osu file's MD5.
-            const osu = await archive.readBytes(sel.diff.file);
+            const osu = await archive.readBytes(selection.diff.file);
             const osr = encodeOsr({
                 beatmapMd5: md5Hex(osu),
-                player: r.player || DEFAULT_PLAYER_NAME,
-                count300: r.count300,
-                count100: r.count100,
-                count50: r.count50,
-                countMiss: r.countMiss,
-                countGeki: r.countGeki,
-                countKatu: r.countKatu,
-                score: r.score,
-                maxCombo: r.maxCombo,
+                player: this.game.profile.playerNameOf(score),
+                count300: score.count300,
+                count100: score.count100,
+                count50: score.count50,
+                countMiss: score.countMiss,
+                countGeki: score.countGeki,
+                countKatu: score.countKatu,
+                score: score.score,
+                maxCombo: score.maxCombo,
                 // Older scores predate the stored flag: judge them against the summary's max combo.
-                perfect: r.perfect ?? (r.countMiss === 0 && r.maxCombo >= sel.diff.maxCombo),
-                mods: r.mods,
-                date: r.date,
+                perfect: score.perfect ?? (score.countMiss === 0 && score.maxCombo >= selection.diff.maxCombo),
+                mods: score.mods,
+                date: score.date,
                 events: decodeReplay(data),
             });
-            const d = new Date(r.date);
-            const pad = (n: number) => String(n).padStart(2, "0");
-            const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
-            const stem = `${r.player || DEFAULT_PLAYER_NAME} - ${sel.set.artist} - ${sel.set.title} [${sel.diff.version}] (${stamp})`;
+            const played = new Date(score.date);
+            const pad = (value: number) => String(value).padStart(2, "0");
+            const stamp = `${played.getFullYear()}-${pad(played.getMonth() + 1)}-${pad(played.getDate())}_${pad(played.getHours())}-${pad(played.getMinutes())}`;
+            const stem = `${this.game.profile.playerNameOf(score)} - ${selection.set.artist} - ${selection.set.title} [${selection.diff.version}] (${stamp})`;
             downloadBlob(new Blob([osr], { type: "application/octet-stream" }), `${safeFilename(stem, "replay")}.osr`);
-        } catch (e) {
-            console.warn("replay export failed", e);
-            this.game.notifications.error(`Couldn't export the replay: ${e instanceof Error ? e.message : String(e)}`);
+        } catch (error) {
+            console.warn("replay export failed", error);
+            this.game.notifications.error(
+                `Couldn't export the replay: ${error instanceof Error ? error.message : String(error)}`
+            );
         }
     }
 
     /** lazer's LocalScoreDeleteDialog. */
-    private async confirmDeleteScore(r: ScoreRecord): Promise<void> {
-        if (r.id === undefined) return;
+    private async confirmDeleteScore(score: ScoreRecord): Promise<void> {
+        if (score.id === undefined) return;
         const ok = await this.game.dialog.confirm({
             title: "Delete this score?",
-            text: `${r.player || DEFAULT_PLAYER_NAME}'s ${formatAccuracy(r.accuracy)} play on ${r.title} [${r.version}] will be deleted, along with its replay.`,
+            text: `${this.game.profile.playerNameOf(score)}'s ${formatAccuracy(score.accuracy)} play on ${score.title} [${score.version}] will be deleted, along with its replay.`,
             confirmText: "Yes, delete it",
             cancelText: "No, keep it",
             danger: true,
             icon: "trash",
         });
-        if (ok) await this.game.scores.delete(r.id);
+        if (ok) await this.game.scores.delete(score.id);
     }
 
     // ------------------------------------------------------------------
