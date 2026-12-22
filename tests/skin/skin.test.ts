@@ -191,6 +191,15 @@ describe("legacy skins and the chain", () => {
         expect(skin.config.name).toBe("Nested");
     });
 
+    it("reads a UTF-16 skin.ini, as lazer's StreamReader does from its byte order mark", async () => {
+        const text = "\uFEFF[General]\r\nName: 蜜柑\r\nCursorRotate: 0";
+        const view = new DataView(new ArrayBuffer(text.length * 2));
+        for (let unit = 0; unit < text.length; unit++) view.setUint16(unit * 2, text.charCodeAt(unit), true);
+        const source: SkinFiles = { files: ["skin.ini"], readBytes: async () => new Uint8Array(view.buffer) };
+        const skin = await LegacySkin.load(source, null, { textures: false, samples: false });
+        expect(skin.config).toMatchObject({ name: "蜜柑", cursorRotate: false });
+    });
+
     it("finds that folder in a macOS zip too (resource forks under __MACOSX/ aren't a second folder)", async () => {
         const skin = await LegacySkin.load(
             files({

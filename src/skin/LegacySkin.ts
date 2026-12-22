@@ -1,6 +1,7 @@
 import { BufferImageSource, Texture } from "pixi.js";
 import { STABLE_UI_SAMPLE_NAMES } from "@/audio/stableUISounds";
 import { archiveFilePaths } from "@/beatmap/archive";
+import { decodeTextFile } from "@/core/textFile";
 import type { KosuSkinExtras } from "@/skin/kosu/elements";
 import type { PackedImage } from "@/skin/kosu/generate";
 import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
@@ -222,7 +223,7 @@ export class LegacySkin {
             const ini = lookup.get("skin.ini");
             if (ini) {
                 try {
-                    const reading = readSkinIni(new TextDecoder("utf-8").decode(await source.readBytes(ini)));
+                    const reading = readSkinIni(decodeTextFile(await source.readBytes(ini)));
                     config = reading.config;
                     reportSkinIniWarnings(ini, reading.warnings);
                 } catch {

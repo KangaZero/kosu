@@ -11,6 +11,7 @@
  */
 import { type UnzipFileInfo, unzip, unzipSync } from "fflate";
 import { OffThreadInflater } from "@/beatmap/inflate";
+import { decodeTextFile } from "@/core/textFile";
 import { elementAt } from "@/core/typeHelpers";
 
 /** Entries of this many kilobytes and up (uncompressed) are inflated off the main thread. */
@@ -215,8 +216,9 @@ export class OszArchive {
         });
     }
 
+    /** A text file (.osu, .osb, skin.ini), UTF-8 unless a byte order mark says UTF-16, as lazer reads them. */
     async readText(name: string): Promise<string> {
-        return new TextDecoder("utf-8").decode(await this.readBytes(name));
+        return decodeTextFile(await this.readBytes(name));
     }
 
     async readBlob(name: string, mime?: string): Promise<Blob> {
