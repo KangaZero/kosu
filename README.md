@@ -216,13 +216,14 @@ on **[osu!lazer](https://github.com/ppy/osu)** by ppy and contributors.
 
 ### Licences
 
-| What                                                                                                  | Licence                                                         | Where                        |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------- |
-| Menu cursor and cursor trail textures, from [ppy/osu-resources](https://github.com/ppy/osu-resources) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | `public/assets/skin/cursor/` |
-| Other media by [ppy](https://github.com/ppy/) and others                                              | Their own; check before reuse                                   | `public/assets/`, `art/`     |
-| [Exo 2](https://fonts.google.com/specimen/Exo+2)                                                      | SIL OFL 1.1 (`public/assets/fonts/Exo2-OFL.txt`)                | `public/assets/fonts/`       |
-| [Font Awesome Free](https://fontawesome.com)                                                          | Icons CC BY 4.0, font SIL OFL 1.1                               | icon font (subset at build)  |
-| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)                       | MIT (`public/vendor/SignalsmithStretch.LICENSE.txt`)            | `public/vendor/`             |
+| What                                                                                                                                                                                                    | Licence                                                         | Where                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Cursor textures, menu background, interface sounds and default hitsounds, from [osu!resources](https://github.com/ppy/osu-resources) by ppy Pty Ltd and contributors (some sounds converted to MP3/OGG) | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | `public/assets/skin/`, `public/assets/samples/`, `public/assets/skins/default/` |
+| Venera bitmap font, inherited from wosu!                                                                                                                                                                | Not confirmed                                                   | `public/assets/fonts/venera*`                                                   |
+| Other media                                                                                                                                                                                             | Their own; check before reuse                                   | `art/`                                                                          |
+| [Exo 2](https://fonts.google.com/specimen/Exo+2)                                                                                                                                                        | SIL OFL 1.1 (`public/assets/fonts/Exo2-OFL.txt`)                | `public/assets/fonts/`                                                          |
+| [Font Awesome Free](https://fontawesome.com)                                                                                                                                                            | Icons CC BY 4.0, font SIL OFL 1.1                               | icon font (subset at build)                                                     |
+| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)                                                                                                                         | MIT (`public/vendor/SignalsmithStretch.LICENSE.txt`)            | `public/vendor/`                                                                |
 
 Beatmaps come from the community mirrors above and belong to their mappers and
 artists.
@@ -231,4 +232,4 @@ kosu is not affiliated with or endorsed by ppy. osu! is a trademark of ppy Pty L
 
 ## License
 
-The code is released under the [MIT License](./LICENSE).
+The code is released under the [MIT License](./LICENSE). The media in `public/assets/` keeps its own licences: see [Licences](#licences) and `public/assets/NOTICE.md`, which ships with the site.
