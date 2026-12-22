@@ -319,6 +319,7 @@ export class PlayerLoaderScreen extends Screen {
             const customFiles = data.hitObjects.map((h) => h.hitSample.filename).filter(Boolean);
             this.beatmapSkin = await LegacySkin.load(archive, g.audio.context, {
                 ini: false,
+                highResolution: false,
                 customSampleFiles: customFiles,
             });
             if (this.cancelled) return this.handBackTrack();

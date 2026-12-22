@@ -216,6 +216,23 @@ describe("legacy skins and the chain", () => {
         expect(read.sort()).toEqual(["fonts/score-0.png", "hitcircle.png", "skin.ini"]);
     });
 
+    it("prefers @2x images, but a beatmap skin reads 1x only (lazer's LegacyBeatmapSkin)", async () => {
+        const readWith = async (highResolution: boolean) => {
+            const read: string[] = [];
+            const source: SkinFiles = {
+                files: ["hitcircle.png", "hitcircle@2x.png", "approachcircle@2x.png"],
+                readBytes: async (path) => {
+                    read.push(path);
+                    return new Uint8Array();
+                },
+            };
+            await LegacySkin.load(source, null, { ini: false, samples: false, highResolution });
+            return read.sort();
+        };
+        expect(await readWith(true)).toEqual(["approachcircle@2x.png", "hitcircle@2x.png"]);
+        expect(await readWith(false)).toEqual(["hitcircle.png"]);
+    });
+
     it("falls through layers per setting, and skips disabled config", async () => {
         const top = await LegacySkin.load(files({ "skin.ini": "[General]\nCursorRotate: 0" }), null, {
             textures: false,

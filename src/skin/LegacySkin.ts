@@ -30,6 +30,11 @@ export interface LegacySkinOptions {
     /** Read skin.ini (beatmap skins don't: their colours come from the .osu). */
     ini?: boolean;
     textures?: boolean;
+    /**
+     * Use @2x images (drawn at half size). Off for beatmap skins, which
+     * lazer reads at 1x only (LegacyBeatmapSkin.AllowHighResolutionSprites).
+     */
+    highResolution?: boolean;
     samples?: boolean;
     /** Sample files hit objects name directly (osu!'s per-object filename). */
     customSampleFiles?: Iterable<string>;
@@ -242,6 +247,7 @@ export class LegacySkin {
                 const r = rel(f);
                 let stem = (r.includes("/") ? r.slice(0, r.lastIndexOf(".")) : stripExt(r)).toLowerCase();
                 const hi = stem.endsWith(HIGH_RES_SUFFIX);
+                if (hi && !(opts.highResolution ?? true)) continue;
                 if (hi) stem = stem.slice(0, -HIGH_RES_SUFFIX.length);
                 if (!wanted(stem)) continue;
                 const cur = picks.get(stem);
