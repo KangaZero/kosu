@@ -14,6 +14,7 @@ import { type Overlay, OverlayManager } from "@/app/Overlay";
 import { ProfileManager } from "@/app/Profile";
 import { type Screen, ScreenStack } from "@/app/Screen";
 import { TAB_ICON_SELECTOR, TabIcon } from "@/app/TabIcon";
+import { UserStatistics } from "@/app/UserStatistics";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { resolveAssetUrl } from "@/audio/base";
 import { MusicTrack } from "@/audio/MusicTrack";
@@ -141,6 +142,8 @@ export class Game {
     readonly dialog: DialogOverlay;
     /** The local player's name, picture and banner. */
     readonly profile: ProfileManager;
+    /** The current user's statistics, recomputed as they play (watched from boot). */
+    readonly statistics: UserStatistics;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
 
     private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
@@ -289,6 +292,7 @@ export class Game {
             this.plays.removeUser(id);
         });
         this.scores.cleared.add(() => this.plays.forgetAll());
+        this.statistics = new UserStatistics({ user: this.profile.current, plays: this.plays, scores: this.scores });
         this.profile.pictureUnreadable.add((user, kind) => {
             const picture = kind === "avatar" ? "profile picture" : "banner";
             const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;
@@ -348,7 +352,9 @@ export class Game {
             this.profile.init().catch((e) => console.error("profile init failed", e)),
             this.plays.init().catch((error) => console.error("play log init failed", error)),
         ]);
-        void this.seedPlayLog();
+        // Statistics are watched once seeding settles (seedPlayLog never rejects): each seeded entry would
+        // otherwise recompute them. Game lives as long as the page, so the watch is never undone.
+        void this.seedPlayLog().then(() => this.statistics.watch());
         this.warnWhenStorageIsTemporary((await openAppDatabase()).persistent);
         // Imported skins and the selected one load in the background (applies from the next play).
         void this.skins.attach(this).catch((e) => console.error("skin store init failed", e));

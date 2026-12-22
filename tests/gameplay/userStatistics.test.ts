@@ -13,6 +13,7 @@ import {
     totalPerformance,
     totalPlayTimeMs,
     totalScore,
+    userStatisticsOf,
 } from "@/gameplay/userStatistics";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { ScoreRecord } from "@/storage/ScoreStore";
@@ -204,5 +205,15 @@ describe("history", () => {
     it("lists the latest attempts first", () => {
         const plays = [play({ date: START }), play({ date: START + 2 * SECOND }), play({ date: START + SECOND })];
         expect(recentPlays(plays, 2).map((entry) => entry.date)).toEqual([START + 2 * SECOND, START + SECOND]);
+    });
+});
+
+describe("userStatisticsOf: one user's profile numbers", () => {
+    it("counts plays and hits per play from counted plays, total hits from every attempt", () => {
+        const plays = [play(), play({ outcome: "failed", playTimeMs: 3_000, date: START + SECOND })];
+        const snapshot = userStatisticsOf(KANGA, plays, [score({ pp: 100 })]);
+        expect(snapshot).toMatchObject({ userId: KANGA, playCount: 1, totalHits: 200, hitsPerPlay: 200 });
+        expect(snapshot.performance.pp).toBeCloseTo(102.083, 3);
+        expect(snapshot.recentPlays).toHaveLength(2);
     });
 });

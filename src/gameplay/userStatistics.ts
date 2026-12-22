@@ -17,6 +17,7 @@ import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { AUTOMATION_MODS, type ModAcronym, type ModSettingsMap, RATE_MODS } from "@/gameplay/mods";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { Grade, ScoreRecord } from "@/storage/ScoreStore";
+import type { UserId } from "@/storage/users";
 
 // ── Classic score (lazer Scoring/Legacy/ScoreInfoExtensions.convertStandardisedToClassic, osu! ruleset) ──
 
@@ -259,4 +260,51 @@ export function mostPlayed(counted: readonly PlayEntry[]): MostPlayed[] {
 /** The latest attempts (failed and quit included), newest first. */
 export function recentPlays(plays: readonly PlayEntry[], limit: number): PlayEntry[] {
     return [...plays].sort((first, second) => second.date - first.date).slice(0, limit);
+}
+
+// ── One user's statistics, as the profile shows them ──
+
+/** How many recent attempts a snapshot keeps: osu-web's cap on one page of recent scores (`limit` ≤ 100). */
+export const RECENT_PLAY_LIMIT = 100;
+
+export interface UserStatisticsSnapshot {
+    userId: UserId;
+    playCount: number;
+    totalScore: number;
+    rankedScore: number;
+    totalHits: number;
+    hitsPerPlay: number;
+    maximumCombo: number;
+    /** Local pp and weighted accuracy (0..100). */
+    performance: TotalPerformance;
+    grades: Record<CountedGrade, number>;
+    playTimeMs: number;
+    monthlyPlayCounts: MonthlyPlays[];
+    mostPlayed: MostPlayed[];
+    recentPlays: PlayEntry[];
+}
+
+/** Every statistic for one user, from their play log entries and saved scores. */
+export function userStatisticsOf(
+    userId: UserId,
+    plays: readonly PlayEntry[],
+    scores: readonly ScoreRecord[]
+): UserStatisticsSnapshot {
+    const counted = countedPlays(plays);
+    const hits = totalHits(plays);
+    return {
+        userId,
+        playCount: counted.length,
+        totalScore: totalScore(plays),
+        rankedScore: rankedScore(scores),
+        totalHits: hits,
+        hitsPerPlay: hitsPerPlay(hits, counted.length),
+        maximumCombo: maximumCombo(scores),
+        performance: totalPerformance(scores),
+        grades: gradeCounts(scores),
+        playTimeMs: totalPlayTimeMs(plays),
+        monthlyPlayCounts: monthlyPlayCounts(counted),
+        mostPlayed: mostPlayed(counted),
+        recentPlays: recentPlays(plays, RECENT_PLAY_LIMIT),
+    };
 }
