@@ -20,9 +20,10 @@ import {
     withSettings,
 } from "@/gameplay/mods";
 import { GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
-import { type AppDatabase, openAppDatabase } from "@/storage/idb";
+import type { AppDatabase } from "@/storage/idb";
 import { type LegacyHistoryEntry, type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
+import type { UserId } from "@/storage/users";
 
 /** osu! grades; X = SS, H suffix = silver (Hidden/Flashlight). */
 export type Grade = (typeof GRADES)[number];
@@ -56,7 +57,10 @@ export interface ScoreRecord {
     /** A full combo, judged against the played beatmap when it was set (absent on older scores). */
     perfect?: boolean;
     date: number;
+    /** The player's name when it was set (a watched replay keeps its own); shown when the user is gone. */
     player: string;
+    /** The local user it belongs to (UserStore); rows without one are refused. */
+    userId: UserId;
     /** Imported from the old site's history (no hit counts). */
     legacy?: boolean;
     /** Gameplay mechanics the score was set with (absent: set before they were recorded). */
@@ -96,6 +100,8 @@ export function isScoreRecord(row: unknown): row is ScoreRecord {
         SCORE_OPTIONAL_NUMBER_FIELDS.every((field) => optional(field, Number.isFinite)) &&
         SCORE_OPTIONAL_FLAG_FIELDS.every((field) => optional(field, (value) => typeof value === "boolean")) &&
         typeof row.passed === "boolean" &&
+        typeof row.userId === "string" &&
+        row.userId.length > 0 &&
         isOneOf(GRADES, row.grade) &&
         Array.isArray(row.mods) &&
         row.mods.every(isModAcronym) &&
@@ -137,8 +143,8 @@ function legacyMods(s: unknown): ModAcronym[] {
     return sortedMods(parseLegacyModString(str));
 }
 
-/** Convert one old `playhistory1000` row; null when unusable. */
-export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
+/** Convert one old `playhistory1000` row for `userId`; null when unusable. */
+export function migrateHistoryEntry(h: LegacyHistoryEntry, userId: UserId): ScoreRecord | null {
     const title = String(h.title ?? "").trim();
     const version = String(h.version ?? "").trim();
     if (!title && !h.bid) return null;
@@ -168,6 +174,7 @@ export function migrateHistoryEntry(h: LegacyHistoryEntry): ScoreRecord | null {
         passed: grade !== "F",
         date: num(h.time, 0) || 0,
         player: DEFAULT_PLAYER_NAME,
+        userId,
         legacy: true,
     };
 }
@@ -204,18 +211,20 @@ export interface ScoreStoreOptions {
 
 export class ScoreStore {
     readonly changed = new Signal<[record: ScoreRecord]>();
-    /** Scores were deleted (one, or all). */
+    /** Scores were deleted (one, a user's, or all). */
     readonly removed = new Signal<[]>();
     private records: ScoreRecord[] = [];
     private readonly legacySource: LegacySource;
     /** The database, once the stored scores are loaded from it (the first call loads them). */
     private readonly database = once(() => this.load());
-    /** topLocalGrades of `records`, rebuilt lazily after any change. */
-    private grades: Map<string, Grade> | null = null;
+    /** topLocalGrades of each user's records, rebuilt lazily after any change. */
+    private grades = new Map<UserId, Map<string, Grade>>();
     private loaded = false;
 
     constructor(
-        private readonly dbSource: AppDatabase | Promise<AppDatabase> = openAppDatabase(),
+        private readonly dbSource: AppDatabase | Promise<AppDatabase>,
+        /** Who the old site's history belongs to when it is imported (the current user, once loaded). */
+        private readonly owner: () => Promise<UserId>,
         options: ScoreStoreOptions = {}
     ) {
         this.legacySource = options.legacy ?? readLegacyData;
@@ -241,8 +250,9 @@ export class ScoreStore {
             database.store("kv"),
             "scores",
             async (data) => {
+                const userId = await this.owner();
                 for (const h of data.history) {
-                    const rec = migrateHistoryEntry(h);
+                    const rec = migrateHistoryEntry(h, userId);
                     if (!rec) continue;
                     // Skip duplicates if a partial earlier run already wrote it.
                     if (this.records.some((r) => r.legacy && r.date === rec.date && r.beatmapKey === rec.beatmapKey))
@@ -254,7 +264,7 @@ export class ScoreStore {
             this.legacySource
         );
         this.loaded = true;
-        this.grades = null;
+        this.grades.clear();
         return database;
     }
 
@@ -263,14 +273,26 @@ export class ScoreStore {
      * TopLocalRank), synchronously for song select's panels; null until
      * the store has loaded. Kept current as scores are added or deleted.
      */
-    topGrade(key: string): Grade | null {
+    topGrade(key: string, userId: UserId): Grade | null {
         if (!this.loaded) return null;
-        this.grades ??= topLocalGrades(this.records);
-        return this.grades.get(key) ?? null;
+        let grades = this.grades.get(userId);
+        if (!grades) {
+            grades = topLocalGrades(this.records.filter((record) => record.userId === userId));
+            this.grades.set(userId, grades);
+        }
+        return grades.get(key) ?? null;
     }
 
-    /** Persist a new record, with its encoded replay if any; resolves with it (id assigned). */
+    /**
+     * Persist a new record, with its encoded replay if any; resolves with it
+     * (id assigned). Rejects a record that fails {@link isScoreRecord} (no
+     * `userId`, say) without storing anything.
+     */
     async add(record: ScoreRecord, replay: Uint8Array | undefined): Promise<ScoreRecord> {
+        if (!isScoreRecord(record)) {
+            console.error("[scores] refused a score that fails the record check", record);
+            throw new Error("score record is incomplete");
+        }
         const database = await this.database();
         const rec: ScoreRecord = { ...record, mods: [...record.mods] };
         delete rec.id;
@@ -293,7 +315,7 @@ export class ScoreStore {
             console.warn("[scores] save failed", e);
         }
         this.records.push(rec);
-        this.grades = null;
+        this.grades.clear();
         this.changed.emit(rec);
         return rec;
     }
@@ -314,6 +336,19 @@ export class ScoreStore {
         return [...this.records];
     }
 
+    /** One user's scores, oldest first. */
+    async forUser(userId: UserId): Promise<ScoreRecord[]> {
+        await this.database();
+        return this.records.filter((record) => record.userId === userId);
+    }
+
+    /** Forget a removed user's scores (UserStore.remove has already deleted them from the database). */
+    removeUser(userId: UserId): void {
+        this.records = this.records.filter((record) => record.userId !== userId);
+        this.grades.clear();
+        this.removed.emit();
+    }
+
     /** A score's encoded replay (see gameplay/replay), or null when it has none. */
     async replay(id: number): Promise<Uint8Array | null> {
         const database = await this.database();
@@ -329,7 +364,7 @@ export class ScoreStore {
     async delete(id: number): Promise<void> {
         const database = await this.database();
         this.records = this.records.filter((r) => r.id !== id);
-        this.grades = null;
+        this.grades.clear();
         try {
             await database.writeTogether(["scores", "replays"], async (transaction) => {
                 await transaction.store("scores").delete(id);
@@ -341,14 +376,16 @@ export class ScoreStore {
         this.removed.emit();
     }
 
+    /** Delete every user's scores, replays and play log. */
     async clear(): Promise<void> {
         const database = await this.database();
         this.records = [];
-        this.grades = null;
+        this.grades.clear();
         try {
-            await database.writeTogether(["scores", "replays"], async (transaction) => {
+            await database.writeTogether(["scores", "replays", "plays"], async (transaction) => {
                 await transaction.store("scores").clear();
                 await transaction.store("replays").clear();
+                await transaction.store("plays").clear();
             });
         } finally {
             this.removed.emit();

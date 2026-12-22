@@ -7,6 +7,7 @@ import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
+import { userErrorMessage } from "@/storage/users";
 import { Avatar } from "@/ui/Avatar";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
@@ -199,8 +200,8 @@ export class ProfileOverlay extends Overlay {
             width: SAVE_BUTTON_WIDTH,
             height: NAME_ROW_HEIGHT,
         });
-        this.saveName.onActivate = () => this.commitName();
-        this.nameBox.committed.add(() => this.commitName());
+        this.saveName.onActivate = () => void this.commitName();
+        this.nameBox.committed.add(() => void this.commitName());
         this.nameBox.changed.add((v) => this.updateNameHint(v));
         this.nameHint = label("", { size: 13, weight: "600" });
         const btn = (text: string, icon: "upload" | "trash" | "image", color: number) =>
@@ -389,17 +390,21 @@ export class ProfileOverlay extends Overlay {
         this.saveName.enabled = check.ok && !same;
     }
 
-    private commitName(): void {
-        const check = this.game.profile.rename(this.nameBox.value);
-        if (!check.ok) {
+    private async commitName(): Promise<void> {
+        const result = await this.game.profile.rename(this.nameBox.value);
+        if (!result.ok) {
             this.game.uiSounds.play("UI/generic-error");
-            this.updateNameHint(this.nameBox.value);
+            if (result.error.code === "storage-failed") this.game.notifications.error(userErrorMessage(result.error));
+            this.nameHint.text = userErrorMessage(result.error);
+            this.nameHint.tint = KangaStatusColors.danger;
+            this.saveName.enabled = false;
             return;
         }
-        this.nameBox.setValue(check.name, false);
+        const { name } = result.value;
+        this.nameBox.setValue(name, false);
         this.nameBox.blur();
-        this.updateNameHint(check.name);
-        this.game.notifications.success(`Your name is now ${check.name}.`);
+        this.updateNameHint(name);
+        this.game.notifications.success(`Your name is now ${name}.`);
     }
 
     private updateButtons(): void {

@@ -369,6 +369,8 @@ const oppositeCorner = (i: number): number => (i + 2) % CORNER_COUNT;
  */
 export class SkinEditorScreen extends Screen {
     override readonly hideToolbar = true;
+    /** Its preview plays as the current user. */
+    override readonly userBusyReason = "editor";
 
     private readonly previewRoot = new Container();
     private readonly frame = new Graphics();

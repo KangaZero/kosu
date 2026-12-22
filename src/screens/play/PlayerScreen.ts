@@ -72,6 +72,7 @@ import type { SkinChain } from "@/skin/SkinChain";
 import { beatmapOffsets, offsetKeyFor } from "@/storage/BeatmapOffsets";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
+import type { UserId } from "@/storage/users";
 import { label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
 
@@ -200,6 +201,8 @@ interface PlaySession {
 export class PlayerScreen extends Screen {
     override readonly hideToolbar = true;
     override readonly showMenuCursor = false;
+    /** A play belongs to the user who started it. */
+    override readonly userBusyReason = "gameplay";
     /**
      * Settings may be opened (Ctrl+O) while paused, resuming or failed
      * (lazer's OverlayActivation.UserTriggered while not playing); they apply live.
@@ -266,6 +269,8 @@ export class PlayerScreen extends Screen {
     private released = false;
     /** build() has run (or thrown part-way); it never runs twice. */
     private buildStarted = false;
+    /** Who is playing, fixed when the play is built: the score belongs to them even if something switched since. */
+    private userId: UserId | null = null;
     /** Everything build() makes, set once it all exists: null before then, and after a build that threw. */
     private session: PlaySession | null = null;
     /** Backing, video and storyboard in the background layer (null until built). */
@@ -315,6 +320,7 @@ export class PlayerScreen extends Screen {
         if (this.buildStarted) return;
         this.buildStarted = true;
         const g = this.game;
+        this.userId = g.profile.currentId;
         const o = this.options;
         const mods = o.mods;
         this.mode = inputMode(mods);
@@ -1595,7 +1601,8 @@ export class PlayerScreen extends Screen {
 
     private async saveScore(result: ScoreResult, replay: ReplayInfo): Promise<void> {
         try {
-            await submitScore(this.game.scores, result, replay);
+            if (!this.userId) throw new Error("the play was never built, so it has no user");
+            await submitScore(this.game.scores, result, replay, this.userId);
         } catch (error) {
             console.warn("saving score failed", error);
             this.game.notifications.error("Your score could not be saved.");

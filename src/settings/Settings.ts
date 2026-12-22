@@ -8,7 +8,6 @@ import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
 import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
 import { DEFAULT_KOSU_SKIN, type KosuSkinOptions, sanitizeKosuSkin } from "@/skin/kosu/options";
 import { readLegacySettings } from "@/storage/legacy";
-import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { safeLocalStorage } from "@/storage/safeStorage";
 
 /** Which renderer to ask for: "auto" tries WebGPU, then WebGL. */
@@ -257,7 +256,8 @@ export class GameSettings {
     readonly selectedMods = new Bindable<readonly ModAcronym[]>([]);
     /** Customised settings of the selected mods (sanitized by Game when applied). */
     readonly modSettings = new Bindable<Readonly<Record<string, unknown>>>({});
-    readonly playerName = new Bindable(DEFAULT_PLAYER_NAME);
+    /** The local user who played last (a UserStore id; empty until the first user exists). */
+    readonly currentUserId = new Bindable("");
     readonly songSort = new Bindable<SongSort>("title");
     readonly lastBeatmap = new Bindable<string>("");
     /** First-launch beatmaps were downloaded (lazer's bundled beatmaps). */
@@ -340,7 +340,7 @@ export class GameSettings {
                 k === "selectedMods" ||
                 k === "modSettings" ||
                 k === "lastBeatmap" ||
-                k === "playerName" ||
+                k === "currentUserId" ||
                 k === "bundledBeatmapsFetched" ||
                 k === "bundledSeen" ||
                 k === "audioClockVersion"

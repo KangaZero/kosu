@@ -518,6 +518,8 @@ export class BeatmapCarousel extends UIComponent {
             panel.x = this.curveX(screenY + SET_HEIGHT / 2) - SET_SLIDE * panel.selectProgress;
 
             if (exp && exp.p > EXPANSION_VISIBLE_THRESHOLD) {
+                // Grades are the current user's own (lazer's TopLocalRank); none until the users load.
+                const userId = this.game.profile.current.value?.id;
                 for (let j = 0; j < entry.diffs.length; j++) {
                     const dy = y + (SET_HEIGHT + SPACING + j * DIFF_STRIDE) * exp.p;
                     if (dy + DIFF_HEIGHT < top || dy > bottom) continue;
@@ -528,7 +530,7 @@ export class BeatmapCarousel extends UIComponent {
                     nextDiffs.set(dkey, dp);
                     dp.resize(diffW, DIFF_HEIGHT);
                     const stars = this.stars.starsFor(entry.set, diff, StarPriority.Difficulty);
-                    dp.sync(stars, this.stars.pending, this.game.scores.topGrade(dp.scoreKey));
+                    dp.sync(stars, this.stars.pending, userId ? this.game.scores.topGrade(dp.scoreKey, userId) : null);
                     dp.selectProgress = damp(dp.selectProgress, dSelected ? 1 : 0, EXPAND_RATE, dt);
                     dp.drawSelection();
                     const dContentY = this.padTop + dy;

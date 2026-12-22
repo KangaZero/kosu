@@ -3,6 +3,7 @@ import { type Grade, type ScoreRecord, topLocalGrade, topLocalGrades } from "@/s
 
 const rec = (beatmapKey: string, score: number, grade: Grade, passed = true, date = 0): ScoreRecord => ({
     beatmapKey,
+    userId: "00000000-0000-4000-8000-000000000001",
     beatmapId: 0,
     setId: 0,
     title: "",

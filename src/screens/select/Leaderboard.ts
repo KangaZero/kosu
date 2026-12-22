@@ -1,8 +1,8 @@
-import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, type Texture } from "pixi.js";
+import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
+import type { ProfileManager } from "@/app/Profile";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
-import type { ReadonlyBindable } from "@/core/Bindable";
 import { lerpColor } from "@/core/color";
 import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
@@ -13,7 +13,6 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { smallGradeTexture } from "@/screens/select/carousel/RankBadge";
 import type { LegacySkin } from "@/skin/LegacySkin";
-import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { beatmapKeyOf, type ScoreRecord } from "@/storage/ScoreStore";
 import { Avatar } from "@/ui/Avatar";
 import { Box } from "@/ui/Box";
@@ -132,16 +131,19 @@ class ScoreRow extends UIComponent {
     private readonly replayGlyph: Text;
     private readonly avatar: Avatar;
     private record: ScoreRecord | null = null;
+    /** Stops following the previous score's user's picture (rows are reused). */
+    private unbindAvatar: (() => void) | null = null;
     /** Right-click / long-press on the row: (record, global x, y). */
     onMenu: ((r: ScoreRecord, x: number, y: number) => void) | null = null;
 
     constructor(
-        avatar: ReadonlyBindable<Texture | null>,
+        private readonly users: Pick<ProfileManager, "avatarOf" | "playerNameOf">,
         private readonly skin: () => LegacySkin | null
     ) {
         super();
-        // Every local score is this device's player.
-        this.avatar = new Avatar(AVATAR_SIZE, avatar, { radius: 6 });
+        // Each score shows its own user's picture, bound per assign (rows are reused).
+        this.avatar = new Avatar(AVATAR_SIZE, null, { radius: 6 });
+        this.disposer.add(() => this.unbindAvatar?.());
         this.position_ = label("", { size: 17, weight: "700", color: KangaColors.muted });
         this.position_.anchor.set(ANCHOR_CENTRE);
         this.grade = label("", { size: 15, weight: "800", italic: true, color: Colors.white });
@@ -184,29 +186,31 @@ class ScoreRow extends UIComponent {
         this.relayout();
     }
 
-    assign(r: ScoreRecord, rank: number): void {
-        this.record = r;
+    assign(record: ScoreRecord, rank: number): void {
+        this.record = record;
         this.position_.text = String(rank);
-        this.grade.text = gradeLabel(r.grade);
-        this.player.text = r.player || DEFAULT_PLAYER_NAME;
-        this.score.text = formatNumber(r.score);
-        this.stats.text = `${formatAccuracy(r.accuracy)}  ·  ${formatNumber(r.maxCombo)}x${r.passed ? "" : "  ·  failed"}`;
-        this.date.text = r.date ? formatAge(Date.now() - r.date) : "";
-        this.mods.setMods(r.mods, r.modSettings);
-        this.replayGlyph.visible = !!r.hasReplay;
+        this.grade.text = gradeLabel(record.grade);
+        this.player.text = this.users.playerNameOf(record);
+        this.unbindAvatar?.();
+        this.unbindAvatar = this.users.avatarOf(record.userId).bind((texture) => this.avatar.setTexture(texture), true);
+        this.score.text = formatNumber(record.score);
+        this.stats.text = `${formatAccuracy(record.accuracy)}  ·  ${formatNumber(record.maxCombo)}x${record.passed ? "" : "  ·  failed"}`;
+        this.date.text = record.date ? formatAge(Date.now() - record.date) : "";
+        this.mods.setMods(record.mods, record.modSettings);
+        this.replayGlyph.visible = !!record.hasReplay;
         this.relayout();
     }
 
-    protected override onResize(w: number, h: number): void {
-        const r = this.record;
-        if (!r) return;
+    protected override onResize(width: number, height: number): void {
+        const record = this.record;
+        if (!record) return;
         const boxX = RANK_COLUMN_WIDTH;
         this.card.position.set(boxX, 0);
-        this.card.resize(w - boxX, h);
-        this.card.color = this.hovered && r.hasReplay ? ROW_HOVER_COLOR : KangaColors.card;
-        this.position_.position.set(boxX / 2, h / 2);
+        this.card.resize(width - boxX, height);
+        this.card.color = this.hovered && record.hasReplay ? ROW_HOVER_COLOR : KangaColors.card;
+        this.position_.position.set(boxX / 2, height / 2);
         // Grade: a pill in the grade colour (lazer's DrawableRank), or the skin's small grade image.
-        const skinned = smallGradeTexture(this.skin(), r.grade);
+        const skinned = smallGradeTexture(this.skin(), record.grade);
         this.gradeImage.visible = !!skinned;
         this.badge.visible = this.grade.visible = !skinned;
         if (skinned) {
@@ -216,31 +220,31 @@ class ScoreRow extends UIComponent {
             );
             this.gradeImage.texture = skinned.texture;
             this.gradeImage.scale.set(k);
-            this.gradeImage.position.set(boxX + GRADE_BADGE_CENTRE_X, h / 2);
+            this.gradeImage.position.set(boxX + GRADE_BADGE_CENTRE_X, height / 2);
         }
-        const gc = gradeColor(r.grade);
+        const gradeFill = gradeColor(record.grade);
         this.badge
             .clear()
             .roundRect(
                 boxX + GRADE_BADGE_LEFT,
-                h / 2 - GRADE_BADGE_HEIGHT / 2,
+                height / 2 - GRADE_BADGE_HEIGHT / 2,
                 GRADE_BADGE_WIDTH,
                 GRADE_BADGE_HEIGHT,
                 GRADE_BADGE_HEIGHT / 2
             )
-            .fill(gc);
-        this.grade.tint = r.grade.endsWith("H") || r.grade === "F" ? Colors.gray2 : GRADE_TEXT_TINT;
-        this.grade.position.set(boxX + GRADE_BADGE_CENTRE_X, h / 2);
-        this.avatar.position.set(boxX + AVATAR_LEFT, (h - this.avatar.h) / 2);
+            .fill(gradeFill);
+        this.grade.tint = record.grade.endsWith("H") || record.grade === "F" ? Colors.gray2 : GRADE_TEXT_TINT;
+        this.grade.position.set(boxX + GRADE_BADGE_CENTRE_X, height / 2);
+        this.avatar.position.set(boxX + AVATAR_LEFT, (height - this.avatar.h) / 2);
         const textX = boxX + AVATAR_LEFT + this.avatar.w + 10;
-        this.score.position.set(w - RIGHT_PADDING, SCORE_TOP);
-        this.mods.position.set(w - RIGHT_PADDING - this.mods.rowWidth, h - MODS_BOTTOM_OFFSET);
+        this.score.position.set(width - RIGHT_PADDING, SCORE_TOP);
+        this.mods.position.set(width - RIGHT_PADDING - this.mods.rowWidth, height - MODS_BOTTOM_OFFSET);
         const rightW = Math.max(this.score.width, this.mods.rowWidth) + 24;
-        const glyphW = r.hasReplay ? REPLAY_ICON_GAP + REPLAY_ICON_SIZE : 0;
+        const glyphW = record.hasReplay ? REPLAY_ICON_GAP + REPLAY_ICON_SIZE : 0;
         fitText(
             this.player,
-            Math.max(MIN_PLAYER_NAME_WIDTH, w - textX - rightW - glyphW),
-            r.player || DEFAULT_PLAYER_NAME
+            Math.max(MIN_PLAYER_NAME_WIDTH, width - textX - rightW - glyphW),
+            this.users.playerNameOf(record)
         );
         this.player.position.set(textX, PLAYER_NAME_TOP);
         this.replayGlyph.position.set(
@@ -249,8 +253,8 @@ class ScoreRow extends UIComponent {
         );
         this.stats.position.set(textX, STATS_TOP);
         this.date.position.set(
-            w - RIGHT_PADDING - this.mods.rowWidth - (this.mods.rowWidth ? 10 : 0),
-            h - DATE_BOTTOM_OFFSET
+            width - RIGHT_PADDING - this.mods.rowWidth - (this.mods.rowWidth ? 10 : 0),
+            height - DATE_BOTTOM_OFFSET
         );
         this.date.visible = this.date.x - this.date.width > this.stats.x + this.stats.width + DATE_MIN_GAP;
     }
@@ -315,6 +319,8 @@ export class LocalLeaderboard extends UIComponent {
             })
         );
         this.disposer.add(game.scores.removed.add(() => this.refresh()));
+        // A rename (or a removed user) changes the names rows show.
+        this.disposer.add(game.profile.users.bind(() => this.refresh()));
         // Grades follow the selected skin's ranking-*-small images.
         const regrade = () => {
             for (const row of this.rows) if (row.visible) row.relayout();
@@ -367,7 +373,7 @@ export class LocalLeaderboard extends UIComponent {
         this.records = list;
         const shown = list.slice(0, MAX_ROWS);
         while (this.rows.length < shown.length) {
-            const row = new ScoreRow(this.game.profile.avatar, () => this.gradeSkin());
+            const row = new ScoreRow(this.game.profile, () => this.gradeSkin());
             row.onActivate = () => {
                 const r = row.scoreRecord;
                 if (r?.hasReplay) this.onWatchReplay?.(r);

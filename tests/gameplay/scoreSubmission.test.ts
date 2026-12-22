@@ -54,13 +54,16 @@ describe("scoreResultOf", () => {
     });
 });
 
+const PLAYER_ID = "00000000-0000-4000-8000-000000000001";
+
 describe("scoreRecordOf", () => {
     it("records the mechanics and leaves an unknown pp out", () => {
         const result = scoreResultOf(finishedPlay(NO_MODS, "stable", [0]));
-        const record = scoreRecordOf(result, "lazer");
+        const record = scoreRecordOf(result, "lazer", PLAYER_ID);
+        expect(record.userId).toBe(PLAYER_ID);
         expect(record.mechanics).toBe("lazer");
         expect(record).not.toHaveProperty("pp");
-        expect(scoreRecordOf({ ...result, pp: 123 }, "stable").pp).toBe(123);
+        expect(scoreRecordOf({ ...result, pp: 123 }, "stable", PLAYER_ID).pp).toBe(123);
     });
 });
 
@@ -76,7 +79,7 @@ describe("submitScore", () => {
             player: result.player,
             date: result.date,
         };
-        await submitScore({ add }, result, replay);
+        await submitScore({ add }, result, replay, PLAYER_ID);
         expect(add).toHaveBeenCalledOnce();
         expect(add.mock.calls[0]?.[1]).toBeInstanceOf(Uint8Array);
     });

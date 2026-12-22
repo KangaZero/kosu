@@ -11,7 +11,7 @@ import { LazyOverlay } from "@/app/LazyOverlay";
 import type * as Deferred from "@/app/lazy";
 import { MusicController } from "@/app/MusicController";
 import { type Overlay, OverlayManager } from "@/app/Overlay";
-import { LocalProfile } from "@/app/Profile";
+import { ProfileManager } from "@/app/Profile";
 import { type Screen, ScreenStack } from "@/app/Screen";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { resolveAssetUrl } from "@/audio/base";
@@ -60,6 +60,7 @@ import { databaseClosed, openAppDatabase } from "@/storage/idb";
 import { KnownVideos } from "@/storage/KnownVideos";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 import { safeLocalStorage } from "@/storage/safeStorage";
+import { UserStore } from "@/storage/UserStore";
 import { installBitmapFonts, loadFonts, loadMenuFonts, warmBitmapFonts } from "@/ui/fonts";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { REDUCED_MOTION_QUERY, reducedMotion, syncReducedMotion } from "@/ui/motion";
@@ -98,7 +99,11 @@ export class Game {
     readonly uiSounds: UISounds;
     readonly preview: PreviewPlayer;
     readonly library = new BeatmapLibrary();
-    readonly scores = new ScoreStore();
+    /** Every local user's scores; the old site's history goes to whoever plays once the users have loaded. */
+    readonly scores = new ScoreStore(openAppDatabase(), async () => {
+        await this.profile.init();
+        return this.profile.currentId;
+    });
     readonly favourites = new Favourites();
     readonly knownVideos = new KnownVideos();
     readonly api: BeatmapApi;
@@ -129,7 +134,7 @@ export class Game {
     readonly volume: VolumeOverlay;
     readonly dialog: DialogOverlay;
     /** The local player's name, picture and banner. */
-    readonly profile: LocalProfile;
+    readonly profile: ProfileManager;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
 
     private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
@@ -253,7 +258,17 @@ export class Game {
         this.settingsOverlay = this.lazyOverlay(settingsSlot, (m, g) => new m.SettingsOverlay(g));
         this.notificationOverlay = this.overlays.register(new NotificationOverlay(this));
         this.nowPlaying = this.overlays.register(new NowPlayingOverlay(this));
-        this.profile = new LocalProfile(settings);
+        this.profile = new ProfileManager(
+            settings,
+            new UserStore(openAppDatabase),
+            () => this.screens.current?.userBusyReason ?? null
+        );
+        this.profile.userRemoved.add((id) => this.scores.removeUser(id));
+        this.profile.pictureUnreadable.add((user, kind) => {
+            const picture = kind === "avatar" ? "profile picture" : "banner";
+            const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;
+            this.notifications.warning(`${owner} ${picture} couldn't be loaded. Upload it again from Edit profile.`);
+        });
         this.profileOverlay = this.lazyOverlay(profileSlot, (m, g) => new m.ProfileOverlay(g));
         this.dialog = this.overlays.register(new DialogOverlay(this));
         app.overlayLayer.addChild(

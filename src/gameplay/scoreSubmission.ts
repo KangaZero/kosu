@@ -8,6 +8,7 @@ import type { ScoreResult } from "@/gameplay/ScoreResult";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import type { ScoreProcessor } from "@/gameplay/scoring/ScoreProcessor";
 import { beatmapKeyOf, type ScoreRecord, type ScoreStore } from "@/storage/ScoreStore";
+import type { UserId } from "@/storage/users";
 
 /** A passed play, as the results screen and the score store take it. */
 export interface FinishedPlay {
@@ -75,7 +76,8 @@ export function scoreResultOf(play: FinishedPlay): ScoreResult {
 }
 
 /** What the score store keeps of a result. */
-export function scoreRecordOf(result: ScoreResult, mechanics: GameplayMechanics): ScoreRecord {
+/** The stored record of a passed play, owned by the local user `userId`. */
+export function scoreRecordOf(result: ScoreResult, mechanics: GameplayMechanics, userId: UserId): ScoreRecord {
     return {
         beatmapKey: beatmapKeyOf({
             beatmapId: result.beatmapId,
@@ -105,6 +107,7 @@ export function scoreRecordOf(result: ScoreResult, mechanics: GameplayMechanics)
         perfect: result.perfect,
         date: result.date,
         player: result.player,
+        userId,
         mechanics,
         ...(typeof result.pp === "number" ? { pp: result.pp } : {}),
     };
@@ -117,9 +120,10 @@ export function scoreRecordOf(result: ScoreResult, mechanics: GameplayMechanics)
 export async function submitScore(
     scores: Pick<ScoreStore, "add">,
     result: ScoreResult,
-    replay: ReplayInfo
+    replay: ReplayInfo,
+    userId: UserId
 ): Promise<void> {
-    await scores.add(scoreRecordOf(result, replay.mechanics), encodedReplay(replay));
+    await scores.add(scoreRecordOf(result, replay.mechanics, userId), encodedReplay(replay));
 }
 
 function encodedReplay(replay: ReplayInfo): Uint8Array | undefined {

@@ -26,11 +26,30 @@ export type StoreMap = Record<string, { key: IDBValidKey; value: unknown }>;
 
 export type StoreName<Stores extends StoreMap> = keyof Stores & string;
 
+/** A secondary index on one field of a store's values (IDBObjectStore.createIndex). */
+export interface StoreIndex {
+    readonly name: string;
+    /** The value field the index reads; rows without it are left out of the index. */
+    readonly keyPath: string;
+    /** Rejects a write whose field value another row already has (a ConstraintError). */
+    readonly unique: boolean;
+}
+
 /** How a store is created. */
 export interface StoreOptions {
     /** In-line key path (e.g. "id"); leave it out for out-of-line keys. */
     readonly keyPath?: string;
     readonly autoIncrement?: boolean;
+    /** Created with the store, or added to it by a later upgrade. */
+    readonly indexes?: readonly StoreIndex[];
+}
+
+/** The DOMException name IndexedDB gives a duplicate key or a unique-index clash. */
+export const CONSTRAINT_ERROR = "ConstraintError";
+
+/** True for IndexedDB's (and the memory fallback's) duplicate-key / unique-index rejection. */
+export function isConstraintError(error: unknown): error is DOMException {
+    return error instanceof DOMException && error.name === CONSTRAINT_ERROR;
 }
 
 /** Creation options for every store in the map (a missing store is a type error). */
@@ -45,9 +64,16 @@ export interface KeyValueStore<Key extends IDBValidKey, Value> {
      * store auto-increments. Resolves with the effective key.
      */
     put(value: Value, key?: Key): Promise<Key>;
+    /**
+     * Insert only: rejects with a ConstraintError ({@link isConstraintError})
+     * when the key exists or a unique index already holds the value.
+     */
+    add(value: Value, key?: Key): Promise<Key>;
     delete(key: Key): Promise<void>;
     /** Every stored value in key order, unchecked. */
     getAll(): Promise<unknown[]>;
+    /** The values whose `index` field equals `query`, in key order, unchecked. */
+    getAllFromIndex(index: string, query: IDBValidKey): Promise<unknown[]>;
     clear(): Promise<void>;
 }
 
@@ -132,12 +158,23 @@ class IdbStore<Key extends IDBValidKey, Value> implements KeyValueStore<Key, Val
         return storedKey as Key;
     }
 
+    async add(value: Value, key?: Key): Promise<Key> {
+        const storedKey = await this.runRequest("readwrite", (objectStore) =>
+            objectStore.keyPath === null ? objectStore.add(value, key) : objectStore.add(value)
+        );
+        return storedKey as Key;
+    }
+
     async delete(key: Key): Promise<void> {
         await this.runRequest("readwrite", (objectStore) => objectStore.delete(key));
     }
 
     getAll(): Promise<unknown[]> {
         return this.runRequest("readonly", (objectStore) => objectStore.getAll());
+    }
+
+    getAllFromIndex(index: string, query: IDBValidKey): Promise<unknown[]> {
+        return this.runRequest("readonly", (objectStore) => objectStore.index(index).getAll(query));
     }
 
     async clear(): Promise<void> {
@@ -211,6 +248,18 @@ function compareKeys(first: IDBValidKey, second: IDBValidKey): number {
     return first < second ? -1 : first > second ? 1 : 0;
 }
 
+/** The DOMException IndexedDB raises for a duplicate key or unique-index clash. */
+function constraintError(message: string): DOMException {
+    return new DOMException(message, CONSTRAINT_ERROR);
+}
+
+/** A value's index key, or undefined when it has none (IndexedDB leaves such rows out of the index). */
+function indexKeyOf(value: unknown, keyPath: string): IDBValidKey | undefined {
+    if (!isRecord(value)) return undefined;
+    const field = value[keyPath];
+    return typeof field === "string" || typeof field === "number" ? field : undefined;
+}
+
 /** One store's rows in memory, untyped: {@link MemoryStore} is the typed view. */
 class MemoryTable {
     private rows = new Map<string, MemoryEntry>();
@@ -225,8 +274,20 @@ class MemoryTable {
         return this.rows.get(memoryId(key))?.value;
     }
 
-    /** Like IndexedDB, an in-line key goes into the stored copy, not the caller's object. */
+    /** {@link put}, refusing an existing key (IDBObjectStore.add). */
+    add(value: unknown, key: IDBValidKey | undefined): IDBValidKey {
+        return this.write(value, key, "add");
+    }
+
     put(value: unknown, key: IDBValidKey | undefined): IDBValidKey {
+        return this.write(value, key, "put");
+    }
+
+    /**
+     * Like IndexedDB, an in-line key goes into the stored copy, not the
+     * caller's object, and nothing is stored when a constraint fails.
+     */
+    private write(value: unknown, key: IDBValidKey | undefined, mode: "add" | "put"): IDBValidKey {
         const { keyPath, autoIncrement } = this.options;
         let effectiveKey = key;
         let stored = value;
@@ -243,9 +304,27 @@ class MemoryTable {
             effectiveKey = this.nextId;
         }
         if (effectiveKey === undefined) throw new Error(`store ${this.name}: missing key`);
+        const id = memoryId(effectiveKey);
+        if (mode === "add" && this.rows.has(id)) throw constraintError(`store ${this.name}: key exists`);
+        this.checkUniqueIndexes(stored, id);
         if (typeof effectiveKey === "number" && effectiveKey >= this.nextId) this.nextId = Math.floor(effectiveKey) + 1;
-        this.rows.set(memoryId(effectiveKey), { key: effectiveKey, value: stored });
+        this.rows.set(id, { key: effectiveKey, value: stored });
         return effectiveKey;
+    }
+
+    /** IndexedDB refuses a write whose unique-index value belongs to another row. */
+    private checkUniqueIndexes(value: unknown, ownId: string): void {
+        for (const index of this.options.indexes ?? []) {
+            if (!index.unique) continue;
+            const indexKey = indexKeyOf(value, index.keyPath);
+            if (indexKey === undefined) continue;
+            for (const [id, row] of this.rows) {
+                if (id === ownId) continue;
+                const other = indexKeyOf(row.value, index.keyPath);
+                if (other !== undefined && memoryId(other) === memoryId(indexKey))
+                    throw constraintError(`store ${this.name}: index ${index.name} already holds this value`);
+            }
+        }
     }
 
     delete(key: IDBValidKey): void {
@@ -256,6 +335,16 @@ class MemoryTable {
         return [...this.rows.values()]
             .sort((first, second) => compareKeys(first.key, second.key))
             .map((row) => row.value);
+    }
+
+    getAllFromIndex(indexName: string, query: IDBValidKey): unknown[] {
+        const index = this.options.indexes?.find((candidate) => candidate.name === indexName);
+        if (!index) throw new Error(`store ${this.name}: unknown index ${indexName}`);
+        const wanted = memoryId(query);
+        return this.getAll().filter((value) => {
+            const indexKey = indexKeyOf(value, index.keyPath);
+            return indexKey !== undefined && memoryId(indexKey) === wanted;
+        });
     }
 
     clear(): void {
@@ -288,12 +377,20 @@ class MemoryStore<Key extends IDBValidKey, Value> implements KeyValueStore<Key, 
         return this.table.put(value, key) as Key;
     }
 
+    async add(value: Value, key?: Key): Promise<Key> {
+        return this.table.add(value, key) as Key;
+    }
+
     async delete(key: Key): Promise<void> {
         this.table.delete(key);
     }
 
     async getAll(): Promise<unknown[]> {
         return this.table.getAll();
+    }
+
+    async getAllFromIndex(index: string, query: IDBValidKey): Promise<unknown[]> {
+        return this.table.getAllFromIndex(index, query);
     }
 
     async clear(): Promise<void> {
@@ -343,7 +440,8 @@ export class MemoryDatabase<Stores extends StoreMap> implements Database<Stores>
 
 /**
  * Open (creating or upgrading) a database. The upgrade creates every
- * store in `schemas` that is missing. Falls back to memory on any failure.
+ * store and index in `schemas` that is missing; existing rows are left
+ * as they are. Falls back to memory on any failure.
  */
 export async function openDatabase<Stores extends StoreMap>(
     name: string,
@@ -356,12 +454,20 @@ export async function openDatabase<Stores extends StoreMap>(
         const request = idb.open(name, version);
         request.onupgradeneeded = () => {
             const db = request.result;
+            const upgrade = request.transaction;
+            // Always set during upgradeneeded; throwing aborts the upgrade (logged by the fallback below).
+            if (!upgrade) throw new Error("IndexedDB upgrade has no version-change transaction");
             for (const [storeName, options] of Object.entries<StoreOptions>(schemas)) {
-                if (db.objectStoreNames.contains(storeName)) continue;
-                db.createObjectStore(storeName, {
-                    ...(options.keyPath ? { keyPath: options.keyPath } : {}),
-                    autoIncrement: options.autoIncrement === true,
-                });
+                const objectStore = db.objectStoreNames.contains(storeName)
+                    ? upgrade.objectStore(storeName)
+                    : db.createObjectStore(storeName, {
+                          ...(options.keyPath ? { keyPath: options.keyPath } : {}),
+                          autoIncrement: options.autoIncrement === true,
+                      });
+                for (const index of options.indexes ?? []) {
+                    if (objectStore.indexNames.contains(index.name)) continue;
+                    objectStore.createIndex(index.name, index.keyPath, { unique: index.unique });
+                }
             }
         };
         const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -434,8 +540,13 @@ export async function readAllEntries(db: IDBDatabase, storeName: string): Promis
 // ---------------------------------------------------------------------------
 
 export const APP_DB_NAME = "kosu";
-/** 2: adds `replays` (created by the default upgrade; existing data is untouched). */
-export const APP_DB_VERSION = 2;
+/**
+ * 2: adds `replays` (created by the default upgrade; existing data is untouched).
+ * 3: adds `users` (unique `nameKey`) and `plays`, and a `userId` index on
+ * `scores`. No data is migrated: rows without a `userId` fail the guards
+ * and are skipped.
+ */
+export const APP_DB_VERSION = 3;
 
 /**
  * The app database's stores. Records (`sets`, `scores`, `kv`) are typed
@@ -450,15 +561,33 @@ export type AppStores = {
     kv: { key: string; value: unknown };
     /** Encoded replay per score id (kept out of `scores`, which is mirrored in memory). */
     replays: { key: number; value: Uint8Array };
+    /** Local users (UserStore), keyed by id. */
+    users: { key: string; value: unknown };
+    /** Every play attempt, passed or not (the play log). */
+    plays: { key: number; value: unknown };
 };
+
+/** Index names shared by the schema and the stores that query it. */
+export const USER_ID_INDEX = "userId";
+export const NAME_KEY_INDEX = "nameKey";
 
 export const APP_STORES: StoreSchemas<AppStores> = {
     sets: {},
     blobs: {},
     thumbs: {},
-    scores: { keyPath: "id", autoIncrement: true },
+    scores: {
+        keyPath: "id",
+        autoIncrement: true,
+        indexes: [{ name: USER_ID_INDEX, keyPath: "userId", unique: false }],
+    },
     kv: {},
     replays: {},
+    users: { keyPath: "id", indexes: [{ name: NAME_KEY_INDEX, keyPath: "nameKey", unique: true }] },
+    plays: {
+        keyPath: "id",
+        autoIncrement: true,
+        indexes: [{ name: USER_ID_INDEX, keyPath: "userId", unique: false }],
+    },
 };
 
 export type AppDatabase = Database<AppStores>;
