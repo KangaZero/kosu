@@ -51,10 +51,16 @@ function set(over: Partial<LibrarySet> = {}): LibrarySet {
     };
 }
 
+/** The keys of the sets `query` finds, in order. */
+function keysFor(sets: readonly LibrarySet[], query: string): string[] {
+    return filterSets(sets, parseQuery(query)).map((entry) => entry.set.key);
+}
+
 describe("song select filter", () => {
     it("parses words and numeric terms", () => {
         const q = parseQuery("  Freedom ar>9 stars<=6.5 sr=5 dive length<2:30 bpm!=200 foo>bar ");
-        expect(q.terms).toEqual(["freedom", "dive", "foo>bar"]);
+        // Words are normalised: an unknown key<op>value is plain words, still matching all lazer would.
+        expect(q.terms).toEqual(["freedom", "dive", "foo", "bar"]);
         expect(q.numeric).toEqual([
             { key: "ar", op: ">", value: 9 },
             { key: "stars", op: "<=", value: 6.5 },
@@ -82,6 +88,38 @@ describe("song select filter", () => {
         expect(filterSets(sets, parseQuery("xi touhou")).map((e) => e.set.key)).toEqual(["a"]);
         expect(filterSets(sets, parseQuery("dimensions")).map((e) => e.set.key)).toEqual(["b"]);
         expect(filterSets(sets, parseQuery("nothing"))).toEqual([]);
+    });
+
+    it("ignores accents and punctuation on both sides", () => {
+        const sets = [
+            set({ key: "pokemon", title: "Pokémon Theme" }),
+            set({ key: "kry", artist: "Kry.exe", title: "Rift Walker" }),
+        ];
+        expect(keysFor(sets, "pokemon")).toEqual(["pokemon"]);
+        expect(keysFor(sets, "POKÉMON")).toEqual(["pokemon"]);
+        expect(keysFor(sets, "kry.exe")).toEqual(["kry"]);
+    });
+
+    it("finds a mistyped word, but only when no set has it as typed", () => {
+        const sets = [
+            set({ key: "sotarks", creator: "Sotarks" }),
+            set({ key: "works", title: "HoneyWorks" }),
+            set({ key: "rift", title: "Rift Walker" }),
+        ];
+        expect(keysFor(sets, "sotrks")).toEqual(["sotarks"]);
+        expect(keysFor(sets, "riftwalker")).toEqual(["rift"]);
+        // Spelled right, only lazer's matches: "works" does not also bring in fuzzy neighbours.
+        expect(keysFor(sets, "works")).toEqual(["works"]);
+    });
+
+    it("decides the fuzzy fallback among the sets the other filters leave", () => {
+        const sets = [
+            set({ key: "easy", title: "Lost", difficulties: [diff({ stars: 2 })] }),
+            set({ key: "hard", title: "Lots", difficulties: [diff({ stars: 5 })] }),
+        ];
+        // "lost" exists as typed, but only in a set stars>4 removes: among the rest it goes fuzzy.
+        expect(keysFor(sets, "lost stars>4")).toEqual(["hard"]);
+        expect(keysFor(sets, "lost")).toEqual(["easy"]);
     });
 
     it("numeric filters hide non-matching difficulties and empty sets", () => {

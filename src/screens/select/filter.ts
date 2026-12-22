@@ -3,6 +3,7 @@ import { arForPreempt, hitWindowsForOd, odForGreatWindow, preemptForAr } from "@
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { floorToDecimals, STAR_DECIMALS } from "@/core/format";
+import { looseWords, matchesQuery, type Searchable, searchable, searchWords } from "@/core/textMatch";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import type { SongSort } from "@/settings/Settings";
@@ -11,7 +12,9 @@ import type { SongSort } from "@/settings/Settings";
  * Song select search (osu!lazer's FilterQueryParser, trimmed down).
  *
  * Plain words must all appear in the set's text (title, artist, creator,
- * source, tags, difficulty names). `key<op>value` terms filter
+ * source, tags, difficulty names), matched by `@/core/textMatch`: lazer's
+ * substring match, and kosu's fuzzy fallback for a word no set has as typed.
+ * `key<op>value` terms filter
  * difficulties numerically: stars/sr, ar, cs, od, hp, bpm, length
  * (seconds, "2:30", "90s", "3m"), objects. A set is shown when at least
  * one difficulty matches; non-matching difficulties are hidden.
@@ -26,6 +29,7 @@ export interface NumericFilter {
 }
 
 export interface FilterCriteria {
+    /** The plain words, normalised (`searchWords`): "Kry.exe" is "kry" and "exe". */
     terms: string[];
     numeric: NumericFilter[];
     /**
@@ -86,7 +90,7 @@ export function parseQuery(query: string): FilterCriteria {
                 continue;
             }
         }
-        terms.push(raw);
+        terms.push(...searchWords(raw));
     }
     return { terms, numeric };
 }
@@ -166,12 +170,13 @@ function compareStars(stars: number, op: Op, target: number): boolean {
     }
 }
 
-const textCache = new WeakMap<LibrarySet, string>();
+const searchables = new WeakMap<LibrarySet, Searchable>();
 
-function searchText(set: LibrarySet): string {
-    let t = textCache.get(set);
-    if (t === undefined) {
-        t = [
+/** The set's text as searchable fields, prepared once per set. */
+function searchableOf(set: LibrarySet): Searchable {
+    let prepared = searchables.get(set);
+    if (prepared === undefined) {
+        prepared = searchable([
             set.title,
             set.titleUnicode,
             set.artist,
@@ -179,42 +184,43 @@ function searchText(set: LibrarySet): string {
             set.creator,
             set.source,
             set.tags,
-            ...set.difficulties.map((d) => d.version),
-            set.onlineSetId ? String(set.onlineSetId) : "",
-        ]
-            .join(" ")
-            .toLowerCase();
-        textCache.set(set, t);
+            ...set.difficulties.map((difficulty) => difficulty.version),
+            set.onlineSetId ? String(set.onlineSetId) : undefined,
+        ]);
+        searchables.set(set, prepared);
     }
-    return t;
+    return prepared;
 }
 
-export function filterSets(sets: readonly LibrarySet[], c: FilterCriteria): FilterEntry[] {
-    const out: FilterEntry[] = [];
-    for (const set of sets) {
-        if (!set.difficulties.length) continue;
-        if (c.terms.length) {
-            const text = searchText(set);
-            if (!c.terms.every((term) => text.includes(term))) continue;
-        }
-        let diffs = set.difficulties;
-        if (c.numeric.length) {
-            diffs = diffs.filter((d) =>
-                c.numeric.every((f) => {
-                    const v = numericValue(d, f.key);
-                    return v !== null && compare(v, f.op, f.value, f.key);
-                })
-            );
-            if (!diffs.length) continue;
-        }
-        const members = c.collection;
-        if (members) {
-            diffs = diffs.filter((d) => members.has(collectionItemKey(set, d)));
-            if (!diffs.length) continue;
-        }
-        out.push({ set, diffs });
+/** The set's difficulties that pass the numeric and collection filters. */
+function matchingDifficulties(set: LibrarySet, criteria: FilterCriteria): DifficultySummary[] {
+    let difficulties = set.difficulties;
+    if (criteria.numeric.length) {
+        difficulties = difficulties.filter((difficulty) =>
+            criteria.numeric.every((filter) => {
+                const value = numericValue(difficulty, filter.key);
+                return value !== null && compare(value, filter.op, filter.value, filter.key);
+            })
+        );
     }
-    return out;
+    const members = criteria.collection;
+    if (members) difficulties = difficulties.filter((difficulty) => members.has(collectionItemKey(set, difficulty)));
+    return difficulties;
+}
+
+export function filterSets(sets: readonly LibrarySet[], criteria: FilterCriteria): FilterEntry[] {
+    const candidates: FilterEntry[] = [];
+    for (const set of sets) {
+        const difficulties = matchingDifficulties(set, criteria);
+        if (difficulties.length) candidates.push({ set, diffs: difficulties });
+    }
+    if (!criteria.terms.length) return candidates;
+    // A word goes fuzzy only when no set the other filters left has it as typed.
+    const loose = looseWords(
+        criteria.terms,
+        candidates.map((entry) => searchableOf(entry.set))
+    );
+    return candidates.filter((entry) => matchesQuery(criteria.terms, searchableOf(entry.set), loose));
 }
 
 const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
