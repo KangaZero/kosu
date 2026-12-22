@@ -18,7 +18,14 @@ import {
     MAX_UPLOAD_BYTES,
     outputSize,
 } from "@/storage/profile";
-import { avatarKeyOf, coverKeyOf, failUserOperation, type UserRemoval, type UserStore } from "@/storage/UserStore";
+import {
+    avatarKeyOf,
+    coverKeyOf,
+    failUserOperation,
+    type UserImport,
+    type UserRemoval,
+    type UserStore,
+} from "@/storage/UserStore";
 import { nameKeyOf, newUserId, type UserId, type UserRecord, type UserResult } from "@/storage/users";
 import { Colors } from "@/ui/theme";
 
@@ -149,6 +156,34 @@ export class ProfileManager {
         if (id === this.current.value?.id) this.makeCurrent(elementAt(this.store.all, 0));
         this.dropPictures(id);
         this.userRemoved.emit(id);
+        return result;
+    }
+
+    /**
+     * Write a user data import ({@link UserStore.importUsers}) and re-point
+     * everything at the result: the user list, renamed users, and pictures
+     * the import changed (reloaded on next use). When the current user was
+     * an empty one the import replaced, play goes on as the user who took
+     * their place. Refused mid-play and in the editor.
+     */
+    async importUsers(batch: UserImport): Promise<UserResult<readonly UserRecord[]>> {
+        const busy = this.busyReason();
+        if (busy) return failUserOperation("import", { code: "busy", reason: busy });
+        const result = await this.store.importUsers(batch);
+        if (!result.ok) return result;
+        this.users.value = this.store.all;
+        const changedPictures = batch.writes
+            .filter((write) => write.avatar.kind !== "keep" || write.cover.kind !== "keep")
+            .map((write) => write.user.id);
+        for (const id of [...changedPictures, ...batch.removals.map((removal) => removal.removed)])
+            this.dropPictures(id);
+        const currentId = this.current.value?.id;
+        const replacedBy = batch.removals.find((removal) => removal.removed === currentId)?.replacedBy;
+        const next =
+            (currentId === undefined ? undefined : this.store.byId(currentId)) ??
+            (replacedBy === undefined ? undefined : this.store.byId(replacedBy)) ??
+            elementAt(this.store.all, 0);
+        this.makeCurrent(next);
         return result;
     }
 

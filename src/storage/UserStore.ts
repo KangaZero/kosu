@@ -9,8 +9,17 @@
  * taken name, so two tabs racing to create the same name can't both win.
  */
 import { isRecord } from "@/core/typeHelpers";
-import { type AppDatabase, isConstraintError, NAME_KEY_INDEX, USER_ID_INDEX } from "@/storage/idb";
+import {
+    type AppDatabase,
+    type AppStores,
+    isConstraintError,
+    NAME_KEY_INDEX,
+    USER_ID_INDEX,
+    type WriteTransaction,
+} from "@/storage/idb";
+import { isPlayEntry, type PlayEntry } from "@/storage/PlayLog";
 import { DEFAULT_PLAYER_NAME, validatePlayerName } from "@/storage/profile";
+import { isScoreRecord, type ScoreRecord } from "@/storage/ScoreStore";
 import {
     findUserByName,
     isUserRecord,
@@ -37,6 +46,79 @@ export function coverKeyOf(id: UserId): string {
 export interface UserRemoval {
     readonly removed: UserRecord;
     readonly replacement: UserRecord | null;
+}
+
+/** What an import does to one picture: leave it, replace it, or remove it. */
+export type PictureChange =
+    { readonly kind: "keep" } | { readonly kind: "set"; readonly blob: Blob } | { readonly kind: "clear" };
+
+/**
+ * One user an import writes. `add` makes a new user; `merge` adds records
+ * to an existing one; `replace` deletes that user's scores, replays and
+ * plays first. `user` is the row as it will be stored (an existing user's
+ * id, the final name), and every record already carries its id.
+ */
+export interface UserImportWrite {
+    readonly mode: "add" | "merge" | "replace";
+    readonly user: UserRecord;
+    readonly scores: readonly ScoreRecord[];
+    readonly plays: readonly PlayEntry[];
+    readonly avatar: PictureChange;
+    readonly cover: PictureChange;
+}
+
+/** Everything one import does, written in one transaction. */
+export interface UserImport {
+    readonly writes: readonly UserImportWrite[];
+    /** Local users deleted first: empty ones whose name an imported user takes (`replace-empty`). */
+    readonly removals: readonly UserReplacement[];
+}
+
+/** An empty local user an import deletes, and the imported user who takes their place (and their name). */
+export interface UserReplacement {
+    readonly removed: UserId;
+    readonly replacedBy: UserId;
+}
+
+/** The stores a user's data lives in (one transaction covers them all). */
+const USER_DATA_STORES = ["users", "scores", "replays", "plays", "kv"] as const;
+type UserDataTransaction = WriteTransaction<AppStores, (typeof USER_DATA_STORES)[number]>;
+
+/** Delete a user's scores, their replays and plays inside `transaction`. */
+async function deleteRecordsOf(transaction: UserDataTransaction, id: UserId): Promise<void> {
+    const scores = transaction.store("scores");
+    const replays = transaction.store("replays");
+    for (const row of await scores.getAllFromIndex(USER_ID_INDEX, id)) {
+        const scoreId = numericIdOf(row);
+        if (scoreId === null) continue;
+        await replays.delete(scoreId);
+        await scores.delete(scoreId);
+    }
+    const plays = transaction.store("plays");
+    for (const row of await plays.getAllFromIndex(USER_ID_INDEX, id)) {
+        const playId = numericIdOf(row);
+        if (playId !== null) await plays.delete(playId);
+    }
+}
+
+/** Apply one picture change inside `transaction`. */
+async function writePicture(transaction: UserDataTransaction, key: string, change: PictureChange): Promise<void> {
+    if (change.kind === "set") await transaction.store("kv").put(change.blob, key);
+    else if (change.kind === "clear") await transaction.store("kv").delete(key);
+}
+
+/** A record as an import stores it: a new row (no id) without a replay. */
+function newScoreRow(score: ScoreRecord): ScoreRecord {
+    const row: ScoreRecord = { ...score, mods: [...score.mods] };
+    delete row.id;
+    delete row.hasReplay;
+    return row;
+}
+
+function newPlayRow(play: PlayEntry): PlayEntry {
+    const row: PlayEntry = { ...play, mods: [...play.mods] };
+    delete row.id;
+    return row;
 }
 
 /** Errors that mean "something is wrong with storage or data", as opposed to a refused request. */
@@ -174,20 +256,8 @@ export class UserStore {
                 : null;
         try {
             const database = await this.dbSource();
-            await database.writeTogether(["users", "scores", "replays", "plays", "kv"], async (transaction) => {
-                const scores = transaction.store("scores");
-                const replays = transaction.store("replays");
-                for (const row of await scores.getAllFromIndex(USER_ID_INDEX, id)) {
-                    const scoreId = numericIdOf(row);
-                    if (scoreId === null) continue;
-                    await replays.delete(scoreId);
-                    await scores.delete(scoreId);
-                }
-                const plays = transaction.store("plays");
-                for (const row of await plays.getAllFromIndex(USER_ID_INDEX, id)) {
-                    const playId = numericIdOf(row);
-                    if (playId !== null) await plays.delete(playId);
-                }
+            await database.writeTogether(USER_DATA_STORES, async (transaction) => {
+                await deleteRecordsOf(transaction, id);
                 const keyValues = transaction.store("kv");
                 await keyValues.delete(avatarKeyOf(id));
                 await keyValues.delete(coverKeyOf(id));
@@ -201,6 +271,85 @@ export class UserStore {
         const remaining = this.users.filter((existing) => existing.id !== id);
         this.users = replacement ? [...remaining, replacement] : remaining;
         return succeed({ removed: user, replacement });
+    }
+
+    /**
+     * Write an import: users, their records and pictures, all in one
+     * transaction, so a failure leaves everything as it was. Checked first:
+     * `add` needs a free id and room under {@link MAX_USERS}; `merge` and
+     * `replace` need the user to exist; the names after the import must be
+     * unique; every record must pass its guard and belong to its user.
+     * Resolves with every user afterwards.
+     */
+    async importUsers(batch: UserImport): Promise<UserResult<readonly UserRecord[]>> {
+        const refusal = this.checkImport(batch);
+        if (refusal) return failUserOperation("import", refusal);
+        try {
+            const database = await this.dbSource();
+            await database.writeTogether(USER_DATA_STORES, async (transaction) => {
+                const users = transaction.store("users");
+                for (const { removed: id } of batch.removals) {
+                    await deleteRecordsOf(transaction, id);
+                    await transaction.store("kv").delete(avatarKeyOf(id));
+                    await transaction.store("kv").delete(coverKeyOf(id));
+                    await users.delete(id);
+                }
+                for (const write of batch.writes) {
+                    const { id } = write.user;
+                    if (write.mode === "replace") await deleteRecordsOf(transaction, id);
+                    if (write.mode === "add") await users.add(write.user);
+                    else await users.put(write.user);
+                    for (const score of write.scores) await transaction.store("scores").add(newScoreRow(score));
+                    for (const play of write.plays) await transaction.store("plays").add(newPlayRow(play));
+                    await writePicture(transaction, avatarKeyOf(id), write.avatar);
+                    await writePicture(transaction, coverKeyOf(id), write.cover);
+                }
+            });
+        } catch (cause) {
+            return failUserOperation("import", { code: "storage-failed", operation: "import", cause });
+        }
+        this.users = this.usersAfter(batch).toSorted((first, second) => first.createdAt - second.createdAt);
+        return succeed(this.users);
+    }
+
+    /** The user list once `batch` is written. */
+    private usersAfter(batch: UserImport): UserRecord[] {
+        const written = new Map(batch.writes.map((write) => [write.user.id, write.user]));
+        const removed = new Set(batch.removals.map((removal) => removal.removed));
+        const kept = this.users.filter((user) => !removed.has(user.id)).map((user) => written.get(user.id) ?? user);
+        const added = batch.writes.filter((write) => write.mode === "add").map((write) => write.user);
+        return [...kept, ...added];
+    }
+
+    /** Why `batch` can't be written, or null when it can. */
+    private checkImport(batch: UserImport): UserError | null {
+        const removed = new Set(batch.removals.map((removal) => removal.removed));
+        for (const id of removed) if (!this.byId(id)) return { code: "not-found", id };
+        for (const write of batch.writes) {
+            const { id } = write.user;
+            const existing = this.byId(id);
+            if (write.mode === "add" && existing && !removed.has(id)) return { code: "id-taken", id };
+            if (write.mode !== "add" && (!existing || removed.has(id))) return { code: "not-found", id };
+            // Checked as unknown: the caller built it, but the guard is what proves it.
+            const row: unknown = write.user;
+            if (!isUserRecord(row)) {
+                const check = validatePlayerName(write.user.name);
+                return { code: "invalid-name", message: check.ok ? "That user record is damaged." : check.error };
+            }
+            const recordsValid =
+                write.scores.every((score) => isScoreRecord(score) && score.userId === id) &&
+                write.plays.every((play) => isPlayEntry(play) && play.userId === id);
+            if (!recordsValid) return { code: "invalid-record", userId: id };
+        }
+        const after = this.usersAfter(batch);
+        if (after.length > MAX_USERS) return { code: "too-many-users", limit: MAX_USERS };
+        const holders = new Map<string, UserId>();
+        for (const user of after) {
+            const holder = holders.get(user.nameKey);
+            if (holder !== undefined) return { code: "name-taken", name: user.name, takenBy: holder };
+            holders.set(user.nameKey, user.id);
+        }
+        return null;
     }
 
     /**
