@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LegacySkin, type SkinFiles } from "@/skin/LegacySkin";
 import { SkinChain } from "@/skin/SkinChain";
-import { parseSkinIni, SKIN_DEFAULTS } from "@/skin/SkinIni";
+import { parseSkinIni, readSkinIni, SKIN_DEFAULTS } from "@/skin/SkinIni";
 
 const files = (map: Record<string, string>): SkinFiles => ({
     files: Object.keys(map),
@@ -38,7 +38,8 @@ describe("skin.ini", () => {
             cursorRotate: false,
             animationFramerate: 24,
             hitCircleOverlayAboveNumber: false,
-            comboColours: [0xff0000, 0x00ff00],
+            // In file order, like lazer's CustomComboColours.Add (Combo2 was written first).
+            comboColours: [0x00ff00, 0xff0000],
             sliderBorder: 0x0a141e,
             hitCirclePrefix: "fonts/default",
             hitCircleOverlap: 3,
@@ -79,6 +80,98 @@ describe("skin.ini", () => {
         expect(flags("False")).toBe(false);
         expect(flags("yes")).toBeUndefined();
         expect(flags("")).toBeUndefined();
+    });
+
+    it("matches lazer's LegacyDecoder on lines, headers and comments", () => {
+        const config = parseSkinIni(
+            [
+                "Name: before any header", // the file starts in [General]
+                "[Fonts]",
+                " [Colours]", // a header must start the line
+                "ScorePrefix: a:b // trailing comment", // split at the first colon, comment cut
+                "[colours]", // miscased: Enum.TryParse fails, so [General]
+                "Author: me",
+                "[NotASection]", // unknown: [General] too
+                "CursorRotate: 0\rCursorExpand: 0", // a lone \r ends a line
+                "cursorcentre: 0", // keys are case-sensitive
+            ].join("\n")
+        );
+        expect(config).toMatchObject({
+            name: "before any header",
+            author: "me",
+            scorePrefix: "a:b",
+            cursorRotate: false,
+            cursorExpand: false,
+        });
+        expect(config.cursorCentre).toBeUndefined();
+    });
+
+    it("lets a later line replace an earlier one even when it doesn't parse (the setting falls back)", () => {
+        expect(parseSkinIni("[General]\nCursorRotate: 0\nCursorRotate: maybe").cursorRotate).toBeUndefined();
+        expect(parseSkinIni("[General]\nCursorRotate: maybe\nCursorRotate: 0").cursorRotate).toBe(false);
+    });
+
+    it("parses each value with the .NET type lazer reads it as", () => {
+        const read = (line: string) => parseSkinIni(`[General]\n${line}`);
+        // AnimationFramerate is an int: a fraction fails.
+        expect(read("AnimationFramerate: 24.5").animationFramerate).toBeUndefined();
+        expect(read("AnimationFramerate: 24").animationFramerate).toBe(24);
+        // Overlaps are floats: exponents and "," group separators parse, blanks don't.
+        expect(read("HitCircleOverlap: -2.5").hitCircleOverlap).toBe(-2.5);
+        expect(read("HitCircleOverlap: 1e1").hitCircleOverlap).toBe(10);
+        expect(read("HitCircleOverlap: 1,000").hitCircleOverlap).toBe(1000);
+        expect(read("HitCircleOverlap:").hitCircleOverlap).toBeUndefined();
+        // Version is a decimal with only a decimal point allowed; "latest" is case-sensitive.
+        expect(read("Version: 2.").version).toBe(2);
+        expect(read("Version: -1").version).toBe(1);
+        expect(read("Version: 1e2").version).toBe(1);
+        expect(read("Version:").version).toBe(1);
+        expect(read("Version: Latest").version).toBe(1);
+    });
+
+    it("keeps Combo1–Combo8 in file order, repeats included, and ignores other Combo keys", () => {
+        const config = parseSkinIni(
+            ["[Colours]", "Combo3: 3,3,3", "Combo 1: 1,1,1", "Combo9: 9,9,9", "Combo3: 4,4,4", "Combo0: 0,0,0"].join(
+                "\n"
+            )
+        );
+        expect(config.comboColours).toEqual([0x030303, 0x010101, 0x040404]);
+    });
+
+    it("reports what it skips with line numbers, and names near misses in case", () => {
+        const { warnings } = readSkinIni(
+            [
+                "[General]",
+                "cursorrotate: 0",
+                "CursorExpand: maybe",
+                "Version: two",
+                "[colours]",
+                "[Colours]",
+                "combo1: 1,2,3",
+                "sliderborder: 1,2,3",
+                "SliderBall: 300,0,0",
+                "Combo9: 9,9,9", // a custom colour lazer keeps quietly
+                "[Mania]",
+                "Keys: 4", // a key kosu doesn't read: no warning
+            ].join("\n")
+        );
+        expect(warnings).toEqual([
+            { line: 4, message: 'Version: "two" isn\'t a version (a number or "latest")' },
+            { line: 5, message: "Unknown section [colours], read as [General] (did you mean [Colours]?)" },
+            { line: 7, message: "Unknown colour combo1 (did you mean Combo1?)" },
+            { line: 8, message: "Unknown colour sliderborder (did you mean SliderBorder?)" },
+            { line: 9, message: 'SliderBall: "300,0,0" isn\'t a colour (R,G,B with each part 0–255)' },
+            { line: 2, message: "Unknown setting cursorrotate (did you mean CursorRotate?)" },
+            { line: 3, message: 'CursorExpand: "maybe" can\'t be read, so the default applies' },
+        ]);
+    });
+
+    it("reads a clean skin.ini without warnings", () => {
+        expect(readSkinIni("[General]\nName: Clean\nVersion: 2.7\n[Colours]\nCombo1: 1,2,3").warnings).toEqual([]);
+    });
+
+    it("rejects a Version past System.Decimal's range, as decimal.TryParse does", () => {
+        expect(parseSkinIni(`[General]\nVersion: 1${"0".repeat(40)}`).version).toBe(1);
     });
 
     it("gives a skin.ini without a Version line, even an empty one, Version 1.0", () => {

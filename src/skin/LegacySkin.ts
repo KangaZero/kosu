@@ -4,7 +4,7 @@ import { archiveFilePaths } from "@/beatmap/archive";
 import type { KosuSkinExtras } from "@/skin/kosu/elements";
 import type { PackedImage } from "@/skin/kosu/generate";
 import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
-import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
+import { readSkinIni, type SkinConfig, type SkinIniWarning } from "@/skin/SkinIni";
 
 /**
  * An osu!-format skin (lazer's LegacySkin): images, sounds and a skin.ini
@@ -214,7 +214,9 @@ export class LegacySkin {
             const ini = lookup.get("skin.ini");
             if (ini) {
                 try {
-                    config = parseSkinIni(new TextDecoder("utf-8").decode(await source.readBytes(ini)));
+                    const reading = readSkinIni(new TextDecoder("utf-8").decode(await source.readBytes(ini)));
+                    config = reading.config;
+                    reportSkinIniWarnings(ini, reading.warnings);
                 } catch {
                     config = {};
                 }
@@ -392,6 +394,13 @@ async function decodeImage(source: SkinFiles, file: string): Promise<Texture | n
     } catch {
         return null;
     }
+}
+
+/** Logs what skin.ini lines were skipped, as lazer's LegacyDecoder logs "Failed to process line". */
+function reportSkinIniWarnings(path: string, warnings: readonly SkinIniWarning[]): void {
+    if (!warnings.length) return;
+    const lines = warnings.map(({ line, message }) => `  line ${line}: ${message}`).join("\n");
+    console.warn(`[skin] ${path}: ${warnings.length} line(s) skipped or misread\n${lines}`);
 }
 
 /** Skins and mappers mute a sound with an empty or tiny file. */
