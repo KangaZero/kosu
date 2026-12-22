@@ -127,6 +127,28 @@ const KEY_CODE_NUMPAD_9 = 105;
  * systems subscribe to them, so changes apply live without either side
  * knowing about the other. Values persist to localStorage (debounced).
  */
+/**
+ * Settings that record this browser's state rather than a preference: who
+ * played last, the last selected map, what was downloaded, which audio
+ * clock fix ran. They stay out of a user data export, and an import never
+ * overwrites them.
+ */
+export const BROWSER_STATE_SETTINGS: ReadonlySet<string> = new Set([
+    "currentUserId",
+    "lastBeatmap",
+    "bundledBeatmapsFetched",
+    "bundledSeen",
+    "audioClockVersion",
+]);
+
+/** What "Reset all settings" leaves alone: this browser's state and the current mod selection. */
+const KEPT_ON_RESET: ReadonlySet<string> = new Set([...BROWSER_STATE_SETTINGS, "selectedMods", "modSettings"]);
+
+/** `values` without {@link BROWSER_STATE_SETTINGS}: the preferences one browser can hand to another. */
+export function transferableSettings(values: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(values).filter(([key]) => !BROWSER_STATE_SETTINGS.has(key)));
+}
+
 export class GameSettings {
     // Graphics
     readonly renderer = new Bindable<RendererPreference>("auto");
@@ -337,18 +359,9 @@ export class GameSettings {
     }
 
     resetAll(): void {
-        for (const [k, b] of this.registry) {
-            if (
-                k === "selectedMods" ||
-                k === "modSettings" ||
-                k === "lastBeatmap" ||
-                k === "currentUserId" ||
-                k === "bundledBeatmapsFetched" ||
-                k === "bundledSeen" ||
-                k === "audioClockVersion"
-            )
-                continue;
-            b.setDefault();
+        for (const [key, bindable] of this.registry) {
+            if (KEPT_ON_RESET.has(key)) continue;
+            bindable.setDefault();
         }
     }
 
