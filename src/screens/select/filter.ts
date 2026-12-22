@@ -45,20 +45,21 @@ export interface FilterEntry {
     diffs: DifficultySummary[];
 }
 
-const KEY_ALIASES: Record<string, NumericKey> = {
-    stars: "stars",
-    star: "stars",
-    sr: "stars",
-    ar: "ar",
-    cs: "cs",
-    od: "od",
-    hp: "hp",
-    dr: "hp",
-    bpm: "bpm",
-    length: "length",
-    len: "length",
-    objects: "objects",
-};
+/** Written key → filter key. A Map, so a word like `constructor` finds nothing on a prototype. */
+const KEY_ALIASES: ReadonlyMap<string, NumericKey> = new Map([
+    ["stars", "stars"],
+    ["star", "stars"],
+    ["sr", "stars"],
+    ["ar", "ar"],
+    ["cs", "cs"],
+    ["od", "od"],
+    ["hp", "hp"],
+    ["dr", "hp"],
+    ["bpm", "bpm"],
+    ["length", "length"],
+    ["len", "length"],
+    ["objects", "objects"],
+]);
 
 const TERM = /^([a-z]+)(<=|>=|!=|==|=|:|<|>)(.+)$/i;
 /** Capture group of `TERM` holding the value text. */
@@ -78,7 +79,7 @@ export function parseQuery(query: string): FilterCriteria {
     for (const raw of query.trim().toLowerCase().split(/\s+/)) {
         if (!raw) continue;
         const m = TERM.exec(raw);
-        const key = m ? KEY_ALIASES[elementAt(m, 1)] : undefined;
+        const key = m ? KEY_ALIASES.get(elementAt(m, 1)) : undefined;
         if (m && key) {
             const value =
                 key === "length"

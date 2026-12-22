@@ -70,6 +70,14 @@ describe("song select filter", () => {
         ]);
     });
 
+    it("reads a word naming an Object method as text, not as a filter", () => {
+        // A plain object's lookup finds `constructor` on its prototype: the filter would hide every set.
+        expect(parseQuery("constructor=5 tostring:3")).toEqual({
+            terms: ["constructor", "5", "tostring", "3"],
+            numeric: [],
+        });
+    });
+
     it("parses lengths in several notations", () => {
         expect(parseLength("90")).toBe(90);
         expect(parseLength("90s")).toBe(90);
