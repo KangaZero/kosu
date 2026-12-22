@@ -7,6 +7,7 @@ import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
 import { userMenuEntries } from "@/overlays/profile/userMenu";
+import { StatisticsUpdateDisplay } from "@/overlays/toolbar/StatisticsUpdateDisplay";
 import { Avatar } from "@/ui/Avatar";
 import { brandGradient } from "@/ui/brandGradient";
 import { ContextMenu } from "@/ui/ContextMenu";
@@ -327,9 +328,10 @@ export class Toolbar extends UIComponent {
         );
         music.onActivate = () => game.nowPlaying.toggle();
         const notifications = new NotificationButton(game);
+        const statisticsUpdate = new StatisticsUpdateDisplay(game, Metrics.toolbarHeight);
         const user = new UserButton(game);
         const clock = new ToolbarClock(game.startedAt);
-        this.rightButtons.push(listing, music, notifications, user, clock);
+        this.rightButtons.push(listing, music, notifications, statisticsUpdate, user, clock);
         this.musicButton = music;
         this.notificationButton = notifications;
 
