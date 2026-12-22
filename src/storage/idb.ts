@@ -540,8 +540,13 @@ export async function readAllEntries(db: IDBDatabase, storeName: string): Promis
 // ---------------------------------------------------------------------------
 
 export const APP_DB_NAME = "kosu";
-/** 2: adds `replays` (created by the default upgrade; existing data is untouched). */
-export const APP_DB_VERSION = 2;
+/**
+ * 2: adds `replays` (created by the default upgrade; existing data is untouched).
+ * 3: adds `users` (unique `nameKey`) and `plays`, and a `userId` index on
+ * `scores`. No data is migrated: rows without a `userId` fail the guards
+ * and are skipped.
+ */
+export const APP_DB_VERSION = 3;
 
 /**
  * The app database's stores. Records (`sets`, `scores`, `kv`) are typed
@@ -556,15 +561,33 @@ export type AppStores = {
     kv: { key: string; value: unknown };
     /** Encoded replay per score id (kept out of `scores`, which is mirrored in memory). */
     replays: { key: number; value: Uint8Array };
+    /** Local users (UserStore), keyed by id. */
+    users: { key: string; value: unknown };
+    /** Every play attempt, passed or not (the play log). */
+    plays: { key: number; value: unknown };
 };
+
+/** Index names shared by the schema and the stores that query it. */
+export const USER_ID_INDEX = "userId";
+export const NAME_KEY_INDEX = "nameKey";
 
 export const APP_STORES: StoreSchemas<AppStores> = {
     sets: {},
     blobs: {},
     thumbs: {},
-    scores: { keyPath: "id", autoIncrement: true },
+    scores: {
+        keyPath: "id",
+        autoIncrement: true,
+        indexes: [{ name: USER_ID_INDEX, keyPath: "userId", unique: false }],
+    },
     kv: {},
     replays: {},
+    users: { keyPath: "id", indexes: [{ name: NAME_KEY_INDEX, keyPath: "nameKey", unique: true }] },
+    plays: {
+        keyPath: "id",
+        autoIncrement: true,
+        indexes: [{ name: USER_ID_INDEX, keyPath: "userId", unique: false }],
+    },
 };
 
 export type AppDatabase = Database<AppStores>;
