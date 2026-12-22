@@ -122,6 +122,46 @@ describe("HitsoundPlayer", () => {
         expect(calls.map((call) => call.args[0])).toEqual(["soft-hitnormal", "drum-hitwhistle", "drum-hitclap"]);
     });
 
+    it("silences only the layered hitnormal when the skin says LayeredHitSounds: 0 (lazer's LegacySkinTransformer)", () => {
+        const NORMAL = 1;
+        const CLAP = 8;
+        const circle = beatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const defaultIndex = { ...circle.hitSample, index: 0, filename: "" };
+        const unlayeredSkin = { ...fakeSkin({}), config: { layeredHitSounds: false } } as unknown as LegacySkin;
+        const played = (hitSound: number, skin: LegacySkin | null) => {
+            const { bank, calls } = fakeBank();
+            new HitsoundPlayer(bank, beatmap, null, skin).hit({ ...circle, hitSound, hitSample: defaultIndex });
+            return calls.map((call) => String(call.args[0]).split("-")[1]);
+        };
+        // Additions without the Normal flag: osu! adds a layered hitnormal, which this skin drops.
+        expect(played(CLAP, unlayeredSkin)).toEqual(["hitclap"]);
+        expect(played(CLAP, null)).toEqual(["hitnormal", "hitclap"]);
+        // A hitnormal the map asks for (Normal flag), or the only sound (no flags), isn't layered.
+        expect(played(NORMAL | CLAP, unlayeredSkin)).toEqual(["hitnormal", "hitclap"]);
+        expect(played(0, unlayeredSkin)).toEqual(["hitnormal"]);
+    });
+
+    it("still plays a beatmap's own hitnormal under LayeredHitSounds: 0", () => {
+        const CLAP = 8;
+        const CUSTOM_INDEX = 2;
+        const circle = beatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const set = setName(circle.hitSample.normalSet || beatmap.controlPoints.at(circle.time).sampleSet);
+        const mapSkin = fakeSkin({ [`${set}-hitnormal${CUSTOM_INDEX}`]: { name: "map" } });
+        const unlayeredSkin = { ...fakeSkin({}), config: { layeredHitSounds: false } } as unknown as LegacySkin;
+        const { bank, calls } = fakeBank();
+        new HitsoundPlayer(bank, beatmap, mapSkin, unlayeredSkin).hit({
+            ...circle,
+            hitSound: CLAP,
+            hitSample: { ...circle.hitSample, index: CUSTOM_INDEX, filename: "" },
+        });
+        expect(calls.at(0)).toEqual({
+            fn: "playBuffer",
+            args: [{ name: "map" }, expect.any(Number), expect.anything()],
+        });
+    });
+
     it("pans by horizontal position", () => {
         const { bank, calls } = fakeBank();
         const player = new HitsoundPlayer(bank, beatmap, null, null);

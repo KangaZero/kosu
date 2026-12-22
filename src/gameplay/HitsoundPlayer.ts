@@ -91,13 +91,17 @@ export class HitsoundPlayer {
         return own || this.beatmap.controlPoints.at(time).sampleIndex;
     }
 
+    /** The beatmap's own sample for a custom index (null = silenced), or undefined when it has none. */
+    private beatmapSample(set: number, name: HitsoundName, index: number): AudioBuffer | null | undefined {
+        if (!this.custom || !this.useBeatmapSamples || index === 0) return undefined;
+        return this.custom.sample(`${sampleSetName(set)}-${name}`, index);
+    }
+
     /** The map's override for a sample (null = silenced), or undefined to use ours. */
     private override(set: number, name: HitsoundName, index: number): AudioBuffer | null | undefined {
         const key = `${sampleSetName(set)}-${name}`;
-        if (this.custom && this.useBeatmapSamples && index !== 0) {
-            const b = this.custom.sample(key, index);
-            if (b !== undefined) return b;
-        }
+        const fromBeatmap = this.beatmapSample(set, name, index);
+        if (fromBeatmap !== undefined) return fromBeatmap;
         const skin = this.userSkin?.sample(key);
         if (skin !== undefined) return skin;
         // Skins name the spinner sounds without a sample set ("spinnerspin.wav").
@@ -119,10 +123,34 @@ export class HitsoundPlayer {
         return o ? this.samples.playBuffer(o, volume, { pan, when }) : null;
     }
 
+    /** The beatmap's own sample, or nothing: no skin or built-in sample stands in. */
+    private playBeatmapOnly(
+        set: number,
+        name: HitsoundName,
+        index: number,
+        volume: number,
+        pan: number,
+        when: number
+    ): ScheduledSample | null {
+        const fromBeatmap = this.beatmapSample(set, name, index);
+        return fromBeatmap ? this.samples.playBuffer(fromBeatmap, volume, { pan, when }) : null;
+    }
+
     private loop(set: number, name: HitsoundName, index: number, volume: number): LoopHandle {
         const o = this.override(set, name, index);
         if (o === undefined) return this.samples.startLoop(`${sampleSetName(set)}-${name}` as SampleName, volume);
         return this.samples.startLoopBuffer(o, volume);
+    }
+
+    /**
+     * lazer's layered hitnormal (ConvertHitObjectParser): an object with
+     * additions but no Normal flag still gets a hitnormal, flagged as
+     * layered. A skin with LayeredHitSounds: 0 silences exactly those
+     * (LegacySkinTransformer.GetSample), unless the beatmap brings its own.
+     */
+    private silencesLayeredHitNormal(bits: number): boolean {
+        const layered = bits !== 0 && (bits & HitSoundFlag.Normal) === 0;
+        return layered && this.userSkin?.config.layeredHitSounds === false;
     }
 
     /**
@@ -144,7 +172,11 @@ export class HitsoundPlayer {
             const f = this.custom.file(filename);
             if (f !== undefined) return group([f ? this.samples.playBuffer(f, volume, { pan, when }) : null]);
         }
-        const out = [this.playOne(normal, "hitnormal", index, volume, pan, when)];
+        const out = [
+            this.silencesLayeredHitNormal(bits)
+                ? this.playBeatmapOnly(normal, "hitnormal", index, volume, pan, when)
+                : this.playOne(normal, "hitnormal", index, volume, pan, when),
+        ];
         if (bits & HitSoundFlag.Whistle) out.push(this.playOne(addition, "hitwhistle", index, volume, pan, when));
         if (bits & HitSoundFlag.Finish) out.push(this.playOne(addition, "hitfinish", index, volume, pan, when));
         if (bits & HitSoundFlag.Clap) out.push(this.playOne(addition, "hitclap", index, volume, pan, when));
