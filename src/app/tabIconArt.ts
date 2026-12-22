@@ -1,12 +1,16 @@
 /**
- * kosu's tab icon (favicon) as SVG text (the favicon plan's B1).
+ * kosu's tab icon (favicon) as SVG text, and the beat pulse it plays while
+ * music is on (the favicon plan's B1 + M1, round 5).
  *
  * B1: the menu logo's look in miniature. A KangaColors.card disc, a
  * strokeFrom → strokeTo diagonal gradient ring (brandGradient("diagonal")),
  * and Unbounded 900's "k" as a path: a favicon can't load web fonts.
  * public/favicon.svg, favicon-32.png and apple-touch-icon.png are rendered
  * from this module by tools/favicon.ts, so the colours stay in theme.ts.
+ *
+ * M1: once every four beats of the song, the disc dips and recovers.
  */
+import type { BeatState } from "@/app/MusicController";
 import { cssHex } from "@/core/color";
 import { KangaColors } from "@/ui/theme";
 
@@ -41,6 +45,13 @@ const GLYPH_MAX_X = 793;
 const GLYPH_MIN_Y = 0;
 const GLYPH_MAX_Y = 770;
 
+/** Beats between two pulses: a semibreve in 4/4, so each pulse lands on a bar's downbeat. */
+export const BEATS_PER_PULSE = 4;
+/** How long one dip lasts (ms), slower than the menu logo's beat pulse (plan round 4). */
+export const PULSE_MS = 350;
+/** How far the disc shrinks at the bottom of a dip: 1 → 0.92 → 1. */
+export const PULSE_DEPTH = 0.08;
+
 const fixed = (value: number, decimals = COORDINATE_DECIMALS): number => Number(value.toFixed(decimals));
 
 export interface TabIconOptions {
@@ -74,4 +85,38 @@ export function tabIconSvg(scale: number, { tile }: TabIconOptions = { tile: fal
         `<circle cx="${CENTRE}" cy="${CENTRE}" fill="none" r="${fixed(ringRadius)}" stroke="url(#ring)" stroke-width="${fixed(ringWidth)}"/>` +
         `</svg>`
     );
+}
+
+/** The icon at `scale` as a URL a `<link rel="icon">` can take. */
+export function tabIconHref(scale: number): string {
+    return `data:image/svg+xml,${encodeURIComponent(tabIconSvg(scale))}`;
+}
+
+/** `index` counted round the pulse group, also before the first timing point (negative beat indices). */
+const beatInGroup = (index: number): number => ((index % BEATS_PER_PULSE) + BEATS_PER_PULSE) % BEATS_PER_PULSE;
+
+/**
+ * The disc's scale for the song's beat right now, worked out from scratch on
+ * every call (no state), so a late or skipped timer tick can't miss or repeat
+ * a pulse. 1 while the beat is unknown (online previews have no timing points).
+ */
+export function pulseScale(beat: Pick<BeatState, "beatLength" | "phase" | "beatIndex">): number {
+    if (beat.beatLength <= 0) return 1;
+    const sinceGroupStart = (beatInGroup(beat.beatIndex) + beat.phase) * beat.beatLength;
+    if (sinceGroupStart >= PULSE_MS) return 1;
+    return 1 - PULSE_DEPTH * Math.sin((sinceGroupStart / PULSE_MS) * Math.PI);
+}
+
+/** What decides whether the tab icon may move at all. */
+export interface TabIconGate {
+    /** Settings → Graphics → "Animated tab icon". */
+    animated: boolean;
+    reducedMotion: boolean;
+    /** Master × music volume: a muted song has no beat to show. */
+    musicVolume: number;
+}
+
+/** Whether the icon may pulse (and so whether its timer runs at all). */
+export function tabIconMayPulse(gate: TabIconGate): boolean {
+    return gate.animated && !gate.reducedMotion && gate.musicVolume > 0;
 }
