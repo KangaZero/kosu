@@ -61,9 +61,20 @@ const KEY_ALIASES: ReadonlyMap<string, NumericKey> = new Map([
     ["objects", "objects"],
 ]);
 
-const TERM = /^([a-z]+)(<=|>=|!=|==|=|:|<|>)(.+)$/i;
-/** Capture group of `TERM` holding the value text. */
-const TERM_VALUE_GROUP = 3;
+/** `key<op>value`, e.g. `ar>9`, `length<2:30`. */
+const TERM = /^(?<key>[a-z]+)(?<operator><=|>=|!=|==|=|:|<|>)(?<value>.+)$/;
+
+/** Written operator → comparison; `==` and `:` are lazer's other spellings of `=`. */
+const OPERATORS: ReadonlyMap<string, Op> = new Map([
+    ["=", "="],
+    ["==", "="],
+    [":", "="],
+    ["!=", "!="],
+    ["<", "<"],
+    [">", ">"],
+    ["<=", "<="],
+    [">=", ">="],
+]);
 
 /**
  * `=`, `!=`, `<=` and `>=` tolerance: half a unit for keys shown as whole
@@ -76,24 +87,25 @@ const DECIMAL_TOLERANCE = 0.05;
 export function parseQuery(query: string): FilterCriteria {
     const terms: string[] = [];
     const numeric: NumericFilter[] = [];
-    for (const raw of query.trim().toLowerCase().split(/\s+/)) {
-        if (!raw) continue;
-        const m = TERM.exec(raw);
-        const key = m ? KEY_ALIASES.get(elementAt(m, 1)) : undefined;
-        if (m && key) {
-            const value =
-                key === "length"
-                    ? parseLength(elementAt(m, TERM_VALUE_GROUP))
-                    : parseFloat(elementAt(m, TERM_VALUE_GROUP));
-            if (Number.isFinite(value)) {
-                const op: Op = m[2] === "==" || m[2] === ":" ? "=" : (m[2] as Op);
-                numeric.push({ key, op, value });
-                continue;
-            }
-        }
-        terms.push(...searchWords(raw));
+    for (const word of query.trim().toLowerCase().split(/\s+/)) {
+        if (!word) continue;
+        const filter = parseNumericFilter(word);
+        if (filter) numeric.push(filter);
+        else terms.push(...searchWords(word));
     }
     return { terms, numeric };
+}
+
+/** `key<op>value` as a numeric filter, or null when the word is not one (unknown key, unreadable value). */
+function parseNumericFilter(word: string): NumericFilter | null {
+    const parts = TERM.exec(word)?.groups;
+    if (!parts) return null;
+    const { key: keyText = "", operator: operatorText = "", value: valueText = "" } = parts;
+    const key = KEY_ALIASES.get(keyText);
+    const op = OPERATORS.get(operatorText);
+    if (key === undefined || op === undefined) return null;
+    const value = key === "length" ? parseLength(valueText) : Number.parseFloat(valueText);
+    return Number.isFinite(value) ? { key, op, value } : null;
 }
 
 /** Length in seconds from "150", "150s", "2:30", "3m", "1m30s". */
