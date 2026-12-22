@@ -91,4 +91,12 @@ it("a quit attempt is logged once, with its playing time and none of the pause",
     const playedAtMost = pausedAt - (mashUntil - MASH_FOR_MS) + 1_000;
     expect(attempt?.playTimeMs).toBeGreaterThan(0);
     expect(attempt?.playTimeMs).toBeLessThan(playedAtMost);
+
+    // The live statistics picked the attempt up: it is the recent play, and its time is the total play time.
+    const statistics = () =>
+        page.evaluate(() => {
+            const snapshot = window.game?.statistics.current.value;
+            return { recent: snapshot?.recentPlays.length, playTimeMs: snapshot?.playTimeMs };
+        });
+    await expect.poll(statistics).toEqual({ recent: 1, playTimeMs: attempt?.playTimeMs });
 });
