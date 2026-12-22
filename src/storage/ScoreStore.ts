@@ -205,6 +205,16 @@ export function topLocalGrades(records: readonly ScoreRecord[]): Map<string, Gra
     return out;
 }
 
+/**
+ * The mod settings worth storing with a score: only valid, non-default
+ * settings of the score's own mods; null when none are left.
+ */
+export function storedModSettings(record: Pick<ScoreRecord, "mods" | "modSettings">): ModSettingsMap | null {
+    if (!record.modSettings) return null;
+    const settings = modSettingsOf(withSettings(record.mods, record.modSettings));
+    return Object.keys(settings).length > 0 ? settings : null;
+}
+
 export interface ScoreStoreOptions {
     legacy?: LegacySource;
 }
@@ -239,15 +249,7 @@ export class ScoreStore {
     private async load(): Promise<AppDatabase> {
         const database = await this.dbSource;
         const scores = database.store("scores");
-        try {
-            const rows = await scores.getAll();
-            this.records = rows.filter(isScoreRecord);
-            const skipped = rows.length - this.records.length;
-            if (skipped) console.warn(`[scores] skipping ${skipped} saved scores with missing fields`);
-        } catch (e) {
-            console.warn("[scores] load failed", e);
-            this.records = [];
-        }
+        await this.readRecords(database);
         await migrateOnce(
             database.store("kv"),
             "scores",
@@ -268,6 +270,30 @@ export class ScoreStore {
         this.loaded = true;
         this.grades.clear();
         return database;
+    }
+
+    /** Replace the in-memory records with the stored rows (skipping any that fail the record check). */
+    private async readRecords(database: AppDatabase): Promise<void> {
+        try {
+            const rows = await database.store("scores").getAll();
+            this.records = rows.filter(isScoreRecord);
+            const skipped = rows.length - this.records.length;
+            if (skipped) console.warn(`[scores] skipping ${skipped} saved scores with missing fields`);
+        } catch (error) {
+            console.warn("[scores] load failed", error);
+            this.records = [];
+        }
+    }
+
+    /**
+     * Re-read every score after something else wrote them (a user data
+     * import, in one transaction with the users and plays).
+     */
+    async reload(): Promise<void> {
+        const database = await this.database();
+        await this.readRecords(database);
+        this.grades.clear();
+        this.removed.emit();
     }
 
     /**
@@ -299,9 +325,8 @@ export class ScoreStore {
         const rec: ScoreRecord = { ...record, mods: [...record.mods] };
         delete rec.id;
         delete rec.hasReplay;
-        // Only valid, non-default settings of the score's own mods are kept.
-        const settings = record.modSettings ? modSettingsOf(withSettings(record.mods, record.modSettings)) : {};
-        if (Object.keys(settings).length) rec.modSettings = settings;
+        const settings = storedModSettings(record);
+        if (settings) rec.modSettings = settings;
         else delete rec.modSettings;
         if (replay) rec.hasReplay = true;
         try {
