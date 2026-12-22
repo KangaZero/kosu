@@ -225,6 +225,19 @@ describe("legacy skins and the chain", () => {
         expect(read.sort()).toEqual(["fonts/score-0.png", "hitcircle.png", "skin.ini"]);
     });
 
+    it("reads the key counter's scoreentry glyphs, whose prefix no skin.ini setting changes", async () => {
+        const read: string[] = [];
+        const source: SkinFiles = {
+            files: ["scoreentry-0.png", "scoreentry-x.png", "scoreentry-junk.png"],
+            readBytes: async (path) => {
+                read.push(path);
+                return new Uint8Array();
+            },
+        };
+        await LegacySkin.load(source, null, { ini: false, samples: false });
+        expect(read.sort()).toEqual(["scoreentry-0.png", "scoreentry-x.png"]);
+    });
+
     it("prefers @2x images, but a beatmap skin reads 1x only (lazer's LegacyBeatmapSkin)", async () => {
         const readWith = async (highResolution: boolean) => {
             const read: string[] = [];

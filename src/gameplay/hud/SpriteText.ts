@@ -1,17 +1,20 @@
 import { Container, Sprite } from "pixi.js";
 import { elementAt } from "@/core/typeHelpers";
-import type { SkinTexture } from "@/skin/LegacySkin";
+import { SCORE_ENTRY_PREFIX, type SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
 import { SKIN_DEFAULTS } from "@/skin/SkinIni";
 
-/** lazer's LegacyFont (the two HUD fonts). */
-export type LegacyFontKind = "score" | "combo";
+/** lazer's LegacyFont (the HUD fonts; the hit circle font lives in drawables/LegacySpriteText). */
+export type LegacyFontKind = "score" | "combo" | "scoreEntry";
+
+/** lazer's GetFontOverlap(LegacyFont.ScoreEntry): fixed, like the prefix. */
+const SCORE_ENTRY_OVERLAP = 1;
 
 /** Characters a fixed-width font keeps at their own width (lazer's FixedWidthExcludeCharacters). */
 const FIXED_WIDTH_EXCLUDE = new Set([",", ".", "%", "x"]);
 
 /**
- * A skin's score or combo font (lazer's LegacyGlyphStore + GetFontPrefix /
+ * A skin's score, combo or score-entry font (lazer's LegacyGlyphStore + GetFontPrefix /
  * GetFontOverlap): glyphs `${prefix}-0` … `${prefix}-x` from the skin
  * chain, and the overlap of the skin that actually provides the font, so
  * a skin that leaves ComboOverlap out gets osu!'s 0 rather than the
@@ -27,6 +30,11 @@ export class LegacyFont {
         private readonly chain: SkinChain,
         readonly kind: LegacyFontKind
     ) {
+        if (kind === "scoreEntry") {
+            this.prefix = SCORE_ENTRY_PREFIX;
+            this.overlap = SCORE_ENTRY_OVERLAP;
+            return;
+        }
         const prefixKey = kind === "score" ? "scorePrefix" : "comboPrefix";
         const overlapKey = kind === "score" ? "scoreOverlap" : "comboOverlap";
         this.prefix = chain.config(prefixKey);
@@ -44,7 +52,7 @@ export class LegacyFont {
     glyph(ch: string): SkinTexture | null {
         let g = this.cache.get(ch);
         if (g === undefined) {
-            g = this.chain.glyph(this.kind === "score" ? "scorePrefix" : "comboPrefix", ch);
+            g = this.chain.prefixedGlyph(this.prefix, ch);
             this.cache.set(ch, g);
         }
         return g;

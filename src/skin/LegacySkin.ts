@@ -150,6 +150,9 @@ const ELEMENTS = [
 const GLYPHS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "comma", "dot", "percent", "x"];
 
 /** High-resolution images end in this, and draw at this scale (osu!'s @2x convention). */
+/** lazer's GetFontPrefix(LegacyFont.ScoreEntry): the key counter's font, fixed (no skin.ini setting). */
+export const SCORE_ENTRY_PREFIX = "scoreentry";
+
 const HIGH_RES_SUFFIX = "@2x";
 const HIGH_RES_SCALE = 0.5;
 /** Sample file preference, lower wins: preferred .ogg 0, .wav 1, the other .ogg 2, any other format this. */
@@ -239,6 +242,7 @@ export class LegacySkin {
                 config.hitCirclePrefix ?? "default",
                 config.scorePrefix ?? "score",
                 config.comboPrefix ?? "score",
+                SCORE_ENTRY_PREFIX,
             ].map((p) => p.toLowerCase());
             const wanted = (stem: string): boolean => {
                 const base = stem.replace(/(-?\d+)$/, "");
