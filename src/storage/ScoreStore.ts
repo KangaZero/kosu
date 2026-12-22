@@ -213,6 +213,8 @@ export class ScoreStore {
     readonly changed = new Signal<[record: ScoreRecord]>();
     /** Scores were deleted (one, a user's, or all). */
     readonly removed = new Signal<[]>();
+    /** After {@link clear}: every user's scores, replays and play log are gone. */
+    readonly cleared = new Signal<[]>();
     private records: ScoreRecord[] = [];
     private readonly legacySource: LegacySource;
     /** The database, once the stored scores are loaded from it (the first call loads them). */
@@ -389,6 +391,7 @@ export class ScoreStore {
             });
         } finally {
             this.removed.emit();
+            this.cleared.emit();
         }
     }
 }

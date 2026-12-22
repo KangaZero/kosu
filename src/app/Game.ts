@@ -14,6 +14,7 @@ import { type Overlay, OverlayManager } from "@/app/Overlay";
 import { ProfileManager } from "@/app/Profile";
 import { type Screen, ScreenStack } from "@/app/Screen";
 import { TAB_ICON_SELECTOR, TabIcon } from "@/app/TabIcon";
+import { UserStatistics } from "@/app/UserStatistics";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { resolveAssetUrl } from "@/audio/base";
 import { MusicTrack } from "@/audio/MusicTrack";
@@ -59,6 +60,7 @@ import { DEFAULT_SKIN_URL, SkinManager } from "@/skin/SkinManager";
 import { Favourites } from "@/storage/Favourites";
 import { databaseClosed, openAppDatabase } from "@/storage/idb";
 import { KnownVideos } from "@/storage/KnownVideos";
+import { PlayLog } from "@/storage/PlayLog";
 import { type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
 import { safeLocalStorage } from "@/storage/safeStorage";
 import { UserStore } from "@/storage/UserStore";
@@ -101,6 +103,8 @@ export class Game {
     readonly preview: PreviewPlayer;
     readonly library = new BeatmapLibrary();
     /** Every local user's scores; the old site's history goes to whoever plays once the users have loaded. */
+    /** Every local user's attempts (passes, fails and quits), which the profile statistics count. */
+    readonly plays = new PlayLog(openAppDatabase());
     readonly scores = new ScoreStore(openAppDatabase(), async () => {
         await this.profile.init();
         return this.profile.currentId;
@@ -138,6 +142,8 @@ export class Game {
     readonly dialog: DialogOverlay;
     /** The local player's name, picture and banner. */
     readonly profile: ProfileManager;
+    /** The current user's statistics, recomputed as they play (watched from boot). */
+    readonly statistics: UserStatistics;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
 
     private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
@@ -150,6 +156,21 @@ export class Game {
      * default skin, UI sounds, italic font and the deferred code chunk
      * follow once the intro is on screen (startDeferred, afterMenu).
      */
+    /**
+     * Round 7's seeding: each user without attempts yet gets one per saved
+     * passed score, so their statistics don't start from zero. In the
+     * background after boot; a failure only leaves the log unseeded.
+     */
+    private async seedPlayLog(): Promise<void> {
+        try {
+            for (const user of this.profile.users.value) {
+                await this.plays.seedFromScores(user.id, await this.scores.forUser(user.id));
+            }
+        } catch (error) {
+            console.error("[plays] seeding from saved scores failed", error);
+        }
+    }
+
     static async boot(host: HTMLElement): Promise<Game> {
         const settings = new GameSettings();
         settings.load();
@@ -266,7 +287,12 @@ export class Game {
             new UserStore(openAppDatabase),
             () => this.screens.current?.userBusyReason ?? null
         );
-        this.profile.userRemoved.add((id) => this.scores.removeUser(id));
+        this.profile.userRemoved.add((id) => {
+            this.scores.removeUser(id);
+            this.plays.removeUser(id);
+        });
+        this.scores.cleared.add(() => this.plays.forgetAll());
+        this.statistics = new UserStatistics({ user: this.profile.current, plays: this.plays, scores: this.scores });
         this.profile.pictureUnreadable.add((user, kind) => {
             const picture = kind === "avatar" ? "profile picture" : "banner";
             const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;
@@ -324,7 +350,11 @@ export class Game {
             this.favourites.init().catch((e) => console.error("favourites init failed", e)),
             this.knownVideos.init().catch((e) => console.error("video registry init failed", e)),
             this.profile.init().catch((e) => console.error("profile init failed", e)),
+            this.plays.init().catch((error) => console.error("play log init failed", error)),
         ]);
+        // Statistics are watched once seeding settles (seedPlayLog never rejects): each seeded entry would
+        // otherwise recompute them. Game lives as long as the page, so the watch is never undone.
+        void this.seedPlayLog().then(() => this.statistics.watch());
         this.warnWhenStorageIsTemporary((await openAppDatabase()).persistent);
         // Imported skins and the selected one load in the background (applies from the next play).
         void this.skins.attach(this).catch((e) => console.error("skin store init failed", e));

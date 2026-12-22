@@ -33,9 +33,14 @@ export interface ModInfo {
     requiresConfiguration?: boolean;
 }
 
-const RATE = ["HT", "DC", "DT", "NC"] as const;
-type RateMod = (typeof RATE)[number];
-const AUTO = ["RX", "AP", "AT"] as const;
+/** The mods that change the song's rate (with or without pitch). */
+export const RATE_MODS = ["HT", "DC", "DT", "NC"] as const;
+type RateMod = (typeof RATE_MODS)[number];
+/**
+ * lazer's ModType.Automation mods kosu has (Relax, Autopilot, Autoplay; no Cinema): the game plays part or all
+ * of the map, so they are left out of pp, maximum combo and grade counts.
+ */
+export const AUTOMATION_MODS = ["RX", "AP", "AT"] as const;
 
 export const MODS: readonly ModInfo[] = [
     {
@@ -563,9 +568,9 @@ export function extendedModInfo(acronym: ModAcronym, settings: ModSettingsMap | 
         const v = Number(settings?.DA?.[changedKey]);
         return `${changedKey.toUpperCase()}${Number(v.toFixed(1))}`;
     }
-    if (!isOneOf(RATE, acronym)) return "";
-    const v = settings?.[acronym]?.speedChange;
-    return typeof v === "number" ? formatMultiplier(v) : "";
+    if (!isOneOf(RATE_MODS, acronym)) return "";
+    const speedChange = settings?.[acronym]?.speedChange;
+    return typeof speedChange === "number" ? formatMultiplier(speedChange) : "";
 }
 
 /** Identity of a selection including its settings (cache keys). */
@@ -643,18 +648,19 @@ export function rateAdjustMultiplier(speedChange: number): number {
  * at the default configuration.
  */
 export function scoreMultiplier(mods: ModSet): number {
-    let m = 1;
-    for (const a of mods) {
-        if (isOneOf(RATE, a)) m *= rateAdjustMultiplier(numberSetting(mods, a, "speedChange"));
-        else if (a === "FL" || a === "HD" || a === "HR")
-            m *= usesDefaultConfiguration(mods, a) ? modInfo(a).scoreMultiplier : 1;
-        else m *= modInfo(a).scoreMultiplier;
+    let multiplier = 1;
+    for (const acronym of mods) {
+        if (isOneOf(RATE_MODS, acronym))
+            multiplier *= rateAdjustMultiplier(numberSetting(mods, acronym, "speedChange"));
+        else if (acronym === "FL" || acronym === "HD" || acronym === "HR")
+            multiplier *= usesDefaultConfiguration(mods, acronym) ? modInfo(acronym).scoreMultiplier : 1;
+        else multiplier *= modInfo(acronym).scoreMultiplier;
     }
-    return m;
+    return multiplier;
 }
 
 function rateMod(mods: ModSet): RateMod | null {
-    for (const a of RATE) if (mods.has(a)) return a;
+    for (const acronym of RATE_MODS) if (mods.has(acronym)) return acronym;
     return null;
 }
 
@@ -747,7 +753,7 @@ export function inputMode(mods: ModSet): InputMode {
 }
 
 export function isAutomated(mods: ModSet): boolean {
-    return AUTO.some((a) => mods.has(a));
+    return AUTOMATION_MODS.some((acronym) => mods.has(acronym));
 }
 
 /** Hard Rock's stat multipliers (CS, and AR / OD / HP) and the cap it never pushes a stat past. */
