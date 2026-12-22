@@ -99,7 +99,11 @@ export class Game {
     readonly uiSounds: UISounds;
     readonly preview: PreviewPlayer;
     readonly library = new BeatmapLibrary();
-    readonly scores = new ScoreStore();
+    /** Every local user's scores; the old site's history goes to whoever plays once the users have loaded. */
+    readonly scores = new ScoreStore(openAppDatabase(), async () => {
+        await this.profile.init();
+        return this.profile.currentId;
+    });
     readonly favourites = new Favourites();
     readonly knownVideos = new KnownVideos();
     readonly api: BeatmapApi;
@@ -259,6 +263,7 @@ export class Game {
             new UserStore(openAppDatabase),
             () => this.screens.current?.userBusyReason ?? null
         );
+        this.profile.userRemoved.add((id) => this.scores.removeUser(id));
         this.profile.pictureUnreadable.add((user, kind) => {
             const picture = kind === "avatar" ? "profile picture" : "banner";
             const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;

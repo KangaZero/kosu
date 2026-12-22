@@ -83,8 +83,15 @@ export class ProfileManager {
     /**
      * Load the users and pick up the one who played last. When storage
      * can't be read, play goes on as an unsaved Guest (logged by the store).
+     * Runs once; later calls wait for the same load.
      */
-    async init(): Promise<void> {
+    init(): Promise<void> {
+        return this.initialised();
+    }
+
+    private readonly initialised = once(() => this.loadUsers());
+
+    private async loadUsers(): Promise<void> {
         const loaded = await this.store.load();
         const users = loaded.ok ? loaded.value : [unsavedGuest()];
         this.users.value = users;
