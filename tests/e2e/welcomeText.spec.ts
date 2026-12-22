@@ -9,7 +9,7 @@ import { zipSync } from "fflate";
 /** Same-origin path the test serves the skin archive at. */
 const SKIN_PATH = "/__welcome.osk";
 /** Any PNG serves as the skin's welcome_text. */
-const WELCOME_IMAGE = "public/favicon.png";
+const WELCOME_IMAGE = "public/favicon-32.png";
 
 it("shows the skin's welcome_text after the click, unfolded to full height", async ({ page }) => {
     const skin = zipSync({

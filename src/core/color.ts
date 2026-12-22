@@ -43,6 +43,15 @@ export function cssRgba(color: number, alpha: number): string {
     return `rgba(${red},${green},${blue},${alpha})`;
 }
 
+/** Hexadecimal, and the six digits of an RGB colour written in it. */
+const HEX_RADIX = 16;
+const RGB_HEX_DIGITS = 6;
+
+/** CSS `#rrggbb` text for a colour (markup outside Pixi, such as the SVG tab icon). */
+export function cssHex(color: number): string {
+    return `#${rgbOf(color).toString(HEX_RADIX).padStart(RGB_HEX_DIGITS, "0")}`;
+}
+
 /** The colour `progress` of the way from `start` to `end`, channel by channel (0 → start, 1 → end). */
 export function lerpColor(start: number, end: number, progress: number): number {
     const [startRed, startGreen, startBlue] = colorChannels(start);

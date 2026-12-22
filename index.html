@@ -6,7 +6,11 @@
   <meta 
     content="Play kosu – A browser-based rhythm game inspired by osu!std. Experience fast-paced gameplay with an extensive beatmap library. No downloads, play free online now!" name="description">
   <link href="https://kangazero.github.io/kosu/" rel="canonical" />
-  <link href="favicon.png" rel="icon" />
+  <!-- Icons from tools/favicon.ts (`just favicon`). The SVG comes after the PNG so browsers with
+       SVG favicons pick it; sizes="32x32" keeps Chrome from preferring the PNG. -->
+  <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png" />
+  <link href="favicon.svg" rel="icon" type="image/svg+xml" />
+  <link href="apple-touch-icon.png" rel="apple-touch-icon" />
   <meta content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" name="viewport" >
   <meta content="#000000" name="theme-color" >
   <!-- The intro's UI font downloads alongside the scripts (src/ui/fonts.ts loads it; the

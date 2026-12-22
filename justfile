@@ -23,6 +23,11 @@ preview *flags: build
 serve port="4173":
     PORT={{ port }} nix run
 
+# Regenerate public/favicon.svg, favicon-32.png and apple-touch-icon.png from
+# src/app/tabIconArt.ts (after a theme colour change); commit the results.
+favicon:
+    node tools/favicon.ts
+
 # Auto-fix + format everything (Biome, writes in place).
 fix:
     pnpm exec biome check --write .
