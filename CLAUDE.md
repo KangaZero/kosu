@@ -45,7 +45,8 @@ like osu!lazer; the README's Project Layout is the map.
 
 4. **Names say what they hold.** `biome-plugins/descriptive-names.grit` warns
    on 1–2 letter names and clipped abbreviations (`ctx`, `opts`, `prev`, `el`,
-   `cb`, `idx`…). Allowed: `x y z id ok it vi _`. The name matches the
+   `cb`, `idx`…). Allowed: `x y z id ok it vi pp _` and the uppercase mod
+   acronyms (`HD`, `DT`…; lowercase `dt` still warns). The name matches the
    behaviour. Rename the short names in any line you touch.
 
 5. **Strict TypeScript, no escape hatches.**
