@@ -128,6 +128,9 @@ export const KangaMetrics = {
     selectionGlow: 10,
 } as const;
 
+/** A hovered card or row: the card mixed toward the brand's midpoint by {@link KangaMetrics.hoverAccent}. */
+export const HOVERED_CARD_COLOR = lerpColor(KangaColors.card, KangaColors.strokeMid, KangaMetrics.hoverAccent);
+
 /*
  * Colours by role. Every colour the app draws lives in this file (the skin
  * code's osu!-format defaults excepted), so the look is tuned in one place;
@@ -323,6 +326,11 @@ export function gradeColor(grade: Grade): number {
         default:
             return FAILED_GRADE_COLOR;
     }
+}
+
+/** The label colour on a grade's pill: grey on the silver grades and F, dark on the rest. */
+export function gradeTextColor(grade: Grade): number {
+    return grade.endsWith("H") || grade === "F" ? Colors.gray2 : SelectColors.gradeTextOnPill;
 }
 
 export function gradeLabel(grade: Grade): string {

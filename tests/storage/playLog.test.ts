@@ -110,6 +110,18 @@ describe("PlayLog: every attempt, per user", () => {
         expect(isPlayEntry(seededPlayOf(score()))).toBe(true);
     });
 
+    it("a seeded entry keeps the score's grade and pp", () => {
+        expect(seededPlayOf(score({ grade: "SH", pp: 250 }))).toMatchObject({ grade: "SH", pp: 250 });
+        expect(seededPlayOf(score()).pp).toBeUndefined();
+    });
+
+    it("the guard accepts entries without a grade or pp (logged before they were kept), not a bad one", () => {
+        expect(isPlayEntry(play())).toBe(true);
+        expect(isPlayEntry(play({ grade: "F" }))).toBe(true);
+        expect(isPlayEntry({ ...play(), grade: "Z" })).toBe(false);
+        expect(isPlayEntry({ ...play(), pp: "300" })).toBe(false);
+    });
+
     it("signals each change, and forgets a removed user or everything", async () => {
         const log = new PlayLog(createMemoryAppDatabase());
         const changed = vi.fn();

@@ -2,7 +2,7 @@ import { Signal } from "@/core/Signal";
 import { isOneOf, isRecord } from "@/core/typeHelpers";
 import { isModAcronym, type ModAcronym } from "@/gameplay/mods";
 import type { AppDatabase } from "@/storage/idb";
-import type { ScoreRecord } from "@/storage/ScoreStore";
+import { GRADES, type Grade, type ScoreRecord } from "@/storage/ScoreStore";
 import type { UserId } from "@/storage/users";
 
 /**
@@ -44,6 +44,10 @@ export interface PlayEntry {
     judgedObjects: number;
     totalObjects: number;
     mods: ModAcronym[];
+    /** The grade the attempt ended with ("F" for a fail or quit); absent on entries logged before grades were kept. */
+    grade?: Grade;
+    /** Performance points of a pass (kosu's estimate); absent on fails, quits and passes without pp. */
+    pp?: number;
     /** Made from a score saved before the play log existed (round 7: seed from scores); its play time is unknown. */
     seeded?: boolean;
 }
@@ -71,6 +75,8 @@ export function isPlayEntry(row: unknown): row is PlayEntry {
         PLAY_NUMBER_FIELDS.every((field) => Number.isFinite(row[field])) &&
         (row.id === undefined || Number.isFinite(row.id)) &&
         (row.seeded === undefined || typeof row.seeded === "boolean") &&
+        (row.grade === undefined || isOneOf(GRADES, row.grade)) &&
+        (row.pp === undefined || Number.isFinite(row.pp)) &&
         isOneOf(PLAY_OUTCOMES, row.outcome) &&
         Array.isArray(row.mods) &&
         row.mods.every(isModAcronym)
@@ -103,6 +109,8 @@ export function seededPlayOf(score: ScoreRecord): PlayEntry {
         judgedObjects: judged,
         totalObjects: judged,
         mods: [...score.mods],
+        grade: score.grade,
+        ...(score.pp !== undefined && { pp: score.pp }),
         seeded: true,
     };
 }

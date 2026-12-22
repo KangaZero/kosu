@@ -6,12 +6,14 @@ import { cssRgba, lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
+import { ProfileView } from "@/overlays/profile/ProfileView";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
 import { userErrorMessage } from "@/storage/users";
 import { Avatar } from "@/ui/Avatar";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
 import { fillCover } from "@/ui/coverFill";
+import { ScrollContainer } from "@/ui/ScrollContainer";
 import { TextBox } from "@/ui/TextBox";
 import { Triangles } from "@/ui/Triangles";
 import { fitText, label } from "@/ui/text";
@@ -74,6 +76,19 @@ const MIN_CARD_SCALE = 0.5;
 /** How far below its resting place (px) the card slides in from and out to. */
 const POP_OFFSET = 40;
 
+/** The mode switch below the banner (View profile ⇄ Edit profile): its size and its gap below the banner (px). */
+const MODE_BUTTON_WIDTH = 150;
+const MODE_BUTTON_HEIGHT = 34;
+const MODE_BUTTON_TOP = 14;
+
+/** The mode switch's scene label (the e2e clicks it by this). */
+export const PROFILE_MODE_BUTTON_LABEL = "profile mode";
+/** The card's scene label (the e2e checks it lies inside the window). */
+export const PROFILE_CARD_LABEL = "profile card";
+
+/** What the profile shows: the stats page (lazer's profile) or the editor. */
+export type ProfileMode = "view" | "edit";
+
 /** Opacity of the black shade at the cover's bottom edge (it is clear at the top). */
 const COVER_SHADE_BOTTOM_ALPHA = 0.7;
 
@@ -122,10 +137,12 @@ const PASS_THROUGH: readonly Action[] = [
 ];
 
 /**
- * The local player's profile (lazer's user profile header, offline): the
- * banner, profile picture and name, editable in place. A new picture goes
- * through a crop editor before it is downscaled and stored; the banner is
- * centre-cropped.
+ * The local player's profile (lazer's user profile, offline): the banner,
+ * profile picture and name over one of two bodies. View shows the
+ * statistics (osu-web's profile page: pp, play time, grades, stats, best
+ * performance, history), scrolling when it is taller than the window. Edit
+ * changes the name, picture and banner; a new picture goes through a crop
+ * editor before it is downscaled and stored, and the banner is centre-cropped.
  */
 export class ProfileOverlay extends Overlay {
     private readonly card = new Container();
@@ -140,6 +157,11 @@ export class ProfileOverlay extends Overlay {
     private readonly subtitle: Text;
     private readonly body = new Box({ color: KangaColors.card, radius: CARD_RADIUS, corners: "bottom" });
     private readonly closeButton = new IconButton("close", { size: CLOSE_BUTTON_SIZE, circle: true });
+    private readonly modeButton: Button;
+    private mode: ProfileMode = "view";
+    // Viewing
+    private readonly viewScroll = new ScrollContainer();
+    private readonly profileView = new ProfileView(WIDTH - PAD * 2);
     // Profile editing
     private readonly editor = new Container();
     private readonly nameBox: TextBox;
@@ -190,6 +212,17 @@ export class ProfileOverlay extends Overlay {
         this.subtitle = label("", { size: 14, weight: "600", color: KangaColors.muted, shadow: true });
         this.subtitle.anchor.set(0, 1);
         this.closeButton.onActivate = () => this.hide();
+        this.modeButton = new Button("Edit profile", {
+            color: KangaColors.border,
+            width: MODE_BUTTON_WIDTH,
+            height: MODE_BUTTON_HEIGHT,
+            fontSize: 14,
+        });
+        this.modeButton.label = PROFILE_MODE_BUTTON_LABEL;
+        this.modeButton.position.set(WIDTH - PAD - MODE_BUTTON_WIDTH, COVER_H + MODE_BUTTON_TOP);
+        this.modeButton.onActivate = () => this.setMode(this.mode === "view" ? "edit" : "view");
+        this.viewScroll.content.addChild(this.profileView);
+        this.viewScroll.position.set(PAD, COVER_H + CONTENT_TOP_GAP);
 
         this.nameBox = new TextBox({
             placeholder: "Your name",
@@ -303,13 +336,17 @@ export class ProfileOverlay extends Overlay {
             this.nameText,
             this.subtitle,
             this.closeButton,
+            this.modeButton,
+            this.viewScroll,
             this.editor,
             this.cropView
         );
+        this.card.label = PROFILE_CARD_LABEL;
         this.card.eventMode = "static";
         this.addChild(this.card);
         this.disposer.add(p.name.bind(() => this.drawHeader(), true));
         this.disposer.add(p.cover.bind(() => this.drawHeader()));
+        this.disposer.add(game.statistics.current.bind(() => this.updateView(), true));
         this.disposer.add(p.avatar.bind(() => this.updateButtons(), true));
         this.disposer.add(p.cover.bind(() => this.updateButtons(), true));
         this.disposer.add(
@@ -318,7 +355,44 @@ export class ProfileOverlay extends Overlay {
                 else this.closeCrop();
             })
         );
+        this.applyMode();
         this.drawCard();
+    }
+
+    /** Show the stats page or the editor. Open the overlay with Game.openProfile, which lays it out first. */
+    setMode(mode: ProfileMode): void {
+        if (mode === this.mode) return;
+        this.mode = mode;
+        if (mode === "view") this.closeCrop();
+        this.nameBox.blur();
+        this.applyMode();
+    }
+
+    private applyMode(): void {
+        const viewing = this.mode === "view";
+        this.viewScroll.visible = viewing;
+        this.editor.visible = !viewing && !this.cropper;
+        this.modeButton.caption = viewing ? "Edit profile" : "View profile";
+        if (viewing) this.updateView();
+        else this.setCardHeight(this.cropper ? this.cardH : this.editorH);
+    }
+
+    /** Refresh the stats page and fit the card to it (at most the window's height, scrolling beyond). */
+    private updateView(): void {
+        const statistics = this.game.statistics.current.value;
+        if (statistics) this.profileView.update(statistics, Date.now());
+        if (this.mode !== "view") return;
+        this.fitViewHeight();
+    }
+
+    private fitViewHeight(): void {
+        const contentTop = COVER_H + CONTENT_TOP_GAP;
+        const wanted = contentTop + this.profileView.contentHeight + PAD;
+        const available = this.viewH - Metrics.toolbarHeight - FIT_MARGIN_VERTICAL * 2;
+        const height = available > contentTop ? Math.min(wanted, available) : wanted;
+        this.viewScroll.contentHeight = this.profileView.contentHeight;
+        this.viewScroll.resize(WIDTH - PAD * 2, height - contentTop - PAD);
+        this.setCardHeight(height);
     }
 
     private onOpen(): void {
@@ -454,6 +528,7 @@ export class ProfileOverlay extends Overlay {
     /** Switch the body to the crop editor for a freshly picked picture. */
     openCrop(image: ImageBitmap): void {
         this.closeCrop();
+        this.setMode("edit");
         if (!this.isOpen) this.show();
         this.cropImage = image;
         const cropper = new AvatarCropper(image, CROP_FRAME_SIZE);
@@ -476,8 +551,8 @@ export class ProfileOverlay extends Overlay {
         this.cropImage?.close();
         this.cropImage = null;
         this.cropView.visible = false;
-        this.editor.visible = true;
-        this.setCardHeight(this.editorH);
+        this.editor.visible = this.mode === "edit";
+        if (this.mode === "edit") this.setCardHeight(this.editorH);
     }
 
     private setCardHeight(h: number): void {
@@ -529,6 +604,7 @@ export class ProfileOverlay extends Overlay {
     protected layout(w: number, h: number): void {
         this.viewW = w;
         this.viewH = h;
+        if (this.mode === "view") this.fitViewHeight();
         this.place();
     }
 

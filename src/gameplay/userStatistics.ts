@@ -13,7 +13,7 @@
  */
 import { roundHalfToEven } from "@/core/math";
 import { isOneOf } from "@/core/typeHelpers";
-import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
 import { AUTOMATION_MODS, type ModAcronym, type ModSettingsMap, RATE_MODS } from "@/gameplay/mods";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { Grade, ScoreRecord } from "@/storage/ScoreStore";
@@ -138,7 +138,8 @@ export function rankedScore(scores: readonly ScoreRecord[]): number {
 
 /** The grades lazer's profile counts (SS silver, SS, S silver, S, A). */
 export type CountedGrade = Extract<Grade, "XH" | "X" | "SH" | "S" | "A">;
-const COUNTED_GRADES: readonly CountedGrade[] = ["XH", "X", "SH", "S", "A"];
+/** The counted grades in the profile's order. */
+export const COUNTED_GRADES: readonly CountedGrade[] = ["XH", "X", "SH", "S", "A"];
 
 /** UserRankCountProcessor: the grade of each map's best passed score without an Automation mod. */
 export function gradeCounts(scores: readonly ScoreRecord[]): Record<CountedGrade, number> {
@@ -163,7 +164,6 @@ const PP_BONUS_DECAY = 0.995;
 const PP_MAX_SCORES = 1_000;
 /** Accuracy normalisation: Σ weights tends to 20 (= 1 ÷ (1 − 0.95)). */
 const ACCURACY_WEIGHT_TOTAL = 20;
-const PERCENT = 100;
 
 /**
  * Whether a score's mods allow pp: no Automation mod, and no rate mod at a
@@ -181,33 +181,66 @@ export interface TotalPerformance {
     accuracy: number;
 }
 
+/** A saved score that has pp. */
+export type ScoreWithPerformance = ScoreRecord & { pp: number };
+
+/** One of the scores the total pp is made of, with its weight (0.95ⁱ). */
+export interface WeightedScore {
+    score: ScoreWithPerformance;
+    /** 1 for the best, then × 0.95 per place. */
+    weight: number;
+}
+
+export interface PerformanceRanking {
+    /** Each beatmap's best, highest pp first, weighted (osu-web's "Best performance"). */
+    best: WeightedScore[];
+    /** n in the bonus: the ranked scores counted before keeping each map's best (at most 1000). */
+    rankedCount: number;
+}
+
+function isRankedScoreWithPerformance(score: ScoreRecord): score is ScoreWithPerformance {
+    return score.passed && score.pp !== undefined && isRankedForPerformance(score.mods, score.modSettings);
+}
+
 /**
- * lazer's total pp and accuracy: passed scores with pp and ranked mods,
- * highest pp first, at most 1000 (n = how many); then each beatmap's best.
- * pp = Σ ppᵢ·0.95ⁱ + (417 − ⅓)(1 − 0.995ⁿ); accuracy = Σ accᵢ·0.95ⁱ·100 ÷
- * (20(1 − 0.95ᵐ)) over m maps, clamped to 0..100.
+ * lazer's ranking behind total pp: passed scores with pp and ranked mods,
+ * highest pp first, at most 1000; then each beatmap's best, weighted 0.95ⁱ.
  */
-export function totalPerformance(scores: readonly ScoreRecord[]): TotalPerformance {
+export function performanceRanking(scores: readonly ScoreRecord[]): PerformanceRanking {
     const ranked = scores
-        .filter(
-            (score) => score.passed && score.pp !== undefined && isRankedForPerformance(score.mods, score.modSettings)
-        )
-        .sort((first, second) => (second.pp ?? 0) - (first.pp ?? 0))
+        .filter(isRankedScoreWithPerformance)
+        .sort((first, second) => second.pp - first.pp)
         .slice(0, PP_MAX_SCORES);
     const seen = new Set<string>();
     const bestPerMap = ranked.filter((score) => !seen.has(score.beatmapKey) && seen.add(score.beatmapKey));
+    return {
+        best: bestPerMap.map((score, index) => ({ score, weight: PP_WEIGHT_DECAY ** index })),
+        rankedCount: ranked.length,
+    };
+}
+
+/**
+ * lazer's total pp and accuracy from {@link performanceRanking}:
+ * pp = Σ ppᵢ·0.95ⁱ + (417 − ⅓)(1 − 0.995ⁿ); accuracy = Σ accᵢ·0.95ⁱ·100 ÷
+ * (20(1 − 0.95ᵐ)) over m maps, clamped to 0..100.
+ */
+export function totalPerformance(ranking: PerformanceRanking): TotalPerformance {
     let weightedPerformance = 0;
     let weightedAccuracy = 0;
-    bestPerMap.forEach((score, index) => {
-        const weight = PP_WEIGHT_DECAY ** index;
-        weightedPerformance += (score.pp ?? 0) * weight;
+    for (const { score, weight } of ranking.best) {
+        weightedPerformance += score.pp * weight;
         weightedAccuracy += score.accuracy * weight;
-    });
-    weightedPerformance += PP_BONUS_CAP * (1 - PP_BONUS_DECAY ** ranked.length);
-    const maps = bestPerMap.length;
+    }
+    weightedPerformance += PP_BONUS_CAP * (1 - PP_BONUS_DECAY ** ranking.rankedCount);
+    const maps = ranking.best.length;
     const accuracy =
-        maps > 0 ? (weightedAccuracy * PERCENT) / (ACCURACY_WEIGHT_TOTAL * (1 - PP_WEIGHT_DECAY ** maps)) : 0;
-    return { pp: weightedPerformance, accuracy: Math.min(PERCENT, Math.max(0, accuracy)) };
+        maps > 0 ? (weightedAccuracy * PERCENT_PER_UNIT) / (ACCURACY_WEIGHT_TOTAL * (1 - PP_WEIGHT_DECAY ** maps)) : 0;
+    return { pp: weightedPerformance, accuracy: Math.min(PERCENT_PER_UNIT, Math.max(0, accuracy)) };
+}
+
+/** Passed scores saved before kosu stored pp: left out of local pp (no recalculation), and the profile says how many. */
+export function scoresWithoutPerformance(scores: readonly ScoreRecord[]): number {
+    return scores.filter((score) => score.passed && score.pp === undefined).length;
 }
 
 // ── Play history and most played (monthly_playcounts, osu_user_beatmap_playcount) ──
@@ -277,6 +310,10 @@ export interface UserStatisticsSnapshot {
     maximumCombo: number;
     /** Local pp and weighted accuracy (0..100). */
     performance: TotalPerformance;
+    /** The scores local pp is made of, best first (osu-web's "Best performance"). */
+    bestPerformance: WeightedScore[];
+    /** Passed scores without pp, which local pp leaves out. */
+    scoresWithoutPerformance: number;
     grades: Record<CountedGrade, number>;
     playTimeMs: number;
     monthlyPlayCounts: MonthlyPlays[];
@@ -292,6 +329,7 @@ export function userStatisticsOf(
 ): UserStatisticsSnapshot {
     const counted = countedPlays(plays);
     const hits = totalHits(plays);
+    const ranking = performanceRanking(scores);
     return {
         userId,
         playCount: counted.length,
@@ -300,7 +338,9 @@ export function userStatisticsOf(
         totalHits: hits,
         hitsPerPlay: hitsPerPlay(hits, counted.length),
         maximumCombo: maximumCombo(scores),
-        performance: totalPerformance(scores),
+        performance: totalPerformance(ranking),
+        bestPerformance: ranking.best,
+        scoresWithoutPerformance: scoresWithoutPerformance(scores),
         grades: gradeCounts(scores),
         playTimeMs: totalPlayTimeMs(plays),
         monthlyPlayCounts: monthlyPlayCounts(counted),

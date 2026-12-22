@@ -2,7 +2,7 @@ import type { LibrarySet } from "@/beatmap/Library";
 import { maxComboOf } from "@/beatmap/processing";
 import type { DifficultySummary, PlayableBeatmap } from "@/beatmap/types";
 import { UnstableRateTracker } from "@/gameplay/hud/unstableRate";
-import { type ModSet, modSettingsOf, playbackRate, sortedMods } from "@/gameplay/mods";
+import { hasSilverGrades, type ModSet, modSettingsOf, playbackRate, sortedMods } from "@/gameplay/mods";
 import { encodeReplay, type ReplayInfo } from "@/gameplay/replay/Replay";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import type { GameplayMechanics } from "@/gameplay/scoring/mechanics";
@@ -61,7 +61,7 @@ export function scoreResultOf(play: FinishedPlay): ScoreResult {
         ...(score.mechanics === "lazer"
             ? { sliderEndsHit: score.sliderEndsHit, sliderEndsTotal: score.sliderEndsTotal }
             : {}),
-        grade: score.grade(mods.has("HD") || mods.has("FL")),
+        grade: score.grade(hasSilverGrades(mods)),
         passed: true,
         perfect: score.countMiss === 0 && score.maxCombo >= mapMaxCombo,
         date: play.date,

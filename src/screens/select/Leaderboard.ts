@@ -4,7 +4,7 @@ import type { ProfileManager } from "@/app/Profile";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { lerpColor } from "@/core/color";
-import { formatAccuracy, formatAge, formatNumber } from "@/core/format";
+import { formatAccuracy, formatAge, formatNumber, formatPerformance } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
@@ -21,7 +21,7 @@ import { icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
-import { Colors, gradeColor, gradeLabel, KangaColors, KangaMetrics, SelectColors } from "@/ui/theme";
+import { Colors, gradeColor, gradeLabel, gradeTextColor, KangaColors, KangaMetrics } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 
 const ROW_HEIGHT = 58;
@@ -49,8 +49,6 @@ const GRADE_BADGE_HEIGHT = 24;
 const GRADE_BADGE_CENTRE_X = GRADE_BADGE_LEFT + GRADE_BADGE_WIDTH / 2;
 /** Score row: tallest a skin's small grade image is drawn; it also fits the pill's width (px). */
 const GRADE_IMAGE_MAX_HEIGHT = 34;
-/** Score row: grade letter tint on coloured pills (silver and failed pills use dark grey). */
-const GRADE_TEXT_TINT = SelectColors.gradeTextOnPill;
 /** Score row: avatar size and its left offset inside the strip (px). */
 const AVATAR_SIZE = 40;
 const AVATAR_LEFT = 66;
@@ -107,6 +105,16 @@ export function scoreKeyFor(set: LibrarySet, diff: DifficultySummary): string {
     });
 }
 
+/** Separates the facts on a score row's stats line. */
+const STATS_SEPARATOR = "  ·  ";
+
+/** A score row's stats line: accuracy, max combo, then pp (when it was saved) or "failed". */
+export function scoreStatsLine(record: ScoreRecord): string {
+    const facts = [formatAccuracy(record.accuracy), `${formatNumber(record.maxCombo)}x`];
+    if (!record.passed) facts.push("failed");
+    else if (record.pp !== undefined) facts.push(formatPerformance(record.pp));
+    return facts.join(STATS_SEPARATOR);
+}
 /**
  * lazer's LeaderboardScore, local flavour: position, grade badge, the
  * player's avatar, name and stats on a bordered card, total score and
@@ -194,7 +202,7 @@ class ScoreRow extends UIComponent {
         this.unbindAvatar?.();
         this.unbindAvatar = this.users.avatarOf(record.userId).bind((texture) => this.avatar.setTexture(texture), true);
         this.score.text = formatNumber(record.score);
-        this.stats.text = `${formatAccuracy(record.accuracy)}  ·  ${formatNumber(record.maxCombo)}x${record.passed ? "" : "  ·  failed"}`;
+        this.stats.text = scoreStatsLine(record);
         this.date.text = record.date ? formatAge(Date.now() - record.date) : "";
         this.mods.setMods(record.mods, record.modSettings);
         this.replayGlyph.visible = !!record.hasReplay;
@@ -233,7 +241,7 @@ class ScoreRow extends UIComponent {
                 GRADE_BADGE_HEIGHT / 2
             )
             .fill(gradeFill);
-        this.grade.tint = record.grade.endsWith("H") || record.grade === "F" ? Colors.gray2 : GRADE_TEXT_TINT;
+        this.grade.tint = gradeTextColor(record.grade);
         this.grade.position.set(boxX + GRADE_BADGE_CENTRE_X, height / 2);
         this.avatar.position.set(boxX + AVATAR_LEFT, (height - this.avatar.h) / 2);
         const textX = boxX + AVATAR_LEFT + this.avatar.w + 10;

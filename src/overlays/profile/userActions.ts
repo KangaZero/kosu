@@ -1,11 +1,10 @@
 /**
- * The toolbar user chip's menu (lazer's toolbar user button opens a menu
- * too): view the profile, play as another local user, or add one.
+ * What the toolbar's user card does with local users: play as another one,
+ * or add one (asked for by name, then switched to).
  */
 import type { Game } from "@/app/Game";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
-import { findUserByName, MAX_USERS, type UserRecord, userErrorMessage } from "@/storage/users";
-import { MENU_SPACER, type MenuEntry } from "@/ui/ContextMenu";
+import { findUserByName, type UserRecord, userErrorMessage } from "@/storage/users";
 
 /**
  * How many characters the name field accepts: twice the limit, like the
@@ -13,26 +12,8 @@ import { MENU_SPACER, type MenuEntry } from "@/ui/ContextMenu";
  */
 const NAME_FIELD_MAX_LENGTH = PLAYER_NAME_MAX * 2;
 
-/** The menu's entries, built fresh each time it opens. The current user is highlighted. */
-export function userMenuEntries(game: Game): MenuEntry[] {
-    const { profile } = game;
-    const currentId = profile.current.value?.id;
-    const users = profile.users.value;
-    const userRows: MenuEntry[] = users.map((user) => ({
-        text: user.name,
-        type: user.id === currentId ? "highlighted" : "standard",
-        action: () => void switchUser(game, user),
-    }));
-    return [
-        { text: "View profile", action: () => game.profileOverlay.show() },
-        MENU_SPACER,
-        ...userRows,
-        MENU_SPACER,
-        { text: "Add user…", disabled: users.length >= MAX_USERS, action: () => void addUser(game) },
-    ];
-}
-
-async function switchUser(game: Game, user: UserRecord): Promise<void> {
+/** Play as another local user (nothing when they already are the current one). */
+export async function switchUser(game: Game, user: UserRecord): Promise<void> {
     if (user.id === game.profile.current.value?.id) return;
     const result = await game.profile.switchTo(user.id);
     if (result.ok) game.notifications.success(`Playing as ${result.value.name}.`);
@@ -40,7 +21,7 @@ async function switchUser(game: Game, user: UserRecord): Promise<void> {
 }
 
 /** Ask for a name, then create that user and switch to them. */
-async function addUser(game: Game): Promise<void> {
+export async function addUser(game: Game): Promise<void> {
     const { profile } = game;
     await game.dialog.prompt({
         title: "Add a user",

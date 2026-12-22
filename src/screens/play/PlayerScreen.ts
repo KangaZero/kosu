@@ -1678,6 +1678,7 @@ export class PlayerScreen extends Screen {
             outcome,
             playTimeMs,
             date: Date.now(),
+            pp: outcome === "passed" ? this.finalPerformance() : null,
         });
         this.game.plays.add(entry).catch((error) => console.error("[plays] saving the attempt failed", error));
     }
