@@ -154,13 +154,21 @@ type ClickAction = "hit" | "shake" | "ignore";
  *    477 RPM cap.
  * Early clicks inside the 400 ms miss window miss in both, as in the clients.
  */
+/**
+ * What a full spin was worth: a normal spin tick, a bonus spin, or (lazer)
+ * a spin past MaximumBonusSpins, which scores nothing and only plays
+ * spinnerbonus-max (DrawableSpinner.updateBonusScore).
+ */
+export type SpinAward = "spin" | "bonus" | "maxBonus";
+
 export class GameplayRules {
     readonly states: ObjectState[];
     readonly objectJudged = new Signal<[HitEventInfo]>();
     readonly nestedJudged = new Signal<[index: number, event: SliderEvent, hit: boolean]>();
     readonly headHit = new Signal<[index: number, time: number, error: number]>();
     readonly shaken = new Signal<[index: number]>();
-    readonly spun = new Signal<[index: number, bonus: boolean]>();
+    /** A full spin counted on spinner `index`, and what it was worth (see SpinAward). */
+    readonly spun = new Signal<[index: number, award: SpinAward]>();
     readonly hitErrors: number[] = [];
 
     /** The map's hit windows (adjusted OD). */
@@ -624,7 +632,7 @@ export class GameplayRules {
             if (bonus) s.bonusSpins++;
             this.score.applySpin(bonus);
             this.health.applySpin(bonus);
-            this.spun.emit(i, bonus);
+            this.spun.emit(i, bonus ? "bonus" : "spin");
         }
         s.spinsAwarded = Math.floor(s.progress / TWO_PI);
     }
@@ -651,15 +659,15 @@ export class GameplayRules {
             if (s.spinsAwarded <= normalTicks) {
                 this.score.applySpin(false);
                 this.health.applySpin(false);
-                this.spun.emit(i, false);
+                this.spun.emit(i, "spin");
             } else if (s.spinsAwarded <= normalTicks + c.maxBonusSpins) {
                 s.bonusSpins++;
                 this.score.applySpin(true);
                 this.health.applySpin(true);
-                this.spun.emit(i, true);
+                this.spun.emit(i, "bonus");
             } else {
-                // Past the bonus limit: lazer only plays the max-bonus sound.
-                this.spun.emit(i, true);
+                // Past the bonus limit: no judgement, lazer only plays the max-bonus sound.
+                this.spun.emit(i, "maxBonus");
             }
         }
     }

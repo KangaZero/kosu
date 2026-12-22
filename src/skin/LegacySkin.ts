@@ -1,10 +1,11 @@
 import { BufferImageSource, Texture } from "pixi.js";
 import { STABLE_UI_SAMPLE_NAMES } from "@/audio/stableUISounds";
 import { archiveFilePaths } from "@/beatmap/archive";
+import { decodeTextFile } from "@/core/textFile";
 import type { KosuSkinExtras } from "@/skin/kosu/elements";
 import type { PackedImage } from "@/skin/kosu/generate";
 import { MOD_ICON_IMAGE_NAMES } from "@/skin/modIcons";
-import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
+import { readSkinIni, type SkinConfig, type SkinIniWarning } from "@/skin/SkinIni";
 
 /**
  * An osu!-format skin (lazer's LegacySkin): images, sounds and a skin.ini
@@ -30,6 +31,11 @@ export interface LegacySkinOptions {
     /** Read skin.ini (beatmap skins don't: their colours come from the .osu). */
     ini?: boolean;
     textures?: boolean;
+    /**
+     * Use @2x images (drawn at half size). Off for beatmap skins, which
+     * lazer reads at 1x only (LegacyBeatmapSkin.AllowHighResolutionSprites).
+     */
+    highResolution?: boolean;
     samples?: boolean;
     /** Sample files hit objects name directly (osu!'s per-object filename). */
     customSampleFiles?: Iterable<string>;
@@ -71,6 +77,7 @@ const ELEMENTS = [
     "particle100",
     "particle300",
     "slidertickmiss",
+    "sliderendmiss",
     "sliderpoint10",
     "sliderpoint30",
     // spinners (new and old style)
@@ -121,6 +128,10 @@ const ELEMENTS = [
     "pause-continue",
     "pause-retry",
     "pause-back",
+    // the results screen's replay button falls back to it (lazer's LegacyRankingWatchReplayButton)
+    "pause-replay",
+    // Intro (lazer's IntroWelcome)
+    "welcome_text",
     // 4:3 storyboards on widescreen
     "masking-border",
     // menus (when skins apply to them): the main menu background and mod icons
@@ -141,6 +152,9 @@ const ELEMENTS = [
 const GLYPHS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "comma", "dot", "percent", "x"];
 
 /** High-resolution images end in this, and draw at this scale (osu!'s @2x convention). */
+/** lazer's GetFontPrefix(LegacyFont.ScoreEntry): the key counter's font, fixed (no skin.ini setting). */
+export const SCORE_ENTRY_PREFIX = "scoreentry";
+
 const HIGH_RES_SUFFIX = "@2x";
 const HIGH_RES_SCALE = 0.5;
 /** Sample file preference, lower wins: preferred .ogg 0, .wav 1, the other .ogg 2, any other format this. */
@@ -148,11 +162,12 @@ const OTHER_SAMPLE_RANK = 3;
 const IMAGE_RE = /\.(png|jpe?g)$/i;
 const AUDIO_RE = /\.(wav|ogg|mp3)$/i;
 const HITSOUND_RE =
-    /^(normal|soft|drum)-(hitnormal|hitwhistle|hitfinish|hitclap|slidertick|sliderslide|sliderwhistle|spinnerspin|spinnerbonus)(\d*)$/;
+    /^(normal|soft|drum)-(hitnormal|hitwhistle|hitfinish|hitclap|slidertick|sliderslide|sliderwhistle|spinnerspin|spinnerbonus|spinnerbonus-max)(\d*)$/;
 const OTHER_SAMPLES = new Set([
     "combobreak",
     "spinnerspin",
     "spinnerbonus",
+    "spinnerbonus-max",
     "failsound",
     "sectionpass",
     "sectionfail",
@@ -214,7 +229,9 @@ export class LegacySkin {
             const ini = lookup.get("skin.ini");
             if (ini) {
                 try {
-                    config = parseSkinIni(new TextDecoder("utf-8").decode(await source.readBytes(ini)));
+                    const reading = readSkinIni(decodeTextFile(await source.readBytes(ini)));
+                    config = reading.config;
+                    reportSkinIniWarnings(ini, reading.warnings);
                 } catch {
                     config = {};
                 }
@@ -227,6 +244,7 @@ export class LegacySkin {
                 config.hitCirclePrefix ?? "default",
                 config.scorePrefix ?? "score",
                 config.comboPrefix ?? "score",
+                SCORE_ENTRY_PREFIX,
             ].map((p) => p.toLowerCase());
             const wanted = (stem: string): boolean => {
                 const base = stem.replace(/(-?\d+)$/, "");
@@ -240,6 +258,7 @@ export class LegacySkin {
                 const r = rel(f);
                 let stem = (r.includes("/") ? r.slice(0, r.lastIndexOf(".")) : stripExt(r)).toLowerCase();
                 const hi = stem.endsWith(HIGH_RES_SUFFIX);
+                if (hi && !(opts.highResolution ?? true)) continue;
                 if (hi) stem = stem.slice(0, -HIGH_RES_SUFFIX.length);
                 if (!wanted(stem)) continue;
                 const cur = picks.get(stem);
@@ -392,6 +411,13 @@ async function decodeImage(source: SkinFiles, file: string): Promise<Texture | n
     } catch {
         return null;
     }
+}
+
+/** Logs what skin.ini lines were skipped, as lazer's LegacyDecoder logs "Failed to process line". */
+function reportSkinIniWarnings(path: string, warnings: readonly SkinIniWarning[]): void {
+    if (!warnings.length) return;
+    const lines = warnings.map(({ line, message }) => `  line ${line}: ${message}`).join("\n");
+    console.warn(`[skin] ${path}: ${warnings.length} line(s) skipped or misread\n${lines}`);
 }
 
 /** Skins and mappers mute a sound with an empty or tiny file. */

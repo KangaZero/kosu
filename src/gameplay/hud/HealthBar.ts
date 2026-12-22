@@ -3,7 +3,6 @@ import { lerpColor } from "@/core/color";
 import { Easing } from "@/core/easing";
 import { clamp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
-import { layerVersion } from "@/gameplay/drawables/context";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import type { SkinChain } from "@/skin/SkinChain";
@@ -126,9 +125,8 @@ export class HealthBar extends Container {
         this.eventMode = "none";
         // lazer: source.FindProvider(s => getTexture(s, "bg") != null), then every part from that skin.
         const skins = chain.layers.flatMap((layer) => (layer.skin && layer.textures !== false ? [layer.skin] : []));
-        let start = skins.findIndex((skin) => skin.texture("scorebar-bg"));
-        if (start < 0) start = 0;
-        const from = skins.slice(start);
+        const bgIndex = skins.findIndex((skin) => skin.texture("scorebar-bg"));
+        const from = skins.slice(Math.max(0, bgIndex));
         const tex = (name: string): SkinTexture | null => {
             for (const skin of from) {
                 const t = skin.texture(name);
@@ -136,9 +134,9 @@ export class HealthBar extends Container {
             }
             return null;
         };
-        const provider = from[0] ?? null;
-        // osu!: no skin.ini at all means "latest"; a skin.ini without Version means 1.0.
-        this.newStyle = layerVersion(provider?.config ?? {}) >= 2;
+        // lazer decides the style on the skin that has scorebar-bg: new style when that skin also has
+        // scorebar-marker, old style (scorebar-ki*) otherwise, whatever its skin.ini Version.
+        this.newStyle = bgIndex >= 0 && !!skins[bgIndex]?.texture("scorebar-marker");
 
         const bg = tex("scorebar-bg");
         if (bg) {

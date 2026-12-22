@@ -256,8 +256,8 @@ export function legacyVersion(chain: SkinChain): number {
     return LATEST_SKIN_VERSION;
 }
 
-export const layerVersion = (cfg: SkinConfig): number =>
-    cfg.version ?? (Object.keys(cfg).length ? 1 : LATEST_SKIN_VERSION);
+/** A parsed skin.ini always carries a Version (1.0 without the line), so none means no skin.ini at all. */
+export const layerVersion = (config: SkinConfig): number => config.version ?? LATEST_SKIN_VERSION;
 
 /** The frame of an animation `elapsed` ms in, `frameLength` ms per frame; looping, or holding the last frame. */
 export function frameAt<T>(frames: T[], elapsed: number, frameLength: number, loop: boolean): T {

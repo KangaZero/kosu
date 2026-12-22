@@ -12,6 +12,28 @@ import type { Grade } from "@/storage/ScoreStore";
  */
 
 /**
+ * The elements each ranking button tries, in order, each through the whole
+ * skin chain (lazer's LegacyRankingRetryButton / LegacyRankingWatchReplayButton):
+ * the ranking screen's own image, else the pause menu's.
+ */
+export const RANKING_BUTTON_ELEMENTS = {
+    retry: ["ranking-retry", "pause-retry"],
+    replay: ["ranking-replay", "pause-replay"],
+} as const;
+
+/** A ranking button's image: the first of its elements `lookup` finds, or null. */
+export function rankingButtonImage<Image>(
+    button: keyof typeof RANKING_BUTTON_ELEMENTS,
+    lookup: (element: string) => Image | null
+): Image | null {
+    for (const element of RANKING_BUTTON_ELEMENTS[button]) {
+        const image = lookup(element);
+        if (image) return image;
+    }
+    return null;
+}
+
+/**
  * The skin element of a grade's letter: ranking-XH … ranking-D, or the
  * -small variant (song select, leaderboards). A failed play (F) has no
  * stable image (stable doesn't rank failed plays): null.

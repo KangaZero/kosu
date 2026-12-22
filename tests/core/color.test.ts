@@ -45,9 +45,19 @@ describe("parseRgbTriplet", () => {
         expect(parseRgbTriplet("1,2,3,128")).toBe(0x010203);
     });
 
-    it("clamps channels and rejects missing or non-numeric ones", () => {
-        expect(parseRgbTriplet("300,-4,12.6")).toBe(0xff000d);
+    it("rejects what lazer's byte.Parse rejects: out of range, fractions, blanks, wrong part counts", () => {
+        expect(parseRgbTriplet("300,0,0")).toBeNull();
+        expect(parseRgbTriplet("1,-4,3")).toBeNull();
+        expect(parseRgbTriplet("1,2,12.6")).toBeNull();
+        expect(parseRgbTriplet("1,,3")).toBeNull();
+        expect(parseRgbTriplet("0x10,2,3")).toBeNull();
         expect(parseRgbTriplet("1,2")).toBeNull();
+        expect(parseRgbTriplet("1,2,3,4,5")).toBeNull();
         expect(parseRgbTriplet("1,x,3")).toBeNull();
+    });
+
+    it('accepts what byte.Parse accepts: a sign, "-0", and a fourth part it never reads', () => {
+        expect(parseRgbTriplet("+1,-0,3")).toBe(0x010003);
+        expect(parseRgbTriplet("1,2,3,not alpha")).toBe(0x010203);
     });
 });

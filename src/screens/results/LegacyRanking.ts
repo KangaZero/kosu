@@ -15,6 +15,7 @@ import {
     type LegacyRankingLayout,
     legacyRankingLayout,
     legacyRankingScale,
+    rankingButtonImage,
     rankingGradeElements,
 } from "@/screens/results/rankingLayout";
 import { easeOutQuint, formatDate } from "@/screens/results/resultsMath";
@@ -264,13 +265,13 @@ export class LegacyRanking extends UIComponent {
         }
 
         // --- buttons ---------------------------------------------------------------
-        const retryTex = opts.allowRetry ? (first("ranking-retry") ?? first("pause-retry")) : null;
+        const retryTex = opts.allowRetry ? rankingButtonImage("retry", first) : null;
         if (retryTex) {
             const b = new RankingButton(retryTex);
             b.onActivate = opts.onRetry;
             this.buttons.push({ button: b, y: L.retryY });
         }
-        const replayTex = opts.hasReplay ? first("ranking-replay") : null;
+        const replayTex = opts.hasReplay ? rankingButtonImage("replay", first) : null;
         if (replayTex) {
             const b = new RankingButton(replayTex);
             b.onActivate = opts.onReplay;

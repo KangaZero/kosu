@@ -87,8 +87,12 @@ export class SkinChain {
 
     /** The skin's name of a font glyph ("score" + "3" → score-3, "." → score-dot). */
     glyph(prefix: "hitCirclePrefix" | "scorePrefix" | "comboPrefix", ch: string): SkinTexture | null {
-        const p = this.config(prefix);
+        return this.prefixedGlyph(this.config(prefix), ch);
+    }
+
+    /** A font glyph under a fixed prefix ("scoreentry" + "3" → scoreentry-3). */
+    prefixedGlyph(prefix: string, ch: string): SkinTexture | null {
         const suffix = ch === "." ? "dot" : ch === "," ? "comma" : ch === "%" ? "percent" : ch;
-        return this.texture(`${p}-${suffix}`);
+        return this.texture(`${prefix}-${suffix}`);
     }
 }

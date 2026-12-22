@@ -648,9 +648,12 @@ export class PlayerScreen extends Screen {
         rules.nestedJudged.add((_i, _e, hit) => {
             if (hit) this.play.hud.onJudgement();
         });
-        rules.spun.add(() => this.play.hud.onJudgement());
-        rules.spun.add((index, bonus) => {
-            if (bonus) this.play.hitsounds.spinnerBonus(elementAt(objects, index));
+        // A spin past the bonus limit has no judgement (lazer's tick is null), so no flash.
+        rules.spun.add((_index, award) => {
+            if (award !== "maxBonus") this.play.hud.onJudgement();
+        });
+        rules.spun.add((index, award) => {
+            if (award !== "spin") this.play.hitsounds.spinnerBonus(elementAt(objects, index), award === "maxBonus");
         });
         this.play.score.comboBroken.add((previous) => {
             if (previous >= COMBO_BREAK_SOUND_MIN) this.play.hitsounds.comboBreak();

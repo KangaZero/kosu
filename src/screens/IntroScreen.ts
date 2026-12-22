@@ -1,5 +1,6 @@
-import { Rectangle, type Text, Texture } from "pixi.js";
+import { Container, Rectangle, Sprite, type Text, Texture } from "pixi.js";
 import { Screen } from "@/app/Screen";
+import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
@@ -7,6 +8,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { type Action, type KeyedText, withKeys } from "@/input/bindings";
 import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
+import { menuSkin } from "@/skin/MenuSkin";
 import { loadMenuFonts } from "@/ui/fonts";
 import { label } from "@/ui/text";
 import { KangaColors } from "@/ui/theme";
@@ -52,6 +54,10 @@ const HINT_FADE_IN_DURATION = 600;
 const HINT_BREATH_MID_ALPHA = 0.55;
 const HINT_BREATH_DEPTH = 0.45;
 const HINT_BREATH_SPEED = 2.5;
+/** lazer's IntroWelcome: the skin's welcome_text unfolds from scale (1, 0) to 1 over this long (ms), Easing.Out. */
+const WELCOME_IMAGE_UNFOLD_DURATION = 400;
+/** The welcome text's fade when the main menu takes over (ms). */
+const WELCOME_FADE_OUT_DURATION = 300;
 /** The logo's beat-pulse strength on the click. */
 const WELCOME_IMPACT_STRENGTH = 3;
 /** Time (ms) after the click before the main menu takes over. */
@@ -72,6 +78,9 @@ export class IntroScreen extends Screen {
     private logo!: OsuLogo;
     private hint!: Text;
     private welcome!: Text;
+    /** The menu skin's welcome_text, in place of `welcome` (scaleY animates; the sprite holds the size). */
+    private readonly welcomeImage = new Container();
+    private readonly welcomeSprite = new Sprite();
     private disclaimer!: Text;
     private tip!: Text;
     private waiting = true;
@@ -98,6 +107,9 @@ export class IntroScreen extends Screen {
         this.welcome = label("welcome", { size: 64, weight: "300", letterSpacing: 18 });
         this.welcome.anchor.set(ANCHOR_CENTRE);
         this.welcome.alpha = 0;
+        this.welcomeSprite.anchor.set(ANCHOR_CENTRE);
+        this.welcomeImage.addChild(this.welcomeSprite);
+        this.welcomeImage.visible = false;
         this.disclaimer = label(
             "kosu is an unofficial, open-source osu!standard client that runs entirely in your browser.\nosu! is a trademark of ppy Pty Ltd. Beatmaps are provided by community mirrors.",
             { size: 13, weight: "500", color: KangaColors.muted, align: "center", lineHeight: 19 }
@@ -110,7 +122,7 @@ export class IntroScreen extends Screen {
             color: KangaColors.strokeTo,
         });
         this.tip.anchor.set(ANCHOR_CENTRE, 1);
-        this.addChild(this.logo, this.hint, this.welcome, this.disclaimer, this.tip);
+        this.addChild(this.logo, this.hint, this.welcome, this.welcomeImage, this.disclaimer, this.tip);
         this.hitArea = new Rectangle(0, 0, 1, 1);
         this.on("pointertap", () => this.begin());
     }
@@ -126,6 +138,8 @@ export class IntroScreen extends Screen {
         this.logo.setDiameter(Math.min(h * LOGO_HEIGHT_SHARE, w * LOGO_WIDTH_SHARE, LOGO_MAX_DIAMETER));
         this.hint.position.set(w / 2, h / 2 + this.logo.diameter / 2 + TEXT_GAP_BELOW_LOGO);
         this.welcome.position.set(w / 2, h / 2 + this.logo.diameter / 2 + TEXT_GAP_BELOW_LOGO);
+        this.welcomeImage.position.copyFrom(this.welcome.position);
+        this.sizeWelcomeImage();
         this.disclaimer.position.set(w / 2, h - 24);
         this.tip.position.set(w / 2, h - TIP_BOTTOM_MARGIN);
     }
@@ -174,9 +188,7 @@ export class IntroScreen extends Screen {
         tween(this.disclaimer, { alpha: 0 }, { duration: 400 });
         tween(this.tip, { alpha: 0 }, { duration: 400 });
         this.logo.impact(WELCOME_IMPACT_STRENGTH);
-        this.welcome.alpha = 0;
-        this.welcome.scale.set(WELCOME_POP_IN_SCALE);
-        tween(this.welcome, { alpha: 1, scale: 1 }, { duration: 1000, ease: "OutQuint" });
+        this.showWelcome();
         tween(this.logo, { scale: 1.12 }, { duration: 1400, ease: "OutQuint" });
         if (this.game.settings.menuMusic.value) void this.game.music.playRandom();
         // The menu's titles are italic; that face loads after the intro shows.
@@ -186,12 +198,48 @@ export class IntroScreen extends Screen {
             () => {
                 void fonts.then(() => {
                     if (!this.isCurrent) return;
-                    tween(this.welcome, { alpha: 0 }, { duration: 300 });
+                    tween(this.welcome, { alpha: 0 }, { duration: WELCOME_FADE_OUT_DURATION });
+                    tween(this.welcomeImage, { alpha: 0 }, { duration: WELCOME_FADE_OUT_DURATION });
                     this.push(new MainMenuScreen());
                 });
             },
             this
         );
+    }
+
+    /**
+     * The welcome text after the click: the menu skin's welcome_text when it
+     * has one (lazer's IntroWelcome, whose SkinnableSprite needs osu!supporter
+     * there; kosu has no such gate), unfolding vertically; else kosu's label.
+     * lazer centres it on the screen, where kosu's logo stays, so it takes
+     * the label's place below the logo.
+     */
+    private showWelcome(): void {
+        const image = menuSkin.value?.texture("welcome_text") ?? null;
+        this.welcomeImage.visible = image !== null;
+        this.welcome.alpha = 0;
+        if (image) {
+            this.welcomeSprite.texture = image.texture;
+            this.sizeWelcomeImage();
+            this.welcomeImage.alpha = 1;
+            this.welcomeImage.scale.set(1, 0);
+            tween(this.welcomeImage, { scaleY: 1 }, { duration: WELCOME_IMAGE_UNFOLD_DURATION, ease: "Out" });
+            return;
+        }
+        this.welcome.scale.set(WELCOME_POP_IN_SCALE);
+        tween(this.welcome, { alpha: 1, scale: 1 }, { duration: 1000, ease: "OutQuint" });
+    }
+
+    /** How far the skin's welcome_text has unfolded (0–1), or null while kosu's own label shows it. */
+    get skinWelcomeUnfold(): number | null {
+        return this.welcomeImage.visible ? this.welcomeImage.scale.y : null;
+    }
+
+    /** welcome_text in skin units (@2x at half), in lazer's 1024×768 space fitted to the screen. */
+    private sizeWelcomeImage(): void {
+        const image = menuSkin.value?.texture("welcome_text");
+        if (!image) return;
+        this.welcomeSprite.scale.set(image.scale * scaleToReferenceScreen(this.w, this.h));
     }
 
     override onSuspending(): void {

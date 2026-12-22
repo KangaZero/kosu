@@ -55,7 +55,7 @@ function setup(mods: ModSet, mechanics: GameplayMechanics) {
     const log: string[] = [];
     rules.objectJudged.add((i) => log.push(`${i.index}:${i.result}@${i.time}`));
     rules.nestedJudged.add((i, ev, hit) => log.push(`${i}.${ev.kind}@${ev.time}:${hit}`));
-    rules.spun.add((i, bonus) => log.push(`${i}:spin${bonus ? "+" : ""}`));
+    rules.spun.add((index, award) => log.push(`${index}:spin${award === "spin" ? "" : "+"}`));
     return { beatmap, score, health, rules, driver, log };
 }
 

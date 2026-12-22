@@ -122,6 +122,64 @@ describe("HitsoundPlayer", () => {
         expect(calls.map((call) => call.args[0])).toEqual(["soft-hitnormal", "drum-hitwhistle", "drum-hitclap"]);
     });
 
+    it("silences only the layered hitnormal when the skin says LayeredHitSounds: 0 (lazer's LegacySkinTransformer)", () => {
+        const NORMAL = 1;
+        const CLAP = 8;
+        const circle = beatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const defaultIndex = { ...circle.hitSample, index: 0, filename: "" };
+        const unlayeredSkin = { ...fakeSkin({}), config: { layeredHitSounds: false } } as unknown as LegacySkin;
+        const played = (hitSound: number, skin: LegacySkin | null) => {
+            const { bank, calls } = fakeBank();
+            new HitsoundPlayer(bank, beatmap, null, skin).hit({ ...circle, hitSound, hitSample: defaultIndex });
+            return calls.map((call) => String(call.args[0]).split("-")[1]);
+        };
+        // Additions without the Normal flag: osu! adds a layered hitnormal, which this skin drops.
+        expect(played(CLAP, unlayeredSkin)).toEqual(["hitclap"]);
+        expect(played(CLAP, null)).toEqual(["hitnormal", "hitclap"]);
+        // A hitnormal the map asks for (Normal flag), or the only sound (no flags), isn't layered.
+        expect(played(NORMAL | CLAP, unlayeredSkin)).toEqual(["hitnormal", "hitclap"]);
+        expect(played(0, unlayeredSkin)).toEqual(["hitnormal"]);
+    });
+
+    it("still plays a beatmap's own hitnormal under LayeredHitSounds: 0", () => {
+        const CLAP = 8;
+        const CUSTOM_INDEX = 2;
+        const circle = beatmap.hitObjects.find((hitObject) => hitObject.kind === "circle");
+        assert.isDefined(circle, "the fixture has a circle");
+        const set = setName(circle.hitSample.normalSet || beatmap.controlPoints.at(circle.time).sampleSet);
+        const mapSkin = fakeSkin({ [`${set}-hitnormal${CUSTOM_INDEX}`]: { name: "map" } });
+        const unlayeredSkin = { ...fakeSkin({}), config: { layeredHitSounds: false } } as unknown as LegacySkin;
+        const { bank, calls } = fakeBank();
+        new HitsoundPlayer(bank, beatmap, mapSkin, unlayeredSkin).hit({
+            ...circle,
+            hitSound: CLAP,
+            hitSample: { ...circle.hitSample, index: CUSTOM_INDEX, filename: "" },
+        });
+        expect(calls.at(0)).toEqual({
+            fn: "playBuffer",
+            args: [{ name: "map" }, expect.any(Number), expect.anything()],
+        });
+    });
+
+    it("plays spinnerbonus-max past the bonus limit, falling back to spinnerbonus (lazer's SpinnerBonusMaxSampleInfo)", () => {
+        const spinner = beatmap.hitObjects.find((hitObject) => hitObject.kind === "spinner");
+        assert.isDefined(spinner, "the fixture has a spinner");
+        const atDefaultIndex = { ...spinner, hitSample: { ...spinner.hitSample, index: 0 } };
+        const bonusSound = (skin: LegacySkin | null, max: boolean) => {
+            const { bank, calls } = fakeBank();
+            new HitsoundPlayer(bank, beatmap, null, skin).spinnerBonus(atDefaultIndex, max);
+            const [first] = calls;
+            return first?.fn === "playBuffer" ? (first.args[0] as { name: string }).name : String(first?.args[0]);
+        };
+        const both = fakeSkin({ "spinnerbonus-max": { name: "max" }, spinnerbonus: { name: "plain" } });
+        expect(bonusSound(both, true)).toBe("max");
+        expect(bonusSound(both, false)).toBe("plain");
+        expect(bonusSound(fakeSkin({ spinnerbonus: { name: "plain" } }), true)).toBe("plain");
+        // No skin sound: kosu's own spinnerbonus (it has no max variant).
+        expect(bonusSound(null, true)).toMatch(/-spinnerbonus$/);
+    });
+
     it("pans by horizontal position", () => {
         const { bank, calls } = fakeBank();
         const player = new HitsoundPlayer(bank, beatmap, null, null);

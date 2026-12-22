@@ -3,6 +3,7 @@ import { Easing } from "@/core/easing";
 import { damp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
 import { fallbackBackgroundTexture, fallbackKeyTexture } from "@/gameplay/hud/keyOverlayFallback";
+import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import { GAMEPLAY_BUTTONS, type GameplayButton } from "@/gameplay/input/GameplayInput";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { KeyOverlayStyle } from "@/settings/Settings";
@@ -218,14 +219,48 @@ const LEGACY_BACKGROUND_STRETCH = 1.05;
 const LEGACY_TOP_ABOVE_MIDDLE = 64;
 /** A pressed key's scale. */
 const LEGACY_PRESSED_SCALE = 0.8;
+/** Key name and count size, lazer's LegacyKeyCounter (OsuFont size 15). */
+const LEGACY_TEXT_SIZE = 15;
+/** What a key's count reads before its first press. */
+const INITIAL_COUNT = "0";
 /** Sprite tint that leaves the texture's colours as they are. */
 const NO_TINT = Colors.white;
+
+/** A key's press count: the skin's scoreentry font when it has one (lazer's LegacyFont.ScoreEntry), else kosu's. */
+interface KeyCount {
+    view: Container;
+    show(text: string): void;
+}
+
+/** The count in the skin's scoreentry glyphs, centred on the key and tinted InputOverlayText. */
+function scoreEntryCount(font: LegacyFont, colour: number): KeyCount {
+    const text = new LegacySpriteText(font);
+    text.tint = colour;
+    const show = (value: string): void => {
+        text.text = value;
+        text.pivot.set(text.textWidth / 2, text.textHeight / 2);
+    };
+    show(INITIAL_COUNT);
+    return { view: text, show };
+}
+
+/** The count in kosu's font, for skins without scoreentry glyphs. */
+function fallbackCount(colour: number): KeyCount {
+    const text = counterText(INITIAL_COUNT, { size: LEGACY_TEXT_SIZE, color: colour });
+    text.anchor.set(ANCHOR_CENTRE);
+    return {
+        view: text,
+        show: (value) => {
+            text.text = value;
+        },
+    };
+}
 
 interface LegacyKey {
     holder: Container;
     sprite: Sprite;
     name: BitmapText;
-    count: BitmapText;
+    count: KeyCount;
     down: boolean;
     activatedOnce: boolean;
     /** Scale transform start (from → to over 160 ms, Easing.Out). */
@@ -268,14 +303,17 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
             key ??= fallbackKeyTexture();
             bg ??= fallbackBackgroundTexture();
         }
-        return key && bg ? new LegacyKeyCounter(key, bg, style, chain.config("inputOverlayText")) : null;
+        if (!key || !bg) return null;
+        const font = new LegacyFont(chain, "scoreEntry");
+        return new LegacyKeyCounter(key, bg, style, chain.config("inputOverlayText"), font.glyph("0") ? font : null);
     }
 
     private constructor(
         private readonly keyTex: SkinTexture,
         bg: SkinTexture,
         style: KeyOverlayStyle,
-        private readonly textColour: number
+        private readonly textColour: number,
+        private readonly scoreEntryFont: LegacyFont | null
     ) {
         super();
         this.eventMode = "none";
@@ -301,12 +339,13 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
             const sprite = new Sprite(this.keyTex.texture);
             sprite.anchor.set(ANCHOR_CENTRE);
             sprite.scale.set(this.keyTex.scale);
-            const name = counterText(def.name, { size: 15, color: this.textColour });
-            const count = counterText("0", { size: 15, color: this.textColour });
+            const name = counterText(def.name, { size: LEGACY_TEXT_SIZE, color: this.textColour });
             name.anchor.set(ANCHOR_CENTRE);
-            count.anchor.set(ANCHOR_CENTRE);
-            count.alpha = 0;
-            holder.addChild(sprite, name, count);
+            const count = this.scoreEntryFont
+                ? scoreEntryCount(this.scoreEntryFont, this.textColour)
+                : fallbackCount(this.textColour);
+            count.view.alpha = 0;
+            holder.addChild(sprite, name, count.view);
             this.flow.addChild(holder);
             const active =
                 def.buttons.every((b) => b === "M1" || b === "M2") || (style === "stable" && i >= 2)
@@ -354,7 +393,7 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
                 k.at = now;
                 k.sprite.tint = isDown ? k.active : NO_TINT;
                 if (isDown) {
-                    k.count.text = String(this.tracker.counts[i]);
+                    k.count.show(String(this.tracker.counts[i]));
                     if (!k.activatedOnce) {
                         k.activatedOnce = true;
                         k.textAt = now;
@@ -366,7 +405,7 @@ export class LegacyKeyCounter extends Container implements KeyOverlay {
             if (k.activatedOnce) {
                 const f = Easing.Out(Math.min(1, (now - k.textAt) / LEGACY_TRANSITION));
                 k.name.alpha = 1 - f;
-                k.count.alpha = f;
+                k.count.view.alpha = f;
             }
         });
     }

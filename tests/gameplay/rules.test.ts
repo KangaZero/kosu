@@ -180,6 +180,37 @@ function spinAt(mechanics: GameplayMechanics, rpm: number, od = 5, durationMs = 
     return s.rules.states[0] as SpinnerState;
 }
 
+describe("spin awards past the bonus limit", () => {
+    /** The awards a long spinner spun at the RPM cap hands out, in order. */
+    function awards(mechanics: GameplayMechanics): string[] {
+        const DURATION_MS = 6000;
+        const s = setup(NO_MODS, mechanics, map([`256,192,1000,12,0,${1000 + DURATION_MS}`]));
+        const seen: string[] = [];
+        s.rules.spun.add((_index, award) => seen.push(award));
+        const radPerMs = (MAX_SPIN_RPM / 60000) * Math.PI * 2;
+        for (let t = 1000; t <= 1000 + DURATION_MS; t += 8) {
+            const angle = (t - 1000) * radPerMs;
+            s.rules.update(t, { x: 256 + Math.cos(angle) * 80, y: 192 + Math.sin(angle) * 80, held: true });
+        }
+        return seen;
+    }
+
+    it("lazer: spins, then bonus spins, then max-bonus spins that score nothing", () => {
+        const seen = awards("lazer");
+        const firstBonus = seen.indexOf("bonus");
+        const firstMax = seen.indexOf("maxBonus");
+        expect(firstBonus).toBeGreaterThan(0);
+        expect(firstMax).toBeGreaterThan(firstBonus);
+        expect(seen.slice(firstMax).every((award) => award === "maxBonus")).toBe(true);
+    });
+
+    it("stable: bonus spins never run out", () => {
+        const seen = awards("stable");
+        expect(seen).toContain("bonus");
+        expect(seen).not.toContain("maxBonus");
+    });
+});
+
 describe("spinner requirements", () => {
     it("both need 180 RPM at OD 5 (between lazer's 150 and kosu's old 210), scaled 108/180/270 across OD", () => {
         expect([0, 5, 10].map(spinnerClearRpm)).toEqual([108, 180, 270]);

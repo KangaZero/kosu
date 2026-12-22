@@ -3,6 +3,7 @@
  * Every channel split in the game goes through here (except the skin
  * rasterizer's per-pixel helpers in skin/kosu/raster.ts).
  */
+import { parseByte } from "@/core/csharpParse";
 import { clamp } from "@/core/math";
 
 /** The largest value of one 8-bit colour channel. */
@@ -59,13 +60,20 @@ export function scaleColor(color: number, factor: number): number {
     return packColor(red * factor, green * factor, blue * factor);
 }
 
+/** A colour line holds R,G,B or R,G,B,A. */
+const RGB_PARTS = 3;
+const RGBA_PARTS = 4;
+
 /**
- * "r,g,b" text, as .osu and skin.ini files write colours (a fourth alpha
- * value is ignored), to a colour; null when a channel is missing or not a number.
+ * "r,g,b" text, as .osu and skin.ini files write colours, to a colour, as
+ * lazer's LegacyDecoder.convertSettingStringToColor4 reads it (alpha not
+ * allowed): three or four parts, the first three each a byte (0–255,
+ * byte.Parse); the fourth is never read. null where lazer rejects the line.
  */
 export function parseRgbTriplet(text: string): number | null {
-    const [red, green, blue] = text.split(",").map((part) => Number(part.trim()));
-    if (red === undefined || green === undefined || blue === undefined) return null;
-    if (![red, green, blue].every(Number.isFinite)) return null;
+    const parts = text.split(",");
+    if (parts.length !== RGB_PARTS && parts.length !== RGBA_PARTS) return null;
+    const [red, green, blue] = parts.map(parseByte);
+    if (red == null || green == null || blue == null) return null;
     return packColor(red, green, blue);
 }

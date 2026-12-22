@@ -164,7 +164,11 @@ export class Playfield extends Container {
         this.addChild(this.judgements.below, this.objectLayer, this.approachLayer, this.judgements);
         // Slider heads, ticks and repeats show slider point judgements when the skin has them.
         this.offNested = o.rules.nestedJudged.add((index, ev, hit) => {
-            if (ev.kind === "tail") return;
+            if (ev.kind === "tail") {
+                // lazer shows a missed tail (IgnoreMiss); classic sliders (stable) show no tail judgement.
+                if (!hit && o.rules.mechanics === "lazer") this.judgements.addTailMiss(ev.x, ev.y, ev.time);
+                return;
+            }
             // lazer judges the head like a hit circle (shown as the slider's judgement).
             if (ev.kind === "head" && o.rules.mechanics === "lazer") return;
             const state = elementAt(o.rules.states, index);
