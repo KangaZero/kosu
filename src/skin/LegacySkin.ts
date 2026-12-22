@@ -130,6 +130,8 @@ const ELEMENTS = [
     "pause-back",
     // the results screen's replay button falls back to it (lazer's LegacyRankingWatchReplayButton)
     "pause-replay",
+    // Intro (lazer's IntroWelcome)
+    "welcome_text",
     // 4:3 storyboards on widescreen
     "masking-border",
     // menus (when skins apply to them): the main menu background and mod icons
