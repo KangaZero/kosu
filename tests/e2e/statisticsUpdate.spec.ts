@@ -9,8 +9,12 @@ import { expect, test as it, type Page } from "@playwright/test";
 const STATISTICS_UPDATE_LABEL = "statistics update";
 /** The saved score's pp. */
 const SCORE_PP = 200;
-/** lazer's hold before the toast fades, plus its fade and some headroom (ms). */
-const GONE_WITHIN_MS = 5_000 + 500 + 3_000;
+/**
+ * lazer's hold before the toast fades plus its fade (ms), doubled: the delays
+ * run on Pixi's ticker, which caps a frame at 100 ms (minFPS 10), so a loaded
+ * SwiftShader run below 10 fps stretches game time past wall time.
+ */
+const GONE_WITHIN_MS = (5_000 + 500) * 2;
 
 function toast(page: Page) {
     return page.evaluate((toastLabel) => {
