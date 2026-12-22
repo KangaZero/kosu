@@ -53,6 +53,7 @@ it saves stays in your browser.
 - [Tasks](#tasks)
 - [Project Layout](#project-layout)
 - [Deployment](#deployment)
+- [Privacy and money](#privacy-and-money)
 - [Credits](#credits)
 - [License](#license)
 
@@ -207,6 +208,24 @@ justfile           # every task (see Tasks)
 Every pull request into `main` runs CI (`just verify` plus the Nix package
 build). A push to `main` runs the same checks, then deploys `dist/` to GitHub
 Pages. Live at **<https://kangazero.github.io/kosu/>**.
+
+## Privacy and money
+
+kosu collects **no data**, and never will:
+
+- **No analytics, tracking, cookies, ads or accounts.** There is no kosu server
+  to send anything to.
+- **Your data stays in your browser.** Beatmaps, skins, scores, replays and
+  settings live in IndexedDB and localStorage on your device. Clearing site
+  data deletes them.
+- **No money, ever.** No paid features, no ads, no donations or sponsorships,
+  and nothing is sold. kosu is a free hobby project and will stay that way.
+
+kosu only talks to the outside world when you ask it to: searching or
+downloading beatmaps goes to the community mirrors above, which see your
+request like any website does. The site itself is hosted on GitHub Pages,
+which keeps its own server logs under
+[GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## Credits
 

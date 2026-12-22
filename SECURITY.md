@@ -22,6 +22,7 @@ advisory is published once a fixed version is live.
 
 kosu runs entirely in your browser. There is no kosu server and there are no
 accounts. Your beatmaps, skins, scores and settings stay on your device.
+kosu collects no data at all: see [Privacy and money](README.md#privacy-and-money).
 
 | In scope                                                                   | Out of scope                                         |
 | -------------------------------------------------------------------------- | ---------------------------------------------------- |
