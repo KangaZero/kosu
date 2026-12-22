@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_STORES, createMemoryAppDatabase, MemoryDatabase, openDatabase } from "@/storage/idb";
+import { APP_STORES, createMemoryAppDatabase, isConstraintError, MemoryDatabase, openDatabase } from "@/storage/idb";
 
 type TestStores = {
     items: { key: string | number; value: string };
@@ -76,5 +76,80 @@ describe("idb memory fallback", () => {
         ).rejects.toThrow(/replay write failed/);
         expect(await db.store("items").get("key")).toBe("before");
         expect(await db.store("tags").get("key")).toBeUndefined();
+    });
+
+    describe("indexes and insert-only add (enforced like IndexedDB)", () => {
+        type IndexedStores = {
+            people: { key: string; value: { id: string; nameKey: string; group?: string } };
+        };
+        const openPeople = () =>
+            new MemoryDatabase<IndexedStores>({
+                people: {
+                    keyPath: "id",
+                    indexes: [
+                        { name: "nameKey", keyPath: "nameKey", unique: true },
+                        { name: "group", keyPath: "group", unique: false },
+                    ],
+                },
+            }).store("people");
+
+        const rejection = async (write: Promise<unknown>): Promise<unknown> => {
+            try {
+                await write;
+            } catch (error) {
+                return error;
+            }
+            throw new Error("expected the write to be rejected");
+        };
+
+        it("add refuses an existing key with a ConstraintError and keeps the stored row", async () => {
+            const people = openPeople();
+            await people.add({ id: "a", nameKey: "kanga" });
+            const error = await rejection(people.add({ id: "a", nameKey: "other" }));
+            expect(isConstraintError(error)).toBe(true);
+            expect(await people.get("a")).toEqual({ id: "a", nameKey: "kanga" });
+        });
+
+        it("a unique index refuses another row's value on add and on put", async () => {
+            const people = openPeople();
+            await people.add({ id: "a", nameKey: "kanga" });
+            expect(isConstraintError(await rejection(people.add({ id: "b", nameKey: "kanga" })))).toBe(true);
+            await people.add({ id: "b", nameKey: "mira" });
+            expect(isConstraintError(await rejection(people.put({ id: "b", nameKey: "kanga" })))).toBe(true);
+            expect(await people.get("b")).toEqual({ id: "b", nameKey: "mira" });
+        });
+
+        it("a row may keep its own unique value when it is replaced", async () => {
+            const people = openPeople();
+            await people.add({ id: "a", nameKey: "kanga", group: "x" });
+            await people.put({ id: "a", nameKey: "kanga", group: "y" });
+            expect(await people.get("a")).toEqual({ id: "a", nameKey: "kanga", group: "y" });
+        });
+
+        it("getAllFromIndex returns matching rows in key order and leaves out rows without the field", async () => {
+            const people = openPeople();
+            await people.add({ id: "c", nameKey: "c", group: "g" });
+            await people.add({ id: "a", nameKey: "a", group: "g" });
+            await people.add({ id: "b", nameKey: "b" });
+            expect(await people.getAllFromIndex("group", "g")).toEqual([
+                { id: "a", nameKey: "a", group: "g" },
+                { id: "c", nameKey: "c", group: "g" },
+            ]);
+        });
+
+        it("a constraint failure inside writeTogether rolls the whole transaction back", async () => {
+            const database = new MemoryDatabase<IndexedStores>({
+                people: { keyPath: "id", indexes: [{ name: "nameKey", keyPath: "nameKey", unique: true }] },
+            });
+            await database.store("people").add({ id: "a", nameKey: "kanga" });
+            const error = await rejection(
+                database.writeTogether(["people"], async (transaction) => {
+                    await transaction.store("people").add({ id: "b", nameKey: "mira" });
+                    await transaction.store("people").add({ id: "c", nameKey: "kanga" });
+                })
+            );
+            expect(isConstraintError(error)).toBe(true);
+            expect(await database.store("people").getAll()).toEqual([{ id: "a", nameKey: "kanga" }]);
+        });
     });
 });
