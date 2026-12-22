@@ -52,7 +52,8 @@ function succeed<Value>(value: Value): UserResult<Value> {
     return { ok: true, value };
 }
 
-function fail<Value>(operation: UserOperation, error: UserError): UserResult<Value> {
+/** Log a failed operation and return it as a refusal (the one way a user operation fails). */
+export function failUserOperation<Value>(operation: UserOperation, error: UserError): UserResult<Value> {
     logUserError(operation, error);
     return { ok: false, error };
 }
@@ -97,7 +98,7 @@ export class UserStore {
         try {
             rows = await (await this.dbSource()).store("users").getAll();
         } catch (cause) {
-            return fail("load", { code: "storage-failed", operation: "load", cause });
+            return failUserOperation("load", { code: "storage-failed", operation: "load", cause });
         }
         const valid: UserRecord[] = [];
         for (const row of rows) {
@@ -114,11 +115,12 @@ export class UserStore {
 
     /** Add a user called `rawName` (validated, unique ignoring case, at most {@link MAX_USERS}). */
     async create(rawName: string): Promise<UserResult<UserRecord>> {
-        if (this.users.length >= MAX_USERS) return fail("create", { code: "too-many-users", limit: MAX_USERS });
+        if (this.users.length >= MAX_USERS)
+            return failUserOperation("create", { code: "too-many-users", limit: MAX_USERS });
         const check = validatePlayerName(rawName);
-        if (!check.ok) return fail("create", { code: "invalid-name", message: check.error });
+        if (!check.ok) return failUserOperation("create", { code: "invalid-name", message: check.error });
         const taken = findUserByName(check.name, this.users, null);
-        if (taken) return fail("create", { code: "name-taken", name: check.name, takenBy: taken.id });
+        if (taken) return failUserOperation("create", { code: "name-taken", name: check.name, takenBy: taken.id });
         const user: UserRecord = {
             id: this.makeId(),
             name: check.name,
@@ -128,7 +130,7 @@ export class UserStore {
         try {
             await (await this.dbSource()).store("users").add(user);
         } catch (cause) {
-            return fail("create", await this.explainWriteFailure("create", user, cause));
+            return failUserOperation("create", await this.explainWriteFailure("create", user, cause));
         }
         this.users = [...this.users, user];
         return succeed(user);
@@ -137,17 +139,17 @@ export class UserStore {
     /** Rename a user. The same name is a no-op; changing only its case is allowed. */
     async rename(id: UserId, rawName: string): Promise<UserResult<UserRecord>> {
         const user = this.byId(id);
-        if (!user) return fail("rename", { code: "not-found", id });
+        if (!user) return failUserOperation("rename", { code: "not-found", id });
         const check = validatePlayerName(rawName);
-        if (!check.ok) return fail("rename", { code: "invalid-name", message: check.error });
+        if (!check.ok) return failUserOperation("rename", { code: "invalid-name", message: check.error });
         if (check.name === user.name) return succeed(user);
         const taken = findUserByName(check.name, this.users, id);
-        if (taken) return fail("rename", { code: "name-taken", name: check.name, takenBy: taken.id });
+        if (taken) return failUserOperation("rename", { code: "name-taken", name: check.name, takenBy: taken.id });
         const renamed: UserRecord = { ...user, name: check.name, nameKey: nameKeyOf(check.name) };
         try {
             await (await this.dbSource()).store("users").put(renamed);
         } catch (cause) {
-            return fail("rename", await this.explainWriteFailure("rename", renamed, cause));
+            return failUserOperation("rename", await this.explainWriteFailure("rename", renamed, cause));
         }
         this.users = this.users.map((existing) => (existing.id === id ? renamed : existing));
         return succeed(renamed);
@@ -160,7 +162,7 @@ export class UserStore {
      */
     async remove(id: UserId): Promise<UserResult<UserRemoval>> {
         const user = this.byId(id);
-        if (!user) return fail("remove", { code: "not-found", id });
+        if (!user) return failUserOperation("remove", { code: "not-found", id });
         const replacement: UserRecord | null =
             this.users.length === 1
                 ? {
@@ -194,7 +196,7 @@ export class UserStore {
                 if (replacement) await users.add(replacement);
             });
         } catch (cause) {
-            return fail("remove", { code: "storage-failed", operation: "remove", cause });
+            return failUserOperation("remove", { code: "storage-failed", operation: "remove", cause });
         }
         const remaining = this.users.filter((existing) => existing.id !== id);
         this.users = replacement ? [...remaining, replacement] : remaining;

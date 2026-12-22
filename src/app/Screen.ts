@@ -1,4 +1,5 @@
 import type { Game } from "@/app/Game";
+import type { BusyReason } from "@/app/Profile";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
@@ -35,6 +36,8 @@ export abstract class Screen extends UIComponent {
     readonly catchesClicks: boolean = false;
     /** Overlays (settings, listing) may be opened over this screen. */
     readonly allowOverlays: boolean = true;
+    /** Why the local user can't be switched or removed while this screen is up, or null when they can. */
+    readonly userBusyReason: BusyReason | null = null;
 
     /** lazer's LocalUserPlaying: the player is aiming (what confining the mouse "during gameplay" means). */
     get localUserPlaying(): boolean {

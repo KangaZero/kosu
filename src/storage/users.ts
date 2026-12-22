@@ -52,6 +52,28 @@ export type UserError =
 export type UserResult<Value> =
     { readonly ok: true; readonly value: Value } | { readonly ok: false; readonly error: UserError };
 
+/** What to tell the player about a refused or failed user operation. */
+export function userErrorMessage(error: UserError): string {
+    switch (error.code) {
+        case "invalid-name":
+            return error.message;
+        case "name-taken":
+            return `Another user on this browser is already called ${error.name}.`;
+        case "id-taken":
+            return "That user is already on this browser.";
+        case "not-found":
+            return "That user is no longer on this browser.";
+        case "too-many-users":
+            return `This browser can hold at most ${error.limit} users.`;
+        case "busy":
+            return error.reason === "gameplay" ? "Finish or quit the current play first." : "Close the editor first.";
+        case "corrupt-record":
+            return "A saved user is damaged and was skipped.";
+        case "storage-failed":
+            return "Your users could not be saved.";
+    }
+}
+
 /**
  * The form two names are compared in: NFKC folds look-alikes (full-width
  * "ＫａｎｇａＺｅｒｏ" is "KangaZero"), then case is ignored.

@@ -200,6 +200,8 @@ interface PlaySession {
 export class PlayerScreen extends Screen {
     override readonly hideToolbar = true;
     override readonly showMenuCursor = false;
+    /** A play belongs to the user who started it. */
+    override readonly userBusyReason = "gameplay";
     /**
      * Settings may be opened (Ctrl+O) while paused, resuming or failed
      * (lazer's OverlayActivation.UserTriggered while not playing); they apply live.
