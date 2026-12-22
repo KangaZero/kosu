@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     colorChannels,
+    cssHex,
     cssRgba,
     lerpColor,
     normalizedChannels,
@@ -23,6 +24,12 @@ describe("channels", () => {
 
     it("writes CSS rgba() text", () => {
         expect(cssRgba(0x102030, 0.5)).toBe("rgba(16,32,48,0.5)");
+    });
+
+    it("writes CSS #rrggbb text, padded, without any alpha byte", () => {
+        expect(cssHex(0x1db8c3)).toBe("#1db8c3");
+        expect(cssHex(0x0000ff)).toBe("#0000ff");
+        expect(cssHex(0x80f570ae)).toBe("#f570ae");
     });
 });
 

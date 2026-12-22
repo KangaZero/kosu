@@ -13,6 +13,7 @@ import { MusicController } from "@/app/MusicController";
 import { type Overlay, OverlayManager } from "@/app/Overlay";
 import { ProfileManager } from "@/app/Profile";
 import { type Screen, ScreenStack } from "@/app/Screen";
+import { TAB_ICON_SELECTOR, TabIcon } from "@/app/TabIcon";
 import { AudioEngine } from "@/audio/AudioEngine";
 import { resolveAssetUrl } from "@/audio/base";
 import { MusicTrack } from "@/audio/MusicTrack";
@@ -117,6 +118,8 @@ export class Game {
     readonly cursor: Cursor;
     readonly tooltips: TooltipLayer;
     readonly fps: FpsCounter;
+    /** Plays the favicon's beat pulse; null when the page has no SVG icon link. */
+    readonly tabIcon: TabIcon | null;
 
     /** Selected mods (persisted through settings). */
     readonly mods = new Bindable<ModSet>(NO_MODS);
@@ -290,6 +293,10 @@ export class Game {
         app.toastLayer.addChild(this.toasts, this.volume);
 
         this.bindSettings();
+        // The tab icon's beat pulse (after bindSettings: it reads the resolved reduced motion).
+        // A page without the SVG icon link has nothing to animate.
+        const iconLink = document.querySelector<HTMLLinkElement>(TAB_ICON_SELECTOR);
+        this.tabIcon = iconLink ? new TabIcon(iconLink, this.music, this.settings, reducedMotion) : null;
         this.bindGlobalInput();
         app.resized.add((w, h) => this.resize(w, h));
         app.frame.add((dt) => this.update(dt));

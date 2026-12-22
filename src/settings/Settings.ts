@@ -141,6 +141,8 @@ export class GameSettings {
     readonly showFps = new Bindable(false);
     readonly antialias = new Bindable(true);
     readonly parallax = new Bindable(true);
+    /** The tab icon pulses on the song's bar downbeats while music plays (app/TabIcon). */
+    readonly animatedTabIcon = new Bindable(true);
     readonly reduceMotion = new Bindable<ReduceMotionMode>("auto");
 
     // Gameplay

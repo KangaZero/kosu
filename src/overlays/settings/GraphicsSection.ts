@@ -83,6 +83,11 @@ export function graphicsSection(game: Game): SectionDef {
                     }),
                     sliderRow("UI scale", s.uiScale, formatMultiplier, { keywords: "size interface" }),
                     checkboxRow("Background parallax", s.parallax, { keywords: "parallax motion" }),
+                    checkboxRow("Animated tab icon", s.animatedTabIcon, {
+                        keywords: "favicon tab icon pulse beat motion",
+                        description:
+                            "While music plays, the browser tab's icon pulses on every bar. It stays still during gameplay, when muted, and with reduced motion.",
+                    }),
                     dropdownRow(
                         "Reduce motion",
                         labelledValues(REDUCE_MOTION_MODES, {
