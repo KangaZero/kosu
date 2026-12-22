@@ -2,6 +2,7 @@ import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
+import { looseWords, matchesQuery, type Searchable, searchable, searchWords } from "@/core/textMatch";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
 import { audioSection } from "@/overlays/settings/AudioSection";
@@ -122,6 +123,12 @@ class SidebarButton extends UIComponent {
     }
 }
 
+/** A settings row with what search reads: its own fields and its subsection and section titles. */
+interface SearchableRow {
+    readonly row: SettingsRow;
+    readonly search: Searchable;
+}
+
 interface BuiltSection {
     def: SectionDef;
     header: Container;
@@ -152,9 +159,10 @@ export class SettingsOverlay extends Overlay {
     private readonly sidebar = new Container();
     private readonly empty: Text;
     private readonly sections: BuiltSection[] = [];
-    private readonly rows: SettingsRow[] = [];
+    private readonly rows: SearchableRow[] = [];
     private layoutQueued = false;
-    private query = "";
+    /** The search box's words, normalised (`searchWords`). */
+    private queryWords: readonly string[] = [];
 
     constructor(game: Game) {
         super(game);
@@ -197,8 +205,8 @@ export class SettingsOverlay extends Overlay {
             maintenanceSection(game, this.disposer),
         ];
         for (const def of defs) this.build(def);
-        this.search.changed.add((v) => {
-            this.query = v.trim().toLowerCase();
+        this.search.changed.add((text) => {
+            this.queryWords = searchWords(text);
             this.scroll.scrollTo(0, false);
             this.queueLayout();
         });
@@ -221,18 +229,20 @@ export class SettingsOverlay extends Overlay {
         header.addChild(title, underline);
         this.scroll.content.addChild(header);
         const subheaders: Text[] = [];
-        for (const sub of def.subsections) {
-            const t = label(sub.title.toUpperCase(), {
+        for (const subsection of def.subsections) {
+            const subheader = label(subsection.title.toUpperCase(), {
                 size: 12,
                 weight: "800",
                 color: KangaColors.strokeFrom,
                 letterSpacing: 1,
             });
-            subheaders.push(t);
-            this.scroll.content.addChild(t);
-            for (const row of sub.rows) {
+            subheaders.push(subheader);
+            this.scroll.content.addChild(subheader);
+            for (const row of subsection.rows) {
                 row.onLayoutChange = () => this.queueLayout();
-                this.rows.push(row);
+                // lazer's SearchContainer: a word may match the row or the subsection and section it sits in.
+                const search = searchable([...row.searchFields, subsection.title, def.title]);
+                this.rows.push({ row, search });
                 this.scroll.content.addChild(row);
             }
         }
@@ -249,53 +259,53 @@ export class SettingsOverlay extends Overlay {
         this.layoutQueued = true;
     }
 
+    /** Hide the rows the query does not match; a word goes loose only when no row it could show has it as typed. */
+    private filterRows(): void {
+        const words = this.queryWords;
+        const loose = looseWords(
+            words,
+            this.rows.filter(({ row }) => row.available).map(({ search }) => search)
+        );
+        for (const { row, search } of this.rows) row.filtered = !matchesQuery(words, search, loose);
+    }
+
     private layoutContent(): void {
-        const q = this.query;
+        this.filterRows();
         let y = 8;
         let any = false;
-        for (const s of this.sections) {
-            const sectionMatch = !!q && s.def.title.toLowerCase().includes(q);
-            let sectionShown = false;
-            const subVisible: boolean[] = [];
-            for (const sub of s.def.subsections) {
-                const subMatch = sectionMatch || (!!q && sub.title.toLowerCase().includes(q));
-                let anyRow = false;
-                for (const row of sub.rows) {
-                    row.filtered = !(subMatch || row.matches(q));
-                    if (row.shown) anyRow = true;
-                }
-                subVisible.push(anyRow);
-                if (anyRow) sectionShown = true;
-            }
-            s.shown = sectionShown;
-            s.header.visible = sectionShown;
+        for (const section of this.sections) {
+            const subsectionsShown = section.def.subsections.map((subsection) =>
+                subsection.rows.some((row) => row.shown)
+            );
+            const sectionShown = subsectionsShown.includes(true);
+            section.shown = sectionShown;
+            section.header.visible = sectionShown;
             if (!sectionShown) {
-                s.subheaders.forEach((t) => {
-                    t.visible = false;
-                });
-                for (const sub of s.def.subsections) for (const row of sub.rows) row.visible = false;
+                for (const subheader of section.subheaders) subheader.visible = false;
+                for (const subsection of section.def.subsections)
+                    for (const row of subsection.rows) row.visible = false;
                 continue;
             }
             any = true;
-            s.top = y;
-            s.header.position.set(ROW_PAD, y + SECTION_HEADER_TOP_GAP);
+            section.top = y;
+            section.header.position.set(ROW_PAD, y + SECTION_HEADER_TOP_GAP);
             y += SECTION_HEADER_HEIGHT;
-            s.def.subsections.forEach((sub, i) => {
-                const subheader = elementAt(s.subheaders, i);
-                const subsectionVisible = elementAt(subVisible, i);
+            section.def.subsections.forEach((subsection, index) => {
+                const subheader = elementAt(section.subheaders, index);
+                const subsectionVisible = elementAt(subsectionsShown, index);
                 subheader.visible = subsectionVisible;
                 if (!subsectionVisible) {
-                    for (const row of sub.rows) row.visible = false;
+                    for (const row of subsection.rows) row.visible = false;
                     return;
                 }
                 subheader.position.set(ROW_PAD, y + SUBHEADER_TOP_GAP);
                 y += SUBHEADER_HEIGHT;
-                for (const row of sub.rows) {
+                for (const row of subsection.rows) {
                     row.visible = row.shown;
                     if (!row.shown) continue;
-                    const h = row.measure(CONTENT);
+                    const rowHeight = row.measure(CONTENT);
                     row.position.set(0, y);
-                    y += h;
+                    y += rowHeight;
                 }
                 y += 10;
             });
@@ -304,7 +314,7 @@ export class SettingsOverlay extends Overlay {
         this.empty.visible = !any;
         this.empty.position.set(ROW_PAD, 24);
         this.scroll.contentHeight = any ? y : EMPTY_CONTENT_HEIGHT;
-        for (const s of this.sections) s.button.alpha = s.shown ? 1 : HIDDEN_SECTION_BUTTON_ALPHA;
+        for (const section of this.sections) section.button.alpha = section.shown ? 1 : HIDDEN_SECTION_BUTTON_ALPHA;
         this.updateActiveSection();
     }
 
@@ -325,7 +335,7 @@ export class SettingsOverlay extends Overlay {
     protected async popOut(): Promise<void> {
         this.search.blur();
         // Open dropdown menus live in the popup layer: don't leave them behind.
-        for (const row of this.rows) row.onPanelHide?.();
+        for (const { row } of this.rows) row.onPanelHide?.();
         await tween(this.panel, { x: -(SIDEBAR + CONTENT) - POP_OUT_OVERSHOOT }, { duration: 400, ease: "OutQuint" })
             .finished;
     }

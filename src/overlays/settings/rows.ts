@@ -94,9 +94,10 @@ export interface RowOptions {
  * differs from its default (click to restore).
  */
 export class SettingsRow extends UIComponent {
-    readonly keywords: string;
+    /** What search reads (`@/core/textMatch`): the row's own words, its extra keywords and its description. */
+    readonly searchFields: readonly (string | undefined)[];
     private readonly restore = new Graphics();
-    private readonly desc: Text | null;
+    private readonly description: Text | null;
     private readonly visibleWhen: Bindable<boolean> | null;
     /** Set by the overlay when the search query hides this row. */
     filtered = false;
@@ -109,12 +110,12 @@ export class SettingsRow extends UIComponent {
         readonly control: UIComponent,
         keywords: string,
         private readonly bindable: Restorable | null,
-        opts: RowOptions
+        options: RowOptions
     ) {
         super();
-        this.keywords = `${keywords} ${opts.keywords ?? ""} ${opts.description ?? ""}`.toLowerCase();
-        this.desc = opts.description
-            ? label(opts.description, {
+        this.searchFields = [keywords, options.keywords, options.description];
+        this.description = options.description
+            ? label(options.description, {
                   size: 12,
                   weight: "500",
                   color: KangaColors.muted,
@@ -122,8 +123,8 @@ export class SettingsRow extends UIComponent {
                   lineHeight: 16,
               })
             : null;
-        this.visibleWhen = opts.visibleWhen ?? null;
-        if (opts.tooltip) control.tooltip = opts.tooltip;
+        this.visibleWhen = options.visibleWhen ?? null;
+        if (options.tooltip) control.tooltip = options.tooltip;
         this.restore.alpha = 0;
         this.restore.eventMode = "none";
         this.restore.cursor = "pointer";
@@ -131,7 +132,7 @@ export class SettingsRow extends UIComponent {
         this.restore.on("pointerover", () => tween(this.restore, { scaleX: 1.6 }, { duration: 200 }));
         this.restore.on("pointerout", () => tween(this.restore, { scaleX: 1 }, { duration: 200 }));
         this.addChild(this.restore, control);
-        if (this.desc) this.addChild(this.desc);
+        if (this.description) this.addChild(this.description);
         if (bindable) this.disposer.add(bindable.changed.add(() => this.updateRestore()));
         if (this.visibleWhen) this.disposer.add(this.visibleWhen.bind(() => this.onLayoutChange?.()));
         this.updateRestore(true);
@@ -145,10 +146,6 @@ export class SettingsRow extends UIComponent {
         return this.available && !this.filtered;
     }
 
-    matches(query: string): boolean {
-        return !query || this.keywords.includes(query);
-    }
-
     private updateRestore(instant = false): void {
         const show = !!this.bindable && !this.bindable.isDefault;
         this.restore.eventMode = show ? "static" : "none";
@@ -158,23 +155,23 @@ export class SettingsRow extends UIComponent {
 
     /** Lay out for `width`; returns the height used. */
     measure(width: number): number {
-        const cw = width - ROW_PAD * 2;
-        const ch = isMeasurable(this.control) ? this.control.preferredHeight(cw) : this.control.h;
-        this.control.resize(cw, ch);
-        let h = ch;
-        if (this.desc) {
-            this.desc.style = textStyle({
+        const controlWidth = width - ROW_PAD * 2;
+        const controlHeight = isMeasurable(this.control) ? this.control.preferredHeight(controlWidth) : this.control.h;
+        this.control.resize(controlWidth, controlHeight);
+        let height = controlHeight;
+        if (this.description) {
+            this.description.style = textStyle({
                 size: 12,
                 weight: "500",
                 color: KangaColors.muted,
-                wrap: cw,
+                wrap: controlWidth,
                 lineHeight: 16,
             });
-            this.desc.position.set(ROW_PAD, ch + 2);
-            h += this.desc.height + DESCRIPTION_BOTTOM_SPACING;
+            this.description.position.set(ROW_PAD, controlHeight + 2);
+            height += this.description.height + DESCRIPTION_BOTTOM_SPACING;
         }
-        this.resize(width, h + ROW_VERTICAL_PADDING * 2);
-        return h + ROW_VERTICAL_PADDING * 2;
+        this.resize(width, height + ROW_VERTICAL_PADDING * 2);
+        return height + ROW_VERTICAL_PADDING * 2;
     }
 
     protected override onResize(_w: number, h: number): void {
