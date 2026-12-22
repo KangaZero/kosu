@@ -57,6 +57,12 @@ export default defineConfig({
         },
     },
     // Dev server stays on localhost; use `just dev-host` to expose it on the LAN.
+    server: {
+        // Added to Vite's own list (.git, node_modules, test-results, cacheDir). direnv's flake profile
+        // links into the dev shell's Nix store closure (~40k paths), and the watcher follows symlinks:
+        // crawling it held the first page load for ~53 s (0.9 s without it).
+        watch: { ignored: ["**/.direnv/**"] },
+    },
     test: {
         include: ["tests/**/*.test.ts"],
         environment: "node",
