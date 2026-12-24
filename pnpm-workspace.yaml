@@ -1,0 +1,11 @@
+# pnpm reads its settings from this file (https://pnpm.io/settings); kosu is a
+# single package, so there is no `packages` list.
+audit:
+    ignore:
+        # CVE-2026-145650 (pnpm 12.0–12.9: global virtual store path traversal).
+        # The flake's pnpm 12.9.0 already carries the fix: nixpkgs applies upstream
+        # commit 6bfdae0fbb280b0774e1e8a2cf75932692e81cf8 as CVE-2026-145650.patch
+        # (pkgs/development/tools/pnpm/default.nix). `pnpm audit` reads only the
+        # `packageManager` version, so it can't see the backport. Remove this entry
+        # once nixpkgs ships pnpm >= 12.10 and package.json pins it.
+        - GHSA-jg5c-8mvg-5wph
