@@ -558,3 +558,15 @@ export function openFileDialog(el: HTMLInputElement): void {
         done();
     }
 }
+
+/** Open the browser's file dialog for one file of the `accept` types; resolves null when it is cancelled. */
+export function pickOneFile(accept: string): Promise<File | null> {
+    return new Promise((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = accept;
+        input.onchange = () => resolve(input.files?.[0] ?? null);
+        input.oncancel = () => resolve(null);
+        openFileDialog(input);
+    });
+}

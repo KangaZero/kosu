@@ -56,7 +56,11 @@ export abstract class Overlay extends UIComponent {
         this.visible = true;
         this.eventMode = "passive";
         this.keyOff?.();
-        this.keyOff = this.game.input.pushKeyHandler((e, a) => this.onKey(e, a), KeyPriority.overlay);
+        this.keyOff = this.game.input.pushKeyHandler(
+            (event, action) => this.onKey(event, action),
+            KeyPriority.overlay,
+            (event) => this.onKeyUp(event)
+        );
         if (this.modal) tween(this.backdrop, { alpha: this.backdropAlpha }, { duration: 300 });
         if (this.popInSample) uiSounds()?.play(this.popInSample);
         this.popIn();
@@ -90,6 +94,9 @@ export abstract class Overlay extends UIComponent {
         }
         return false;
     }
+
+    /** A key let go while open (a hold that ends on release). Default: nothing. */
+    protected onKeyUp(_event: KeyboardEvent): void {}
 
     protected override onResize(w: number, h: number): void {
         this.backdrop.clear();

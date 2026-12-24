@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import {
+    continueCaption,
+    countAfter,
+    exportCaption,
+    importDoneText,
+    importResultText,
+    mayAddUser,
+    nothingNewText,
+    olderBackupLine,
+    userLimitProblem,
+} from "@/overlays/profile/userDataText";
+import type { UserRecord } from "@/storage/users";
+import { MAX_USERS } from "@/storage/users";
+
+const LOCAL: UserRecord = {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Guest",
+    nameKey: "guest",
+    createdAt: Date.UTC(2026, 0, 1),
+};
+
+describe("user data card copy", () => {
+    it("captions follow the selection count", () => {
+        expect(exportCaption(1)).toBe("Export 1 user");
+        expect(exportCaption(3)).toBe("Export 3 users");
+        expect(continueCaption(0)).toBe("Continue with 0 users");
+    });
+
+    it("flags the limit only when the ticked rows could pass it", () => {
+        expect(userLimitProblem(47, 3)).toBeNull();
+        expect(userLimitProblem(47, 4)).toBe(`This browser can hold ${MAX_USERS} users (47 now)`);
+    });
+
+    it("counts only rows that may add a user toward the limit", () => {
+        expect(mayAddUser({ kind: "new" })).toBe(true);
+        expect(mayAddUser({ kind: "name-taken", holder: LOCAL, target: null })).toBe(true);
+        expect(mayAddUser({ kind: "name-taken", holder: LOCAL, target: LOCAL })).toBe(false);
+        expect(mayAddUser({ kind: "replace-empty", holder: LOCAL })).toBe(false);
+        expect(mayAddUser({ kind: "update", target: LOCAL })).toBe(false);
+    });
+
+    it("names each import row's result", () => {
+        expect(importResultText({ kind: "update", target: LOCAL }, 6)).toBe("Update · +6 scores");
+        expect(importResultText({ kind: "new" }, 0)).toBe("New user");
+        expect(importResultText({ kind: "replace-empty", holder: LOCAL }, 0)).toBe("Replaces Guest");
+    });
+
+    it("adds the older-backup line only when the player has played since", () => {
+        expect(olderBackupLine(Date.UTC(2026, 11, 3), null)).toBeNull();
+        expect(olderBackupLine(Date.UTC(2026, 11, 3), Date.UTC(2026, 11, 21, 20))).toBe(
+            "This backup is from 3 Dec; you have played since then (last play 21 Dec)."
+        );
+    });
+
+    it("writes the plan's nothing-new notification", () => {
+        expect(nothingNewText(188, 902)).toBe(
+            "Nothing new in this file: you already have all 188 scores and 902 plays."
+        );
+    });
+
+    it("shows a replace's loss with a minus sign", () => {
+        expect(countAfter(214, 188)).toBe("188 (\u221226)");
+        expect(countAfter(1284, 1284)).toBe("1,284");
+        expect(countAfter(10, 12)).toBe("12 (+2)");
+    });
+
+    it("sums an import up per user", () => {
+        expect(
+            importDoneText([
+                { name: "Mira", mode: "add", scoresAdded: 31 },
+                { name: "KangaZero", mode: "merge", scoresAdded: 6 },
+            ])
+        ).toBe("Imported 2 users: Mira (new), KangaZero (+6 scores).");
+    });
+});

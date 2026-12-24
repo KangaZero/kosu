@@ -10,7 +10,7 @@ import { findUserByName, type UserRecord, userErrorMessage } from "@/storage/use
  * How many characters the name field accepts: twice the limit, like the
  * profile editor's, so an over-long name shows its error instead of being cut.
  */
-const NAME_FIELD_MAX_LENGTH = PLAYER_NAME_MAX * 2;
+export const NAME_FIELD_MAX_LENGTH = PLAYER_NAME_MAX * 2;
 
 /** Play as another local user (nothing when they already are the current one). */
 export async function switchUser(game: Game, user: UserRecord): Promise<void> {

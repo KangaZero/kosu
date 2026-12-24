@@ -171,6 +171,20 @@ describe("UserData export → import", () => {
         expect((await home.scores.forUser(kanga)).map((score) => score.beatmapKey).sort()).toEqual(["bid:1", "bid:2"]);
         expect(home.plays.forUser(kanga)).toHaveLength(3);
     });
+
+    it("lists what a replace would lose: the local records the file lacks", async () => {
+        const home = await browser();
+        const kanga = await playedUser(home, "KangaZero");
+        const parsed = await exportAndRead(home, home, [kanga]);
+        const [user] = parsed.users;
+        if (!user) throw new Error("no user in the file");
+        expect(await home.userData.recordsLostBy(user, kanga)).toEqual({ scores: [], plays: [] });
+        await home.scores.add(testScore(kanga, { beatmapKey: "bid:9", pp: 900 }), undefined);
+        await home.plays.add(testPlay(kanga, { beatmapKey: "bid:9" }));
+        const lost = await home.userData.recordsLostBy(user, kanga);
+        expect(lost.scores.map((score) => score.beatmapKey)).toEqual(["bid:9"]);
+        expect(lost.plays.map((play) => play.beatmapKey)).toEqual(["bid:9"]);
+    });
 });
 
 describe("UserData file names", () => {

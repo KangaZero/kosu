@@ -7,6 +7,7 @@ import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
 import { ProfileView } from "@/overlays/profile/ProfileView";
+import { deleteUser } from "@/overlays/profile/userDataFlows";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
 import { userErrorMessage } from "@/storage/users";
 import { Avatar } from "@/ui/Avatar";
@@ -61,6 +62,10 @@ const COLUMN_GAP = 20;
 const IMAGE_BUTTON_HEIGHT = 36;
 const IMAGE_BUTTON_SPACING = 44;
 const NOTE_SPACING = 30;
+/** "Delete profile data…" at the bottom of the editor: its gap above, width, and the space it takes with its gap below (px). */
+const DELETE_TOP_GAP = 14;
+const DELETE_BUTTON_WIDTH = 220;
+const DELETE_SPACING = IMAGE_BUTTON_HEIGHT + 24;
 
 /** Crop step (px): the crop frame's size, the cropper's gap below the banner, and the save / cancel buttons' sizes. */
 const CROP_FRAME_SIZE = 240;
@@ -81,6 +86,8 @@ const MODE_BUTTON_WIDTH = 150;
 const MODE_BUTTON_HEIGHT = 34;
 const MODE_BUTTON_TOP = 14;
 
+/** "Delete profile data…"'s scene label (the e2e clicks it by this). */
+export const DELETE_PROFILE_DATA_LABEL = "delete profile data";
 /** The mode switch's scene label (the e2e clicks it by this). */
 export const PROFILE_MODE_BUTTON_LABEL = "profile mode";
 /** The card's scene label (the e2e checks it lies inside the window). */
@@ -291,7 +298,22 @@ export class ProfileOverlay extends Overlay {
         coverNote.position.set(PAD + half + COLUMN_GAP, y);
         fitText(avatarNote, half);
         fitText(coverNote, half);
-        y += NOTE_SPACING;
+        y += NOTE_SPACING + DELETE_TOP_GAP;
+        // Plan PR 3: deleting lives at the bottom of Edit mode, behind card C's hold.
+        const deleteData = new Button("Delete profile data…", {
+            color: KangaStatusColors.danger,
+            icon: "trash",
+            width: DELETE_BUTTON_WIDTH,
+            height: IMAGE_BUTTON_HEIGHT,
+            fontSize: 14,
+        });
+        deleteData.position.set(PAD, y);
+        deleteData.label = DELETE_PROFILE_DATA_LABEL;
+        deleteData.onActivate = () => {
+            const user = p.current.value;
+            if (user) void deleteUser(game, user);
+        };
+        y += DELETE_SPACING;
         this.cardH = this.editorH = y;
         this.editor.addChild(
             nameHead,
@@ -305,7 +327,8 @@ export class ProfileOverlay extends Overlay {
             this.removeAvatar,
             this.removeCover,
             avatarNote,
-            coverNote
+            coverNote,
+            deleteData
         );
 
         this.cropTitle = label("Crop your picture", { size: 18, weight: "700", color: KangaColors.foreground });

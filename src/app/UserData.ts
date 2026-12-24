@@ -127,17 +127,30 @@ export class UserData {
         downloadBlob(new Blob([JSON.stringify(file)], { type: "application/json" }), this.fileNameOf(file));
     }
 
+    /** Whether a local user has a picture and a banner stored (import card A compares them with the file's). */
+    async picturesOf(id: UserId): Promise<{ readonly avatar: boolean; readonly cover: boolean }> {
+        return {
+            avatar: (await this.storedPicture(avatarKeyOf(id))) !== null,
+            cover: (await this.storedPicture(coverKeyOf(id))) !== null,
+        };
+    }
+
     /** A stored picture as a data URL, or null when there is none or it isn't an image blob. */
     private async pictureDataUrl(key: string): Promise<string | null> {
+        const stored = await this.storedPicture(key);
+        return stored ? blobToDataUrl(stored) : null;
+    }
+
+    /** A stored picture, or null when there is none, it isn't an image blob, or it can't be read. */
+    private async storedPicture(key: string): Promise<Blob | null> {
         let stored: unknown;
         try {
             stored = await (await this.sources.database()).store("kv").get(key);
         } catch (error) {
-            console.warn(`[user data] reading ${key} failed; exported without it`, error);
+            console.warn(`[user data] reading ${key} failed; treated as missing`, error);
             return null;
         }
-        if (!(stored instanceof Blob) || !stored.type.startsWith("image/")) return null;
-        return blobToDataUrl(stored);
+        return stored instanceof Blob && stored.type.startsWith("image/") ? stored : null;
     }
 
     // ── Import ──
@@ -168,6 +181,19 @@ export class UserData {
         return {
             scores: missingRecords(await scores.forUser(target), stampedWith(user.scores, target)),
             plays: missingRecords(plays.forUser(target), stampedWith(user.plays, target)),
+        };
+    }
+
+    /** Local user `target`'s scores and plays that the file user doesn't have (what a replace deletes for good). */
+    async recordsLostBy(
+        user: ImportedUser,
+        target: UserId
+    ): Promise<{ readonly scores: ScoreRecord[]; readonly plays: PlayEntry[] }> {
+        const { scores, plays } = this.sources;
+        await plays.init();
+        return {
+            scores: missingRecords(stampedWith(user.scores, target), await scores.forUser(target)),
+            plays: missingRecords(stampedWith(user.plays, target), plays.forUser(target)),
         };
     }
 

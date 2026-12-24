@@ -4,11 +4,12 @@ import { formatPerformance } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { formatProfileAccuracy } from "@/overlays/profile/profileRows";
 import { addUser, switchUser } from "@/overlays/profile/userActions";
+import { exportUsers, importUserData } from "@/overlays/profile/userDataFlows";
 import { MAX_USERS, type UserRecord } from "@/storage/users";
 import { Avatar } from "@/ui/Avatar";
 import { Box } from "@/ui/Box";
 import { Button } from "@/ui/Button";
-import { icon } from "@/ui/icons";
+import { type IconName, icon } from "@/ui/icons";
 import { reducedMotion } from "@/ui/motion";
 import { ScrollContainer } from "@/ui/ScrollContainer";
 import { fitText, label } from "@/ui/text";
@@ -82,7 +83,8 @@ class UserRow extends UIComponent {
 /**
  * The toolbar user chip's card (lazer's UserRankPanel, offline): the current
  * user with their local pp and accuracy, View profile and Edit profile, then
- * every local user (the current one ticked) to switch to, and Add user….
+ * every local user (the current one ticked) to switch to, Add user…, and
+ * Export my data… / Import data… (plan PR 3).
  * One is open at a time; a click outside, Back or any action closes it.
  */
 export class UserCard extends UIComponent {
@@ -185,18 +187,25 @@ export class UserCard extends UIComponent {
         this.addChild(list);
         y += list.h;
 
-        const addContent = new Container();
-        const plus = icon("user", ROW_SIZE, KangaColors.muted);
-        plus.position.set((ROW_AVATAR - plus.width) / 2, (ROW_HEIGHT - plus.height) / 2);
-        const addText = label("Add user…", { size: ROW_SIZE, weight: "600", color: KangaColors.foreground });
-        addText.position.set(ROW_AVATAR + ROW_AVATAR_GAP, (ROW_HEIGHT - addText.height) / 2);
-        addContent.addChild(plus, addText);
-        const add = new UserRow(addContent, innerWidth);
+        const add = this.actionRow("user", "Add user…", innerWidth);
         add.position.set(PAD, y);
         add.enabled = users.length < MAX_USERS;
         if (!add.enabled) add.tooltip = `kosu holds up to ${MAX_USERS} users on one browser.`;
         add.onActivate = () => this.closeThen(() => void addUser(game));
         this.addChild(add);
+        y += ROW_HEIGHT + DIVIDER_GAP;
+
+        const dataDivider = new Graphics().rect(PAD, y, innerWidth, 1).fill(KangaColors.border);
+        this.addChild(dataDivider);
+        y += DIVIDER_GAP;
+        const exportRow = this.actionRow("download", "Export my data…", innerWidth);
+        exportRow.position.set(PAD, y);
+        exportRow.onActivate = () => this.closeThen(() => void exportUsers(game));
+        y += ROW_HEIGHT;
+        const importRow = this.actionRow("fileImport", "Import data…", innerWidth);
+        importRow.position.set(PAD, y);
+        importRow.onActivate = () => this.closeThen(() => void importUserData(game));
+        this.addChild(exportRow, importRow);
         y += ROW_HEIGHT + PAD;
 
         this.background.resize(CARD_WIDTH, y);
@@ -210,6 +219,19 @@ export class UserCard extends UIComponent {
         value.position.set(x, y + STAT_VALUE_TOP);
         this.addChild(name, value);
         return value;
+    }
+
+    /** A line that runs an action: a muted icon where a user's avatar would be, then its caption. */
+    private actionRow(glyph: IconName, caption: string, width: number): UserRow {
+        const content = new Container();
+        const symbol = icon(glyph, ROW_SIZE, KangaColors.muted);
+        symbol.position.set((ROW_AVATAR - symbol.width) / 2, (ROW_HEIGHT - symbol.height) / 2);
+        const text = label(caption, { size: ROW_SIZE, weight: "600", color: KangaColors.foreground });
+        text.position.set(ROW_AVATAR + ROW_AVATAR_GAP, (ROW_HEIGHT - text.height) / 2);
+        content.addChild(symbol, text);
+        const row = new UserRow(content, width);
+        row.label = caption;
+        return row;
     }
 
     private userRow(user: UserRecord, width: number, isCurrent: boolean): UserRow {
