@@ -1,12 +1,12 @@
 import { BlurFilter, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
+import { scoreKeyOf } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
 import { SELECTION_STEPS } from "@/screens/select/carousel/SetPanel";
 import type { FilterEntry } from "@/screens/select/filter";
-import { scoreKeyFor } from "@/screens/select/Leaderboard";
 import { drawStarRow } from "@/screens/select/visuals";
 import type { LegacySkin } from "@/skin/LegacySkin";
 import type { Grade } from "@/storage/ScoreStore";
@@ -110,7 +110,7 @@ export class DiffPanel extends UIComponent {
 
     assign(entry: FilterEntry, diff: DifficultySummary): void {
         if (this.entry === entry && this.diff === diff) return;
-        if (this.diff !== diff || this.entry?.set !== entry.set) this.scoreKey = scoreKeyFor(entry.set, diff);
+        if (this.diff !== diff || this.entry?.set !== entry.set) this.scoreKey = scoreKeyOf(entry.set, diff);
         this.entry = entry;
         this.diff = diff;
         this.stars = diff.stars;

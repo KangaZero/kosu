@@ -3,7 +3,7 @@ import type { Selection } from "@/app/Game";
 import { type NowPlaying, previewPointMs } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
 import { NORMAL_MUSIC_RATE } from "@/audio/musicRate";
-import type { LibrarySet } from "@/beatmap/Library";
+import { type LibrarySet, scoreKeyOf } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { downloadBlob, safeFilename } from "@/core/download";
 import { formatAccuracy } from "@/core/format";
@@ -26,7 +26,7 @@ import { EmptyLibraryState } from "@/screens/select/EmptyLibrary";
 import { FILTER_HEIGHT, FilterControl } from "@/screens/select/FilterControl";
 import { FOOTER_HEIGHT, SongSelectFooter } from "@/screens/select/Footer";
 import { filterSets, parseQuery, sortEntries } from "@/screens/select/filter";
-import { LocalLeaderboard, scoreKeyFor } from "@/screens/select/Leaderboard";
+import { LocalLeaderboard } from "@/screens/select/Leaderboard";
 import { ManageCollectionsDialog } from "@/screens/select/ManageCollectionsDialog";
 import { collections } from "@/storage/Collections";
 import type { ScoreRecord } from "@/storage/ScoreStore";
@@ -512,7 +512,7 @@ export class SongSelectScreen extends Screen {
     /** A local score's replay (lazer: from the leaderboard score's results / context menu). */
     private watchReplay(r: ScoreRecord): void {
         const sel = this.current;
-        if (!this.isCurrent || !sel || scoreKeyFor(sel.set, sel.diff) !== r.beatmapKey) return;
+        if (!this.isCurrent || !sel || scoreKeyOf(sel.set, sel.diff) !== r.beatmapKey) return;
         uiSounds()?.play("SongSelect/confirm-selection");
         this.pending?.cancel();
         this.pending = null;
@@ -522,7 +522,7 @@ export class SongSelectScreen extends Screen {
     /** lazer's "Export" (LegacyScoreExporter): the score as an osu! .osr replay. */
     private async exportReplay(score: ScoreRecord): Promise<void> {
         const selection = this.current;
-        if (!selection || score.id === undefined || scoreKeyFor(selection.set, selection.diff) !== score.beatmapKey)
+        if (!selection || score.id === undefined || scoreKeyOf(selection.set, selection.diff) !== score.beatmapKey)
             return;
         try {
             const data = await this.game.scores.replay(score.id);
@@ -602,7 +602,7 @@ export class SongSelectScreen extends Screen {
     /** lazer's BeatmapClearScoresDialog for one difficulty. */
     private async confirmClearScores(set: LibrarySet | undefined, diff: DifficultySummary | undefined): Promise<void> {
         if (!set || !diff) return;
-        const scores = await this.game.scores.forBeatmap(scoreKeyFor(set, diff));
+        const scores = await this.game.scores.forBeatmap(scoreKeyOf(set, diff));
         if (!scores.length) {
             this.game.notifications.info(`There are no local scores on ${diff.version}.`);
             return;

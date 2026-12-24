@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
-import { BeatmapLibrary, compareDifficulties, imageMime, setIdFromFilename } from "@/beatmap/Library";
+import { BeatmapLibrary, compareDifficulties, imageMime, scoreKeyOf, setIdFromFilename } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { elementAt } from "@/core/typeHelpers";
 import { createMemoryAppDatabase } from "@/storage/idb";
@@ -97,6 +97,19 @@ describe("BeatmapLibrary", () => {
         await again.init();
         expect(again.sets.map((s) => s.key)).toEqual(["osu-1510388"]);
         expect((await again.openArchive(set.key)).osuFiles()).toHaveLength(3);
+    });
+
+    it("finds a saved score's difficulty by its score key", async () => {
+        const { lib } = newLibrary();
+        await lib.init();
+        const hard = withHeader(withHeader(FIXTURE, "Version", "Hard"), "BeatmapID", "42");
+        const set = await lib.importOsz(osz({ "normal.osu": FIXTURE, "hard.osu": hard }), {});
+        expect((await lib.beatmapForScoreKey("bid:42"))?.metadata.version).toBe("Hard");
+        const normal = set.difficulties.find((difficulty) => difficulty.version !== "Hard");
+        expect(normal).toBeDefined();
+        if (normal)
+            expect((await lib.beatmapForScoreKey(scoreKeyOf(set, normal)))?.metadata.version).toBe(normal.version);
+        expect(await lib.beatmapForScoreKey("bid:404")).toBeNull();
     });
 
     it("re-import replaces the set but keeps history fields and known stars", async () => {

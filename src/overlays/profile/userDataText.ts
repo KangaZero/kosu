@@ -80,6 +80,15 @@ export function nothingNewText(scores: number, plays: number): string {
     return `Nothing new in this file: you already have all ${countOf(scores, "score", "scores")} and ${countOf(plays, "play", "plays")}.`;
 }
 
+/** The warning after an import that lowered pp the file claimed (the imported-pp plan, option B). */
+export function ppLoweredText(count: number): string {
+    const scores =
+        count === 1
+            ? "1 score claimed more pp than its hits are"
+            : `${formatNumber(count)} scores claimed more pp than their hits are`;
+    return `${scores} worth on your copy of the beatmap; lowered to that.`;
+}
+
 /** "188 (−26)": a count after a replace, with the change when there is one. */
 export function countAfter(now: number, after: number): string {
     const change = after - now;

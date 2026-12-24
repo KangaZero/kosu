@@ -1,6 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileManager } from "@/app/Profile";
 import { type ImportChoice, UserData } from "@/app/UserData";
+import { parseOsu } from "@/beatmap/parser";
+import type { ScoreBeatmapSource } from "@/gameplay/importedPerformance";
 import { userStatisticsOf } from "@/gameplay/userStatistics";
 import { GameSettings } from "@/settings/Settings";
 import { createMemoryAppDatabase } from "@/storage/idb";
@@ -23,7 +27,7 @@ function okValue<Value>(result: UserResult<Value>): Value {
 }
 
 /** One browser: a memory database with the real stores over it. */
-async function browser(makeId: () => UserId = userIdSequence()) {
+async function browser(makeId: () => UserId = userIdSequence(), beatmaps: ScoreBeatmapSource = async () => null) {
     const database = createMemoryAppDatabase();
     const settings = new GameSettings();
     const store = new UserStore(
@@ -43,7 +47,7 @@ async function browser(makeId: () => UserId = userIdSequence()) {
     await scores.init();
     await plays.init();
     const userData = new UserData(
-        { profile, scores, plays, settings, database: async () => database },
+        { profile, scores, plays, settings, database: async () => database, beatmaps },
         () => NOW,
         makeId
     );
@@ -177,6 +181,28 @@ describe("UserData export → import", () => {
         okValue(await away.userData.apply(parsed.value, [{ action: "add", name: "KangaZero", replacing: null }], true));
         expect(away.settings.toJSON()).toMatchObject({ showFps: true, lastBeatmap: "away-map" });
         expect(away.settings.currentUserId.value).toBe(awayUser);
+    });
+
+    it("lowers a pp the file claims beyond what the library's beatmap allows, and counts it", async () => {
+        const fixture = join(__dirname, "..", "fixtures", "map1");
+        const osuFile = readdirSync(fixture).find((name) => name.endsWith(".osu")) ?? "";
+        const map = parseOsu(readFileSync(join(fixture, osuFile), "utf8"));
+        const home = await browser();
+        const { id } = okValue(await home.profile.create("Mira"));
+        const faked = testScore(id, { beatmapKey: "bid:1", mechanics: "lazer", pp: 99_999 });
+        await home.scores.add(faked, undefined);
+        await home.scores.add(testScore(id, { beatmapKey: "bid:2", pp: 99_999, date: PLAYED_AT + HOUR }), undefined);
+        const away = await browser(userIdSequence(), async (key) => (key === "bid:1" ? map : null));
+        const parsed = await exportAndRead(home, away, [id]);
+        const outcome = okValue(
+            await away.userData.apply(parsed, [{ action: "add", name: "Mira", replacing: null }], false)
+        );
+        expect(outcome.ppLowered).toBe(1);
+        const stored = await away.scores.forUser(id);
+        const onLibraryMap = stored.find((record) => record.beatmapKey === "bid:1");
+        expect(onLibraryMap?.pp).toBeLessThan(99_999);
+        expect(onLibraryMap?.pp).toBeGreaterThan(0);
+        expect(stored.find((record) => record.beatmapKey === "bid:2")?.pp).toBe(99_999);
     });
 
     it("replace swaps the user's records for the file's", async () => {

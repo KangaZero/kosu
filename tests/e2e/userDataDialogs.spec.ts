@@ -5,6 +5,7 @@
  * and Delete profile data… only deletes after a full 500 ms hold.
  */
 import { expect, test as it, type Page } from "@playwright/test";
+import { FIXTURE_BEATMAP_FOLDER, packBeatmapFolder } from "../support/beatmapArchive.ts";
 
 /** USER_CHIP_LABEL (src/overlays/Toolbar.ts) and DELETE_PROFILE_DATA_LABEL (ProfileOverlay.ts); importing them would load Pixi into Node. */
 const USER_CHIP_LABEL = "user chip";
@@ -17,6 +18,12 @@ const POP_IN_SETTLE_MS = 800;
 const SHORT_WINDOW = { width: 900, height: 480 };
 /** How long a card may take to appear: every step round-trips through SwiftShader, slow under load. */
 const CARD_WAIT_MS = 20_000;
+/** Same-origin path the test serves the fixture archive at. */
+const FIXTURE_PATH = "/__fixture.osz";
+/** The imported user's id: not the local Guest's, so the file's user is someone new. */
+const MIRA_ID = "00000000-0000-4000-8000-0000000000aa";
+/** A pp no score on the fixture's Normal can be worth. */
+const FAKED_PP = 99_999;
 /** A 1×1 PNG: a picture an export file can carry. */
 const TINY_PNG_DATA_URL =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -218,6 +225,63 @@ it("exports through the table, and a replace that would lose a score asks twice,
     await expect.poll(() => dialogTexts(page), { timeout: CARD_WAIT_MS }).toBeNull();
     await expect.poll(() => scoreKeys(page), { timeout: CARD_WAIT_MS }).toEqual(["bid:1"]);
     await expect.poll(() => latestNotification(page)).toMatch(/^Imported 1 user: .+ \(replaced\)\.$/);
+});
+
+it("an imported score claiming more pp than its hits allow on a library map is lowered, with a warning", async ({
+    page,
+}) => {
+    // Several dialogs, each step a SwiftShader round trip.
+    it.slow();
+    const archive = packBeatmapFolder(FIXTURE_BEATMAP_FOLDER);
+    await page.route(`**${FIXTURE_PATH}`, (route) =>
+        route.fulfill({ body: Buffer.from(archive), contentType: "application/zip" })
+    );
+    await openGame(page);
+    const beatmapKey = await page.evaluate(async (fixturePath) => {
+        const { game } = window;
+        if (game === undefined) throw new Error("window.game is missing: test a dev build");
+        const response = await fetch(fixturePath);
+        const [set] = await game.importFiles([new File([await response.blob()], "fixture.osz")]);
+        const beatmapId = set?.difficulties[0]?.beatmapId ?? 0;
+        if (beatmapId <= 0) throw new Error("the fixture beatmap didn't import with an online id");
+        return `bid:${beatmapId}`;
+    }, FIXTURE_PATH);
+    await addScore(page, beatmapKey);
+    const exported: unknown = JSON.parse(
+        await page.evaluate(async () => {
+            const game = window.game;
+            if (game === undefined) throw new Error("window.game is missing");
+            return JSON.stringify(await game.userData.exportFile([game.profile.currentId]));
+        })
+    );
+    // The same file as someone new (another id and name), with the score's pp faked.
+    const file = JSON.stringify(exported, (key, value: unknown) => {
+        if (key === "pp" && value === 100) return FAKED_PP;
+        if ((key === "id" || key === "userId") && typeof value === "string") return MIRA_ID;
+        if (key === "name" && typeof value === "string") return "Mira";
+        return value;
+    });
+    expect(file).toContain(`"pp":${FAKED_PP}`);
+
+    await clickLabelled(page, USER_CHIP_LABEL);
+    const choosing = page.waitForEvent("filechooser");
+    await clickLabelled(page, "Import data…");
+    await (await choosing).setFiles({ name: "faked.json", mimeType: "application/json", buffer: Buffer.from(file) });
+    await waitForCard(page, "Import user data");
+    await page.keyboard.press("Enter");
+    await expect
+        .poll(() => page.evaluate(() => window.game?.notifications.list.map((entry) => entry.text.value) ?? []))
+        .toContainEqual(expect.stringMatching(/^1 score claimed more pp than its hits are worth/));
+    const importedPp = await page.evaluate(async (key) => {
+        const game = window.game;
+        if (game === undefined) throw new Error("window.game is missing");
+        const mira = game.profile.users.value.find((user) => user.name === "Mira");
+        if (mira === undefined) throw new Error("Mira wasn't imported");
+        const scores = await game.scores.forBeatmap(key);
+        return scores.filter((score) => score.userId === mira.id).map((score) => score.pp);
+    }, beatmapKey);
+    expect(importedPp).toHaveLength(1);
+    expect(importedPp[0]).toBeLessThan(FAKED_PP);
 });
 
 it("merging a file with nothing new writes nothing and says so; a damaged file gets card D", async ({ page }) => {

@@ -306,6 +306,7 @@ export class Game {
             plays: this.plays,
             settings,
             database: openAppDatabase,
+            beatmaps: (scoreKey) => this.library.beatmapForScoreKey(scoreKey),
         });
         this.profile.pictureUnreadable.add((user, kind) => {
             const picture = kind === "avatar" ? "profile picture" : "banner";
