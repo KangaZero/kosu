@@ -14,9 +14,9 @@ import {
     supportsGenreFilter,
     TABS,
 } from "@/overlays/listing/ListingPager";
-import { TabStrip, type TabStripStyle } from "@/overlays/listing/TabStrip";
 import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
+import { TabStrip, type TabStripStyle } from "@/ui/TabStrip";
 import { TextBox } from "@/ui/TextBox";
 import { label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
