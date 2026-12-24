@@ -94,6 +94,15 @@ export interface ImportedUserSummary {
     readonly name: string;
     readonly mode: "add" | "merge" | "replace";
     readonly scoresAdded: number;
+    readonly newAvatar: boolean;
+    readonly newCover: boolean;
+}
+
+/** "new picture and banner": what a merge changed besides records, or null when it changed neither. */
+function newPicturesText(user: ImportedUserSummary): string | null {
+    if (user.newAvatar && user.newCover) return "new picture and banner";
+    if (user.newAvatar) return "new picture";
+    return user.newCover ? "new banner" : null;
 }
 
 /** The notification after an import: who was added, merged or replaced. */
@@ -101,7 +110,11 @@ export function importDoneText(users: readonly ImportedUserSummary[]): string {
     const parts = users.map((user) => {
         if (user.mode === "add") return `${user.name} (new)`;
         if (user.mode === "replace") return `${user.name} (replaced)`;
-        return `${user.name} (+${countOf(user.scoresAdded, "score", "scores")})`;
+        const pictures = newPicturesText(user);
+        const scores = `+${countOf(user.scoresAdded, "score", "scores")}`;
+        // A merge that only brought pictures says so, not "+0 scores".
+        if (pictures === null) return `${user.name} (${scores})`;
+        return user.scoresAdded > 0 ? `${user.name} (${scores}, ${pictures})` : `${user.name} (${pictures})`;
     });
     return `Imported ${countOf(users.length, "user", "users")}: ${parts.join(", ")}.`;
 }

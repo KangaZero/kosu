@@ -15,6 +15,7 @@ import { emptyLegacySource, NOW, PLAYED_AT, testPlay, testScore, userIdSequence 
 const CREATED_AT = Date.UTC(2026, 0, 1);
 const HOUR = 3_600_000;
 const PICTURE = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+const OTHER_PICTURE = new Blob([new Uint8Array([255, 216, 255, 224])], { type: "image/jpeg" });
 
 function okValue<Value>(result: UserResult<Value>): Value {
     if (!result.ok) throw new Error(`expected ok, got ${result.error.code}`);
@@ -116,8 +117,25 @@ describe("UserData export → import", () => {
         const outcome = okValue(
             await home.userData.apply(parsed, [{ action: "merge", target: kanga, name: "KangaZero" }], false)
         );
-        expect(outcome.users[0]).toMatchObject({ scoresAdded: 0, playsAdded: 0 });
+        expect(outcome.users[0]).toMatchObject({ scoresAdded: 0, playsAdded: 0, newAvatar: false, newCover: false });
         expect(await statisticsOn(home, kanga)).toEqual(before);
+    });
+
+    it("a merge that brings only a new picture is something new, and writes it", async () => {
+        const home = await browser();
+        const kanga = await playedUser(home, "KangaZero");
+        const parsed = await exportAndRead(home, home, [kanga]);
+        const [user] = parsed.users;
+        if (!user) throw new Error("expected one user in the file");
+        expect(await home.userData.picturesNewFor(user, kanga)).toEqual({ avatar: false, cover: false });
+
+        await home.database.store("kv").put(OTHER_PICTURE, avatarKeyOf(kanga));
+        expect(await home.userData.picturesNewFor(user, kanga)).toEqual({ avatar: true, cover: false });
+        const outcome = okValue(
+            await home.userData.apply(parsed, [{ action: "merge", target: kanga, name: "KangaZero" }], false)
+        );
+        expect(outcome.users[0]).toMatchObject({ scoresAdded: 0, playsAdded: 0, newAvatar: true, newCover: false });
+        expect(await home.userData.picturesNewFor(user, kanga)).toEqual({ avatar: false, cover: false });
     });
 
     it("an imported user takes an empty Guest's place, and play goes on as them", async () => {
