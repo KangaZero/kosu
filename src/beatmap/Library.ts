@@ -18,6 +18,7 @@ import { Signal } from "@/core/Signal";
 import { elementAt, isRecord } from "@/core/typeHelpers";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
+import { beatmapKeyOf } from "@/storage/ScoreStore";
 
 /** The library key of a set imported for an osu! beatmap set id. */
 export const onlineSetKey = (onlineSetId: number): string => `osu-${onlineSetId}`;
@@ -194,6 +195,16 @@ export async function createThumbnail(image: Blob): Promise<Blob | null> {
     } finally {
         bitmap?.close();
     }
+}
+
+/** The key a saved score on this difficulty carries (`ScoreRecord.beatmapKey`, see `beatmapKeyOf`). */
+export function scoreKeyOf(set: LibrarySet, difficulty: DifficultySummary): string {
+    return beatmapKeyOf({
+        beatmapId: difficulty.beatmapId,
+        title: set.title,
+        version: difficulty.version,
+        setId: set.onlineSetId ?? 0,
+    });
 }
 
 export class BeatmapLibrary {
@@ -426,6 +437,17 @@ export class BeatmapLibrary {
         });
         this.archives.set(key, p);
         return p;
+    }
+
+    /**
+     * The stored difficulty a saved score was set on (`ScoreRecord.beatmapKey`),
+     * or null when the library doesn't hold it.
+     */
+    async beatmapForScoreKey(scoreKey: string): Promise<BeatmapData | null> {
+        for (const set of this.list)
+            for (const difficulty of set.difficulties)
+                if (scoreKeyOf(set, difficulty) === scoreKey) return this.loadBeatmap(set.key, difficulty.file);
+        return null;
     }
 
     async loadBeatmap(key: string, file: string): Promise<BeatmapData> {

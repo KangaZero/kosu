@@ -1,7 +1,7 @@
 import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import type { ProfileManager } from "@/app/Profile";
-import type { LibrarySet } from "@/beatmap/Library";
+import { type LibrarySet, scoreKeyOf } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { formatAccuracy, formatAge, formatNumber, formatPerformance } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
@@ -12,7 +12,7 @@ import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { smallGradeTexture } from "@/screens/select/carousel/RankBadge";
 import type { LegacySkin } from "@/skin/LegacySkin";
-import { beatmapKeyOf, type ScoreRecord } from "@/storage/ScoreStore";
+import type { ScoreRecord } from "@/storage/ScoreStore";
 import { Avatar } from "@/ui/Avatar";
 import { Box } from "@/ui/Box";
 import { ContextMenu, MENU_SPACER, type MenuEntry } from "@/ui/ContextMenu";
@@ -92,16 +92,6 @@ const EMPTY_STATE_MAX_TOP = 70;
 /** Loading spinner radius, and its gap below the list top (px). */
 const SPINNER_RADIUS = 14;
 const SPINNER_TOP_GAP = 20;
-
-/** The leaderboard key a saved score would use for this difficulty. */
-export function scoreKeyFor(set: LibrarySet, diff: DifficultySummary): string {
-    return beatmapKeyOf({
-        beatmapId: diff.beatmapId,
-        title: set.title,
-        version: diff.version,
-        setId: set.onlineSetId ?? 0,
-    });
-}
 
 /** Separates the facts on a score row's stats line. */
 const STATS_SEPARATOR = "  ·  ";
@@ -342,7 +332,7 @@ export class LocalLeaderboard extends UIComponent {
 
     /** Show scores for a difficulty (null clears). */
     setBeatmap(set: LibrarySet | null, diff: DifficultySummary | null): void {
-        const key = set && diff ? scoreKeyFor(set, diff) : null;
+        const key = set && diff ? scoreKeyOf(set, diff) : null;
         if (key === this.key) return;
         this.key = key;
         this.refresh();
