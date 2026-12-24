@@ -244,6 +244,8 @@ export async function importUserData(game: Game): Promise<void> {
             name: written.user.name,
             mode: written.mode,
             scoresAdded: written.scoresAdded,
+            newAvatar: written.newAvatar,
+            newCover: written.newCover,
         }))
     );
     const added = outcome.users.filter((written) => written.mode === "add");
@@ -632,7 +634,7 @@ async function nameTakenCard(
     return null;
 }
 
-/** Every row is a merge that keeps its name and adds no records: the file has nothing new. */
+/** Every row is a merge that keeps its name and adds no records or pictures: the file has nothing new. */
 async function nothingNew(game: Game, parsed: ParsedUserExport, choices: readonly ImportChoice[]): Promise<boolean> {
     for (const [index, choice] of choices.entries()) {
         if (choice.action === "skip") continue;
@@ -642,6 +644,8 @@ async function nothingNew(game: Game, parsed: ParsedUserExport, choices: readonl
         if (!user || !target || target.name !== choice.name) return false;
         const incoming = await game.userData.newRecordsFor(user, target.id);
         if (incoming.scores.length > 0 || incoming.plays.length > 0) return false;
+        const pictures = await game.userData.picturesNewFor(user, target.id);
+        if (pictures.avatar || pictures.cover) return false;
     }
     return true;
 }

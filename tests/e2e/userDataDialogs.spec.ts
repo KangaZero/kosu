@@ -17,6 +17,9 @@ const POP_IN_SETTLE_MS = 800;
 const SHORT_WINDOW = { width: 900, height: 480 };
 /** How long a card may take to appear: every step round-trips through SwiftShader, slow under load. */
 const CARD_WAIT_MS = 20_000;
+/** A 1×1 PNG: a picture an export file can carry. */
+const TINY_PNG_DATA_URL =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
 
 async function openGame(page: Page): Promise<void> {
     await page.goto("/");
@@ -240,6 +243,23 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
         .poll(() => latestNotification(page))
         .toBe("Nothing new in this file: you already have all 1 score and 1 play.");
     expect(await scoreKeys(page)).toEqual(["bid:1"]);
+
+    // The same records with a picture the user lacks: the merge has something new, and says what.
+    const withPicture = file.replace('"avatar":null', `"avatar":"${TINY_PNG_DATA_URL}"`);
+    expect(withPicture).not.toBe(file);
+    await clickLabelled(page, USER_CHIP_LABEL);
+    choosing = page.waitForEvent("filechooser");
+    await clickLabelled(page, "Import data…");
+    await (await choosing).setFiles({
+        name: "pic.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(withPicture),
+    });
+    await waitForCard(page, "Import user data");
+    await page.keyboard.press("Enter");
+    await waitForCard(page, "Update your profile?");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => latestNotification(page)).toMatch(/^Imported 1 user: .+ \(new picture\)\.$/);
 
     await clickLabelled(page, USER_CHIP_LABEL);
     choosing = page.waitForEvent("filechooser");

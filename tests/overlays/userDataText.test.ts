@@ -68,9 +68,21 @@ describe("user data card copy", () => {
     it("sums an import up per user", () => {
         expect(
             importDoneText([
-                { name: "Mira", mode: "add", scoresAdded: 31 },
-                { name: "KangaZero", mode: "merge", scoresAdded: 6 },
+                { name: "Mira", mode: "add", scoresAdded: 31, newAvatar: true, newCover: false },
+                { name: "KangaZero", mode: "merge", scoresAdded: 6, newAvatar: false, newCover: false },
             ])
         ).toBe("Imported 2 users: Mira (new), KangaZero (+6 scores).");
+    });
+
+    it('names the pictures a merge brought, without a "+0 scores"', () => {
+        expect(
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: true, newCover: false }])
+        ).toBe("Imported 1 user: Kanga (new picture).");
+        expect(
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: false, newCover: true }])
+        ).toBe("Imported 1 user: Kanga (new banner).");
+        expect(
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 2, newAvatar: true, newCover: true }])
+        ).toBe("Imported 1 user: Kanga (+2 scores, new picture and banner).");
     });
 });

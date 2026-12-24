@@ -64,6 +64,9 @@ export interface ImportedUserOutcome {
     readonly mode: UserImportWrite["mode"];
     readonly scoresAdded: number;
     readonly playsAdded: number;
+    /** The user's picture (banner) became the file's: a different image, not the same one again. */
+    readonly newAvatar: boolean;
+    readonly newCover: boolean;
 }
 
 export interface ImportOutcome {
@@ -132,6 +135,21 @@ export class UserData {
         return {
             avatar: (await this.storedPicture(avatarKeyOf(id))) !== null,
             cover: (await this.storedPicture(coverKeyOf(id))) !== null,
+        };
+    }
+
+    /**
+     * Whether a merge would give local user `target` a picture or banner it
+     * doesn't have: the file has one, and it isn't the stored one. Data URLs
+     * compare byte for byte (`blobToDataUrl` writes them one way only).
+     */
+    async picturesNewFor(
+        user: ImportedUser,
+        target: UserId
+    ): Promise<{ readonly avatar: boolean; readonly cover: boolean }> {
+        return {
+            avatar: user.avatar !== null && user.avatar !== (await this.pictureDataUrl(avatarKeyOf(target))),
+            cover: user.cover !== null && user.cover !== (await this.pictureDataUrl(coverKeyOf(target))),
         };
     }
 
@@ -234,6 +252,8 @@ export class UserData {
                     mode: write.mode,
                     scoresAdded: write.scores.length,
                     playsAdded: write.plays.length,
+                    newAvatar: write.avatar.kind === "set",
+                    newCover: write.cover.kind === "set",
                 })),
                 picturesSkipped: counter.picturesSkipped,
             },
@@ -278,6 +298,7 @@ export class UserData {
         const renamed: UserRecord = { ...target, name, nameKey: nameKeyOf(name) };
         if (choice.action === "merge") {
             const missing = await this.newRecordsFor(user, target.id);
+            const fresh = await this.picturesNewFor(user, target.id);
             return {
                 ok: true,
                 value: {
@@ -285,8 +306,9 @@ export class UserData {
                     user: renamed,
                     scores: missing.scores,
                     plays: missing.plays,
-                    avatar: picture(user.avatar, { kind: "keep" }),
-                    cover: picture(user.cover, { kind: "keep" }),
+                    // The same picture again is kept, not rewritten, so the outcome counts only real changes.
+                    avatar: fresh.avatar ? picture(user.avatar, { kind: "keep" }) : { kind: "keep" },
+                    cover: fresh.cover ? picture(user.cover, { kind: "keep" }) : { kind: "keep" },
                 },
             };
         }
