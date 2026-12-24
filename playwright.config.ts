@@ -10,8 +10,19 @@ import { defineConfig } from "@playwright/test";
 const PORT = 5198;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
-/** A test boots the game, imports a beatmap and starts it; SwiftShader renders on the CPU. */
-const TEST_TIMEOUT_MS = 60_000;
+/**
+ * A test boots the game, imports a beatmap and starts it; SwiftShader renders
+ * on the CPU. This only catches a hung test: a passing one ends as soon as it
+ * is done, so the room matters only on a machine busy with other work.
+ */
+const TEST_TIMEOUT_MS = 120_000;
+/**
+ * How long an `expect` or `expect.poll` keeps retrying (Playwright's default
+ * is 5 s). Every frame is drawn on the CPU, and under a load average of 10–15
+ * an overlay's build and pop-in outlast 5 s; a poll that passes still returns
+ * at once, so the headroom only costs time on a real failure.
+ */
+const EXPECT_TIMEOUT_MS = 15_000;
 
 /** The dev shell's Chromium wrapper (flake.nix): no display needed, no hostname resolves. */
 const offlineChrome = env.OFFLINE_CHROME;
@@ -20,6 +31,7 @@ if (offlineChrome === undefined) throw new Error("OFFLINE_CHROME is unset: run t
 export default defineConfig({
     testDir: "tests/e2e",
     timeout: TEST_TIMEOUT_MS,
+    expect: { timeout: EXPECT_TIMEOUT_MS },
     forbidOnly: env.CI !== undefined,
     reporter: "list",
     outputDir: ".cache/playwright",

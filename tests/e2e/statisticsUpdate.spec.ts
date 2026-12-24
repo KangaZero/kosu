@@ -10,11 +10,13 @@ const STATISTICS_UPDATE_LABEL = "statistics update";
 /** The saved score's pp. */
 const SCORE_PP = 200;
 /**
- * lazer's hold before the toast fades plus its fade (ms), doubled: the delays
- * run on Pixi's ticker, which caps a frame at 100 ms (minFPS 10), so a loaded
- * SwiftShader run below 10 fps stretches game time past wall time.
+ * No wall-clock limit on the fade (0 = until the test times out): lazer's 5 s
+ * hold and 0.5 s fade run on Pixi's ticker, which caps a frame at 100 ms
+ * (minFPS 10), so below 10 fps game time falls behind wall time by however
+ * much the load slows the frames. A toast that never fades still fails, at
+ * the test timeout.
  */
-const GONE_WITHIN_MS = (5_000 + 500) * 2;
+const UNTIL_TEST_TIMEOUT = 0;
 
 function toast(page: Page) {
     return page.evaluate((toastLabel) => {
@@ -70,5 +72,5 @@ it("a saved score that raises local pp shows the new pp and the change, then fad
     await expect
         .poll(async () => (await toast(page)).texts)
         .toEqual(["Performance", `${after.toLocaleString("en-US")}pp`, `+${after - performanceBefore}`]);
-    await expect.poll(async () => (await toast(page)).visible, { timeout: GONE_WITHIN_MS }).toBe(false);
+    await expect.poll(async () => (await toast(page)).visible, { timeout: UNTIL_TEST_TIMEOUT }).toBe(false);
 });

@@ -151,9 +151,12 @@ Run it in this order; stop at the first red.
   against the decoded song read at the mod's rate, and compare the song
   positions. Short windows (~100 ms) lock onto the wrong beat and give
   different answers run to run.
-- e2e timing headroom is thin here (the pause specs take ~40 of their 60 s on
-  SwiftShader): a timeout under load is not a verdict until the same run on
-  `main` passes. Compare with `--workers=1` on both.
+- e2e timing headroom is thin here (the pause specs take ~40 s on SwiftShader;
+  tests get 120 s, assertions and polls 15 s, both in `playwright.config.ts`):
+  a timeout under load is not a verdict until the same run on `main` passes.
+  Compare with `--workers=1` on both. Wait for state, not wall time: a spec
+  that needs game time to pass (a hit, a fade) polls for it, because Pixi caps
+  a frame at 100 ms and below 10 fps game time trails wall time.
 - Speed: time the `vite build` output (`just bench`), never Vitest (its
   module getters skew hot paths).
 
