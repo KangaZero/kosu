@@ -24,6 +24,8 @@ import {
     nothingNewText,
     olderBackupLine,
     ppLoweredText,
+    settingsImportedText,
+    settingsOptionText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import { freeNameFor, type ImportMatch, latestPlaySince } from "@/storage/importPlan";
@@ -229,6 +231,11 @@ export async function importUserData(game: Game): Promise<void> {
         choices[index] = choice;
     }
     if (await nothingNew(game, parsed, choices)) {
+        // The tick box only shows when the file's settings differ, so ticked means there is something to import.
+        if (ticked.importSettings) {
+            game.notifications.success(settingsImportedText(game.userData.importSettings(parsed)));
+            return;
+        }
         const scores = parsed.users.reduce((sum, user) => sum + user.scores.length, 0);
         const plays = parsed.users.reduce((sum, user) => sum + user.plays.length, 0);
         game.notifications.info(nothingNewText(scores, plays));
@@ -247,7 +254,8 @@ export async function importUserData(game: Game): Promise<void> {
             scoresAdded: written.scoresAdded,
             newAvatar: written.newAvatar,
             newCover: written.newCover,
-        }))
+        })),
+        outcome.settingsChanged
     );
     const added = outcome.users.filter((written) => written.mode === "add");
     const [onlyAdded] = added;
@@ -278,6 +286,8 @@ async function pickImportRows(
         })
     );
     const localCount = game.profile.users.value.length;
+    // Settings identical to this browser's: the tick box would do nothing, so it isn't offered.
+    const differingSettings = game.userData.settingsChangesFrom(parsed).length;
     let tickedRows: readonly number[] = [];
     const result = await game.dialog.choose<"continue">({
         title: "Import user data",
@@ -325,7 +335,7 @@ async function pickImportRows(
             update();
             return { view: built, height: built.fixedHeight + LIMIT_LINE_GAP + LIMIT_LINE_SIZE };
         },
-        ...(parsed.settings ? { option: { label: "Also import settings", initial: true } } : {}),
+        ...(differingSettings > 0 ? { option: { label: settingsOptionText(differingSettings), initial: true } } : {}),
         buttons: [
             { kind: "primary", id: "continue", text: continueCaption(parsed.users.length) },
             { kind: "cancel", text: "Cancel" },

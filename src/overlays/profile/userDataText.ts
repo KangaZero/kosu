@@ -80,6 +80,21 @@ export function nothingNewText(scores: number, plays: number): string {
     return `Nothing new in this file: you already have all ${countOf(scores, "score", "scores")} and ${countOf(plays, "play", "plays")}.`;
 }
 
+/** "4 settings": a settings count with its noun. */
+function settingsCount(count: number): string {
+    return count === 1 ? "1 setting" : `${formatNumber(count)} settings`;
+}
+
+/** The import table's tick box: how many of the file's settings differ from this browser's. */
+export function settingsOptionText(differing: number): string {
+    return `Also import settings \u00b7 ${formatNumber(differing)} ${differing === 1 ? "differs" : "differ"} from yours`;
+}
+
+/** The notice when an import brought only settings: the records were already here. */
+export function settingsImportedText(changed: number): string {
+    return `${settingsCount(changed)} imported; your scores and plays were already up to date.`;
+}
+
 /** The warning after an import that lowered pp the file claimed (the imported-pp plan, option B). */
 export function ppLoweredText(count: number): string {
     const scores =
@@ -114,8 +129,8 @@ function newPicturesText(user: ImportedUserSummary): string | null {
     return user.newCover ? "new banner" : null;
 }
 
-/** The notification after an import: who was added, merged or replaced. */
-export function importDoneText(users: readonly ImportedUserSummary[]): string {
+/** The notification after an import: who was added, merged or replaced, and how many settings changed. */
+export function importDoneText(users: readonly ImportedUserSummary[], settingsChanged: number): string {
     const parts = users.map((user) => {
         if (user.mode === "add") return `${user.name} (new)`;
         if (user.mode === "replace") return `${user.name} (replaced)`;
@@ -125,5 +140,6 @@ export function importDoneText(users: readonly ImportedUserSummary[]): string {
         if (pictures === null) return `${user.name} (${scores})`;
         return user.scoresAdded > 0 ? `${user.name} (${scores}, ${pictures})` : `${user.name} (${pictures})`;
     });
-    return `Imported ${countOf(users.length, "user", "users")}: ${parts.join(", ")}.`;
+    const settings = settingsChanged > 0 ? ` ${settingsCount(settingsChanged)} changed.` : "";
+    return `Imported ${countOf(users.length, "user", "users")}: ${parts.join(", ")}.${settings}`;
 }

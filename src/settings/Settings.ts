@@ -1,4 +1,5 @@
 import { Bindable, BindableNumber } from "@/core/Bindable";
+import { jsonEqual } from "@/core/jsonEqual";
 import { clamp01 } from "@/core/math";
 import { isRecord } from "@/core/typeHelpers";
 import { PERCENT_PER_UNIT } from "@/core/units";
@@ -83,6 +84,26 @@ const STRUCTURED_SHAPES = {
 /** The shape check when `key` is a list or record setting. */
 function structuredShape(key: string): ((value: unknown) => boolean) | undefined {
     return Object.hasOwn(STRUCTURED_SHAPES, key) ? STRUCTURED_SHAPES[key as keyof typeof STRUCTURED_SHAPES] : undefined;
+}
+
+/** {@link sanitizedValue}'s answer for a value of the wrong type or outside an enum: the setting keeps its value. */
+const REJECTED: unique symbol = Symbol("rejected setting value");
+
+/** The value `candidate` becomes for setting `key` (whose default is `defaultValue`), or REJECTED. */
+function sanitizedValue(key: string, defaultValue: unknown, candidate: unknown): unknown {
+    const allowed = enumValues(key);
+    if (allowed && (typeof candidate !== "string" || !allowed.includes(candidate))) return REJECTED;
+    const hasValidShape = structuredShape(key);
+    if (key === "kosuSkin") return sanitizeKosuSkin(candidate);
+    if (key === "selectedMods")
+        return Array.isArray(candidate) ? sortedMods(sanitizeMods(candidate.filter(isModAcronym))) : REJECTED;
+    if (hasValidShape) return hasValidShape(candidate) ? candidate : REJECTED;
+    if (typeof defaultValue === "number") {
+        const number = Number(candidate);
+        return Number.isFinite(number) ? number : REJECTED;
+    }
+    if (typeof defaultValue !== "object" && typeof candidate === typeof defaultValue) return candidate;
+    return REJECTED;
 }
 
 const STORAGE_KEY = "kosu.settings.v2";
@@ -327,29 +348,37 @@ export class GameSettings {
 
     /** Apply a plain object of values; unknown keys and bad types are ignored. */
     apply(input: Record<string, unknown>): void {
+        for (const { bindable, value } of this.sanitized(input)) bindable.value = value;
+    }
+
+    /**
+     * The keys `apply(input)` would really change: the same checks, and each
+     * result compared with the current value after the setting's own range
+     * and precision rules, so a value equal to what's set (a reordered
+     * record, an out-of-range number that clamps to the current one) isn't
+     * a change.
+     */
+    changesFrom(input: Record<string, unknown>): string[] {
+        return this.sanitized(input)
+            .filter(({ bindable, value }) => !jsonEqual(bindable.coerced(value), bindable.value))
+            .map(({ key }) => key);
+    }
+
+    /** The values `apply(input)` sets, key by key: unknown keys and bad types are left out. */
+    private sanitized(
+        input: Record<string, unknown>
+    ): { readonly key: string; readonly bindable: Bindable<unknown>; readonly value: unknown }[] {
         // "Show HUD" became lazer's HUD visibility mode.
         const values =
             input.showHud === false && input.hudVisibility === undefined ? { ...input, hudVisibility: "never" } : input;
-        for (const [key, v] of Object.entries(values)) {
-            const b = this.registry.get(key);
-            if (!b || v === undefined || v === null) continue;
-            const def = b.defaultValue;
-            const allowed = enumValues(key);
-            if (allowed && (typeof v !== "string" || !allowed.includes(v))) continue;
-            const hasValidShape = structuredShape(key);
-            if (key === "kosuSkin") {
-                b.value = sanitizeKosuSkin(v);
-            } else if (key === "selectedMods") {
-                if (Array.isArray(v)) b.value = sortedMods(sanitizeMods(v.filter(isModAcronym)));
-            } else if (hasValidShape) {
-                if (hasValidShape(v)) b.value = v;
-            } else if (typeof def === "number") {
-                const n = Number(v);
-                if (Number.isFinite(n)) b.value = n;
-            } else if (typeof def !== "object" && typeof v === typeof def) {
-                b.value = v;
-            }
+        const accepted: { key: string; bindable: Bindable<unknown>; value: unknown }[] = [];
+        for (const [key, candidate] of Object.entries(values)) {
+            const bindable = this.registry.get(key);
+            if (!bindable || candidate === undefined || candidate === null) continue;
+            const value = sanitizedValue(key, bindable.defaultValue, candidate);
+            if (value !== REJECTED) accepted.push({ key, bindable, value });
         }
+        return accepted;
     }
 
     toJSON(): Record<string, unknown> {

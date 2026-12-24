@@ -76,6 +76,8 @@ export interface ImportOutcome {
     readonly picturesSkipped: number;
     /** Scores whose pp claimed more than their hits are worth on the library's beatmap: lowered to that. */
     readonly ppLowered: number;
+    /** Settings the import changed (0 when it didn't import settings). */
+    readonly settingsChanged: number;
 }
 
 export interface UserDataSources {
@@ -252,7 +254,7 @@ export class UserData {
         if (!result.ok) return result;
         await this.sources.scores.reload();
         await this.sources.plays.reload();
-        if (importSettings && parsed.settings) this.sources.settings.apply(transferableSettings(parsed.settings));
+        const settingsChanged = importSettings ? this.importSettings(parsed) : 0;
         return {
             ok: true,
             value: {
@@ -266,8 +268,21 @@ export class UserData {
                 })),
                 picturesSkipped: counter.picturesSkipped,
                 ppLowered,
+                settingsChanged,
             },
         };
+    }
+
+    /** The file's settings that importing them would change on this browser (never its own state). */
+    settingsChangesFrom(parsed: ParsedUserExport): string[] {
+        return parsed.settings ? this.sources.settings.changesFrom(transferableSettings(parsed.settings)) : [];
+    }
+
+    /** Apply the file's settings (never this browser's own state); returns how many changed. */
+    importSettings(parsed: ParsedUserExport): number {
+        const changed = this.settingsChangesFrom(parsed).length;
+        if (parsed.settings) this.sources.settings.apply(transferableSettings(parsed.settings));
+        return changed;
     }
 
     /** The write one choice makes. */

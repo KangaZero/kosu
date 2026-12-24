@@ -42,6 +42,11 @@ export class Bindable<T> {
         this.propagate(v);
     }
 
+    /** The value `set(value)` would store (after any range or precision rule), without storing it. */
+    coerced(value: T): T {
+        return this.coerce(value);
+    }
+
     setDefault(): void {
         this.set(this.defaultValue);
     }
