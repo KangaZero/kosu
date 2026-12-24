@@ -49,3 +49,44 @@ describe("GameSettings.apply", () => {
         expect(settings.songSort.value).toBe("bpm");
     });
 });
+
+describe("GameSettings.changesFrom", () => {
+    it("finds nothing in this browser's own settings", () => {
+        const settings = new GameSettings();
+        settings.apply({ keyBindings: { leftButton: ["KeyZ"], rightButton: ["KeyX"] }, uiScale: 1.2 });
+        expect(settings.changesFrom(settings.toJSON())).toEqual([]);
+    });
+
+    it("names exactly the keys apply would change, and changes nothing itself", () => {
+        const settings = new GameSettings();
+        expect(
+            settings.changesFrom({ uiScale: 1.2, backgroundDim: settings.backgroundDim.value, showFps: true })
+        ).toEqual(["uiScale", "showFps"]);
+        expect(settings.uiScale.value).toBe(1);
+        expect(settings.showFps.value).toBe(false);
+    });
+
+    it("ignores what apply would reject: a wrong type, an unknown enum value, an unknown key", () => {
+        const settings = new GameSettings();
+        expect(settings.changesFrom({ showFps: "yes", reduceMotion: "sometimes", noSuchSetting: 1 })).toEqual([]);
+    });
+
+    it("compares after the setting's own rules: a clamped number or a reordered record is no change", () => {
+        const settings = new GameSettings();
+        settings.apply({ uiScale: settings.uiScale.max, keyBindings: { leftButton: ["KeyZ"], rightButton: ["KeyX"] } });
+        expect(
+            settings.changesFrom({
+                uiScale: settings.uiScale.max * 10,
+                keyBindings: { rightButton: ["KeyX"], leftButton: ["KeyZ"] },
+            })
+        ).toEqual([]);
+        expect(settings.changesFrom({ keyBindings: { leftButton: ["KeyX"], rightButton: ["KeyZ"] } })).toEqual([
+            "keyBindings",
+        ]);
+    });
+
+    it("counts the old Show HUD switch as the HUD visibility it migrates to", () => {
+        const settings = new GameSettings();
+        expect(settings.changesFrom({ showHud: false })).toEqual(["hudVisibility"]);
+    });
+});
