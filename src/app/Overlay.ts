@@ -9,6 +9,32 @@ import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
+/** Global actions that still work over a modal card overlay (the profile, Local rankings); it keeps every other key. */
+export const MODAL_PASS_THROUGH: readonly Action[] = [
+    "toggleSettings",
+    "toggleNotifications",
+    "volumeUp",
+    "volumeDown",
+    "toggleMute",
+    "screenshot",
+    "fullscreen",
+    "toggleFps",
+];
+
+/**
+ * Where a modal card rests once its pop-in settles, and the view it must fit,
+ * in its overlay's coordinates (for the fuzzer). A type alias, not an
+ * interface: only an alias is assignable to the fuzzer's JSON type.
+ */
+export type RestingFrame = {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    viewWidth: number;
+    viewHeight: number;
+};
+
 /**
  * Base for full-screen and side overlays (settings, beatmap listing,
  * notifications, mod select...). Visibility is a Bindable so toolbar

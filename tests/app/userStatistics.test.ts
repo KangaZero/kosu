@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { type StatisticsSources, UserStatistics } from "@/app/UserStatistics";
+import { rankedUsersOf, type StatisticsSources, UserStatistics } from "@/app/UserStatistics";
 import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
 import type { UserStatisticsSnapshot } from "@/gameplay/userStatistics";
@@ -118,5 +118,21 @@ describe("UserStatistics: the current user's statistics, kept up to date", () =>
         plays.add(play(KANGA.id));
         await settle();
         expect(listener).not.toHaveBeenCalled();
+    });
+});
+
+describe("rankedUsersOf: every local user's statistics", () => {
+    it("computes each user from their own plays and scores, in the given order", async () => {
+        const scoresFor = vi.fn(async (_userId: UserId): Promise<ScoreRecord[]> => []);
+        const { all, plays } = sources(scoresFor);
+        plays.add(play(MIRA.id));
+        plays.add(play(MIRA.id));
+        plays.add(play(KANGA.id));
+        const ranked = await rankedUsersOf([MIRA, KANGA], all);
+        expect(ranked.map((user) => [user.id, user.name, user.statistics.playCount])).toEqual([
+            [MIRA.id, "Mira", 2],
+            [KANGA.id, "Kanga", 1],
+        ]);
+        expect(scoresFor.mock.calls.map(([userId]) => userId)).toEqual([MIRA.id, KANGA.id]);
     });
 });

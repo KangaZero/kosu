@@ -1,6 +1,6 @@
 /**
  * Everything the intro and main menu don't draw, as one deferred chunk:
- * the settings, beatmap listing and profile overlays, song select,
+ * the settings, beatmap listing, profile and Local rankings overlays, song select,
  * gameplay (player loader → player → results, replays, storyboards) and
  * the skin editor. Game loads it in idle time once the menu shows (and on
  * demand before that), so the first visit downloads and runs less before
@@ -9,6 +9,7 @@
 
 export { BeatmapListingOverlay } from "@/overlays/BeatmapListingOverlay";
 export { ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
+export { LocalRankingsOverlay } from "@/overlays/rankings/LocalRankingsOverlay";
 export { SettingsOverlay } from "@/overlays/settings/SettingsOverlay";
 export { SkinEditorScreen } from "@/screens/edit/SkinEditorScreen";
 export { PlayerLoaderScreen } from "@/screens/play/PlayerLoaderScreen";

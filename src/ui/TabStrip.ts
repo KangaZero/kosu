@@ -46,7 +46,7 @@ export class TabStrip<T> extends UIComponent {
     private barReady = false;
 
     constructor(
-        choices: Labelled<T>[],
+        choices: readonly Labelled<T>[],
         value: T,
         private readonly style: TabStripStyle
     ) {
@@ -66,12 +66,13 @@ export class TabStrip<T> extends UIComponent {
         this.refresh(true);
     }
 
-    setChoices(choices: Labelled<T>[], value: T): void {
+    setChoices(choices: readonly Labelled<T>[], value: T): void {
         for (const it of this.items) it.hit.destroy({ children: true });
         this.items.length = 0;
         this._value = value;
         for (const choice of choices) {
             const hit = new Container();
+            hit.label = `tab ${choice.label}`;
             const text = label(choice.label, { size: this.style.size, weight: this.style.weight });
             text.tint = this.style.idle;
             hit.addChild(text);

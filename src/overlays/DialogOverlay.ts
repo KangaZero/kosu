@@ -1,6 +1,6 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { Overlay } from "@/app/Overlay";
+import { Overlay, type RestingFrame } from "@/app/Overlay";
 import { Bindable } from "@/core/Bindable";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
@@ -574,14 +574,7 @@ export class DialogOverlay extends Overlay {
     }
 
     /** Where the open card rests once its pop-in settles, and the view it must fit, in this overlay's coordinates (for the fuzzer). */
-    get restingFrame(): {
-        left: number;
-        top: number;
-        right: number;
-        bottom: number;
-        viewWidth: number;
-        viewHeight: number;
-    } {
+    get restingFrame(): RestingFrame {
         const scale = this.fitScale();
         const halfWidth = (this.cardW * scale) / 2;
         const halfHeight = (this.cardH * scale) / 2;
