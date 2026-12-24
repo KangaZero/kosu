@@ -8,32 +8,15 @@ import {
     recentPlayRows,
 } from "@/overlays/profile/profileRows";
 import type { PlayEntry } from "@/storage/PlayLog";
+import { testPlay } from "../storage/records";
 
 const NOW = 1_800_000_000_000;
+const KANGA = "00000000-0000-4000-8000-000000000001";
+
 const HOUR = 3_600_000;
 
 function play(overrides: Partial<PlayEntry> = {}): PlayEntry {
-    return {
-        userId: "00000000-0000-4000-8000-000000000001",
-        beatmapKey: "bid:1",
-        title: "Yoru ni Kakeru",
-        artist: "YOASOBI",
-        version: "Insane",
-        date: NOW - 2 * HOUR,
-        outcome: "passed",
-        playTimeMs: 200_000,
-        score: 900_000,
-        accuracy: 0.9842,
-        count300: 811,
-        count100: 19,
-        count50: 0,
-        countMiss: 1,
-        maxCombo: 1_204,
-        judgedObjects: 831,
-        totalObjects: 831,
-        mods: [],
-        ...overrides,
-    };
+    return testPlay(KANGA, { date: NOW - 2 * HOUR, accuracy: 0.9842, ...overrides });
 }
 
 describe("historyMonths: the play history's points", () => {

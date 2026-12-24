@@ -3,6 +3,7 @@ import { elementAt } from "@/core/typeHelpers";
 import { APP_STORES, type AppStores, createMemoryAppDatabase, MemoryDatabase } from "@/storage/idb";
 import type { LegacyData, LegacyHistoryEntry } from "@/storage/legacy";
 import { beatmapKeyOf, migrateHistoryEntry, type ScoreRecord, ScoreStore } from "@/storage/ScoreStore";
+import { testScore } from "./records";
 
 const KANGA = "00000000-0000-4000-8000-000000000001";
 const MIRA = "00000000-0000-4000-8000-000000000002";
@@ -33,29 +34,7 @@ async function recentScores(store: ScoreStore, limit: number): Promise<ScoreReco
 }
 
 function record(over: Partial<ScoreRecord> = {}): ScoreRecord {
-    return {
-        beatmapKey: "bid:1",
-        beatmapId: 1,
-        setId: 10,
-        title: "T",
-        artist: "A",
-        version: "Hard",
-        creator: "M",
-        mods: [],
-        score: 1000,
-        accuracy: 0.9,
-        maxCombo: 100,
-        count300: 90,
-        count100: 10,
-        count50: 0,
-        countMiss: 0,
-        grade: "A",
-        passed: true,
-        date: 1,
-        player: "Guest",
-        userId: KANGA,
-        ...over,
-    };
+    return testScore(KANGA, { beatmapKey: "bid:1", beatmapId: 1, setId: 10, date: 1, ...over });
 }
 
 describe("beatmapKeyOf", () => {

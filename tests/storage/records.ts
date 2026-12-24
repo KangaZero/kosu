@@ -1,6 +1,8 @@
 /**
  * Shared builders for stored records in tests: a complete score and play
- * that pass their guards, with overrides. Dates sit before {@link NOW}, so
+ * that pass their guards, with overrides. Only required fields get a
+ * default: pp, and a play's grade, appear only where a test sets them, so a
+ * test that depends on them says so. Dates sit before {@link NOW}, so
  * an export's "no future dates" check accepts them.
  */
 import type { LegacySource } from "@/storage/legacy";
@@ -54,7 +56,6 @@ export function testScore(userId: UserId, overrides: Partial<ScoreRecord> = {}):
         date: PLAYED_AT,
         player: "Kanga",
         userId,
-        pp: 120,
         ...overrides,
     };
 }
@@ -79,8 +80,6 @@ export function testPlay(userId: UserId, overrides: Partial<PlayEntry> = {}): Pl
         judgedObjects: 700,
         totalObjects: 700,
         mods: [],
-        grade: "S",
-        pp: 120,
         ...overrides,
     };
 }

@@ -2,31 +2,12 @@ import { describe, expect, it } from "vitest";
 import { formatPerformance } from "@/core/format";
 import { scoreStatsLine } from "@/screens/select/Leaderboard";
 import type { ScoreRecord } from "@/storage/ScoreStore";
+import { testScore } from "../storage/records";
+
+const KANGA = "00000000-0000-4000-8000-000000000001";
 
 function score(overrides: Partial<ScoreRecord> = {}): ScoreRecord {
-    return {
-        beatmapKey: "bid:7",
-        beatmapId: 7,
-        setId: 3,
-        title: "Yoru ni Kakeru",
-        artist: "YOASOBI",
-        version: "Insane",
-        creator: "mapper",
-        mods: [],
-        score: 8_842_113,
-        accuracy: 0.9842,
-        maxCombo: 1_204,
-        count300: 811,
-        count100: 19,
-        count50: 0,
-        countMiss: 1,
-        grade: "S",
-        passed: true,
-        date: 1_800_000_000_000,
-        player: "Kanga",
-        userId: "00000000-0000-4000-8000-000000000001",
-        ...overrides,
-    };
+    return testScore(KANGA, { accuracy: 0.9842, maxCombo: 1_204, ...overrides });
 }
 
 describe("formatPerformance", () => {

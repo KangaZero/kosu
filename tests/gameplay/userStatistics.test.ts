@@ -19,21 +19,16 @@ import {
 } from "@/gameplay/userStatistics";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { ScoreRecord } from "@/storage/ScoreStore";
+import { testPlay, testScore } from "../storage/records";
 
 const KANGA = "00000000-0000-4000-8000-000000000001";
 const START = 1_800_000_000_000;
 const SECOND = 1_000;
 
 function play(overrides: Partial<PlayEntry> = {}): PlayEntry {
-    return {
-        userId: KANGA,
+    return testPlay(KANGA, {
         beatmapKey: "bid:1",
-        title: "Blue Zenith",
-        artist: "xi",
-        version: "FOUR DIMENSIONS",
         date: START,
-        outcome: "passed",
-        playTimeMs: 60_000,
         score: 800_000,
         accuracy: 0.95,
         count300: 90,
@@ -43,35 +38,12 @@ function play(overrides: Partial<PlayEntry> = {}): PlayEntry {
         maxCombo: 100,
         judgedObjects: 100,
         totalObjects: 100,
-        mods: [],
         ...overrides,
-    };
+    });
 }
 
 function score(overrides: Partial<ScoreRecord> = {}): ScoreRecord {
-    return {
-        beatmapKey: "bid:7",
-        beatmapId: 7,
-        setId: 3,
-        title: "Yoru ni Kakeru",
-        artist: "YOASOBI",
-        version: "Insane",
-        creator: "mapper",
-        mods: [],
-        score: 950_000,
-        accuracy: 0.98,
-        maxCombo: 700,
-        count300: 690,
-        count100: 8,
-        count50: 1,
-        countMiss: 1,
-        grade: "S",
-        passed: true,
-        date: START,
-        player: "Kanga",
-        userId: KANGA,
-        ...overrides,
-    };
+    return testScore(KANGA, { date: START, ...overrides });
 }
 
 describe("classicScore: lazer's convertStandardisedToClassic (osu!)", () => {

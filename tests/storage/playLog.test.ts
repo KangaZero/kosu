@@ -2,58 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { createMemoryAppDatabase } from "@/storage/idb";
 import { isPlayEntry, type PlayEntry, PlayLog, seededPlayOf } from "@/storage/PlayLog";
 import type { ScoreRecord } from "@/storage/ScoreStore";
+import { testPlay, testScore } from "./records";
 
 const KANGA = "00000000-0000-4000-8000-000000000001";
 const MIRA = "00000000-0000-4000-8000-000000000002";
 
 function play(overrides: Partial<PlayEntry> = {}): PlayEntry {
-    return {
-        userId: KANGA,
-        beatmapKey: "bid:1",
-        title: "Blue Zenith",
-        artist: "xi",
-        version: "FOUR DIMENSIONS",
-        date: 1_800_000_000_000,
-        outcome: "failed",
-        playTimeMs: 42_000,
-        score: 312_000,
-        accuracy: 0.91,
-        count300: 300,
-        count100: 40,
-        count50: 5,
-        countMiss: 12,
-        maxCombo: 180,
-        judgedObjects: 357,
-        totalObjects: 1_200,
-        mods: ["HD"],
-        ...overrides,
-    };
+    return testPlay(KANGA, overrides);
 }
 
 function score(overrides: Partial<ScoreRecord> = {}): ScoreRecord {
-    return {
-        beatmapKey: "bid:7",
-        beatmapId: 7,
-        setId: 3,
-        title: "Yoru ni Kakeru",
-        artist: "YOASOBI",
-        version: "Insane",
-        creator: "mapper",
-        mods: ["DT"],
-        score: 950_000,
-        accuracy: 0.98,
-        maxCombo: 700,
-        count300: 690,
-        count100: 8,
-        count50: 1,
-        countMiss: 1,
-        grade: "S",
-        passed: true,
-        date: 1_790_000_000_000,
-        player: "Kanga",
-        userId: KANGA,
-        ...overrides,
-    };
+    return testScore(KANGA, overrides);
 }
 
 describe("PlayLog: every attempt, per user", () => {

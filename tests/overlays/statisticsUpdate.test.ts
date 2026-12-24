@@ -2,34 +2,13 @@ import { describe, expect, it } from "vitest";
 import { userStatisticsOf } from "@/gameplay/userStatistics";
 import { formatPerformanceDelta, performanceUpdateOf } from "@/overlays/toolbar/statisticsUpdate";
 import type { ScoreRecord } from "@/storage/ScoreStore";
+import { testScore } from "../storage/records";
 
 const KANGA = "00000000-0000-4000-8000-000000000001";
 const MIRA = "00000000-0000-4000-8000-000000000002";
 
 function scoreWithPp(performance: number, beatmapKey = "bid:1"): ScoreRecord {
-    return {
-        beatmapKey,
-        beatmapId: 1,
-        setId: 1,
-        title: "Blue Zenith",
-        artist: "xi",
-        version: "FOUR DIMENSIONS",
-        creator: "Asphyxia",
-        mods: [],
-        score: 900_000,
-        accuracy: 0.97,
-        maxCombo: 1_000,
-        count300: 990,
-        count100: 10,
-        count50: 0,
-        countMiss: 0,
-        grade: "S",
-        passed: true,
-        date: 1_800_000_000_000,
-        player: "Kanga",
-        userId: KANGA,
-        pp: performance,
-    };
+    return testScore(KANGA, { beatmapKey, pp: performance });
 }
 
 const statistics = (userId: string, scores: ScoreRecord[]) => userStatisticsOf(userId, [], scores);

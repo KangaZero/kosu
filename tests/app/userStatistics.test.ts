@@ -6,31 +6,13 @@ import type { UserStatisticsSnapshot } from "@/gameplay/userStatistics";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import type { UserId, UserRecord } from "@/storage/users";
+import { testPlay } from "../storage/records";
 
 const KANGA: UserRecord = { id: "00000000-0000-4000-8000-000000000001", name: "Kanga", nameKey: "kanga", createdAt: 0 };
 const MIRA: UserRecord = { id: "00000000-0000-4000-8000-000000000002", name: "Mira", nameKey: "mira", createdAt: 0 };
 
 function play(userId: UserId): PlayEntry {
-    return {
-        userId,
-        beatmapKey: "bid:1",
-        title: "Blue Zenith",
-        artist: "xi",
-        version: "FOUR DIMENSIONS",
-        date: 1_800_000_000_000,
-        outcome: "passed",
-        playTimeMs: 60_000,
-        score: 800_000,
-        accuracy: 0.95,
-        count300: 90,
-        count100: 8,
-        count50: 2,
-        countMiss: 0,
-        maxCombo: 100,
-        judgedObjects: 100,
-        totalObjects: 100,
-        mods: [],
-    };
+    return testPlay(userId);
 }
 
 /** In-memory stand-ins for the play log and score store; `scoresFor` lets a test hold a lookup open. */
