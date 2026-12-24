@@ -266,6 +266,12 @@ it("an imported score claiming more pp than its hits allow on a library map is l
     await clickLabelled(page, USER_CHIP_LABEL);
     const choosing = page.waitForEvent("filechooser");
     await clickLabelled(page, "Import data…");
+    // Note every notice the import posts (a progress notice is gone again by the time the import ends).
+    await page.evaluate(() => {
+        window.game?.notifications.posted.add((entry) => {
+            document.body.dataset.postedNotices = `${document.body.dataset.postedNotices ?? ""}${entry.text.value}\n`;
+        });
+    });
     await (await choosing).setFiles({ name: "faked.json", mimeType: "application/json", buffer: Buffer.from(file) });
     await waitForCard(page, "Import user data");
     await page.keyboard.press("Enter");
@@ -282,6 +288,13 @@ it("an imported score claiming more pp than its hits allow on a library map is l
     }, beatmapKey);
     expect(importedPp).toHaveLength(1);
     expect(importedPp[0]).toBeLessThan(FAKED_PP);
+    // The "Checking pp…" notice showed, and went once the import was written.
+    expect(await page.evaluate(() => document.body.dataset.postedNotices?.split("\n"))).toContain("Checking pp\u2026");
+    expect(
+        await page.evaluate(
+            () => window.game?.notifications.list.filter((entry) => entry.state.value === "active").length
+        )
+    ).toBe(0);
 });
 
 it("merging a file with nothing new writes nothing and says so; a damaged file gets card D", async ({ page }) => {

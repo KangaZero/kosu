@@ -5,7 +5,7 @@
  * nothing is written before the last card has been answered.
  */
 import type { Game } from "@/app/Game";
-import type { ImportChoice } from "@/app/UserData";
+import type { ImportChoice, ImportOutcome } from "@/app/UserData";
 import { formatNumber, formatPerformance, formatPlayTime } from "@/core/format";
 import { userStatisticsOf } from "@/gameplay/userStatistics";
 import { pickOneFile } from "@/input/PointerLock";
@@ -33,7 +33,14 @@ import type { PlayEntry } from "@/storage/PlayLog";
 import { validatePlayerName } from "@/storage/profile";
 import type { ScoreRecord } from "@/storage/ScoreStore";
 import { exportFileErrorMessage, type ImportedUser, type ParsedUserExport } from "@/storage/userExport";
-import { findUserByName, nameKeyOf, type UserId, type UserRecord, userErrorMessage } from "@/storage/users";
+import {
+    findUserByName,
+    nameKeyOf,
+    type UserId,
+    type UserRecord,
+    type UserResult,
+    userErrorMessage,
+} from "@/storage/users";
 import { CheckboxTable } from "@/ui/CheckboxTable";
 import { type ComparisonRow, cell, comparisonTable } from "@/ui/ComparisonTable";
 import { label } from "@/ui/text";
@@ -241,7 +248,14 @@ export async function importUserData(game: Game): Promise<void> {
         game.notifications.info(nothingNewText(scores, plays));
         return;
     }
-    const applied = await game.userData.apply(parsed, choices, ticked.importSettings);
+    // Checking pp runs a difficulty pass per map, so a large import takes a while.
+    const checking = game.notifications.post({ kind: "progress", text: "Checking pp\u2026", icon: "fileImport" });
+    let applied: UserResult<ImportOutcome>;
+    try {
+        applied = await game.userData.apply(parsed, choices, ticked.importSettings);
+    } finally {
+        checking.dismiss();
+    }
     if (!applied.ok) {
         game.notifications.error(userErrorMessage(applied.error));
         return;
