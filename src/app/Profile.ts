@@ -5,7 +5,7 @@ import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import { textureFromBlob } from "@/graphics/textures";
-import { openFileDialog } from "@/input/PointerLock";
+import { pickOneFile } from "@/input/PointerLock";
 import type { GameSettings } from "@/settings/Settings";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import {
@@ -347,14 +347,7 @@ export async function decodeImageFile(file: Blob): Promise<{ image: ImageBitmap 
 
 /** Open the browser's file dialog for one image. */
 export function pickImageFile(): Promise<File | null> {
-    return new Promise((resolve) => {
-        const el = document.createElement("input");
-        el.type = "file";
-        el.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp";
-        el.onchange = () => resolve(el.files?.[0] ?? null);
-        el.oncancel = () => resolve(null);
-        openFileDialog(el);
-    });
+    return pickOneFile("image/png,image/jpeg,image/webp,image/gif,image/bmp");
 }
 
 /** Draw `crop` of the image downscaled into at most maxW × maxH and encode it. */
