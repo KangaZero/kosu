@@ -137,6 +137,17 @@ export class PlayLog {
 
     private async load(): Promise<AppDatabase> {
         const database = await this.dbSource;
+        await this.readEntries(database);
+        return database;
+    }
+
+    /** Re-read every attempt after something else wrote them (a user data import). */
+    async reload(): Promise<void> {
+        await this.readEntries(await this.init());
+        this.changed.emit();
+    }
+
+    private async readEntries(database: AppDatabase): Promise<void> {
         try {
             const rows = await database.store("plays").getAll();
             this.entries = rows.filter(isPlayEntry);
@@ -146,7 +157,6 @@ export class PlayLog {
             console.error("[plays] load failed", error);
             this.entries = [];
         }
-        return database;
     }
 
     /** A user's attempts, oldest first. */

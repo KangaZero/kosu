@@ -44,6 +44,8 @@ export type UserError =
     | { readonly code: "too-many-users"; readonly limit: number }
     /** The current user can't be switched away from or removed mid-play. */
     | { readonly code: "busy"; readonly reason: "gameplay" | "editor" }
+    /** An imported score or play failed its record check, or names another user; nothing was written. */
+    | { readonly code: "invalid-record"; readonly userId: UserId }
     /** A stored row failed {@link isUserRecord}; it is skipped, not deleted. */
     | { readonly code: "corrupt-record"; readonly key: IDBValidKey }
     | { readonly code: "storage-failed"; readonly operation: UserOperation; readonly cause: unknown };
@@ -67,6 +69,8 @@ export function userErrorMessage(error: UserError): string {
             return `This browser can hold at most ${error.limit} users.`;
         case "busy":
             return error.reason === "gameplay" ? "Finish or quit the current play first." : "Close the editor first.";
+        case "invalid-record":
+            return "A score or play in that file is damaged, so nothing was imported.";
         case "corrupt-record":
             return "A saved user is damaged and was skipped.";
         case "storage-failed":

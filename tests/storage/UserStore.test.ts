@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
-import { type AppDatabase, createMemoryAppDatabase } from "@/storage/idb";
+import { type AppDatabase, createMemoryAppDatabase, USER_ID_INDEX } from "@/storage/idb";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { avatarKeyOf, coverKeyOf, UserStore } from "@/storage/UserStore";
-import { MAX_USERS, nameKeyOf, type UserId, type UserResult } from "@/storage/users";
+import { MAX_USERS, nameKeyOf, type UserId, type UserRecord, type UserResult } from "@/storage/users";
+import { testPlay, testScore } from "./records";
 
 const CREATED_AT = 1_758_000_000_000;
 
@@ -231,5 +232,161 @@ describe("UserStore.remove", () => {
         expect(refusalCode(await store.remove(kanga.id))).toBe("storage-failed");
         expect(store.byId(kanga.id)).toEqual(kanga);
         expect(errorSpy).toHaveBeenCalledWith("[users] remove failed: storage-failed", expect.anything());
+    });
+});
+
+describe("UserStore.importUsers", () => {
+    const PICTURE = new Blob(["png"], { type: "image/png" });
+    const keep = { kind: "keep" } as const;
+
+    async function seeded(names: readonly string[]) {
+        const database = createMemoryAppDatabase();
+        const store = storeOn(database);
+        okValue(await store.load());
+        const users = [];
+        for (const name of names) users.push(okValue(await store.create(name)));
+        return { database, store, users };
+    }
+
+    async function rowsOf(database: AppDatabase, name: "scores" | "plays", userId: UserId): Promise<unknown[]> {
+        return database.store(name).getAllFromIndex(USER_ID_INDEX, userId);
+    }
+
+    it("adds a user with their scores, plays and picture in one go", async () => {
+        const { database, store } = await seeded([]);
+        const id = "00000000-0000-4000-8000-0000000000aa";
+        const added = { id, name: "Mira", nameKey: nameKeyOf("Mira"), createdAt: CREATED_AT };
+        const users = okValue(
+            await store.importUsers({
+                writes: [
+                    {
+                        mode: "add",
+                        user: added,
+                        scores: [testScore(id, { id: 77, hasReplay: true })],
+                        plays: [testPlay(id)],
+                        avatar: { kind: "set", blob: PICTURE },
+                        cover: keep,
+                    },
+                ],
+                removals: [],
+            })
+        );
+        expect(users.map((user) => user.name)).toEqual([DEFAULT_PLAYER_NAME, "Mira"]);
+        const [score] = await rowsOf(database, "scores", id);
+        expect(score).not.toHaveProperty("hasReplay");
+        expect(score).toMatchObject({ userId: id, title: "Yoru ni Kakeru" });
+        expect(await rowsOf(database, "plays", id)).toHaveLength(1);
+        expect(await database.store("kv").get(avatarKeyOf(id))).toBe(PICTURE);
+    });
+
+    it("replace deletes the user's old scores, replays and plays before writing the file's", async () => {
+        const { database, store, users } = await seeded(["Kanga"]);
+        const kanga = users[0];
+        if (!kanga) throw new Error("no user");
+        const oldScoreId = await database.store("scores").put(testScore(kanga.id, { title: "Old" }));
+        await database.store("replays").put(new Uint8Array([1]), oldScoreId);
+        await database.store("plays").put(testPlay(kanga.id, { title: "Old" }));
+        okValue(
+            await store.importUsers({
+                writes: [
+                    {
+                        mode: "replace",
+                        user: kanga,
+                        scores: [testScore(kanga.id, { title: "New" })],
+                        plays: [],
+                        avatar: { kind: "clear" },
+                        cover: { kind: "clear" },
+                    },
+                ],
+                removals: [],
+            })
+        );
+        expect(await rowsOf(database, "scores", kanga.id)).toEqual([expect.objectContaining({ title: "New" })]);
+        expect(await rowsOf(database, "plays", kanga.id)).toEqual([]);
+        expect(await database.store("replays").get(oldScoreId)).toBeUndefined();
+    });
+
+    it("deletes an empty user whose place an added user takes", async () => {
+        const { database, store, users } = await seeded([]);
+        const guest = store.all[0];
+        if (!guest) throw new Error("no guest");
+        await database.store("kv").put(PICTURE, coverKeyOf(guest.id));
+        const id = "00000000-0000-4000-8000-0000000000bb";
+        const added = { id, name: DEFAULT_PLAYER_NAME, nameKey: nameKeyOf(DEFAULT_PLAYER_NAME), createdAt: CREATED_AT };
+        const after = okValue(
+            await store.importUsers({
+                writes: [{ mode: "add", user: added, scores: [], plays: [], avatar: keep, cover: keep }],
+                removals: [{ removed: guest.id, replacedBy: id }],
+            })
+        );
+        expect(users).toEqual([]);
+        expect(after.map((user) => user.id)).toEqual([id]);
+        expect(await database.store("kv").get(coverKeyOf(guest.id))).toBeUndefined();
+    });
+
+    it("refuses before writing: a taken id, a missing target, a name clash, a foreign record, the user limit", async () => {
+        const { database, store, users } = await seeded(["Kanga"]);
+        const kanga = users[0];
+        const guest = store.all[0];
+        if (!kanga || !guest) throw new Error("no user");
+        const write = (mode: "add" | "merge", user: UserRecord, scores = [testScore(user.id)]) => ({
+            writes: [{ mode, user, scores, plays: [], avatar: keep, cover: keep }],
+            removals: [],
+        });
+        const stranger = { id: "00000000-0000-4000-8000-0000000000cc", name: "New", nameKey: "new", createdAt: 0 };
+        expect(refusalCode(await store.importUsers(write("add", kanga)))).toBe("id-taken");
+        expect(refusalCode(await store.importUsers(write("merge", stranger)))).toBe("not-found");
+        const clash = { ...stranger, name: "kanga", nameKey: nameKeyOf("kanga") };
+        expect(refusalCode(await store.importUsers(write("add", clash)))).toBe("name-taken");
+        expect(refusalCode(await store.importUsers(write("add", stranger, [testScore(kanga.id)])))).toBe(
+            "invalid-record"
+        );
+        const crowd = Array.from({ length: MAX_USERS }, (_unused, index) => ({
+            mode: "add" as const,
+            user: {
+                id: `00000000-0000-4000-8000-1${String(index).padStart(11, "0")}`,
+                name: `Player ${index}`,
+                nameKey: nameKeyOf(`Player ${index}`),
+                createdAt: 0,
+            },
+            scores: [],
+            plays: [],
+            avatar: keep,
+            cover: keep,
+        }));
+        expect(refusalCode(await store.importUsers({ writes: crowd, removals: [] }))).toBe("too-many-users");
+        expect(await database.store("scores").getAll()).toEqual([]);
+        expect(store.all).toHaveLength(2);
+    });
+
+    it("writes nothing when the transaction fails part-way (a name swap trips the unique index)", async () => {
+        const { database, store, users } = await seeded(["Kanga", "Mira"]);
+        const [kanga, mira] = users;
+        if (!kanga || !mira) throw new Error("no users");
+        const result = await store.importUsers({
+            writes: [
+                {
+                    mode: "merge",
+                    user: { ...kanga, name: "Mira", nameKey: mira.nameKey },
+                    scores: [testScore(kanga.id)],
+                    plays: [],
+                    avatar: keep,
+                    cover: keep,
+                },
+                {
+                    mode: "merge",
+                    user: { ...mira, name: "Kanga", nameKey: kanga.nameKey },
+                    scores: [],
+                    plays: [],
+                    avatar: keep,
+                    cover: keep,
+                },
+            ],
+            removals: [],
+        });
+        expect(refusalCode(result)).toBe("storage-failed");
+        expect(await database.store("scores").getAll()).toEqual([]);
+        expect(store.byId(kanga.id)?.name).toBe("Kanga");
+        expect(errorSpy).toHaveBeenCalled();
     });
 });
