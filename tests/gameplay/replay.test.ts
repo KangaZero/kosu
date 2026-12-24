@@ -130,6 +130,14 @@ function summary(s: ReturnType<typeof setup>) {
     };
 }
 
+/**
+ * Room for the tests that simulate whole plays frame by frame (record, then
+ * watch, for every seed or speed): 0.8 to 2 s each on a quiet machine, but
+ * 3 to 6 s when the CPU is shared, past Vitest's 5 s default (measured
+ * 2026-12-24 with three test runs at once, load average 39).
+ */
+const SIMULATION_TIMEOUT_MS = 30_000;
+
 describe.each(GAMEPLAY_MECHANICS)("replays (%s)", (mechanics) => {
     /** Record a live play, then watch its replay through the playback. */
     const recordAndWatch = (mods: ModSet, seed: number) => {
@@ -145,21 +153,29 @@ describe.each(GAMEPLAY_MECHANICS)("replays (%s)", (mechanics) => {
         ["DT HD", sanitizeMods(["DT", "HD"])],
         ["Autopilot", sanitizeMods(["AP"])],
     ];
-    it.each(sloppyCases)("a recorded play replays to the same judgements (%s)", (_name, mods) => {
-        for (const seed of REPLAY_SEEDS) {
-            const { live, watched } = recordAndWatch(mods, seed);
-            expect(outcome(watched)).toEqual(outcome(live));
-            // A sloppy play, so the comparison means something.
-            expect(live.score.accuracy < 1 || live.score.sliderTicksHit < live.score.sliderTicksTotal).toBe(true);
-        }
-    });
+    it.each(sloppyCases)(
+        "a recorded play replays to the same judgements (%s)",
+        (_name, mods) => {
+            for (const seed of REPLAY_SEEDS) {
+                const { live, watched } = recordAndWatch(mods, seed);
+                expect(outcome(watched)).toEqual(outcome(live));
+                // A sloppy play, so the comparison means something.
+                expect(live.score.accuracy < 1 || live.score.sliderTicksHit < live.score.sliderTicksTotal).toBe(true);
+            }
+        },
+        SIMULATION_TIMEOUT_MS
+    );
     // Relax still aims well enough that its play can come out clean.
-    it("a recorded play replays to the same judgements (Relax)", () => {
-        for (const seed of REPLAY_SEEDS) {
-            const { live, watched } = recordAndWatch(sanitizeMods(["RX"]), seed);
-            expect(outcome(watched)).toEqual(outcome(live));
-        }
-    });
+    it(
+        "a recorded play replays to the same judgements (Relax)",
+        () => {
+            for (const seed of REPLAY_SEEDS) {
+                const { live, watched } = recordAndWatch(sanitizeMods(["RX"]), seed);
+                expect(outcome(watched)).toEqual(outcome(live));
+            }
+        },
+        SIMULATION_TIMEOUT_MS
+    );
     it("the live play's pause is recorded as one resume", () => {
         const live = livePlay(NO_MODS, mechanics, REPLAY_SEEDS[0]);
         expect(live.events.filter((event) => event.kind === "resume")).toHaveLength(1);
@@ -243,17 +259,21 @@ describe("replay playback speed", () => {
         return s;
     }
 
-    it.each(GAMEPLAY_MECHANICS)("judges the same at any speed, paused or not (%s)", (mechanics) => {
-        for (const mods of [NO_MODS, sanitizeMods(["DT"]), sanitizeMods(["HT", "HR"])]) {
-            const live = livePlay(mods, mechanics, 11);
-            const events = decodeReplay(encodeReplay(live.events));
-            for (const speeds of [[0.25], [2], [0.5, 1.75, 1, 0.25, 2]]) {
-                const watched = watchAtSpeeds(events, mods, mechanics, speeds, 5);
-                expect(summary(watched)).toEqual(summary(live));
-                expect(watched.log).toEqual(live.log);
+    it.each(GAMEPLAY_MECHANICS)(
+        "judges the same at any speed, paused or not (%s)",
+        (mechanics) => {
+            for (const mods of [NO_MODS, sanitizeMods(["DT"]), sanitizeMods(["HT", "HR"])]) {
+                const live = livePlay(mods, mechanics, 11);
+                const events = decodeReplay(encodeReplay(live.events));
+                for (const speeds of [[0.25], [2], [0.5, 1.75, 1, 0.25, 2]]) {
+                    const watched = watchAtSpeeds(events, mods, mechanics, speeds, 5);
+                    expect(summary(watched)).toEqual(summary(live));
+                    expect(watched.log).toEqual(live.log);
+                }
             }
-        }
-    });
+        },
+        SIMULATION_TIMEOUT_MS
+    );
 
     it("maps the slider to the track rate", () => {
         expect(clampReplaySpeed(0.1)).toBe(REPLAY_SPEED_MIN);
