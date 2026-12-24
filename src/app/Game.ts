@@ -49,6 +49,7 @@ import { NotificationOverlay } from "@/overlays/notifications/NotificationOverla
 import { type Notification, NotificationManager } from "@/overlays/notifications/Notifications";
 import { ToastTray } from "@/overlays/notifications/ToastTray";
 import type { ProfileMode, ProfileOverlay } from "@/overlays/profile/ProfileOverlay";
+import type { LocalRankingsOverlay } from "@/overlays/rankings/LocalRankingsOverlay";
 import type { SettingsOverlay } from "@/overlays/settings/SettingsOverlay";
 import { Toolbar } from "@/overlays/Toolbar";
 import { VolumeOverlay, wheelSteps } from "@/overlays/VolumeOverlay";
@@ -148,6 +149,8 @@ export class Game {
     /** Export and import of local users (the profile's data menu). */
     readonly userData: UserData;
     readonly profileOverlay: LazyOverlay<ProfileOverlay>;
+    /** Local rankings: every local user's pp, accuracy and plays (plan PR 4). */
+    readonly rankingsOverlay: LazyOverlay<LocalRankingsOverlay>;
 
     private readonly popupBlockers = new Map<UIComponent, { blocker: Graphics; keyOff: () => void }>();
     readonly startedAt = Date.now();
@@ -281,6 +284,7 @@ export class Game {
         const listingSlot = new Container();
         const settingsSlot = new Container();
         const profileSlot = new Container();
+        const rankingsSlot = new Container();
         this.listing = this.lazyOverlay(listingSlot, (m, g) => new m.BeatmapListingOverlay(g));
         this.settingsOverlay = this.lazyOverlay(settingsSlot, (m, g) => new m.SettingsOverlay(g));
         this.notificationOverlay = this.overlays.register(new NotificationOverlay(this));
@@ -308,7 +312,11 @@ export class Game {
             const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;
             this.notifications.warning(`${owner} ${picture} couldn't be loaded. Upload it again from Edit profile.`);
         });
-        this.profileOverlay = this.lazyOverlay(profileSlot, (m, g) => new m.ProfileOverlay(g));
+        this.profileOverlay = this.lazyOverlay(profileSlot, (modules, game) => new modules.ProfileOverlay(game));
+        this.rankingsOverlay = this.lazyOverlay(
+            rankingsSlot,
+            (modules, game) => new modules.LocalRankingsOverlay(game)
+        );
         this.dialog = this.overlays.register(new DialogOverlay(this));
         app.overlayLayer.addChild(
             listingSlot,
@@ -316,6 +324,7 @@ export class Game {
             this.notificationOverlay,
             this.nowPlaying,
             profileSlot,
+            rankingsSlot,
             this.dialog
         );
         this.volume = new VolumeOverlay(this);
@@ -987,6 +996,11 @@ export class Game {
     openProfile(mode: ProfileMode): void {
         this.profileOverlay.use((profile) => profile.setMode(mode));
         this.profileOverlay.show();
+    }
+
+    /** Open Local rankings (the user card's "Local rankings" line). */
+    openRankings(): void {
+        this.rankingsOverlay.show();
     }
 
     goHome(): void {

@@ -83,8 +83,8 @@ class UserRow extends UIComponent {
 /**
  * The toolbar user chip's card (lazer's UserRankPanel, offline): the current
  * user with their local pp and accuracy, View profile and Edit profile, then
- * every local user (the current one ticked) to switch to, Add user…, and
- * Export my data… / Import data… (plan PR 3).
+ * every local user (the current one ticked) to switch to, Add user…, Local
+ * rankings (plan PR 4), and Export my data… / Import data… (plan PR 3).
  * One is open at a time; a click outside, Back or any action closes it.
  */
 export class UserCard extends UIComponent {
@@ -192,8 +192,11 @@ export class UserCard extends UIComponent {
         add.enabled = users.length < MAX_USERS;
         if (!add.enabled) add.tooltip = `kosu holds up to ${MAX_USERS} users on one browser.`;
         add.onActivate = () => this.closeThen(() => void addUser(game));
-        this.addChild(add);
-        y += ROW_HEIGHT + DIVIDER_GAP;
+        const rankings = this.actionRow("trophy", "Local rankings", innerWidth);
+        rankings.position.set(PAD, y + ROW_HEIGHT);
+        rankings.onActivate = () => this.closeThen(() => game.openRankings());
+        this.addChild(add, rankings);
+        y += ROW_HEIGHT * 2 + DIVIDER_GAP;
 
         const dataDivider = new Graphics().rect(PAD, y, innerWidth, 1).fill(KangaColors.border);
         this.addChild(dataDivider);

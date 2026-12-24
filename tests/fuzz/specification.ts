@@ -195,6 +195,25 @@ export const dialogsFitTheWindow = always(() => {
     );
 });
 
+/** The open Local rankings card's resting frame, or null when it is closed or not built yet. */
+const openRankings = extract((state) => {
+    const rankings = state.window.game?.rankingsOverlay.current;
+    if (rankings === null || rankings === undefined || !rankings.isOpen) return null;
+    return rankings.restingFrame;
+}).setStateKeyBehavior("excluded");
+
+/** Local rankings fits the window: many users scroll inside the card instead of growing it past the bottom. */
+export const rankingsFitTheWindow = always(() => {
+    const frame = openRankings.current;
+    if (frame === null) return true;
+    return (
+        frame.left >= -FIT_TOLERANCE_PX &&
+        frame.top >= -FIT_TOLERANCE_PX &&
+        frame.right <= frame.viewWidth + FIT_TOLERANCE_PX &&
+        frame.bottom <= frame.viewHeight + FIT_TOLERANCE_PX
+    );
+});
+
 // ---------------------------------------------------------------------------
 // Pointer: anywhere on the canvas
 // ---------------------------------------------------------------------------
