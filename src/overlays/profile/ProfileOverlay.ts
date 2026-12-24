@@ -1,6 +1,6 @@
 import { Container, FillGradient, Graphics, type Text, type Texture } from "pixi.js";
 import type { Game } from "@/app/Game";
-import { Overlay } from "@/app/Overlay";
+import { MODAL_PASS_THROUGH, Overlay } from "@/app/Overlay";
 import { decodeImageFile, pickImageFile } from "@/app/Profile";
 import { cssRgba, lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
@@ -130,18 +130,6 @@ function shade(): FillGradient {
     });
     return coverShade;
 }
-
-/** Global actions that still work over the profile (everything else stays here). */
-const PASS_THROUGH: readonly Action[] = [
-    "toggleSettings",
-    "toggleNotifications",
-    "volumeUp",
-    "volumeDown",
-    "toggleMute",
-    "screenshot",
-    "fullscreen",
-    "toggleFps",
-];
 
 /**
  * The local player's profile (lazer's user profile, offline): the banner,
@@ -638,6 +626,6 @@ export class ProfileOverlay extends Overlay {
             return true;
         }
         const is = (a: Action) => this.game.input.matches(e, a);
-        return !PASS_THROUGH.some(is);
+        return !MODAL_PASS_THROUGH.some(is);
     }
 }

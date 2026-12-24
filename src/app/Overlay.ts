@@ -9,6 +9,18 @@ import { Colors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
 import { uiSounds } from "@/ui/UIContext";
 
+/** Global actions that still work over a modal card overlay (the profile, Local rankings); it keeps every other key. */
+export const MODAL_PASS_THROUGH: readonly Action[] = [
+    "toggleSettings",
+    "toggleNotifications",
+    "volumeUp",
+    "volumeDown",
+    "toggleMute",
+    "screenshot",
+    "fullscreen",
+    "toggleFps",
+];
+
 /**
  * Base for full-screen and side overlays (settings, beatmap listing,
  * notifications, mod select...). Visibility is a Bindable so toolbar
