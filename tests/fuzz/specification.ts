@@ -88,10 +88,14 @@ const liveBindings = extract((state) => {
 export const waitForBoot = actions(() => (booted.current ? [] : ["Wait"]));
 
 /**
- * Longest a load may take to show the first screen, in seconds. Generous:
+ * Longest a load may take to show the first screen, in seconds. Measured
+ * 2026-12-24 with three browsers loading at once (the fuzzer's workers): 2.9
+ * to 5.3 s on a quiet machine, past 20 s at a load average of 15 to 35, since
  * the dev server serves unbundled modules and SwiftShader renders on the CPU.
+ * This only has to catch a game that never boots, so it allows over 10x the
+ * quiet worst case.
  */
-const BOOT_DEADLINE_SECONDS = 20;
+const BOOT_DEADLINE_SECONDS = 60;
 
 /**
  * The game boots after every load, reloads included: whatever the fuzzing
