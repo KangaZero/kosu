@@ -167,6 +167,35 @@ export const alwaysPlayingAsALocalUser = always(() => {
 });
 
 // ---------------------------------------------------------------------------
+// Dialogs
+// ---------------------------------------------------------------------------
+
+/** Sub-pixel slack when comparing the card's edges with the view's. */
+const FIT_TOLERANCE_PX = 0.5;
+
+/** The open dialog card's resting frame and the view it must fit, or null when no dialog is open. */
+const openDialog = extract((state) => {
+    const dialog = state.window.game?.dialog;
+    if (dialog === undefined || !dialog.isOpen) return null;
+    return dialog.restingFrame;
+}).setStateKeyBehavior("excluded");
+
+/**
+ * An open dialog fits the window: a tall card (the import cards' tables, four
+ * buttons) shrinks instead of pushing its hold-to-confirm button off screen.
+ */
+export const dialogsFitTheWindow = always(() => {
+    const frame = openDialog.current;
+    if (frame === null) return true;
+    return (
+        frame.left >= -FIT_TOLERANCE_PX &&
+        frame.top >= -FIT_TOLERANCE_PX &&
+        frame.right <= frame.viewWidth + FIT_TOLERANCE_PX &&
+        frame.bottom <= frame.viewHeight + FIT_TOLERANCE_PX
+    );
+});
+
+// ---------------------------------------------------------------------------
 // Pointer: anywhere on the canvas
 // ---------------------------------------------------------------------------
 
