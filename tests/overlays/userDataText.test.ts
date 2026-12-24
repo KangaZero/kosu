@@ -8,6 +8,7 @@ import {
     mayAddUser,
     nothingNewText,
     olderBackupLine,
+    ppLoweredText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import type { UserRecord } from "@/storage/users";
@@ -57,6 +58,13 @@ describe("user data card copy", () => {
         expect(nothingNewText(188, 902)).toBe(
             "Nothing new in this file: you already have all 188 scores and 902 plays."
         );
+    });
+
+    it("warns how many imported scores had their pp lowered", () => {
+        expect(ppLoweredText(1)).toBe(
+            "1 score claimed more pp than its hits are worth on your copy of the beatmap; lowered to that."
+        );
+        expect(ppLoweredText(1200)).toMatch(/^1,200 scores claimed more pp than their hits are worth/);
     });
 
     it("shows a replace's loss with a minus sign", () => {

@@ -9,6 +9,7 @@
 import type { ProfileManager } from "@/app/Profile";
 import { blobToDataUrl, dataUrlToBlob } from "@/core/base64";
 import { downloadBlob, safeFilename } from "@/core/download";
+import { ImportedPerformance, type ScoreBeatmapSource } from "@/gameplay/importedPerformance";
 import { type GameSettings, transferableSettings } from "@/settings/Settings";
 import type { AppDatabase } from "@/storage/idb";
 import { type ImportMatch, matchImportedUser, missingRecords } from "@/storage/importPlan";
@@ -73,6 +74,8 @@ export interface ImportOutcome {
     readonly users: readonly ImportedUserOutcome[];
     /** Pictures in the file that couldn't be decoded: the user keeps their current picture. */
     readonly picturesSkipped: number;
+    /** Scores whose pp claimed more than their hits are worth on the library's beatmap: lowered to that. */
+    readonly ppLowered: number;
 }
 
 export interface UserDataSources {
@@ -81,6 +84,8 @@ export interface UserDataSources {
     readonly plays: PlayLog;
     readonly settings: GameSettings;
     readonly database: () => Promise<AppDatabase>;
+    /** The library's beatmap for a score, to check the pp an import claims. */
+    readonly beatmaps: ScoreBeatmapSource;
 }
 
 /** `records` stamped with `userId` (an imported user's records follow them to their local id). */
@@ -228,6 +233,8 @@ export class UserData {
         const writes: UserImportWrite[] = [];
         const removals: UserReplacement[] = [];
         const counter = { picturesSkipped: 0 };
+        const performance = new ImportedPerformance(this.sources.beatmaps);
+        let ppLowered = 0;
         for (const [index, user] of parsed.users.entries()) {
             const choice = choices[index] ?? { action: "skip" };
             if (choice.action === "skip") continue;
@@ -235,7 +242,9 @@ export class UserData {
             if (!name.ok) return failUserOperation("import", { code: "invalid-name", message: name.error });
             const write = await this.writeFor(user, choice, name.name, writes, counter);
             if (!write.ok) return write;
-            writes.push(write.value);
+            const checked = await performance.check(write.value.scores);
+            ppLowered += checked.lowered;
+            writes.push({ ...write.value, scores: checked.scores });
             if (choice.action === "add" && choice.replacing !== null)
                 removals.push({ removed: choice.replacing, replacedBy: write.value.user.id });
         }
@@ -256,6 +265,7 @@ export class UserData {
                     newCover: write.cover.kind === "set",
                 })),
                 picturesSkipped: counter.picturesSkipped,
+                ppLowered,
             },
         };
     }

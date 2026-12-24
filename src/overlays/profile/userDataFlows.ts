@@ -23,6 +23,7 @@ import {
     mayAddUser,
     nothingNewText,
     olderBackupLine,
+    ppLoweredText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import { freeNameFor, type ImportMatch, latestPlaySince } from "@/storage/importPlan";
@@ -256,6 +257,7 @@ export async function importUserData(game: Game): Promise<void> {
     } else {
         game.notifications.success(summary);
     }
+    if (outcome.ppLowered > 0) game.notifications.warning(ppLoweredText(outcome.ppLowered));
     if (outcome.picturesSkipped > 0)
         game.notifications.warning(
             `${countOf(outcome.picturesSkipped, "picture", "pictures")} in the file couldn't be read; the current ones stay.`
