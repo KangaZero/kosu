@@ -3,13 +3,41 @@ import { LatestRequest } from "@/core/LatestRequest";
 import { type UserStatisticsSnapshot, userStatisticsOf } from "@/gameplay/userStatistics";
 import type { PlayLog } from "@/storage/PlayLog";
 import type { ScoreStore } from "@/storage/ScoreStore";
-import type { UserRecord } from "@/storage/users";
+import type { UserId, UserRecord } from "@/storage/users";
 
 /** What the statistics are computed from: the current user, their attempts and their saved scores. */
 export interface StatisticsSources {
     readonly user: Bindable<UserRecord | null>;
     readonly plays: Pick<PlayLog, "changed" | "forUser">;
     readonly scores: Pick<ScoreStore, "changed" | "removed" | "cleared" | "forUser">;
+}
+
+/** One local user with their statistics (a Local rankings row before it is sorted and formatted). */
+export interface RankedUser {
+    id: UserId;
+    name: string;
+    statistics: UserStatisticsSnapshot;
+}
+
+/**
+ * Every listed user's statistics, from the same pure functions as the
+ * profile, once per user (plan PR 4: ranking is running them for each user).
+ */
+export async function rankedUsersOf(
+    users: readonly UserRecord[],
+    sources: Pick<StatisticsSources, "plays" | "scores">
+): Promise<RankedUser[]> {
+    return Promise.all(
+        users.map(async (user) => ({
+            id: user.id,
+            name: user.name,
+            statistics: userStatisticsOf(
+                user.id,
+                sources.plays.forUser(user.id),
+                await sources.scores.forUser(user.id)
+            ),
+        }))
+    );
 }
 
 /**
