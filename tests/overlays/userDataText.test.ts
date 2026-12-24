@@ -9,6 +9,8 @@ import {
     nothingNewText,
     olderBackupLine,
     ppLoweredText,
+    settingsImportedText,
+    settingsOptionText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import type { UserRecord } from "@/storage/users";
@@ -60,6 +62,16 @@ describe("user data card copy", () => {
         );
     });
 
+    it("counts the settings an import would change, and says what it did with them", () => {
+        expect(settingsOptionText(4)).toBe("Also import settings \u00b7 4 differ from yours");
+        expect(settingsOptionText(1)).toBe("Also import settings \u00b7 1 differs from yours");
+        expect(settingsImportedText(4)).toBe("4 settings imported; your scores and plays were already up to date.");
+        expect(settingsImportedText(1)).toBe("1 setting imported; your scores and plays were already up to date.");
+        const merged = { name: "Kanga", mode: "merge", scoresAdded: 3, newAvatar: false, newCover: false } as const;
+        expect(importDoneText([merged], 4)).toBe("Imported 1 user: Kanga (+3 scores). 4 settings changed.");
+        expect(importDoneText([merged], 1)).toBe("Imported 1 user: Kanga (+3 scores). 1 setting changed.");
+    });
+
     it("warns how many imported scores had their pp lowered", () => {
         expect(ppLoweredText(1)).toBe(
             "1 score claimed more pp than its hits are worth on your copy of the beatmap; lowered to that."
@@ -75,22 +87,25 @@ describe("user data card copy", () => {
 
     it("sums an import up per user", () => {
         expect(
-            importDoneText([
-                { name: "Mira", mode: "add", scoresAdded: 31, newAvatar: true, newCover: false },
-                { name: "KangaZero", mode: "merge", scoresAdded: 6, newAvatar: false, newCover: false },
-            ])
+            importDoneText(
+                [
+                    { name: "Mira", mode: "add", scoresAdded: 31, newAvatar: true, newCover: false },
+                    { name: "KangaZero", mode: "merge", scoresAdded: 6, newAvatar: false, newCover: false },
+                ],
+                0
+            )
         ).toBe("Imported 2 users: Mira (new), KangaZero (+6 scores).");
     });
 
     it('names the pictures a merge brought, without a "+0 scores"', () => {
         expect(
-            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: true, newCover: false }])
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: true, newCover: false }], 0)
         ).toBe("Imported 1 user: Kanga (new picture).");
         expect(
-            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: false, newCover: true }])
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 0, newAvatar: false, newCover: true }], 0)
         ).toBe("Imported 1 user: Kanga (new banner).");
         expect(
-            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 2, newAvatar: true, newCover: true }])
+            importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 2, newAvatar: true, newCover: true }], 0)
         ).toBe("Imported 1 user: Kanga (+2 scores, new picture and banner).");
     });
 });

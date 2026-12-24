@@ -325,6 +325,29 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
     await page.keyboard.press("Enter");
     await expect.poll(() => latestNotification(page)).toMatch(/^Imported 1 user: .+ \(new picture\)\.$/);
 
+    // The same records with one setting changed: the tick box counts it, and the import applies it on its own.
+    const withSetting = withPicture.replace('"showFps":false', '"showFps":true');
+    expect(withSetting).not.toBe(withPicture);
+    await clickLabelled(page, USER_CHIP_LABEL);
+    choosing = page.waitForEvent("filechooser");
+    await clickLabelled(page, "Import data\u2026");
+    await (await choosing).setFiles({
+        name: "fps.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(withSetting),
+    });
+    await waitForCard(page, "Import user data");
+    expect(await dialogTexts(page)).toEqual(
+        expect.arrayContaining(["Also import settings \u00b7 1 differs from yours"])
+    );
+    await page.keyboard.press("Enter");
+    await waitForCard(page, "Update your profile?");
+    await page.keyboard.press("Enter");
+    await expect
+        .poll(() => latestNotification(page))
+        .toBe("1 setting imported; your scores and plays were already up to date.");
+    expect(await page.evaluate(() => window.game?.settings.showFps.value)).toBe(true);
+
     await clickLabelled(page, USER_CHIP_LABEL);
     choosing = page.waitForEvent("filechooser");
     await clickLabelled(page, "Import data…");

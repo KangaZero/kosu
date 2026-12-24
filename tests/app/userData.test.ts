@@ -178,9 +178,27 @@ describe("UserData export → import", () => {
         exported.settings = { ...exported.settings, lastBeatmap: "edited-map", currentUserId: kanga };
         const parsed = await away.userData.readFile(new Blob([JSON.stringify(exported)]));
         if (!parsed.ok) throw new Error(parsed.error.message);
-        okValue(await away.userData.apply(parsed.value, [{ action: "add", name: "KangaZero", replacing: null }], true));
+        // Only the preference differs: this browser's own state never counts.
+        expect(away.userData.settingsChangesFrom(parsed.value)).toEqual(["showFps"]);
+        const outcome = okValue(
+            await away.userData.apply(parsed.value, [{ action: "add", name: "KangaZero", replacing: null }], true)
+        );
+        expect(outcome.settingsChanged).toBe(1);
         expect(away.settings.toJSON()).toMatchObject({ showFps: true, lastBeatmap: "away-map" });
         expect(away.settings.currentUserId.value).toBe(awayUser);
+        expect(away.userData.settingsChangesFrom(parsed.value)).toEqual([]);
+    });
+
+    it("imports settings on their own when the records are already here, and counts them", async () => {
+        const home = await browser();
+        const kanga = await playedUser(home, "KangaZero");
+        const parsed = await exportAndRead(home, home, [kanga]);
+        expect(home.userData.settingsChangesFrom(parsed)).toEqual([]);
+        home.settings.apply({ showFps: true, uiScale: 1.2 });
+        expect(home.userData.settingsChangesFrom(parsed)).toEqual(["uiScale", "showFps"]);
+        expect(home.userData.importSettings(parsed)).toBe(2);
+        expect(home.settings.showFps.value).toBe(false);
+        expect(home.userData.importSettings(parsed)).toBe(0);
     });
 
     it("lowers a pp the file claims beyond what the library's beatmap allows, and counts it", async () => {
