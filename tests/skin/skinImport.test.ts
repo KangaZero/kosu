@@ -1,8 +1,9 @@
 import { strToU8, zipSync } from "fflate";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Bindable } from "@/core/Bindable";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
+import { DEFAULT_LOCALE, setActiveLocale } from "@/localisation";
 import { NotificationManager } from "@/overlays/notifications/Notifications";
 import { DEFAULT_KOSU_SKIN } from "@/skin/kosu/options";
 import {
@@ -11,6 +12,8 @@ import {
     exportFilename,
     findSkinIni,
     readSkinArchive,
+    SkinArchiveError,
+    skinErrorText,
     skinId,
     skinMetadata,
     UNKNOWN_AUTHOR,
@@ -182,5 +185,31 @@ describe("SkinManager import and selection", () => {
         await vi.waitFor(() => expect(h.settings.skin.value).toBe(""));
         expect(m.current.value).toBeNull();
         expect(elementAt(h.notifications.list, 0).text.value).toMatch(/Couldn't load the skin "Broken"/);
+    });
+});
+
+describe("skin import notices in Japanese", () => {
+    afterEach(() => setActiveLocale(DEFAULT_LOCALE));
+
+    it("words a refused archive in the active language, keeping the thrown message English for logs", async () => {
+        setActiveLocale("ja");
+        const refused = await readSkinArchive(zip({ "a.osu": "osu file format v14" }), "map.zip").catch(
+            (error: unknown) => error
+        );
+        expect(refused).toBeInstanceOf(SkinArchiveError);
+        expect(refused instanceof Error && refused.message).toBe("This is a beatmap, not a skin");
+        expect(skinErrorText(refused)).toBe("スキンではなくビートマップです");
+        expect(skinErrorText(new Error("disk full"))).toBe("disk full");
+    });
+
+    it("notifies an import in Japanese", async () => {
+        setActiveLocale("ja");
+        const skinHost = host();
+        const manager = new SkinManager(new SkinStore(new MemoryDatabase(SKIN_STORES)));
+        await manager.attach(skinHost);
+        await manager.importFiles([file("Rafis.osk", { "skin.ini": INI }), file("map.zip", { "a.osu": "" })]);
+        const texts = skinHost.notifications.list.map((notification) => notification.text.value);
+        expect(texts).toContain("2 件中 1 件のスキンをインポートしました。クリックで表示します。");
+        expect(texts).toContain("map.zip：スキンではなくビートマップです");
     });
 });

@@ -262,7 +262,7 @@ export const settings = {
         imported: (name: string, author: string, date: string) =>
             `${name}（作者：${author}）。${date} にインポートしました。`,
         builtIn:
-            "kosu の内蔵スキンです。画面のどこかに .osk ファイルをドロップするか、下のボタンからインポートすると、スキンを追加できます。",
+            "kosu の組み込みスキンです。画面のどこかに .osk ファイルをドロップするか、下のボタンからインポートすると、スキンを追加できます。",
         layoutEditor: "スキンレイアウトエディター",
         importSkin: "スキンをインポート",
         exportSkin: "スキンをエクスポート",

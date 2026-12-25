@@ -2,6 +2,7 @@ import { clamp } from "@/core/math";
 import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { elementAt, isOneOf } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 /**
  * The HUD layout model (lazer's SerialisedDrawableInfo + the skin
  * editor's anchoring maths), free of Pixi so it can be tested.
@@ -64,30 +65,15 @@ export function anchorFromFactors(fx: number, fy: number): Anchor {
     return elementAt(ANCHORS, row * ANCHOR_GRID_SIZE + col);
 }
 
-/** lazer's Anchor names, spaced ("Top left"). */
-export function anchorLabel(a: Anchor): string {
-    return a.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])/g, (_m, c: string) => ` ${c.toLowerCase()}`);
+/** lazer's Anchor names, spaced ("Top left"), in the active language. */
+export function anchorLabel(anchor: Anchor): string {
+    return strings().skinEditor.anchors[anchor];
 }
 
 /** Built-in layouts: kosu's own (default skin) and lazer's legacy one (imported skins). */
 export type LayoutKind = "default" | "legacy";
 
-export type HudComponentType =
-    | "score"
-    | "accuracy"
-    | "combo"
-    | "health"
-    | "songProgress"
-    | "legacySongProgress"
-    | "hitErrorMeter"
-    | "legacyHitErrorMeter"
-    | "keyCounter"
-    | "leaderboard"
-    | "beatmapInfo"
-    | "unstableRate"
-    | "performancePoints"
-    | "judgementCounter"
-    | "modDisplay";
+export type HudComponentType = (typeof HUD_COMPONENT_TYPES)[number];
 
 export interface HudComponentInfo {
     type: HudComponentType;
@@ -96,57 +82,31 @@ export interface HudComponentInfo {
 }
 
 /** The skin editor's toolbox, in display order. */
-export const HUD_COMPONENTS: readonly HudComponentInfo[] = [
-    { type: "score", name: "Score", description: "The score, in the skin's score font." },
-    { type: "accuracy", name: "Accuracy", description: "Accuracy so far, in the skin's score font." },
-    { type: "combo", name: "Combo counter", description: "The current combo, in the skin's combo font." },
-    { type: "health", name: "Health bar", description: "The skin's health bar (scorebar)." },
-    {
-        type: "songProgress",
-        name: "Song progress bar",
-        description: "Elapsed / remaining time across the screen, with the difficulty graph.",
-    },
-    { type: "legacySongProgress", name: "Song progress pie", description: "osu!stable's progress pie." },
-    {
-        type: "hitErrorMeter",
-        name: "Hit error meter",
-        description: "kosu's hit error meter: the timing windows with a tick per hit.",
-    },
-    { type: "legacyHitErrorMeter", name: "Hit error bar (stable)", description: "osu!stable's hit error bar." },
-    { type: "keyCounter", name: "Key overlay", description: "Key and mouse button presses." },
-    { type: "leaderboard", name: "Gameplay leaderboard", description: "Your local scores on this difficulty, live." },
-    {
-        type: "beatmapInfo",
-        name: "Beatmap info",
-        description: "Artist, title, difficulty, mapper, star rating and mods.",
-    },
-    {
-        type: "unstableRate",
-        name: "Unstable rate",
-        description: "Hit timing consistency: 10 × the standard deviation of your hit errors (lower is better).",
-    },
-    {
-        type: "performancePoints",
-        name: "Performance points (pp)",
-        description:
-            "A live estimate of the pp for what you have played so far (osu!standard formula, kosu's own difficulty calculation).",
-    },
-    { type: "judgementCounter", name: "Judgement counter", description: "How many 300s, 100s, 50s and misses so far." },
-    {
-        type: "modDisplay",
-        name: "Mod display",
-        description: "The mods in play: the skin's selection-mod icons where it has them, otherwise kosu's mod badges.",
-    },
-];
+export const HUD_COMPONENT_TYPES = [
+    "score",
+    "accuracy",
+    "combo",
+    "health",
+    "songProgress",
+    "legacySongProgress",
+    "hitErrorMeter",
+    "legacyHitErrorMeter",
+    "keyCounter",
+    "leaderboard",
+    "beatmapInfo",
+    "unstableRate",
+    "performancePoints",
+    "judgementCounter",
+    "modDisplay",
+] as const;
 
-const INFO = new Map(HUD_COMPONENTS.map((c) => [c.type, c]));
-
+/** A component's name and description as the editor lists them, in the active language. */
 export function componentInfo(type: HudComponentType): HudComponentInfo {
-    return INFO.get(type) ?? { type, name: type, description: "" };
+    return { type, ...strings().skinEditor.components[type] };
 }
 
-export function isComponentType(v: unknown): v is HudComponentType {
-    return typeof v === "string" && INFO.has(v as HudComponentType);
+export function isComponentType(value: unknown): value is HudComponentType {
+    return isOneOf(HUD_COMPONENT_TYPES, value);
 }
 
 /**

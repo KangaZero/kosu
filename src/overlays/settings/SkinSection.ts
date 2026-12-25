@@ -7,6 +7,7 @@ import { formattingLocales, strings } from "@/localisation";
 import { kosuSkinSubsection } from "@/overlays/settings/KosuSkinSection";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
+import { skinErrorText } from "@/skin/SkinImport";
 import { Dropdown } from "@/ui/Dropdown";
 import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
@@ -91,8 +92,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             if (!info) return;
             skins.exportSkin(info.id).then(
                 () => game.notifications.success(labels.exported(info.name)),
-                (e) =>
-                    game.notifications.error(labels.exportFailed(info.name, e instanceof Error ? e.message : String(e)))
+                (error: unknown) => game.notifications.error(labels.exportFailed(info.name, skinErrorText(error)))
             );
         },
         { icon: "download", color: KangaColors.strokeFrom, keywords: "skin osk save download" }
