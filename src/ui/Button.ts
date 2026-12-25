@@ -3,6 +3,7 @@ import type { UISampleName } from "@/audio/UISounds";
 import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { brandGradient } from "@/ui/brandGradient";
 import { type IconName, Icons, icon } from "@/ui/icons";
@@ -333,7 +334,11 @@ export class BackButton extends UIComponent {
         // Drawn white and tinted, so hover can tween the tint.
         this.arrow = icon("chevronLeft", BACK_TEXT_SIZE, Colors.white);
         this.arrow.tint = KangaColors.muted;
-        this.caption = label("back", { size: BACK_TEXT_SIZE, weight: "600", color: KangaColors.foreground });
+        this.caption = label(strings().app.back, {
+            size: BACK_TEXT_SIZE,
+            weight: "600",
+            color: KangaColors.foreground,
+        });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
         this.content.addChild(this.arrow, this.caption);
         this.addChild(this.content);

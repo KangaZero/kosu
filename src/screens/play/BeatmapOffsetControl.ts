@@ -13,6 +13,7 @@ import {
     type OffsetSuggestion,
     suggestOffset,
 } from "@/gameplay/offsetCalibration";
+import { strings } from "@/localisation";
 import { beatmapOffsets } from "@/storage/BeatmapOffsets";
 import { Button } from "@/ui/Button";
 import { Slider } from "@/ui/Slider";
@@ -73,18 +74,19 @@ export class BeatmapOffsetControl extends UIComponent {
         super();
         const store = beatmapOffsets();
         this.current.value = store.get(key);
-        this.slider = new Slider("Beatmap offset", this.current, { format: formatBeatmapOffset, keyStep: 1 });
-        this.slider.tooltip = "This difficulty only. Positive values delay hit timing (hit objects appear later).";
+        const text = strings().player.offset;
+        this.slider = new Slider(text.caption, this.current, { format: formatBeatmapOffset, keyStep: 1 });
+        this.slider.tooltip = text.tooltip;
         this.disposer.add(this.current.bind((v) => store.set(key, v)));
         this.disposer.add(
             store.changed.add((k, v) => {
                 if (k === key) this.current.value = v;
             })
         );
-        this.heading = label("Previous play:", { size: 13, weight: "600", color: KangaColors.muted });
+        this.heading = label(text.previousPlay, { size: 13, weight: "600", color: KangaColors.muted });
         this.verdict = label("", { size: 13, weight: "700" });
         this.verdict.anchor.set(1, 0);
-        this.calibrate = new Button("Calibrate using last play", {
+        this.calibrate = new Button(text.calibrate, {
             color: KangaColors.strokeFrom,
             height: BUTTON_H,
             fontSize: 13,

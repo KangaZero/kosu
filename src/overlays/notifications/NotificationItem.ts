@@ -2,6 +2,7 @@ import { type FillGradient, Graphics, type Text } from "pixi.js";
 import { lerpColor } from "@/core/color";
 import { formatTimeAgo } from "@/core/format";
 import { tween } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import type { Notification, NotificationManager } from "@/overlays/notifications/Notifications";
 import { AccentCard } from "@/ui/AccentCard";
 import { type BoxOptions, drawRoundedRect } from "@/ui/Box";
@@ -154,7 +155,7 @@ export class NotificationItem extends UIComponent {
                 this.glyph.text = Icons[notificationIcon(n)];
                 // A task's title ("Downloading") only describes it while it runs.
                 if (this.titleText) this.titleText.visible = n.kind !== "progress" || this.running;
-                this.closeButton.tooltip = this.running ? "cancel" : null;
+                this.closeButton.tooltip = this.running ? strings().app.notifications.cancel : null;
                 this.syncHover();
                 this.measure(width);
             }, true)

@@ -6,6 +6,7 @@ import { scaleToReferenceScreen } from "@/core/referenceScreen";
 import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { LOGO_DISC_SCALE, LOGO_SPRITE } from "@/screens/menu/LogoVisualiser";
 import {
     MENU_BUTTON_HEIGHT,
@@ -180,8 +181,9 @@ export class MainMenuScreen extends Screen {
         );
         this.logo.onClickLogo = () => this.onLogo();
 
+        const captions = strings().menu.buttons;
         const solo = new MenuButton(
-            "solo",
+            captions.solo,
             "user",
             ENTER_BUTTON_COLORS,
             ["KeyS", "KeyP"],
@@ -190,12 +192,12 @@ export class MainMenuScreen extends Screen {
             "freeplay"
         );
         solo.onActivate = () => this.game.openSongSelect();
-        const imp = new MenuButton("import", "fileImport", SECONDARY_BUTTON_COLORS, ["KeyI"]);
-        imp.onActivate = () => this.game.pickFiles();
-        this.playButtons = [solo, imp];
+        const importButton = new MenuButton(captions.import, "fileImport", SECONDARY_BUTTON_COLORS, ["KeyI"]);
+        importButton.onActivate = () => this.game.pickFiles();
+        this.playButtons = [solo, importButton];
 
         const play = new MenuButton(
-            "play",
+            captions.play,
             "play",
             ENTER_BUTTON_COLORS,
             ["KeyP"],
@@ -205,7 +207,7 @@ export class MainMenuScreen extends Screen {
         );
         play.onActivate = () => this.setState("play");
         const browse = new MenuButton(
-            "browse",
+            captions.browse,
             "download",
             SECONDARY_BUTTON_COLORS,
             ["KeyB", "KeyD"],
@@ -214,12 +216,20 @@ export class MainMenuScreen extends Screen {
             "direct"
         );
         browse.onActivate = () => this.game.listing.show();
-        const exit = new MenuButton("exit", "signOut", EXIT_BUTTON_COLORS, ["KeyQ", "KeyX"], {}, undefined, "exit");
+        const exit = new MenuButton(
+            captions.exit,
+            "signOut",
+            EXIT_BUTTON_COLORS,
+            ["KeyQ", "KeyX"],
+            {},
+            undefined,
+            "exit"
+        );
         exit.onActivate = () => this.doExit();
         this.topButtons = [play, browse, exit];
 
         this.settingsButton = new MenuButton(
-            "settings",
+            captions.settings,
             "gear",
             NEUTRAL_BUTTON_COLORS,
             ["KeyO"],
@@ -229,7 +239,7 @@ export class MainMenuScreen extends Screen {
         );
         this.settingsButton.onActivate = () => this.game.settingsOverlay.toggle();
         this.backButton = new MenuButton(
-            "back",
+            captions.back,
             "chevronLeft",
             NEUTRAL_BUTTON_COLORS,
             [],

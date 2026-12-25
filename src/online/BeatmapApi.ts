@@ -7,6 +7,7 @@
  */
 
 import { LruCache } from "@/core/LruCache";
+import { english } from "@/localisation/en";
 import {
     isStandardSet,
     type ListKind,
@@ -56,6 +57,18 @@ export function abortError(): Error {
     const e = new Error("The operation was aborted");
     e.name = "AbortError";
     return e;
+}
+
+/**
+ * A mirror answered with something that isn't JSON. Its own class so the
+ * listing can word it in the player's language where it shows it; the
+ * message stays English for the console.
+ */
+export class InvalidMirrorJsonError extends Error {
+    constructor() {
+        super(english.listing.errors.invalidJson);
+        this.name = "InvalidMirrorJsonError";
+    }
 }
 
 export const isAbortError = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
@@ -205,7 +218,7 @@ export class BeatmapApi {
         try {
             return JSON.parse(text);
         } catch {
-            throw new Error("Mirror returned invalid JSON");
+            throw new InvalidMirrorJsonError();
         }
     }
 

@@ -1,6 +1,7 @@
 import { Container, type Text } from "pixi.js";
 import { formatNumber, formatPerformance, formatPlayTime } from "@/core/format";
 import { COUNTED_GRADES, type UserStatisticsSnapshot } from "@/gameplay/userStatistics";
+import { strings } from "@/localisation";
 import { PlayHistoryChart } from "@/overlays/profile/PlayHistoryChart";
 import { ProfileList } from "@/overlays/profile/ProfileList";
 import {
@@ -68,11 +69,12 @@ export class ProfileView extends UIComponent {
 
     constructor(width: number) {
         super();
+        const text = strings().profile.view;
         const muted = { size: STRIP_LABEL_SIZE, weight: "600", color: KangaColors.muted } as const;
-        const ppLabel = label("Local pp", muted);
+        const ppLabel = label(strings().profile.common.localPp, muted);
         this.ppValue = label("", { size: PP_SIZE, weight: "800", color: KangaColors.foreground });
         this.ppValue.y = STRIP_LABEL_SIZE + LABEL_VALUE_GAP;
-        const playTimeLabel = label("Play time", muted);
+        const playTimeLabel = label(text.playTime, muted);
         this.playTimeValue = label("", { size: STRIP_VALUE_SIZE, weight: "700", color: KangaColors.foreground });
         playTimeLabel.x = this.playTimeValue.x = Math.round(width * PLAY_TIME_COLUMN);
         this.playTimeValue.y = STRIP_LABEL_SIZE + LABEL_VALUE_GAP;
@@ -87,22 +89,20 @@ export class ProfileView extends UIComponent {
         });
         this.statRows.y = STRIP_HEIGHT + PILL_ROW_HEIGHT;
         this.footnote = label("", { size: STRIP_LABEL_SIZE, weight: "500", color: KangaColors.muted });
-        const section = (text: string) =>
-            label(text, { size: SECTION_SIZE, weight: "700", color: KangaColors.foreground });
-        this.bestPerformance = new ProfileList(
-            "Best performance",
-            "No scores with pp yet. Pass a beatmap to set one.",
-            width
-        );
-        this.historicalHeading = section("Historical");
-        this.historyHeading = label("Play history", {
+        this.bestPerformance = new ProfileList(text.bestPerformance, text.bestPerformanceEmpty, width);
+        this.historicalHeading = label(text.historical, {
+            size: SECTION_SIZE,
+            weight: "700",
+            color: KangaColors.foreground,
+        });
+        this.historyHeading = label(text.playHistory, {
             size: SUBSECTION_SIZE,
             weight: "700",
             color: KangaColors.foreground,
         });
         this.chart = new PlayHistoryChart(width, CHART_HEIGHT);
-        this.mostPlayed = new ProfileList("Most played beatmaps", "No plays yet.", width);
-        this.recentPlays = new ProfileList("Recent plays (24h)", "No plays in the last 24 hours.", width);
+        this.mostPlayed = new ProfileList(text.mostPlayed, text.noPlays, width);
+        this.recentPlays = new ProfileList(text.recentPlays, text.recentPlaysEmpty, width);
         this.addChild(
             this.statRows,
             this.footnote,
@@ -134,7 +134,7 @@ export class ProfileView extends UIComponent {
         const missing = statistics.scoresWithoutPerformance;
         this.footnote.visible = missing > 0;
         if (missing > 0) {
-            this.footnote.text = `${formatNumber(missing)} ${missing === 1 ? "score" : "scores"} from before kosu saved pp ${missing === 1 ? "isn't" : "aren't"} counted.`;
+            this.footnote.text = strings().profile.view.scoresWithoutPp(missing);
             this.footnote.y = y + FOOTNOTE_TOP_GAP;
             y += FOOTNOTE_HEIGHT;
         }

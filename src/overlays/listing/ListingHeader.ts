@@ -3,16 +3,17 @@ import { cssRgba } from "@/core/color";
 import { Signal } from "@/core/Signal";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import type { ProviderId } from "@/online/providers";
 import {
     genreChoices,
     type ListingQuery,
     type ListingTab,
     languageChoices,
-    STATUSES,
+    listingTabs,
     type StatusChoice,
+    statusChoices,
     supportsGenreFilter,
-    TABS,
 } from "@/overlays/listing/ListingPager";
 import { fillCover } from "@/ui/coverFill";
 import { icon } from "@/ui/icons";
@@ -120,10 +121,11 @@ export class ListingHeader extends UIComponent {
 
     constructor(query: ListingQuery) {
         super();
+        const text = strings().listing;
         this.titleIcon = icon("download", TITLE_ICON_SIZE, KangaColors.strokeFrom);
-        this.titleText = label("beatmap listing", { size: 26, weight: "300", color: KangaColors.foreground });
+        this.titleText = label(text.title, { size: 26, weight: "300", color: KangaColors.foreground });
         this.titleText.anchor.set(0, ANCHOR_CENTRE);
-        this.tabs = new TabStrip(TABS, query.tab, {
+        this.tabs = new TabStrip(listingTabs(), query.tab, {
             size: 15,
             weight: "600",
             gap: 26,
@@ -134,7 +136,7 @@ export class ListingHeader extends UIComponent {
             barHeight: TAB_BAR_HEIGHT,
         });
         this.search = new TextBox({
-            placeholder: "type in keywords or a beatmap set id…",
+            placeholder: text.searchPlaceholder,
             icon: "search",
             fontSize: 18,
             color: KangaColors.background,
@@ -153,9 +155,12 @@ export class ListingHeader extends UIComponent {
             hover: KangaColors.foreground,
             active: KangaColors.strokeFrom,
         });
-        this.status = new FilterRow("Status", new TabStrip(STATUSES, query.status, filter()));
-        this.genre = new FilterRow("Genre", new TabStrip(genreChoices("sayobot"), query.genre, filter()));
-        this.lang = new FilterRow("Language", new TabStrip(languageChoices("sayobot"), query.lang, filter()));
+        this.status = new FilterRow(text.filters.status, new TabStrip(statusChoices(), query.status, filter()));
+        this.genre = new FilterRow(text.filters.genre, new TabStrip(genreChoices("sayobot"), query.genre, filter()));
+        this.lang = new FilterRow(
+            text.filters.language,
+            new TabStrip(languageChoices("sayobot"), query.lang, filter())
+        );
         this.hint = label("", { size: 12, weight: "500", color: KangaColors.muted });
         this.addChild(
             this.searchBackground,
@@ -280,10 +285,8 @@ export class ListingHeader extends UIComponent {
             this.lang.position.set(pad, y);
             this.lang.layout(inner);
         } else {
-            this.hint.text =
-                this.tab === "favourites"
-                    ? "Your favourites are kept in this browser. Use the heart on any beatmap to add it here."
-                    : "Genre and language filters apply to latest, popular and random.";
+            const filters = strings().listing.filters;
+            this.hint.text = this.tab === "favourites" ? filters.favouritesHint : filters.genreHint;
             this.hint.position.set(pad + LABEL_W, y + 2);
         }
         this.drawCover();

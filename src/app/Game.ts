@@ -38,7 +38,7 @@ import { InputManager, KeyPriority } from "@/input/InputManager";
 import { openFileDialog } from "@/input/PointerLock";
 import { pointerLockWanted } from "@/input/pointerLockPolicy";
 import { TextInputProxy } from "@/input/TextInputProxy";
-import { LANGUAGE_PARAM, languageUrl, resolveLocale, setActiveLocale } from "@/localisation";
+import { LANGUAGE_PARAM, languageUrl, resolveLocale, setActiveLocale, strings } from "@/localisation";
 import { BeatmapApi } from "@/online/BeatmapApi";
 import { ALWAYS_BUNDLED, bundledSelection } from "@/online/bundled";
 import { DownloadManager, type DownloadTask } from "@/online/Downloader";
@@ -318,9 +318,8 @@ export class Game {
             beatmaps: (scoreKey) => this.library.beatmapForScoreKey(scoreKey),
         });
         this.profile.pictureUnreadable.add((user, kind) => {
-            const picture = kind === "avatar" ? "profile picture" : "banner";
-            const owner = user.id === this.profile.current.value?.id ? "Your" : `${user.name}'s`;
-            this.notifications.warning(`${owner} ${picture} couldn't be loaded. Upload it again from Edit profile.`);
+            const otherUser = user.id === this.profile.current.value?.id ? null : user.name;
+            this.notifications.warning(strings().app.notices.pictureUnreadable(kind, otherUser));
         });
         this.profileOverlay = this.lazyOverlay(profileSlot, (modules, game) => new modules.ProfileOverlay(game));
         this.rankingsOverlay = this.lazyOverlay(
@@ -363,13 +362,10 @@ export class Game {
     // ------------------------------------------------------------------
 
     private async start(): Promise<void> {
-        if (this.app.fellBackFrom === "webgpu") {
-            this.notifications.warning("WebGPU is not available in this browser, so WebGL is being used instead.");
-        }
-        MusicTrack.diagnostics.add((msg) => this.notifications.warning(msg));
-        databaseClosed.once(() =>
-            this.notifications.warning("kosu was updated in another tab. Reload this page to keep saving.")
-        );
+        const notices = strings().app.notices;
+        if (this.app.fellBackFrom === "webgpu") this.notifications.warning(notices.webGpuFallback);
+        MusicTrack.diagnostics.add((message) => this.notifications.warning(message));
+        databaseClosed.once(() => this.notifications.warning(notices.updatedInAnotherTab));
         this.downloads.added.add((task) => this.trackDownload(task));
         // The intro's click plays a UI sound: that pack downloads first (decoded in startDeferred).
         const uiSamples = loadPack("ui-samples");
@@ -409,10 +405,7 @@ export class Game {
      * storage (localStorage or IndexedDB), or refuses a write later on.
      */
     private warnWhenStorageIsTemporary(appDatabasePersistent: boolean): void {
-        const warn = () =>
-            this.notifications.warning(
-                "This browser isn't letting kosu save, so changes last only until this tab closes."
-            );
+        const warn = () => this.notifications.warning(strings().app.notices.storageTemporary);
         if (!appDatabasePersistent || !safeLocalStorage.isPersistent()) warn();
         else safeLocalStorage.degraded.once(warn);
     }
@@ -504,7 +497,7 @@ export class Game {
         // Normally a moment; on a slow connection, say why nothing happened yet.
         let note: Notification | null = null;
         const slow = setTimeout(() => {
-            note = this.notifications.progress("Loading the game…");
+            note = this.notifications.progress(strings().app.notices.loadingGame);
             note.progress.value = NaN;
         }, SLOW_LOAD_NOTICE_MS);
         Promise.all([this.deferredModules(), gameplay ? this.gameplayAssets() : null])
@@ -522,7 +515,7 @@ export class Game {
 
     private deferredFailed(e: unknown): void {
         console.error("deferred load failed", e);
-        this.notifications.error("Part of kosu failed to load. Check your connection and try again.");
+        this.notifications.error(strings().app.notices.partFailedToLoad);
     }
 
     private lazyOverlay<T extends Overlay>(
@@ -906,27 +899,28 @@ export class Game {
 
     async importFiles(files: File[]): Promise<LibrarySet[]> {
         // .osk (or a zip holding a skin.ini and no .osu) goes to the skins.
-        const { skins, beatmaps: osz } = await this.skins.partition(files);
+        const { skins, beatmaps } = await this.skins.partition(files);
         if (skins.length) void this.skins.importFiles(skins);
-        if (!osz.length) {
-            if (!skins.length) this.notifications.error("Drop .osz beatmaps or .osk skins to import them.");
+        const text = strings().app.import;
+        if (!beatmaps.length) {
+            if (!skins.length) this.notifications.error(text.nothingToImport);
             return [];
         }
-        const n = this.notifications.progress(`Importing ${osz.length} beatmap${osz.length > 1 ? "s" : ""}…`);
-        n.progress.value = NaN;
-        const result = await this.library.importMany(osz);
+        const notice = this.notifications.progress(text.importing(beatmaps.length));
+        notice.progress.value = NaN;
+        const result = await this.library.importMany(beatmaps);
         const [first] = result.ok;
         if (first) {
-            n.complete(
+            notice.complete(
                 result.ok.length === 1
-                    ? `Imported ${first.artist} - ${first.title}`
-                    : `Imported ${result.ok.length} beatmaps`,
+                    ? text.importedSet(first.artist, first.title)
+                    : text.importedSets(result.ok.length),
                 () => this.selectAndShow(first)
             );
         } else {
-            n.fail("Import failed.");
+            notice.fail(text.failed);
         }
-        for (const f of result.failed) this.notifications.error(`${f.name}: ${f.error}`);
+        for (const failure of result.failed) this.notifications.error(text.fileFailed(failure.name, failure.error));
         return result.ok;
     }
 
@@ -972,23 +966,23 @@ export class Game {
     }
 
     private trackDownload(task: DownloadTask): void {
-        const n = this.notifications.progress(`${task.artist} - ${task.title}`, "Downloading");
-        n.onCancel = () => task.cancel();
+        const text = strings().app.download;
+        const notice = this.notifications.progress(`${task.artist} - ${task.title}`, text.title);
+        notice.onCancel = () => task.cancel();
         const sync = () => {
-            n.progress.value = task.progress;
-            if (task.state === "failed")
-                n.fail(`Download failed: ${task.title}${task.error ? ` (${task.error})` : ""}`);
-            if (task.state === "cancelled") n.fail(`Cancelled: ${task.title}`);
+            notice.progress.value = task.progress;
+            if (task.state === "failed") notice.fail(text.failed(task.title, task.error || null));
+            if (task.state === "cancelled") notice.fail(text.cancelled(task.title));
         };
         task.changed.add(sync);
         task.result
             .then(async () => {
-                n.text.value = `Importing ${task.title}…`;
-                n.progress.value = NaN;
+                notice.text.value = text.importing(task.title);
+                notice.progress.value = NaN;
                 // Import runs in downloadSet; however long a big set takes.
                 const set = (await this.imports.get(task.sid)) ?? this.library.getOnline(task.sid) ?? null;
-                if (set) n.complete(`Downloaded ${set.artist} - ${set.title}`, () => this.selectAndShow(set));
-                else n.fail(`Import failed: ${task.title}`);
+                if (set) notice.complete(text.downloaded(set.artist, set.title), () => this.selectAndShow(set));
+                else notice.fail(text.importFailed(task.title));
             })
             .catch(() => sync());
     }
@@ -1033,7 +1027,7 @@ export class Game {
         const d = this.deferred;
         if (d && cur instanceof d.SkinEditorScreen) return true;
         if (!cur || cur instanceof IntroScreen || (d && cur instanceof d.PlayerLoaderScreen) || !cur.showMenuCursor) {
-            this.notifications.info("The skin editor opens from the menus and song select, not during gameplay.");
+            this.notifications.info(strings().app.notices.skinEditorUnavailable);
             return false;
         }
         this.overlays.hideAll();
@@ -1076,7 +1070,8 @@ export class Game {
             console.warn("[replay] decode failed", e);
         }
         if (!events) {
-            this.notifications.error(data ? "This score's replay could not be read." : "This score has no replay.");
+            const notices = strings().app.notices;
+            this.notifications.error(data ? notices.replayUnreadable : notices.noReplay);
             return false;
         }
         this.watchReplay(selection, {
@@ -1113,7 +1108,7 @@ export class Game {
         // A locked pointer stays locked across the switch (Chrome; fullscreen also uses up the click's
         // activation, so a lock let go of here couldn't come back without another click).
         void toggleDocumentFullscreen().then((switched) => {
-            if (!switched) this.notifications.error("Fullscreen is not available.");
+            if (!switched) this.notifications.error(strings().app.notices.fullscreenUnavailable);
         });
     }
 
@@ -1125,10 +1120,10 @@ export class Game {
             if (!blob) throw new Error("empty");
             const stamp = new Date().toISOString().replace(/[:.]/g, "-");
             downloadBlob(blob, `kosu-${stamp}.png`);
-            this.notifications.success("Screenshot saved.");
+            this.notifications.success(strings().app.notices.screenshotSaved);
         } catch (e) {
             console.warn("screenshot failed", e);
-            this.notifications.error("Screenshot failed.");
+            this.notifications.error(strings().app.notices.screenshotFailed);
         }
     }
 

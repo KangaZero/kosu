@@ -17,15 +17,14 @@ const sensitivity = (v: number): string => `${Number(v.toFixed(2))}x`;
 
 export function inputSection(game: Game, owner: Disposer): SectionDef {
     const s = game.settings;
-    const sensitivityRow = sliderRow("Cursor sensitivity", s.cursorSensitivity, sensitivity, {
+    const labels = strings().settings.input;
+    const sensitivityRow = sliderRow(labels.sensitivity.caption, s.cursorSensitivity, sensitivity, {
         keywords: "speed velocity mouse raw",
-        description:
-            "Applies everywhere, menus included, while High precision mouse is on (a browser can only scale the cursor while it holds the pointer). With raw input, 1x moves the cursor like your system cursor with acceleration off (osu!'s raw input); without it, your system's speed and acceleration times this.",
+        description: labels.sensitivity.description,
     });
-    const rawRow = checkboxRow("Raw input", s.rawInput, {
+    const rawRow = checkboxRow(labels.rawInput.caption, s.rawInput, {
         keywords: "acceleration unadjusted enhance pointer precision",
-        description:
-            "Ignore your operating system's mouse acceleration, like osu!. Fast flicks then travel exactly as far as slow ones, so with macOS's strong default acceleration the cursor can feel slower until you raise the sensitivity. Turn off to keep your system's acceleration (scaled by the sensitivity).",
+        description: labels.rawInput.description,
     });
     // lazer disables sensitivity unless high precision (relative) mode is on.
     owner.add(
@@ -45,42 +44,35 @@ export function inputSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.keyboard,
                 rows: [
-                    keyBindRow("Left button", s.keyLeft, { keywords: "k1 z" }),
-                    keyBindRow("Right button", s.keyRight, { keywords: "k2 x" }),
-                    keyBindRow("Smoke", s.keySmoke, { keywords: "smoke c draw" }),
+                    keyBindRow(labels.leftButton, s.keyLeft, { keywords: "k1 z" }),
+                    keyBindRow(labels.rightButton, s.keyRight, { keywords: "k2 x" }),
+                    keyBindRow(labels.smoke, s.keySmoke, { keywords: "smoke c draw" }),
                 ],
             },
             {
                 title: text.mouse,
                 rows: [
-                    checkboxRow("High precision mouse", s.highPrecisionMouse, {
+                    checkboxRow(labels.highPrecision.caption, s.highPrecisionMouse, {
                         keywords: "raw input relative cursor sensitivity speed velocity pointer lock",
-                        description:
-                            "Takes the pointer so Cursor sensitivity (and Raw input) apply. The game takes the pointer on your next click, in menus too, and draws its own cursor. Esc frees it (and pauses gameplay); click to take it back. Tablets and touch keep absolute positioning.",
-                        tooltip:
-                            "Uses the browser's pointer lock, like lazer's relative mouse mode. In fullscreen, hold Esc to leave.",
+                        description: labels.highPrecision.description,
+                        tooltip: labels.highPrecision.tooltip,
                     }),
                     rawRow,
                     sensitivityRow,
                     dropdownRow(
-                        "Confine mouse cursor to window",
-                        labelledValues(CONFINE_MOUSE_MODES, {
-                            never: "Never",
-                            duringGameplay: "During Gameplay",
-                            always: "Always",
-                        }),
+                        labels.confineMouse.caption,
+                        labelledValues(CONFINE_MOUSE_MODES, labels.confineMouse.options),
                         s.confineMouse,
                         {
                             keywords: "pointer lock capture monitor",
-                            description:
-                                "Keeps the cursor inside the game (pointer lock), moving exactly like your system cursor. High precision mouse always confines it.",
+                            description: labels.confineMouse.description,
                         }
                     ),
-                    checkboxRow("Mouse buttons in gameplay", s.mouseButtons, {
+                    checkboxRow(labels.mouseButtons.caption, s.mouseButtons, {
                         keywords: "click m1 m2",
-                        description: "Turn off to only hit with the keyboard.",
+                        description: labels.mouseButtons.description,
                     }),
-                    checkboxRow("Mouse wheel changes volume in gameplay", s.wheelVolumeInGameplay, {
+                    checkboxRow(labels.wheelVolume, s.wheelVolumeInGameplay, {
                         keywords: "scroll",
                     }),
                 ],

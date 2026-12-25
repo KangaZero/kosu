@@ -6,6 +6,7 @@ import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
 import { textureFromBlob } from "@/graphics/textures";
 import { pickOneFile } from "@/input/PointerLock";
+import { strings } from "@/localisation";
 import type { GameSettings } from "@/settings/Settings";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import {
@@ -16,6 +17,7 @@ import {
     cropRect,
     DEFAULT_PLAYER_NAME,
     MAX_UPLOAD_BYTES,
+    MAX_UPLOAD_MEGABYTES,
     outputSize,
 } from "@/storage/profile";
 import {
@@ -334,14 +336,15 @@ function unsavedGuest(): UserRecord {
 
 /** Decode a picked image file; null (with a reason) when it isn't a usable image. */
 export async function decodeImageFile(file: Blob): Promise<{ image: ImageBitmap } | { error: string }> {
-    if (file.type && !file.type.startsWith("image/")) return { error: "That file is not an image." };
-    if (file.size > MAX_UPLOAD_BYTES) return { error: "That image is too large (20 MB at most)." };
+    const problems = strings().profile.pictureProblems;
+    if (file.type && !file.type.startsWith("image/")) return { error: problems.notImage };
+    if (file.size > MAX_UPLOAD_BYTES) return { error: problems.tooLarge(MAX_UPLOAD_MEGABYTES) };
     try {
         const image = await createImageBitmap(file);
-        if (image.width < 1 || image.height < 1) return { error: "That image is empty." };
+        if (image.width < 1 || image.height < 1) return { error: problems.empty };
         return { image };
     } catch {
-        return { error: "That image could not be read." };
+        return { error: problems.unreadable };
     }
 }
 

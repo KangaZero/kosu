@@ -18,6 +18,8 @@ import {
     overridesFor,
     resolveBindings,
 } from "@/input/bindings";
+import { strings } from "@/localisation";
+import { english } from "@/localisation/en";
 import { buttonRow, INITIAL_CONTROL_WIDTH, SettingsRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
 import { Box } from "@/ui/Box";
@@ -74,7 +76,7 @@ class BindingSlot extends UIComponent {
             e.stopPropagation();
             if (this.binding) this.onClear?.(this);
         });
-        this.tooltip = "Click to change, right-click to clear";
+        this.tooltip = strings().settings.bindings.slotTooltip;
     }
 
     /** Width this slot wants for its label. */
@@ -99,9 +101,13 @@ class BindingSlot extends UIComponent {
     }
 
     private refresh(): void {
-        const t = this.listening ? "press a key…" : this.binding ? bindingLabel(this.binding) : "+";
-        this.text.text = t;
-        fitText(this.text, SLOT_MAX_W - SLOT_LABEL_FIT_MARGIN, t);
+        const shown = this.listening
+            ? strings().settings.bindings.pressKey
+            : this.binding
+              ? bindingLabel(this.binding)
+              : "+";
+        this.text.text = shown;
+        fitText(this.text, SLOT_MAX_W - SLOT_LABEL_FIT_MARGIN, shown);
         this.text.alpha = this.binding || this.listening ? 1 : EMPTY_SLOT_LABEL_ALPHA;
     }
 
@@ -198,7 +204,7 @@ export class ActionBindControl extends UIComponent {
         s.keyBindings.value = overridesFor(bindings);
         if (binding && displaced.length) {
             this.game.notifications.info(
-                `${bindingLabel(binding)} was unbound from ${displaced.map(captionOf).join(", ")}.`
+                strings().settings.bindings.unbound(bindingLabel(binding), displaced.map(captionOf))
             );
         }
     }
@@ -270,16 +276,27 @@ export function actionBindRow(game: Game, action: Action, keywords: string): Set
 
 /** lazer's global key binding sections, plus "reset all". */
 export function actionBindingSubsections(game: Game): SubsectionDef[] {
-    const subsections: SubsectionDef[] = BINDING_SECTIONS.map((section) => ({
-        title: `${section.title} key bindings`,
-        rows: section.actions.map((a) => actionBindRow(game, a.action, `${section.title} ${a.keywords ?? ""}`)),
-    }));
+    const text = strings().settings.bindings;
+    const subsections: SubsectionDef[] = BINDING_SECTIONS.map((section) => {
+        const title = text.sections[section.scope];
+        return {
+            title: text.sectionTitle(title),
+            // English scope names stay searchable in every language, like the rows' keywords.
+            rows: section.actions.map((entry) =>
+                actionBindRow(
+                    game,
+                    entry.action,
+                    `${title} ${english.settings.bindings.sections[section.scope]} ${entry.keywords ?? ""}`
+                )
+            ),
+        };
+    });
     elementAt(subsections, subsections.length - 1).rows.push(
         buttonRow(
-            "Reset all key bindings",
+            text.resetAll,
             () => {
                 game.settings.keyBindings.value = {};
-                game.notifications.info("Key bindings were reset to their defaults.");
+                game.notifications.info(text.resetDone);
             },
             { icon: "rotate", keywords: "restore default hotkeys shortcuts" }
         )

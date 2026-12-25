@@ -5,26 +5,14 @@ import { delay, tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
-import { type Action, type KeyedText, withKeys } from "@/input/bindings";
+import { type Action, withKeys } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { MainMenuScreen } from "@/screens/MainMenuScreen";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { menuSkin } from "@/skin/MenuSkin";
 import { loadMenuFonts } from "@/ui/fonts";
 import { label } from "@/ui/text";
 import { KangaColors } from "@/ui/theme";
-
-/** Tips name the current keys (they can be rebound). */
-const TIPS: readonly KeyedText[] = [
-    (keys) => `Press ${keys("toggleSettings")} anywhere to open settings.`,
-    (keys) => `Press ${keys("toggleBeatmapListing")} to browse and download beatmaps.`,
-    () => "Drag and drop .osz files anywhere to import them.",
-    (keys) => `Press ${keys("toggleMods")} in song select to choose mods, ${keys("random")} for a random beatmap.`,
-    () => "Alt + mouse wheel adjusts the volume from anywhere.",
-    (keys) => `Hold ${keys("quickRetry")} during gameplay to quickly retry.`,
-    () => "Try the WebGPU renderer in Settings → Graphics.",
-    (keys) => `${keys("skip")} skips long intros during gameplay.`,
-    () => "Type anywhere in song select to search your beatmaps.",
-];
 
 /**
  * Logo layout: raised this far (px) above the screen centre; its diameter is
@@ -97,26 +85,31 @@ export class IntroScreen extends Screen {
         );
         this.logo.onClickLogo = () => this.begin();
         this.logo.visualiser.visible = false;
-        this.hint = label(this.isTouch() ? "tap to start" : "click anywhere to start", {
+        const text = strings().menu.intro;
+        this.hint = label(this.isTouch() ? text.tapToStart : text.clickToStart, {
             size: 20,
             weight: "600",
             color: KangaColors.foreground,
             letterSpacing: 2,
         });
         this.hint.anchor.set(ANCHOR_CENTRE);
-        this.welcome = label("welcome", { size: 64, weight: "300", letterSpacing: 18 });
+        this.welcome = label(text.welcome, { size: 64, weight: "300", letterSpacing: 18 });
         this.welcome.anchor.set(ANCHOR_CENTRE);
         this.welcome.alpha = 0;
         this.welcomeSprite.anchor.set(ANCHOR_CENTRE);
         this.welcomeImage.addChild(this.welcomeSprite);
         this.welcomeImage.visible = false;
-        this.disclaimer = label(
-            "kosu is an unofficial, open-source osu!standard client that runs entirely in your browser.\nosu! is a trademark of ppy Pty Ltd. Beatmaps are provided by community mirrors.",
-            { size: 13, weight: "500", color: KangaColors.muted, align: "center", lineHeight: 19 }
-        );
+        this.disclaimer = label(text.disclaimer, {
+            size: 13,
+            weight: "500",
+            color: KangaColors.muted,
+            align: "center",
+            lineHeight: 19,
+        });
         this.disclaimer.anchor.set(ANCHOR_CENTRE, 1);
-        const tip = elementAt(TIPS, Math.floor(Math.random() * TIPS.length));
-        this.tip = label(`Tip: ${withKeys(tip, this.game.input.bindings)}`, {
+        const tips = Object.values(text.tips);
+        const tip = elementAt(tips, Math.floor(Math.random() * tips.length));
+        this.tip = label(text.tip(withKeys(tip, this.game.input.bindings)), {
             size: 15,
             weight: "600",
             color: KangaColors.strokeTo,
@@ -252,7 +245,7 @@ export class IntroScreen extends Screen {
         this.game.background.setDim(1, RESUME_DIM_DURATION);
         this.game.music.pause();
         this.alpha = 1;
-        this.welcome.text = "see you next time!";
+        this.welcome.text = strings().menu.intro.farewell;
         this.game.uiSounds.playSkin(["seeya"]);
         this.welcome.alpha = 0;
         tween(this.welcome, { alpha: 1 }, { duration: 600 });
@@ -261,7 +254,7 @@ export class IntroScreen extends Screen {
             FAREWELL_HOLD_DURATION,
             () => {
                 tween(this.welcome, { alpha: 0 }, { duration: 500 });
-                this.welcome.text = "welcome";
+                this.welcome.text = strings().menu.intro.welcome;
                 this.showWaiting();
             },
             this

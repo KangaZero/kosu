@@ -7,10 +7,11 @@ import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textureFromBlob, textureFromUrl } from "@/graphics/textures";
+import { strings } from "@/localisation";
 import { coverUrl } from "@/online/providers";
 import { AccuracyCircle } from "@/screens/results/AccuracyCircle";
 import { ModPill, PILL_CAPTION_NUDGE, PILL_HEIGHT } from "@/screens/results/ModPill";
-import { easeOutPow, easeOutQuint, formatDate, gaugeTarget } from "@/screens/results/resultsMath";
+import { easeOutPow, easeOutQuint, gaugeTarget } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { DEFAULT_PLAYER_NAME } from "@/storage/profile";
 import { Avatar } from "@/ui/Avatar";
@@ -182,7 +183,8 @@ export class ScorePanel extends UIComponent {
         const diffRow = this.difficultyRow(r.stars ?? selection.diff.stars ?? null, r.version);
         diffRow.position.set(PANEL_W / 2 - diffRow.width / 2, DIFFICULTY_ROW_Y);
         const mapper = label("", { size: 12, weight: "500", color: KangaColors.muted });
-        fitText(mapper, CONTENT_W, `mapped by ${r.creator || "unknown"}`);
+        const text = strings().results;
+        fitText(mapper, CONTENT_W, text.panel.mappedBy(r.creator || text.unknownMapper));
         mapper.anchor.set(ANCHOR_CENTRE, 0);
         mapper.position.set(PANEL_W / 2, MAPPER_Y);
         this.addChild(title, artist, diffRow, mapper);
@@ -215,11 +217,19 @@ export class ScorePanel extends UIComponent {
         const pills = new Container();
         let px = 0;
         if (!r.passed) {
-            const t = label("FAILED", { size: 11, weight: "800", color: ResultsColors.badgeText, letterSpacing: 1.5 });
-            t.anchor.set(ANCHOR_CENTRE);
-            const width = Math.round(t.width + FAILED_PILL_PADDING);
-            t.position.set(width / 2, PILL_HEIGHT / 2 + PILL_CAPTION_NUDGE);
-            pills.addChild(new Graphics().roundRect(0, 0, width, PILL_HEIGHT, 10).fill(KangaStatusColors.danger), t);
+            const failedCaption = label(text.panel.failed, {
+                size: 11,
+                weight: "800",
+                color: ResultsColors.badgeText,
+                letterSpacing: 1.5,
+            });
+            failedCaption.anchor.set(ANCHOR_CENTRE);
+            const width = Math.round(failedCaption.width + FAILED_PILL_PADDING);
+            failedCaption.position.set(width / 2, PILL_HEIGHT / 2 + PILL_CAPTION_NUDGE);
+            pills.addChild(
+                new Graphics().roundRect(0, 0, width, PILL_HEIGHT, 10).fill(KangaStatusColors.danger),
+                failedCaption
+            );
             px = width + FAILED_PILL_GAP;
         }
         for (const m of mods) {
@@ -243,18 +253,18 @@ export class ScorePanel extends UIComponent {
         this.grid(
             [
                 {
-                    title: "ACCURACY",
+                    title: text.panel.accuracy,
                     value: r.accuracy,
                     format: formatAccuracy,
                     color: KangaColors.muted,
                     integer: false,
                 },
                 {
-                    title: "MAX COMBO",
+                    title: text.panel.maxCombo,
                     value: r.maxCombo,
                     format: (v) => `${formatNumber(v)}x`,
                     color: KangaColors.muted,
-                    badge: r.perfect ? "PERFECT" : null,
+                    badge: r.perfect ? text.panel.perfect : null,
                 },
                 // lazer's third top statistic. kosu's estimate of the osu! formula; "-" when unknown.
                 {
@@ -281,7 +291,7 @@ export class ScorePanel extends UIComponent {
         this.grid(
             [
                 {
-                    title: "SLIDER TICKS",
+                    title: text.panel.sliderTicks,
                     value: r.sliderTicksHit,
                     format: (v) => `${int(v)}/${int(r.sliderTicksTotal)}`,
                     color: KangaColors.muted,
@@ -290,7 +300,7 @@ export class ScorePanel extends UIComponent {
                 ...(endsTotal !== undefined
                     ? [
                           {
-                              title: "SLIDER ENDS",
+                              title: text.panel.sliderEnds,
                               value: r.sliderEndsHit ?? 0,
                               format: (v: number) => `${int(v)}/${int(endsTotal)}`,
                               color: KangaColors.muted,
@@ -298,7 +308,7 @@ export class ScorePanel extends UIComponent {
                       ]
                     : []),
                 {
-                    title: "UNSTABLE RATE",
+                    title: text.panel.unstableRate,
                     value: r.unstableRate,
                     format: (v) => v.toFixed(2),
                     color: KangaColors.muted,
@@ -311,7 +321,7 @@ export class ScorePanel extends UIComponent {
 
         // --- footer ----------------------------------------------------------
         const footer = new Container();
-        const date = label(formatDate(r.date), { size: 12, weight: "500", color: KangaColors.muted });
+        const date = label(text.dateTime(r.date), { size: 12, weight: "500", color: KangaColors.muted });
         date.anchor.set(1, 0);
         date.position.set(PANEL_W - PAD, FOOTER_TEXT_Y);
         // Every local score is this device's player: their picture beside the stored name.
@@ -321,7 +331,7 @@ export class ScorePanel extends UIComponent {
         fitText(
             player,
             CONTENT_W - date.width - PLAYER_DATE_GAP - PLAYER_NAME_INDENT,
-            `played by ${r.player || DEFAULT_PLAYER_NAME}`
+            text.panel.playedBy(r.player || DEFAULT_PLAYER_NAME)
         );
         player.position.set(PAD + PLAYER_NAME_INDENT, FOOTER_TEXT_Y);
         footer.addChild(

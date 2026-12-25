@@ -180,7 +180,7 @@ src/
   online/          # beatmap mirror APIs and downloads
   storage/         # IndexedDB and localStorage stores, import of old WebOsu data
   settings/        # the typed, persisted settings
-  localisation/    # UI strings per language (English, Japanese), typed against the English dictionary
+  localisation/    # UI strings: en/ and ja/, one file per area, Japanese typed against the English
   input/           # key bindings, pointer lock, relative pointer input
   ui/              # the in-house UI kit: buttons, text boxes, sliders, dropdowns, scroll containers, tooltips
   core/            # shared building blocks: signals, bindables, tweens, easing, colour, formatting

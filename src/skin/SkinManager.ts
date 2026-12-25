@@ -4,12 +4,21 @@ import { downloadBlob } from "@/core/download";
 import { LatestRequest } from "@/core/LatestRequest";
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import type { NotificationManager } from "@/overlays/notifications/Notifications";
 import { KosuSkinGenerator } from "@/skin/kosu/generate";
 import { DEFAULT_KOSU_SKIN, type KosuSkinOptions, sanitizeKosuSkin } from "@/skin/kosu/options";
 import { LegacySkin } from "@/skin/LegacySkin";
 import { SkinChain, type SkinLayer } from "@/skin/SkinChain";
-import { classifyArchive, exportFilename, isSkinFilename, readSkinArchive, skinId } from "@/skin/SkinImport";
+import {
+    classifyArchive,
+    exportFilename,
+    isSkinFilename,
+    readSkinArchive,
+    SkinArchiveError,
+    skinErrorText,
+    skinId,
+} from "@/skin/SkinImport";
 import type { SkinConfig } from "@/skin/SkinIni";
 import { SkinStore, type StoredSkin } from "@/storage/SkinStore";
 
@@ -272,7 +281,7 @@ export class SkinManager {
         } catch (e) {
             if (signal.aborted) return;
             console.warn(`[skins] loading "${info.name}" failed`, e);
-            host.notifications.error(`Couldn't load the skin "${info.name}", so the default skin is used instead.`);
+            host.notifications.error(strings().skinEditor.imports.loadFailed(info.name));
             host.settings.skin.value = "";
         } finally {
             if (!signal.aborted) this.loading.value = false;
@@ -363,41 +372,42 @@ export class SkinManager {
 
     /** Import with notifications (lazer's "Imported X! Click to view.", which selects it). */
     async importFiles(files: readonly File[]): Promise<StoredSkin[]> {
+        const labels = strings().skinEditor.imports;
         const notes = this.host?.notifications;
-        const n = notes?.progress(`Importing ${files.length} skin${files.length > 1 ? "s" : ""}…`);
-        if (n) n.progress.value = NaN;
-        const ok: StoredSkin[] = [];
+        const notice = notes?.progress(labels.importing(files.length));
+        if (notice) notice.progress.value = NaN;
+        const imported: StoredSkin[] = [];
         const failed: { name: string; error: string }[] = [];
         for (const [index, file] of files.entries()) {
             try {
-                ok.push(await this.importSkin(file, file.name));
-            } catch (e) {
-                failed.push({ name: file.name, error: e instanceof Error ? e.message : String(e) });
+                imported.push(await this.importSkin(file, file.name));
+            } catch (error) {
+                failed.push({ name: file.name, error: skinErrorText(error) });
             }
-            if (n && files.length > 1) n.progress.value = (index + 1) / files.length;
+            if (notice && files.length > 1) notice.progress.value = (index + 1) / files.length;
         }
-        if (n) {
-            if (ok.length) {
-                const firstImported = elementAt(ok, 0);
+        if (notice) {
+            if (imported.length) {
+                const firstImported = elementAt(imported, 0);
                 const text = failed.length
-                    ? `Imported ${ok.length} of ${files.length} skins.`
-                    : ok.length > 1
-                      ? `Imported ${ok.length} skins!`
-                      : `Imported ${firstImported.name}!`;
-                n.complete(`${text} Click to view.`, () => this.selectId(firstImported.id));
+                    ? labels.importedSome(imported.length, files.length)
+                    : imported.length > 1
+                      ? labels.importedMany(imported.length)
+                      : labels.importedOne(firstImported.name);
+                notice.complete(text, () => this.selectId(firstImported.id));
             } else {
-                n.fail("Skin import failed.");
+                notice.fail(labels.failed);
             }
         }
-        for (const f of failed) notes?.error(`${f.name}: ${f.error}`);
-        return ok;
+        for (const failure of failed) notes?.error(labels.fileFailed(failure.name, failure.error));
+        return imported;
     }
 
     /** Download a stored skin as .osk. */
     async exportSkin(id: string): Promise<void> {
         const info = this.store.get(id);
         const blob = info ? await this.store.blob(id) : null;
-        if (!info || !blob) throw new Error("The skin files are missing");
+        if (!info || !blob) throw new SkinArchiveError("filesMissing");
         downloadBlob(new Blob([blob], { type: "application/x-osu-skin" }), exportFilename(info));
     }
 

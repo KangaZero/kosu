@@ -5,7 +5,8 @@ import { type RankedUser, rankedUsersOf } from "@/app/UserStatistics";
 import { LatestRequest } from "@/core/LatestRequest";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
-import { RANKING_SORTS, type RankingRow, type RankingSort, rankingRows } from "@/overlays/rankings/rankingRows";
+import { strings } from "@/localisation";
+import { type RankingRow, type RankingSort, rankingRows, rankingSorts } from "@/overlays/rankings/rankingRows";
 import { Avatar } from "@/ui/Avatar";
 import { Box } from "@/ui/Box";
 import { IconButton } from "@/ui/Button";
@@ -65,10 +66,6 @@ const COLUMN_GAP = 12;
 /** The message line shown while the rankings load or when they fail (px). */
 const MESSAGE_HEIGHT = 40;
 
-/** The message while the rankings are worked out, and when that fails. */
-const LOADING_TEXT = "Working out the rankings\u2026";
-const FAILED_TEXT = "The rankings couldn't be worked out. Close this and try again.";
-
 /** The card's scene label (the e2e finds it by this). */
 export const RANKINGS_CARD_LABEL = "rankings card";
 /** A row's scene label: `ranking <name>`, plus ` (you)` on the current user's (the e2e reads the order by these). */
@@ -87,16 +84,23 @@ interface Column {
     optional: boolean;
 }
 
-/** lazer's performance table columns in the mock's order, with their widths (px); the user column takes what is left. */
-const COLUMNS: readonly Column[] = [
-    { key: "performance", title: "pp", width: 64, optional: false },
-    { key: "accuracy", title: "Accuracy", width: 72, optional: false },
-    { key: "playCount", title: "Play count", width: 76, optional: true },
-    { key: "playTime", title: "Play time", width: 88, optional: true },
-    { key: "gradeSS", title: "SS", width: 36, optional: true },
-    { key: "gradeS", title: "S", width: 36, optional: true },
-    { key: "gradeA", title: "A", width: 36, optional: true },
-];
+/**
+ * lazer's performance table columns in the mock's order, with their widths (px); the user column takes what is
+ * left. A function, so the headings are read in the active language when the table is built; "pp" and the grade
+ * letters are the same in every language.
+ */
+function tableColumns(): readonly Column[] {
+    const titles = strings().listing.rankings.columns;
+    return [
+        { key: "performance", title: "pp", width: 64, optional: false },
+        { key: "accuracy", title: titles.accuracy, width: 72, optional: false },
+        { key: "playCount", title: titles.playCount, width: 76, optional: true },
+        { key: "playTime", title: titles.playTime, width: 88, optional: true },
+        { key: "gradeSS", title: "SS", width: 36, optional: true },
+        { key: "gradeS", title: "S", width: 36, optional: true },
+        { key: "gradeA", title: "A", width: 36, optional: true },
+    ];
+}
 /** The rank column ("#"), left of the user. */
 const RANK_WIDTH = 28;
 
@@ -129,18 +133,19 @@ export class LocalRankingsOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
+        const text = strings().listing.rankings;
         const trophy = icon("trophy", TROPHY_SIZE, KangaColors.strokeFrom);
         trophy.position.set(PAD, PAD);
-        const title = label("Local rankings", { size: TITLE_SIZE, weight: "700", color: KangaColors.foreground });
+        const title = label(text.title, { size: TITLE_SIZE, weight: "700", color: KangaColors.foreground });
         title.position.set(PAD + TROPHY_SIZE + TROPHY_GAP, PAD - (title.height - TROPHY_SIZE) / 2);
-        const subtitle = label("Everyone who plays on this browser, from their scores here", {
+        const subtitle = label(text.subtitle, {
             size: SUBTITLE_SIZE,
             weight: "500",
             color: KangaColors.muted,
         });
         subtitle.position.set(PAD, PAD + SUBTITLE_TOP);
         this.closeButton.onActivate = () => this.hide();
-        this.tabs = new TabStrip(RANKING_SORTS, this.sort, {
+        this.tabs = new TabStrip(rankingSorts(), this.sort, {
             size: TAB_SIZE,
             weight: "600",
             gap: TAB_GAP,
@@ -155,7 +160,7 @@ export class LocalRankingsOverlay extends Overlay {
             this.sort = sort;
             this.buildRows();
         });
-        this.message = label(LOADING_TEXT, {
+        this.message = label(text.loading, {
             size: ROW_SIZE,
             weight: "500",
             color: KangaColors.muted,
@@ -194,13 +199,14 @@ export class LocalRankingsOverlay extends Overlay {
     }
 
     private get visibleColumns(): readonly Column[] {
-        return this.cardWidth < NARROW_WIDTH ? COLUMNS.filter((column) => !column.optional) : COLUMNS;
+        const columns = tableColumns();
+        return this.cardWidth < NARROW_WIDTH ? columns.filter((column) => !column.optional) : columns;
     }
 
     /** Every local user's statistics, recomputed on open and while open when a user or a score changes. */
     private async refresh(): Promise<void> {
         const signal = this.latest.start();
-        if (this.users === null) this.message.text = LOADING_TEXT;
+        if (this.users === null) this.message.text = strings().listing.rankings.loading;
         try {
             const users = await rankedUsersOf(this.game.profile.users.value, this.game);
             if (signal.aborted) return;
@@ -210,7 +216,7 @@ export class LocalRankingsOverlay extends Overlay {
             if (signal.aborted) return;
             console.error("[rankings] computing the local rankings failed", error);
             this.users = null;
-            this.message.text = FAILED_TEXT;
+            this.message.text = strings().listing.rankings.failed;
             this.buildRows();
         }
     }
@@ -244,7 +250,7 @@ export class LocalRankingsOverlay extends Overlay {
             this.headings.addChild(view);
         };
         heading("#", 0, false);
-        heading("User", RANK_WIDTH, false);
+        heading(strings().listing.rankings.columns.user, RANK_WIDTH, false);
         let x = RANK_WIDTH + userWidth;
         for (const column of columns) {
             x += COLUMN_GAP + column.width;

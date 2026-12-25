@@ -7,6 +7,7 @@ import { LegacyFont, LegacySpriteText } from "@/gameplay/hud/SpriteText";
 import { extendedModInfo, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { ModIcon } from "@/overlays/mods/ModIcon";
 import {
     DEFAULT_DIGIT_WIDTH,
@@ -18,7 +19,7 @@ import {
     rankingButtonImage,
     rankingGradeElements,
 } from "@/screens/results/rankingLayout";
-import { easeOutQuint, formatDate } from "@/screens/results/resultsMath";
+import { easeOutQuint } from "@/screens/results/resultsMath";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { modIconElement } from "@/skin/modIcons";
 import { opaqueBounds } from "@/skin/opaqueBounds";
@@ -297,13 +298,14 @@ export class LegacyRanking extends UIComponent {
         const c = new Container();
         const title = label("", { size: 22, weight: "600", shadow: true });
         fitText(title, SONG_TITLE_MAX_WIDTH, `${r.artist} - ${r.title} [${r.version}]`);
-        const mapper = label(`Beatmap by ${r.creator || "unknown"}`, {
+        const text = strings().results;
+        const mapper = label(text.legacy.beatmapBy(r.creator || text.unknownMapper), {
             size: 15,
             weight: "500",
             color: Colors.grayD,
             shadow: true,
         });
-        const player = label(`Played by ${r.player || DEFAULT_PLAYER_NAME} on ${formatDate(r.date)}.`, {
+        const player = label(text.legacy.playedBy(r.player || DEFAULT_PLAYER_NAME, text.dateTime(r.date)), {
             size: 15,
             weight: "500",
             color: Colors.grayD,

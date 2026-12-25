@@ -10,6 +10,9 @@ import { FIXTURE_BEATMAP_FOLDER, packBeatmapFolder } from "../support/beatmapArc
 /** USER_CHIP_LABEL (src/overlays/Toolbar.ts) and DELETE_PROFILE_DATA_LABEL (ProfileOverlay.ts); importing them would load Pixi into Node. */
 const USER_CHIP_LABEL = "user chip";
 const DELETE_PROFILE_DATA_LABEL = "delete profile data";
+/** The user card's export and import rows (their fixed ids in src/overlays/profile/UserCard.ts). */
+const EXPORT_DATA_ROW = "export data";
+const IMPORT_DATA_ROW = "import data";
 /** Lazer's dangerous hold is 500 ms; hold well past it (headless frames are slow). */
 const FULL_HOLD_MS = 1500;
 /** Long enough for a card's elastic pop-in to settle before its buttons are measured. */
@@ -194,7 +197,7 @@ it("exports through the table, and a replace that would lose a score asks twice,
     await addScore(page, "bid:1");
 
     await clickLabelled(page, USER_CHIP_LABEL);
-    await clickLabelled(page, "Export my data…");
+    await clickLabelled(page, EXPORT_DATA_ROW);
     await waitForCard(page, "Export user data");
     const downloading = page.waitForEvent("download");
     await pressDialogButton(page, "Export 1 user");
@@ -204,7 +207,7 @@ it("exports through the table, and a replace that would lose a score asks twice,
     await addScore(page, "bid:2");
     await clickLabelled(page, USER_CHIP_LABEL);
     const choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data…");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     await (await choosing).setFiles(exported);
     await waitForCard(page, "Import user data");
     expect(await dialogTexts(page)).toEqual(expect.arrayContaining(["Update · +0 scores"]));
@@ -265,7 +268,7 @@ it("an imported score claiming more pp than its hits allow on a library map is l
 
     await clickLabelled(page, USER_CHIP_LABEL);
     const choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data…");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     // Note every notice the import posts (a progress notice is gone again by the time the import ends).
     await page.evaluate(() => {
         window.game?.notifications.posted.add((entry) => {
@@ -310,7 +313,7 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
 
     await clickLabelled(page, USER_CHIP_LABEL);
     let choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data…");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     await (await choosing).setFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(file) });
     await waitForCard(page, "Import user data");
     await page.keyboard.press("Enter");
@@ -326,7 +329,7 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
     expect(withPicture).not.toBe(file);
     await clickLabelled(page, USER_CHIP_LABEL);
     choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data…");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     await (await choosing).setFiles({
         name: "pic.json",
         mimeType: "application/json",
@@ -343,7 +346,7 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
     expect(withSetting).not.toBe(withPicture);
     await clickLabelled(page, USER_CHIP_LABEL);
     choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data\u2026");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     await (await choosing).setFiles({
         name: "fps.json",
         mimeType: "application/json",
@@ -363,7 +366,7 @@ it("merging a file with nothing new writes nothing and says so; a damaged file g
 
     await clickLabelled(page, USER_CHIP_LABEL);
     choosing = page.waitForEvent("filechooser");
-    await clickLabelled(page, "Import data…");
+    await clickLabelled(page, IMPORT_DATA_ROW);
     const damaged = file.replace('"accuracy":0.97', '"accuracy":7');
     await (await choosing).setFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from(damaged) });
     await waitForCard(page, "This file can't be imported");

@@ -1,4 +1,5 @@
 import { clamp } from "@/core/math";
+import { strings } from "@/localisation";
 /**
  * The local player's profile rules, kept free of the DOM and Pixi so they
  * can be tested: display name validation (osu!'s 15-character usernames)
@@ -17,7 +18,7 @@ export const COVER_HEIGHT = 300;
 /** Binary size units: bytes per kilobyte, and kilobytes per megabyte. */
 const BINARY_UNIT_FACTOR = 1024;
 /** Uploads larger than this are refused before decoding (MB, then bytes). */
-const MAX_UPLOAD_MEGABYTES = 20;
+export const MAX_UPLOAD_MEGABYTES = 20;
 export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MEGABYTES * BINARY_UNIT_FACTOR * BINARY_UNIT_FACTOR;
 /** The crop editor's zoom range. */
 export const CROP_ZOOM_MIN = 1;
@@ -30,14 +31,13 @@ export type NameCheck = { ok: true; name: string } | { ok: false; name: string; 
  * characters a player sees, so an emoji is one), no control characters.
  */
 export function validatePlayerName(raw: string): NameCheck {
+    const problems = strings().profile.nameProblems;
     const name = raw.replace(/\s+/g, " ").trim();
     const length = [...name].length;
-    if (length === 0) return { ok: false, name, error: "Your name cannot be empty." };
-    if (length > PLAYER_NAME_MAX)
-        return { ok: false, name, error: `Your name can be at most ${PLAYER_NAME_MAX} characters.` };
+    if (length === 0) return { ok: false, name, error: problems.empty };
+    if (length > PLAYER_NAME_MAX) return { ok: false, name, error: problems.tooLong(PLAYER_NAME_MAX) };
     // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting C0/C1 control characters in names is the point
-    if (/[\u0000-\u001f\u007f-\u009f]/.test(name))
-        return { ok: false, name, error: "Your name contains characters that cannot be shown." };
+    if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) return { ok: false, name, error: problems.unprintable };
     return { ok: true, name };
 }
 

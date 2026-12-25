@@ -4,6 +4,7 @@ import { scoreKeyOf } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { RANK_BADGE_W, RankBadge } from "@/screens/select/carousel/RankBadge";
 import { SELECTION_STEPS } from "@/screens/select/carousel/SetPanel";
 import type { FilterEntry } from "@/screens/select/filter";
@@ -178,7 +179,7 @@ export class DiffPanel extends UIComponent {
         fitText(
             this.mapper,
             Math.max(MAPPER_MIN_WIDTH, this._w - MAPPER_RESERVED_WIDTH - this.version.width - TEXT_LEFT),
-            `mapped by ${this.entry?.set.creator ?? ""}`
+            strings().songSelect.mappedBy(this.entry?.set.creator ?? "")
         );
         this.mapper.position.set(TEXT_LEFT + this.version.width + INLINE_GAP, MAPPER_TOP);
         // Best local grade, then the star pill + ten-star row on the second line.

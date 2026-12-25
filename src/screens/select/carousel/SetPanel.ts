@@ -4,6 +4,7 @@ import type { Game } from "@/app/Game";
 import { lerpColor } from "@/core/color";
 import { LatestRequest } from "@/core/LatestRequest";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import type { FilterEntry } from "@/screens/select/filter";
 import { coverFill, shadeGradient } from "@/screens/select/visuals";
 import { fitText, label } from "@/ui/text";
@@ -86,7 +87,7 @@ export class SetPanel extends UIComponent {
         this.title = label("", { size: 21, weight: "700", color: KangaColors.foreground, shadow: true });
         this.artist = label("", { size: 15, weight: "600", color: KangaColors.foreground, shadow: true });
         this.mapper = label("", { size: 12, weight: "500", color: KangaColors.muted, shadow: true });
-        this.badge = label("VIDEO", { size: 10, weight: "800", color: KangaColors.background });
+        this.badge = label(strings().songSelect.videoBadge, { size: 10, weight: "800", color: KangaColors.background });
         this.hoverWash.alpha = 0;
         this.hoverWash.tint = KangaColors.strokeMid;
         this.addChild(
@@ -152,12 +153,12 @@ export class SetPanel extends UIComponent {
     }
 
     private layoutTexts(): void {
-        const e = this.entry;
-        if (!e || !this.title) return;
-        const maxW = Math.min(this._w - TEXT_RESERVED_WIDTH, TEXT_MAX_WIDTH);
-        fitText(this.title, maxW, e.set.title);
-        fitText(this.artist, maxW, e.set.artist);
-        fitText(this.mapper, maxW, `mapped by ${e.set.creator}`);
+        const entry = this.entry;
+        if (!entry || !this.title) return;
+        const maxWidth = Math.min(this._w - TEXT_RESERVED_WIDTH, TEXT_MAX_WIDTH);
+        fitText(this.title, maxWidth, entry.set.title);
+        fitText(this.artist, maxWidth, entry.set.artist);
+        fitText(this.mapper, maxWidth, strings().songSelect.mappedBy(entry.set.creator));
         this.title.position.set(TEXT_LEFT, TITLE_TOP);
         this.artist.position.set(TEXT_LEFT, ARTIST_TOP);
         this.mapper.position.set(TEXT_LEFT + this.artist.width + MAPPER_GAP, MAPPER_TOP);

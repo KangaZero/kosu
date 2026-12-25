@@ -16,9 +16,32 @@ import { LruCache } from "@/core/LruCache";
 import { once } from "@/core/once";
 import { Signal } from "@/core/Signal";
 import { elementAt, isRecord } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
+import { english } from "@/localisation/en";
 import { type AppDatabase, openAppDatabase } from "@/storage/idb";
 import { type LegacySource, migrateOnce, readLegacyData } from "@/storage/legacy";
 import { beatmapKeyOf } from "@/storage/ScoreStore";
+
+/** Why a beatmap file couldn't be imported or opened. */
+export type BeatmapFileProblem = "notArchive" | "noOsuFiles" | "noStandardDifficulties" | "filesMissing";
+
+/**
+ * A beatmap file problem the player can be told about. Its message stays
+ * English for logs; {@link beatmapFileErrorText} words it in the active language.
+ */
+export class BeatmapFileError extends Error {
+    override readonly name = "BeatmapFileError";
+
+    constructor(readonly problem: BeatmapFileProblem) {
+        super(english.app.import.problems[problem]);
+    }
+}
+
+/** What to show for an import or load failure: a {@link BeatmapFileError} in the UI's language, else the error's own message. */
+export function beatmapFileErrorText(error: unknown): string {
+    if (error instanceof BeatmapFileError) return strings().app.import.problems[error.problem];
+    return error instanceof Error ? error.message : String(error);
+}
 
 /** The library key of a set imported for an osu! beatmap set id. */
 export const onlineSetKey = (onlineSetId: number): string => `osu-${onlineSetId}`;
@@ -301,10 +324,10 @@ export class BeatmapLibrary {
         try {
             archive = await OszArchive.open(data);
         } catch {
-            throw new Error("Not a valid .osz archive");
+            throw new BeatmapFileError("notArchive");
         }
         const osuFiles = archive.osuFiles();
-        if (!osuFiles.length) throw new Error("No .osu files in archive");
+        if (!osuFiles.length) throw new BeatmapFileError("noOsuFiles");
 
         const texts: string[] = [];
         const parsed: { file: string; data: BeatmapData }[] = [];
@@ -318,7 +341,7 @@ export class BeatmapLibrary {
             }
         }
         const std = parsed.filter((p) => p.data.general.mode === 0 && p.data.hitObjects.length > 0);
-        if (!std.length) throw new Error("No osu!standard difficulties");
+        if (!std.length) throw new BeatmapFileError("noStandardDifficulties");
 
         const first = elementAt(std, 0).data;
         const metaSetId = std.map((p) => p.data.metadata.beatmapSetId).find((id) => id > 0);
@@ -408,13 +431,13 @@ export class BeatmapLibrary {
         const failed: { name: string; error: string }[] = [];
         for (const file of files) {
             if (!/\.(osz|zip)$/i.test(file.name)) {
-                failed.push({ name: file.name, error: "Not an .osz file" });
+                failed.push({ name: file.name, error: strings().app.import.notOsz });
                 continue;
             }
             try {
                 ok.push(await this.importOsz(file, { filename: file.name }));
-            } catch (e) {
-                failed.push({ name: file.name, error: e instanceof Error ? e.message : String(e) });
+            } catch (error) {
+                failed.push({ name: file.name, error: beatmapFileErrorText(error) });
             }
         }
         return { ok, failed };
@@ -427,8 +450,7 @@ export class BeatmapLibrary {
         const p = (async () => {
             const database = await this.database();
             const blob = await database.store("blobs").get(key);
-            if (!(blob instanceof Blob))
-                throw new Error("Beatmap files are missing; re-import or re-download this set");
+            if (!(blob instanceof Blob)) throw new BeatmapFileError("filesMissing");
             return OszArchive.open(blob);
         })();
         // Failed opens must not stay cached.

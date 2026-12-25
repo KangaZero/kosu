@@ -8,6 +8,8 @@ import { expect, test as it, type Page } from "@playwright/test";
 /** USER_CHIP_LABEL (src/overlays/Toolbar.ts) and RANKINGS_CARD_LABEL (LocalRankingsOverlay.ts); importing them would load Pixi into Node. */
 const USER_CHIP_LABEL = "user chip";
 const RANKINGS_CARD_LABEL = "rankings card";
+/** The user card's rankings row (its fixed id in src/overlays/profile/UserCard.ts). */
+const LOCAL_RANKINGS_ROW = "local rankings";
 /**
  * A small phone: the UI scales down to 0.6 (App's auto scale), so 360 CSS px
  * is 600 logical px and the card is narrower than 600, which drops Play count
@@ -115,7 +117,7 @@ it("opens from the user card, sorts by the picked tab and marks the current user
     await seedScores(page);
 
     await clickLabelled(page, USER_CHIP_LABEL);
-    await clickLabelled(page, "Local rankings");
+    await clickLabelled(page, LOCAL_RANKINGS_ROW);
     await expect
         .poll(() => rowLabels(page), { timeout: WAIT_MS })
         .toEqual(["ranking Mira", `ranking ${currentName} (you)`]);

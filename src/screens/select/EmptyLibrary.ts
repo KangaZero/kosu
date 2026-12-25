@@ -1,5 +1,6 @@
 import { Container, Graphics, type Text, type Texture } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { Button } from "@/ui/Button";
 import { brandGradient } from "@/ui/brandGradient";
 import { icon } from "@/ui/icons";
@@ -62,20 +63,21 @@ export class EmptyLibraryState extends UIComponent {
             .circle(0, 0, RING_RADIUS)
             .fill(KangaColors.card)
             .stroke({ width: RING_WIDTH, fill: brandGradient("diagonal") });
-        this.title = label("Your library is empty", {
+        const text = strings().songSelect.emptyLibrary;
+        this.title = label(text.title, {
             size: 32,
             weight: "700",
             align: "center",
             color: KangaColors.foreground,
         });
-        this.body = label("Download beatmaps from the online listing,\nor import .osz files you already have.", {
+        this.body = label(text.body, {
             size: 17,
             weight: "500",
             color: KangaColors.muted,
             align: "center",
             lineHeight: 26,
         });
-        this.browse = new Button("Browse beatmaps", {
+        this.browse = new Button(text.browse, {
             color: "brand",
             icon: "download",
             width: BUTTON_WIDTH,
@@ -83,7 +85,7 @@ export class EmptyLibraryState extends UIComponent {
             fontSize: 18,
             driftTexture,
         });
-        this.importFiles = new Button("Import .osz", {
+        this.importFiles = new Button(text.importFiles, {
             color: KangaColors.strokeFrom,
             icon: "fileImport",
             width: BUTTON_WIDTH,
@@ -92,7 +94,7 @@ export class EmptyLibraryState extends UIComponent {
             driftTexture,
         });
         this.hintIcon = icon("upload", HINT_ICON_SIZE, KangaColors.muted);
-        this.hint = label("Tip: drag and drop .osz files anywhere onto this window to import them.", {
+        this.hint = label(text.hint, {
             size: 14,
             weight: "500",
             color: KangaColors.muted,

@@ -18,7 +18,7 @@ import {
     componentInfo,
     elementBounds,
     elementCorners,
-    HUD_COMPONENTS,
+    HUD_COMPONENT_TYPES,
     type HudElementLayout,
     type HudLayout,
     MAX_SCALE,
@@ -45,6 +45,7 @@ import { playfieldFrame } from "@/gameplay/playfieldFrame";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { textureFromBlob } from "@/graphics/textures";
 import { type Action, actionLabel } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { PREVIEW_LEAD_IN_MS, PreviewSimulation } from "@/screens/edit/previewSimulation";
 import { Box } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
@@ -178,12 +179,25 @@ const GUIDE_COLOUR = KangaColors.strokeTo;
 /** The selection's corner handles and the origin dot. */
 const HANDLE_COLOUR = KangaColors.strokeFrom;
 
-/** Leaderboard rows for the preview (lazer's skin editor shows sample data too). */
-const SAMPLE_SCORES: LeaderboardSource[] = [
-    { player: "Player A", score: 2_430_000, accuracy: 0.9871, maxCombo: 812, date: 0 },
-    { player: "Player B", score: 1_870_000, accuracy: 0.9652, maxCombo: 604, date: 0 },
-    { player: "Player C", score: 940_000, accuracy: 0.941, maxCombo: 377, date: 0 },
-];
+/** The editor's shortcuts, by key name (key names stay in code, see `onKeyDown`). */
+const EDITOR_KEYS = {
+    noSnap: "Shift",
+    remove: "Del",
+    undo: "Ctrl+Z",
+    redo: "Ctrl+Y",
+    save: "Ctrl+S",
+    back: "Esc",
+} as const;
+
+/** Leaderboard rows for the preview (lazer's skin editor shows sample data too), named in the active language. */
+function sampleScores(): LeaderboardSource[] {
+    const samplePlayer = strings().skinEditor.samplePlayer;
+    return [
+        { player: samplePlayer("A"), score: 2_430_000, accuracy: 0.9871, maxCombo: 812, date: 0 },
+        { player: samplePlayer("B"), score: 1_870_000, accuracy: 0.9652, maxCombo: 604, date: 0 },
+        { player: samplePlayer("C"), score: 940_000, accuracy: 0.941, maxCombo: 377, date: 0 },
+    ];
+}
 
 /** The stand-in beatmap: how many objects, the first one's time (ms), one per beat of this length (ms). */
 const SAMPLE_OBJECT_COUNT = 150;
@@ -213,16 +227,17 @@ function sampleBeatmap(): PlayableBeatmap {
                 : `${x},${y},${t},1,0,0:0:0:0:`
         );
     }
+    const sampleLabels = strings().skinEditor.sampleBeatmap;
     const text = [
         "osu file format v14",
         "[General]",
         "AudioFilename: none.mp3",
         "Mode: 0",
         "[Metadata]",
-        "Title:Sample beatmap",
+        `Title:${sampleLabels.title}`,
         "Artist:kosu",
         "Creator:kosu",
-        "Version:Preview",
+        `Version:${sampleLabels.version}`,
         "[Difficulty]",
         "HPDrainRate:5",
         "CircleSize:4",
@@ -399,10 +414,10 @@ export class SkinEditorScreen extends Screen {
     private readonly props = new Container();
     private readonly undoButton = toolbarIconButton("undo");
     private readonly redoButton = toolbarIconButton("redo");
-    private readonly resetButton = new Button("Reset to default", { color: KangaColors.strokeFrom, fontSize: 13 });
-    private readonly revertButton = new Button("Revert", { color: KangaColors.strokeFrom, fontSize: 13 });
-    private readonly saveButton = new Button("Save", { color: "brand", fontSize: 13, weight: "700" });
-    private readonly closeButton = new Button("Close", { color: KangaColors.border, fontSize: 13 });
+    private readonly resetButton: Button;
+    private readonly revertButton: Button;
+    private readonly saveButton: Button;
+    private readonly closeButton: Button;
 
     private hud: HUDOverlay | null = null;
     private sim: PreviewSimulation | null = null;
@@ -439,11 +454,16 @@ export class SkinEditorScreen extends Screen {
 
     constructor() {
         super();
-        this.title = label("Skin layout editor", { size: 18, weight: "700" });
+        const labels = strings().skinEditor;
+        this.resetButton = new Button(labels.toolbar.reset, { color: KangaColors.strokeFrom, fontSize: 13 });
+        this.revertButton = new Button(labels.toolbar.revert, { color: KangaColors.strokeFrom, fontSize: 13 });
+        this.saveButton = new Button(labels.toolbar.save, { color: "brand", fontSize: 13, weight: "700" });
+        this.closeButton = new Button(labels.toolbar.close, { color: KangaColors.border, fontSize: 13 });
+        this.title = label(labels.title, { size: 18, weight: "700" });
         this.subtitle = label("", { size: 13, weight: "500", color: KangaColors.muted });
         this.hint = label("", { size: 12, weight: "500", color: KangaColors.muted });
         this.hint.anchor.set(ANCHOR_CENTRE, 0);
-        this.loadingText = label("Loading preview…", { size: 16, weight: "600", color: KangaColors.muted });
+        this.loadingText = label(labels.loadingPreview, { size: 16, weight: "600", color: KangaColors.muted });
         this.loadingText.anchor.set(ANCHOR_CENTRE);
     }
 
@@ -458,15 +478,16 @@ export class SkinEditorScreen extends Screen {
         this.hitLayer.on("pointerupoutside", this.onUp, this);
         this.overlay.eventMode = "none";
 
-        this.undoButton.tooltip = "Undo (Ctrl+Z)";
-        this.redoButton.tooltip = "Redo (Ctrl+Y)";
+        const labels = strings().skinEditor;
+        this.undoButton.tooltip = labels.toolbar.undo(EDITOR_KEYS.undo);
+        this.redoButton.tooltip = labels.toolbar.redo(EDITOR_KEYS.redo);
         this.undoButton.onActivate = () => this.undo();
         this.redoButton.onActivate = () => this.redo();
-        this.resetButton.tooltip = "Go back to the skin's built-in layout (save to keep it)";
+        this.resetButton.tooltip = labels.toolbar.resetTooltip;
         this.resetButton.onActivate = () => this.resetToDefault();
-        this.revertButton.tooltip = "Undo every change since the last save";
+        this.revertButton.tooltip = labels.toolbar.revertTooltip;
         this.revertButton.onActivate = () => this.revert();
-        this.saveButton.tooltip = "Save this layout for the skin (Ctrl+S)";
+        this.saveButton.tooltip = labels.toolbar.saveTooltip(EDITOR_KEYS.save);
         this.saveButton.onActivate = () => this.save();
         this.closeButton.onActivate = () => this.requestExit();
         this.topBar.addChild(
@@ -547,7 +568,7 @@ export class SkinEditorScreen extends Screen {
             () => window.removeEventListener("keydown", shiftKeys),
             () => window.removeEventListener("keyup", shiftKeys)
         );
-        this.hint.text = `Drag to move (Shift: no snapping) · drag a corner to scale · arrows nudge · Del removes · Ctrl+Z / Ctrl+Y · Ctrl+S saves · ${actionLabel(g.input.bindings, "toggleSkinEditor")} or Esc closes`;
+        this.hint.text = labels.hint({ ...EDITOR_KEYS, toggle: actionLabel(g.input.bindings, "toggleSkinEditor") });
         void this.loadPreview();
     }
 
@@ -630,7 +651,7 @@ export class SkinEditorScreen extends Screen {
             editor: true,
         });
         this.hud = hud;
-        hud.setLeaderboardScores(SAMPLE_SCORES);
+        hud.setLeaderboardScores(sampleScores());
         this.previewRoot.addChildAt(hud, this.previewRoot.getChildIndex(this.frameMask));
         this.sim = new PreviewSimulation(beatmap);
         hud.layout(this._w, this._h);
@@ -729,15 +750,15 @@ export class SkinEditorScreen extends Screen {
         this.pendingCommit.flush();
         hudLayouts().set(this.skinId, this.builtIn ? null : this.working);
         this.savedKey = snapshotKey(this.snapshot());
-        const name = this.skinName;
+        const savedLabels = strings().skinEditor.saved;
         this.game.notifications.success(
-            this.builtIn ? `${name} uses its built-in HUD layout again.` : `Saved the HUD layout for ${name}.`
+            this.builtIn ? savedLabels.builtIn(this.skinName) : savedLabels.custom(this.skinName)
         );
         this.refreshTop();
     }
 
     private get skinName(): string {
-        return this.game.skins.currentInfo.value?.name ?? "kosu (default skin)";
+        return this.game.skins.currentInfo.value?.name ?? strings().skinEditor.defaultSkinName;
     }
 
     private requestExit(): void {
@@ -747,12 +768,13 @@ export class SkinEditorScreen extends Screen {
             this.exit();
             return;
         }
+        const dialogLabels = strings().skinEditor.unsavedDialog;
         void this.game.dialog
             .confirm({
-                title: "Save layout changes?",
-                text: `You have unsaved changes to the HUD layout of ${this.skinName}.`,
-                confirmText: "Save and close",
-                cancelText: "Discard changes",
+                title: dialogLabels.title,
+                text: dialogLabels.text(this.skinName),
+                confirmText: dialogLabels.confirm,
+                cancelText: dialogLabels.cancel,
                 icon: "brush",
             })
             .then((ok) => {
@@ -1077,7 +1099,7 @@ export class SkinEditorScreen extends Screen {
 
     private refreshTop(): void {
         const dirty = this.dirty;
-        this.subtitle.text = `${this.skinName} · ${this.builtIn ? "built-in layout" : "custom layout"}${dirty ? " · unsaved changes" : ""}`;
+        this.subtitle.text = strings().skinEditor.subtitle(this.skinName, this.builtIn, dirty);
         this.undoButton.enabled = this.history.canUndo;
         this.redoButton.enabled = this.history.canRedo;
         this.undoButton.alpha = this.undoButton.enabled ? 1 : DISABLED_ALPHA;
@@ -1098,23 +1120,29 @@ export class SkinEditorScreen extends Screen {
             c.addChild(t);
             y += LIST_HEADING_HEIGHT;
         };
-        head("Components");
+        const labels = strings().skinEditor.list;
+        head(labels.components);
         const elements = this.working?.elements ?? [];
         for (const el of elements.toReversed()) {
             const comp = this.hud?.components.find((x) => x.id === el.id);
             const hiddenBySettings = !!comp && !comp.allowed();
-            const name = componentInfo(el.type).name + (el.id !== el.type ? ` (${el.id.split("-").pop()})` : "");
+            const componentName = componentInfo(el.type).name;
+            const copyNumber = el.id.split("-").pop();
+            const name =
+                el.id !== el.type && copyNumber !== undefined
+                    ? labels.numbered(componentName, copyNumber)
+                    : componentName;
             const row = new ListRow(name, {
                 selected: el.id === this.selectedId,
                 dim: !el.visible || hiddenBySettings,
-                tooltip: hiddenBySettings ? "Hidden by the HUD settings (Settings → Gameplay → HUD)" : undefined,
+                tooltip: hiddenBySettings ? labels.hiddenBySettings : undefined,
                 icons: [
                     {
                         name: el.visible ? "eye" : "eyeSlash",
-                        tooltip: el.visible ? "Hide" : "Show",
+                        tooltip: el.visible ? labels.hide : labels.show,
                         onClick: () => this.toggleVisible(el.id),
                     },
-                    { name: "trash", tooltip: "Remove", onClick: () => this.removeComponent(el.id) },
+                    { name: "trash", tooltip: labels.remove, onClick: () => this.removeComponent(el.id) },
                 ],
             });
             row.onActivate = () => this.select(el.id);
@@ -1124,14 +1152,14 @@ export class SkinEditorScreen extends Screen {
             y += ROW_H + 2;
         }
         if (!elements.length) {
-            const empty = label("No components. Add some below.", { size: 13, color: KangaColors.muted });
+            const empty = label(labels.empty, { size: 13, color: KangaColors.muted });
             empty.position.set(TEXT_INSET, y + EMPTY_NOTE_TOP);
             c.addChild(empty);
             y += EMPTY_NOTE_HEIGHT;
         }
         y += 10;
-        head("Add component");
-        for (const info of HUD_COMPONENTS) {
+        head(labels.addComponent);
+        for (const info of HUD_COMPONENT_TYPES.map(componentInfo)) {
             const row = new ListRow(info.name, { leading: "plus", tooltip: info.description });
             row.onActivate = () => this.addComponent(info.type);
             row.resize(w, ROW_H);
@@ -1148,19 +1176,23 @@ export class SkinEditorScreen extends Screen {
         const w = RIGHT_W - PAD * 2;
         let y = 0;
         const el = this.entry(this.selectedId);
+        const labels = strings().skinEditor.properties;
         if (!el) {
-            const t = heading("Selected component");
-            this.props.addChild(t);
-            const help = label(
-                'Click a component in the preview (or the list) to select it.\n\nDrag to move it; it snaps to the screen edges and centre (hold Shift to move freely). Drag a corner to resize it.\n\nLayouts are saved per skin. "Reset to default" goes back to the skin\'s built-in layout.',
-                { size: 13, weight: "500", color: KangaColors.foreground, wrap: w, lineHeight: 18 }
-            );
+            const title = heading(labels.selectedComponent);
+            this.props.addChild(title);
+            const help = label(labels.help, {
+                size: 13,
+                weight: "500",
+                color: KangaColors.foreground,
+                wrap: w,
+                lineHeight: 18,
+            });
             help.y = HELP_TEXT_TOP;
             this.props.addChild(help);
             return;
         }
         const info = componentInfo(el.type);
-        const head = heading("Selected component");
+        const head = heading(labels.selectedComponent);
         this.props.addChild(head);
         y += PROPS_HEADING_HEIGHT;
         const name = label(info.name, { size: 17, weight: "700" });
@@ -1179,7 +1211,7 @@ export class SkinEditorScreen extends Screen {
         y += desc.height + PROPS_GAP;
         const comp = this.hud?.components.find((x) => x.id === el.id);
         if (comp && !comp.allowed()) {
-            const note = label("Hidden by the HUD settings (Settings → Gameplay → HUD).", {
+            const note = label(labels.hiddenBySettings, {
                 size: 12,
                 weight: "600",
                 color: KangaStatusColors.warning,
@@ -1203,35 +1235,41 @@ export class SkinEditorScreen extends Screen {
         };
         add(
             new Dropdown<Anchor | "closest">(
-                [{ value: "closest", label: "Closest" }, ...ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) }))],
+                [
+                    { value: "closest", label: labels.closest },
+                    ...ANCHORS.map((anchor) => ({ value: anchor, label: anchorLabel(anchor) })),
+                ],
                 this.anchorB
             ),
             DROPDOWN_HEIGHT,
-            "Anchor"
+            labels.anchor
         );
         add(
             new Dropdown<Anchor>(
-                ANCHORS.map((a) => ({ value: a, label: anchorLabel(a) })),
+                ANCHORS.map((anchor) => ({ value: anchor, label: anchorLabel(anchor) })),
                 this.originB
             ),
             DROPDOWN_HEIGHT,
-            "Origin"
+            labels.origin
         );
         add(new Slider("X", this.xB, { format: (v) => v.toFixed(1), keyStep: 1 }), SLIDER_HEIGHT);
         add(new Slider("Y", this.yB, { format: (v) => v.toFixed(1), keyStep: 1 }), SLIDER_HEIGHT);
-        add(new Slider("Scale", this.scaleB, { format: formatMultiplier, keyStep: SCALE_STEP }), SLIDER_HEIGHT);
-        add(new Slider("Rotation", this.rotationB, { format: (v) => `${v.toFixed(0)}°`, keyStep: 1 }), SLIDER_HEIGHT);
-        add(new Checkbox("Visible", this.visibleB), CHECKBOX_HEIGHT);
+        add(new Slider(labels.scale, this.scaleB, { format: formatMultiplier, keyStep: SCALE_STEP }), SLIDER_HEIGHT);
+        add(
+            new Slider(labels.rotation, this.rotationB, { format: (degrees) => `${degrees.toFixed(0)}°`, keyStep: 1 }),
+            SLIDER_HEIGHT
+        );
+        add(new Checkbox(labels.visible, this.visibleB), CHECKBOX_HEIGHT);
         const half = (w - PROPS_GAP) / 2;
-        const front = new Button("Bring to front", { color: KangaColors.strokeFrom, fontSize: 12 });
+        const front = new Button(labels.bringToFront, { color: KangaColors.strokeFrom, fontSize: 12 });
         front.onActivate = () => this.reorder(el.id, true);
         front.resize(half, ORDER_BUTTON_HEIGHT).position.set(0, y);
-        const back = new Button("Send to back", { color: KangaColors.strokeFrom, fontSize: 12 });
+        const back = new Button(labels.sendToBack, { color: KangaColors.strokeFrom, fontSize: 12 });
         back.onActivate = () => this.reorder(el.id, false);
         back.resize(half, ORDER_BUTTON_HEIGHT).position.set(half + PROPS_GAP, y);
         this.props.addChild(front, back);
         y += ORDER_BUTTON_HEIGHT + PROPS_GAP;
-        const remove = new Button("Remove component", { color: UiColors.danger, fontSize: 13, icon: "trash" });
+        const remove = new Button(labels.removeComponent, { color: UiColors.danger, fontSize: 13, icon: "trash" });
         remove.onActivate = () => this.removeComponent(el.id);
         remove.resize(w, REMOVE_BUTTON_HEIGHT).position.set(0, y);
         this.props.addChild(remove);

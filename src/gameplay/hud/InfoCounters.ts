@@ -2,6 +2,7 @@ import { type BitmapText, Container, type Text } from "pixi.js";
 import { Easing } from "@/core/easing";
 import { formatStars } from "@/core/format";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import { counterText, fitText, label } from "@/ui/text";
 import { Colors, KangaColors, starColor } from "@/ui/theme";
 
@@ -60,12 +61,13 @@ export class BeatmapInfoDisplay extends Container {
         const title = label("", { size: 22, weight: "700", shadow: true });
         fitText(title, INFO_WIDTH, `${info.artist} - ${info.title}`);
         const diff = label("", { size: 16, weight: "600", color: KangaColors.muted, shadow: true });
-        fitText(diff, INFO_WIDTH, `[${info.version}] mapped by ${info.creator}`);
+        const text = strings().player.beatmapInfo;
+        fitText(diff, INFO_WIDTH, text.mappedBy(info.version, info.creator));
         diff.y = DIFFICULTY_LINE_Y;
         const parts: string[] = [];
         if (info.stars !== null) parts.push(`★ ${formatStars(info.stars)}`);
         if (info.mods.length) parts.push(`+${info.mods.join("")}`);
-        const stats = label(parts.join("   ") || "No mods", {
+        const stats = label(parts.join("   ") || text.noMods, {
             size: 16,
             weight: "700",
             color: info.stars !== null ? starColor(info.stars) : KangaColors.muted,

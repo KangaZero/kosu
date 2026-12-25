@@ -5,10 +5,33 @@
 
 import { archiveFilePaths, OszArchive } from "@/beatmap/archive";
 import { safeFilename } from "@/core/download";
+import { strings } from "@/localisation";
+import { english } from "@/localisation/en";
 import { parseSkinIni, type SkinConfig } from "@/skin/SkinIni";
 
 /** What an archive holds: a skin, a beatmap set, or neither. */
 export type ArchiveKind = "skin" | "beatmap" | "unknown";
+
+/** Why a skin archive was refused or can't be read. */
+export type SkinArchiveProblem = "invalidArchive" | "beatmapNotSkin" | "noSkinIni" | "emptyArchive" | "filesMissing";
+
+/**
+ * A skin archive kosu refuses, by reason. Its message stays English for logs;
+ * {@link skinErrorText} words it in the active language where it is shown.
+ */
+export class SkinArchiveError extends Error {
+    override readonly name = "SkinArchiveError";
+
+    constructor(readonly problem: SkinArchiveProblem) {
+        super(english.skinEditor.imports.problems[problem]);
+    }
+}
+
+/** What to show the player for a failed skin import or export, in the active language. */
+export function skinErrorText(error: unknown): string {
+    if (error instanceof SkinArchiveError) return strings().skinEditor.imports.problems[error.problem];
+    return error instanceof Error ? error.message : String(error);
+}
 
 /** Name and author shown in the skin dropdown. */
 export interface SkinMetadata {
@@ -116,12 +139,12 @@ export async function readSkinArchive(data: Blob | Uint8Array, filename: string)
     try {
         archive = await OszArchive.open(data);
     } catch {
-        throw new Error("Not a valid skin archive");
+        throw new SkinArchiveError("invalidArchive");
     }
     if (classifyArchive(archive.files, filename) !== "skin") {
-        throw new Error(archive.osuFiles().length ? "This is a beatmap, not a skin" : "No skin.ini in archive");
+        throw new SkinArchiveError(archive.osuFiles().length ? "beatmapNotSkin" : "noSkinIni");
     }
-    if (!archive.files.length) throw new Error("The skin archive is empty");
+    if (!archive.files.length) throw new SkinArchiveError("emptyArchive");
     let config: SkinConfig = {};
     const ini = findSkinIni(archive.files);
     if (ini) {

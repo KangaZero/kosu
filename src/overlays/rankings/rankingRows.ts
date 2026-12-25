@@ -6,21 +6,22 @@
  */
 import type { RankedUser } from "@/app/UserStatistics";
 import { formatNumber, formatPlayTime } from "@/core/format";
-import type { Labelled } from "@/core/labelled";
+import { type Labelled, labelledValues } from "@/core/labelled";
 import type { UserStatisticsSnapshot } from "@/gameplay/userStatistics";
+import { strings } from "@/localisation";
 import { formatProfileAccuracy } from "@/overlays/profile/profileRows";
 import type { UserId } from "@/storage/users";
 
 /** What the table is sorted by (the plan's four tabs; lazer's performance table sorts by pp). */
 export type RankingSort = "performance" | "rankedScore" | "accuracy" | "playTime";
 
-/** The sort tabs in their order, with their captions (plan PR 4 mock). */
-export const RANKING_SORTS: readonly Labelled<RankingSort>[] = [
-    { value: "performance", label: "Performance" },
-    { value: "rankedScore", label: "Ranked score" },
-    { value: "accuracy", label: "Accuracy" },
-    { value: "playTime", label: "Play time" },
-];
+/** The sort tabs in their order (plan PR 4 mock). */
+const RANKING_SORTS = ["performance", "rankedScore", "accuracy", "playTime"] as const satisfies readonly RankingSort[];
+
+/** The sort tabs with their captions in the active language. */
+export function rankingSorts(): Labelled<RankingSort>[] {
+    return labelledValues(RANKING_SORTS, strings().listing.rankings.sorts);
+}
 
 /** One table row as text, in the mock's column order. */
 export interface RankingRow {

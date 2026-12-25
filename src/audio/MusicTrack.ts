@@ -49,6 +49,7 @@ import {
 import { Easing } from "@/core/easing";
 import { Signal } from "@/core/Signal";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { strings } from "@/localisation";
 
 const SMOOTH_SNAP_MS = 30;
 const SMOOTH_HALF_LIFE_MS = 100;
@@ -257,9 +258,7 @@ export class MusicTrack {
                     posoffset: this.posoffsetMs,
                 });
                 console.error("audio clock NaN; components:", info);
-                MusicTrack.diagnostics.emit(
-                    `Audio clock glitch detected (${info}). If the game misbehaves, please report this.`
-                );
+                MusicTrack.diagnostics.emit(strings().app.audio.clockGlitch(info));
             }
             return this.lastGood;
         }
@@ -579,9 +578,7 @@ export class MusicTrack {
 
     private reportPitchFallback(reason: unknown): void {
         console.warn("Pitch-preserving rate adjustment unavailable; falling back.", reason ?? "");
-        MusicTrack.diagnostics.emit(
-            "Pitch-preserving speed is unavailable in this browser; DT/HT audio will change pitch."
-        );
+        MusicTrack.diagnostics.emit(strings().app.audio.pitchFallback);
     }
 
     private startSource(when: number, offset: number): void {

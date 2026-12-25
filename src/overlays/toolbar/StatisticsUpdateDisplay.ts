@@ -3,6 +3,7 @@ import type { Game } from "@/app/Game";
 import { formatPerformance } from "@/core/format";
 import { lerp } from "@/core/math";
 import { delay, type Tween, tween } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import {
     formatPerformanceDelta,
     type PerformanceUpdate,
@@ -57,7 +58,11 @@ export class StatisticsUpdateDisplay extends UIComponent {
 
     constructor(game: Game, height: number) {
         super();
-        this.title = label("Performance", { size: TITLE_SIZE, weight: "600", color: KangaColors.muted });
+        this.title = label(strings().profile.statisticsUpdate.title, {
+            size: TITLE_SIZE,
+            weight: "600",
+            color: KangaColors.muted,
+        });
         this.value = counterText("", { size: VALUE_SIZE, color: KangaColors.foreground });
         this.delta = counterText("", { size: VALUE_SIZE });
         this.title.position.set(TEXT_INSET, TITLE_TOP);

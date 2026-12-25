@@ -63,14 +63,17 @@ export const PALETTES: Record<Exclude<PaletteId, "custom">, readonly number[]> =
 };
 // biome-ignore-end lint/style/noMagicNumbers: end of the palette table.
 
-export const CURSOR_COLOURS: readonly { value: number; label: string }[] = [
-    { value: 0xff66aa, label: "Pink" },
-    { value: 0xffffff, label: "White" },
-    { value: 0x66ccff, label: "Sky" },
-    { value: 0xffcc22, label: "Yellow" },
-    { value: 0xb388ff, label: "Lavender" },
-    { value: 0x88ff66, label: "Lime" },
-    { value: 0xff4455, label: "Red" },
+/** The cursor colours, each named by an id the dictionary (`@/localisation`) words per language. */
+export type CursorColourName = "pink" | "white" | "sky" | "yellow" | "lavender" | "lime" | "red";
+
+export const CURSOR_COLOURS: readonly { value: number; name: CursorColourName }[] = [
+    { value: 0xff66aa, name: "pink" },
+    { value: 0xffffff, name: "white" },
+    { value: 0x66ccff, name: "sky" },
+    { value: 0xffcc22, name: "yellow" },
+    { value: 0xb388ff, name: "lavender" },
+    { value: 0x88ff66, name: "lime" },
+    { value: 0xff4455, name: "red" },
 ];
 
 export const PRESETS: Record<PresetId, KosuSkinOptions> = {

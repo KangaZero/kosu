@@ -11,6 +11,8 @@
  */
 
 import { isOneOf } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
+
 export type Action =
     | "back"
     | "select"
@@ -108,84 +110,79 @@ export const ACTIONS = Object.keys(DEFAULT_BINDINGS) as Action[];
 /** Where an action is live; bindings only conflict within one scope. */
 export type BindingScope = "global" | "audio" | "songSelect" | "inGame" | "replay";
 
+/** One section of the key binding settings; its title and action names live in the dictionary (`@/localisation`). */
 export interface BindingSection {
-    title: string;
     scope: BindingScope;
-    actions: { action: Action; caption: string; keywords?: string }[];
+    actions: { action: Action; keywords?: string }[];
 }
 
 /** lazer's key binding sections (GlobalActionKeyBindingsSection). */
 export const BINDING_SECTIONS: readonly BindingSection[] = [
     {
-        title: "Global",
         scope: "global",
         actions: [
-            { action: "back", caption: "Back", keywords: "escape exit" },
-            { action: "select", caption: "Select", keywords: "enter confirm" },
-            { action: "up", caption: "Select previous" },
-            { action: "down", caption: "Select next" },
-            { action: "left", caption: "Select previous group" },
-            { action: "right", caption: "Select next group" },
-            { action: "pageUp", caption: "Page up" },
-            { action: "pageDown", caption: "Page down" },
-            { action: "home", caption: "First item" },
-            { action: "end", caption: "Last item" },
-            { action: "toggleSettings", caption: "Toggle settings" },
-            { action: "toggleNotifications", caption: "Toggle notifications" },
-            { action: "toggleBeatmapListing", caption: "Toggle beatmap listing", keywords: "osu!direct download" },
-            { action: "toggleNowPlaying", caption: "Toggle now playing overlay", keywords: "music" },
-            { action: "toggleSkinEditor", caption: "Toggle skin editor", keywords: "hud layout" },
-            { action: "toggleFps", caption: "Toggle FPS counter" },
-            { action: "screenshot", caption: "Take screenshot" },
-            { action: "fullscreen", caption: "Toggle fullscreen" },
-            { action: "deleteItem", caption: "Delete selected" },
+            { action: "back", keywords: "escape exit" },
+            { action: "select", keywords: "enter confirm" },
+            { action: "up" },
+            { action: "down" },
+            { action: "left" },
+            { action: "right" },
+            { action: "pageUp" },
+            { action: "pageDown" },
+            { action: "home" },
+            { action: "end" },
+            { action: "toggleSettings" },
+            { action: "toggleNotifications" },
+            { action: "toggleBeatmapListing", keywords: "osu!direct download" },
+            { action: "toggleNowPlaying", keywords: "music" },
+            { action: "toggleSkinEditor", keywords: "hud layout" },
+            { action: "toggleFps" },
+            { action: "screenshot" },
+            { action: "fullscreen" },
+            { action: "deleteItem" },
         ],
     },
     {
-        title: "Audio",
         scope: "audio",
         actions: [
-            { action: "volumeUp", caption: "Increase volume" },
-            { action: "volumeDown", caption: "Decrease volume" },
-            { action: "toggleMute", caption: "Toggle mute" },
-            { action: "musicPlay", caption: "Play / pause", keywords: "music" },
-            { action: "musicNext", caption: "Next track", keywords: "music" },
-            { action: "musicPrev", caption: "Previous track", keywords: "music" },
+            { action: "volumeUp" },
+            { action: "volumeDown" },
+            { action: "toggleMute" },
+            { action: "musicPlay", keywords: "music" },
+            { action: "musicNext", keywords: "music" },
+            { action: "musicPrev", keywords: "music" },
         ],
     },
     {
-        title: "Song Select",
         scope: "songSelect",
         actions: [
-            { action: "toggleMods", caption: "Toggle mod select", keywords: "mods" },
-            { action: "random", caption: "Next random", keywords: "random" },
-            { action: "randomRewind", caption: "Previous random", keywords: "random rewind" },
-            { action: "toggleBeatmapOptions", caption: "Toggle beatmap options" },
-            { action: "deselectAllMods", caption: "Deselect all mods", keywords: "mods clear reset" },
+            { action: "toggleMods", keywords: "mods" },
+            { action: "random", keywords: "random" },
+            { action: "randomRewind", keywords: "random rewind" },
+            { action: "toggleBeatmapOptions" },
+            { action: "deselectAllMods", keywords: "mods clear reset" },
         ],
     },
     {
-        title: "In Game",
         scope: "inGame",
         actions: [
-            { action: "skip", caption: "Skip cutscene", keywords: "intro break" },
-            { action: "quickRetry", caption: "Quick retry (hold)", keywords: "restart" },
-            { action: "quickExit", caption: "Quick exit (hold)", keywords: "quit" },
-            { action: "pauseGameplay", caption: "Pause gameplay" },
-            { action: "toggleInGameInterface", caption: "Toggle in-game interface", keywords: "hud" },
-            { action: "toggleInGameLeaderboard", caption: "Toggle in-game leaderboard", keywords: "scoreboard" },
-            { action: "increaseOffset", caption: "Increase offset", keywords: "beatmap offset timing" },
-            { action: "decreaseOffset", caption: "Decrease offset", keywords: "beatmap offset timing" },
+            { action: "skip", keywords: "intro break" },
+            { action: "quickRetry", keywords: "restart" },
+            { action: "quickExit", keywords: "quit" },
+            { action: "pauseGameplay" },
+            { action: "toggleInGameInterface", keywords: "hud" },
+            { action: "toggleInGameLeaderboard", keywords: "scoreboard" },
+            { action: "increaseOffset", keywords: "beatmap offset timing" },
+            { action: "decreaseOffset", keywords: "beatmap offset timing" },
         ],
     },
     {
-        title: "Replay",
         scope: "replay",
         actions: [
-            { action: "togglePauseReplay", caption: "Pause / resume replay" },
-            { action: "seekReplayBackward", caption: "Seek replay backward" },
-            { action: "seekReplayForward", caption: "Seek replay forward" },
-            { action: "toggleReplaySettings", caption: "Toggle replay settings", keywords: "playback speed controls" },
+            { action: "togglePauseReplay" },
+            { action: "seekReplayBackward" },
+            { action: "seekReplayForward" },
+            { action: "toggleReplaySettings", keywords: "playback speed controls" },
         ],
     },
 ];
@@ -299,12 +296,9 @@ export function bindAction(bindings: Bindings, action: Action, slot: number, bin
     return { bindings: next, displaced };
 }
 
+/** The action's name in the page's language. */
 export function captionOf(action: Action): string {
-    for (const s of BINDING_SECTIONS) {
-        const a = s.actions.find((x) => x.action === action);
-        if (a) return a.caption;
-    }
-    return action;
+    return strings().actions[action];
 }
 
 /** KeyboardEvent.code prefixes that codeLabel strips. */

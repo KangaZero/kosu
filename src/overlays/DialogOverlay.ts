@@ -5,6 +5,7 @@ import { Bindable } from "@/core/Bindable";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { Box, drawRoundedRect } from "@/ui/Box";
 import { Button } from "@/ui/Button";
 import { brandGradient } from "@/ui/brandGradient";
@@ -233,7 +234,7 @@ export class DialogOverlay extends Overlay {
             danger: options.danger === true,
             buttons: [
                 { kind: options.danger ? "danger" : "primary", id: CONFIRM_CHOICE, text: options.confirmText },
-                { kind: "cancel", text: options.cancelText ?? "Cancel" },
+                { kind: "cancel", text: options.cancelText ?? strings().app.dialog.cancel },
             ],
             content: undefined,
             width: WIDTH,
@@ -253,7 +254,7 @@ export class DialogOverlay extends Overlay {
             danger: false,
             buttons: [
                 { kind: "primary", id: CONFIRM_CHOICE, text: options.confirmText },
-                { kind: "cancel", text: options.cancelText ?? "Cancel" },
+                { kind: "cancel", text: options.cancelText ?? strings().app.dialog.cancel },
             ],
             content: undefined,
             width: WIDTH,

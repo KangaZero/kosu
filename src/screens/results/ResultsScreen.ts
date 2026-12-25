@@ -8,6 +8,7 @@ import type { ReplayInfo } from "@/gameplay/replay/Replay";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { isSOrBetter, isSsGrade } from "@/gameplay/scoring/grades";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { LEGACY_T_END, LEGACY_T_GRADE, LegacyRanking } from "@/screens/results/LegacyRanking";
 import { importedSkinElement, legacyRankingSource, rankingGradeElements } from "@/screens/results/rankingLayout";
 import { easeOutQuint } from "@/screens/results/resultsMath";
@@ -206,7 +207,7 @@ export class ResultsScreen extends Screen {
         // The footer's back button already returns to song select (lazer has just Retry and the replay here).
         // The stable screen has the skin's ranking-retry / ranking-replay; ours stand in for any it lacks.
         if (this.options.allowRetry !== false && !this.legacy?.skinnedRetry) {
-            this.retryButton = new Button("Retry", {
+            this.retryButton = new Button(strings().results.retry, {
                 color: "brand",
                 icon: "retry",
                 driftTexture,
@@ -217,7 +218,7 @@ export class ResultsScreen extends Screen {
             this.buttons.addChild(this.retryButton);
         }
         if (this.options.replay && !this.legacy?.skinnedReplay) {
-            this.replayButton = new Button("Watch replay", {
+            this.replayButton = new Button(strings().results.watchReplay, {
                 color: KangaColors.strokeFrom,
                 icon: "circlePlay",
                 driftTexture,

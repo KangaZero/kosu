@@ -2,6 +2,7 @@ import { Container, Graphics, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { formatPerformance } from "@/core/format";
 import { tween } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import { formatProfileAccuracy } from "@/overlays/profile/profileRows";
 import { addUser, switchUser } from "@/overlays/profile/userActions";
 import { exportUsers, importUserData } from "@/overlays/profile/userDataFlows";
@@ -125,13 +126,15 @@ export class UserCard extends UIComponent {
         this.label = USER_CARD_LABEL;
         this.eventMode = "static";
         const { profile } = game;
+        const common = strings().profile.common;
+        const text = strings().profile.card;
         const innerWidth = CARD_WIDTH - PAD * 2;
         this.addChild(this.background);
 
         const avatar = new Avatar(HEADER_AVATAR, profile.avatar, { radius: HEADER_AVATAR_RADIUS });
         avatar.position.set(PAD, PAD);
         const name = label("", { size: NAME_SIZE, weight: "700", color: KangaColors.foreground });
-        const subtitle = label("Local player", { size: SMALL_SIZE, weight: "600", color: KangaColors.muted });
+        const subtitle = label(common.localPlayer, { size: SMALL_SIZE, weight: "600", color: KangaColors.muted });
         const textX = PAD + HEADER_AVATAR + HEADER_GAP;
         name.position.set(textX, PAD);
         subtitle.position.set(textX, PAD + SUBTITLE_TOP);
@@ -140,8 +143,8 @@ export class UserCard extends UIComponent {
 
         let y = PAD + HEADER_AVATAR + STATS_GAP;
         const columnWidth = innerWidth / 2;
-        const performance = this.stat("Local pp", PAD, y);
-        const accuracy = this.stat("Accuracy", PAD + columnWidth, y);
+        const performance = this.stat(common.localPp, PAD, y);
+        const accuracy = this.stat(common.accuracy, PAD + columnWidth, y);
         this.disposer.add(
             game.statistics.current.bind((statistics) => {
                 performance.text = statistics ? formatPerformance(statistics.performance.pp) : "—";
@@ -151,13 +154,13 @@ export class UserCard extends UIComponent {
         y += STATS_HEIGHT + BUTTON_GAP;
 
         const buttonWidth = (innerWidth - BUTTON_GAP) / 2;
-        const view = new Button("View profile", {
+        const view = new Button(common.viewProfile, {
             color: "brand",
             width: buttonWidth,
             height: BUTTON_HEIGHT,
             fontSize: BUTTON_SIZE,
         });
-        const edit = new Button("Edit profile", {
+        const edit = new Button(common.editProfile, {
             color: KangaColors.border,
             width: buttonWidth,
             height: BUTTON_HEIGHT,
@@ -187,12 +190,12 @@ export class UserCard extends UIComponent {
         this.addChild(list);
         y += list.h;
 
-        const add = this.actionRow("user", "Add user…", innerWidth);
+        const add = this.actionRow("user", text.addUser, "add user", innerWidth);
         add.position.set(PAD, y);
         add.enabled = users.length < MAX_USERS;
-        if (!add.enabled) add.tooltip = `kosu holds up to ${MAX_USERS} users on one browser.`;
+        if (!add.enabled) add.tooltip = text.userLimit(MAX_USERS);
         add.onActivate = () => this.closeThen(() => void addUser(game));
-        const rankings = this.actionRow("trophy", "Local rankings", innerWidth);
+        const rankings = this.actionRow("trophy", text.localRankings, "local rankings", innerWidth);
         rankings.position.set(PAD, y + ROW_HEIGHT);
         rankings.onActivate = () => this.closeThen(() => game.openRankings());
         this.addChild(add, rankings);
@@ -201,11 +204,11 @@ export class UserCard extends UIComponent {
         const dataDivider = new Graphics().rect(PAD, y, innerWidth, 1).fill(KangaColors.border);
         this.addChild(dataDivider);
         y += DIVIDER_GAP;
-        const exportRow = this.actionRow("download", "Export my data…", innerWidth);
+        const exportRow = this.actionRow("download", text.exportData, "export data", innerWidth);
         exportRow.position.set(PAD, y);
         exportRow.onActivate = () => this.closeThen(() => void exportUsers(game));
         y += ROW_HEIGHT;
-        const importRow = this.actionRow("fileImport", "Import data…", innerWidth);
+        const importRow = this.actionRow("fileImport", text.importData, "import data", innerWidth);
         importRow.position.set(PAD, y);
         importRow.onActivate = () => this.closeThen(() => void importUserData(game));
         this.addChild(exportRow, importRow);
@@ -224,8 +227,11 @@ export class UserCard extends UIComponent {
         return value;
     }
 
-    /** A line that runs an action: a muted icon where a user's avatar would be, then its caption. */
-    private actionRow(glyph: IconName, caption: string, width: number): UserRow {
+    /**
+     * A line that runs an action: a muted icon where a user's avatar would be, then its caption.
+     * `id` is its scene label, fixed English so tools and the browser tests find it in every language.
+     */
+    private actionRow(glyph: IconName, caption: string, id: string, width: number): UserRow {
         const content = new Container();
         const symbol = icon(glyph, ROW_SIZE, KangaColors.muted);
         symbol.position.set((ROW_AVATAR - symbol.width) / 2, (ROW_HEIGHT - symbol.height) / 2);
@@ -233,7 +239,7 @@ export class UserCard extends UIComponent {
         text.position.set(ROW_AVATAR + ROW_AVATAR_GAP, (ROW_HEIGHT - text.height) / 2);
         content.addChild(symbol, text);
         const row = new UserRow(content, width);
-        row.label = caption;
+        row.label = id;
         return row;
     }
 

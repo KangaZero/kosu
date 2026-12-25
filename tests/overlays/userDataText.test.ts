@@ -1,16 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_LOCALE, setActiveLocale, strings } from "@/localisation";
 import {
-    continueCaption,
     countAfter,
-    exportCaption,
     importDoneText,
     importResultText,
     mayAddUser,
-    nothingNewText,
     olderBackupLine,
-    ppLoweredText,
-    settingsImportedText,
-    settingsOptionText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import type { UserRecord } from "@/storage/users";
@@ -23,11 +18,18 @@ const LOCAL: UserRecord = {
     createdAt: Date.UTC(2026, 0, 1),
 };
 
+/** The cards' words in the active language. */
+function text() {
+    return strings().profile.userData;
+}
+
 describe("user data card copy", () => {
+    afterEach(() => setActiveLocale(DEFAULT_LOCALE));
+
     it("captions follow the selection count", () => {
-        expect(exportCaption(1)).toBe("Export 1 user");
-        expect(exportCaption(3)).toBe("Export 3 users");
-        expect(continueCaption(0)).toBe("Continue with 0 users");
+        expect(text().exportCaption(1)).toBe("Export 1 user");
+        expect(text().exportCaption(3)).toBe("Export 3 users");
+        expect(text().continueCaption(0)).toBe("Continue with 0 users");
     });
 
     it("flags the limit only when the ticked rows could pass it", () => {
@@ -57,26 +59,26 @@ describe("user data card copy", () => {
     });
 
     it("writes the plan's nothing-new notification", () => {
-        expect(nothingNewText(188, 902)).toBe(
+        expect(text().nothingNew(188, 902)).toBe(
             "Nothing new in this file: you already have all 188 scores and 902 plays."
         );
     });
 
     it("counts the settings an import would change, and says what it did with them", () => {
-        expect(settingsOptionText(4)).toBe("Also import settings \u00b7 4 differ from yours");
-        expect(settingsOptionText(1)).toBe("Also import settings \u00b7 1 differs from yours");
-        expect(settingsImportedText(4)).toBe("4 settings imported; your scores and plays were already up to date.");
-        expect(settingsImportedText(1)).toBe("1 setting imported; your scores and plays were already up to date.");
+        expect(text().settingsOption(4)).toBe("Also import settings \u00b7 4 differ from yours");
+        expect(text().settingsOption(1)).toBe("Also import settings \u00b7 1 differs from yours");
+        expect(text().settingsImported(4)).toBe("4 settings imported; your scores and plays were already up to date.");
+        expect(text().settingsImported(1)).toBe("1 setting imported; your scores and plays were already up to date.");
         const merged = { name: "Kanga", mode: "merge", scoresAdded: 3, newAvatar: false, newCover: false } as const;
         expect(importDoneText([merged], 4)).toBe("Imported 1 user: Kanga (+3 scores). 4 settings changed.");
         expect(importDoneText([merged], 1)).toBe("Imported 1 user: Kanga (+3 scores). 1 setting changed.");
     });
 
     it("warns how many imported scores had their pp lowered", () => {
-        expect(ppLoweredText(1)).toBe(
+        expect(text().ppLowered(1)).toBe(
             "1 score claimed more pp than its hits are worth on your copy of the beatmap; lowered to that."
         );
-        expect(ppLoweredText(1200)).toMatch(/^1,200 scores claimed more pp than their hits are worth/);
+        expect(text().ppLowered(1200)).toMatch(/^1,200 scores claimed more pp than their hits are worth/);
     });
 
     it("shows a replace's loss with a minus sign", () => {
@@ -107,5 +109,23 @@ describe("user data card copy", () => {
         expect(
             importDoneText([{ name: "Kanga", mode: "merge", scoresAdded: 2, newAvatar: true, newCover: true }], 0)
         ).toBe("Imported 1 user: Kanga (+2 scores, new picture and banner).");
+    });
+
+    it("words an import's summary and backup dates in Japanese", () => {
+        setActiveLocale("ja");
+        expect(
+            importDoneText(
+                [
+                    { name: "Mira", mode: "add", scoresAdded: 31, newAvatar: true, newCover: false },
+                    { name: "Kanga", mode: "merge", scoresAdded: 2, newAvatar: true, newCover: true },
+                ],
+                4
+            )
+        ).toBe(
+            "ユーザー 2 人をインポートしました：Mira（新規）、Kanga（スコア +2 件、新しいプロフィール画像とバナー）。設定 4 件を変更しました。"
+        );
+        expect(olderBackupLine(Date.UTC(2026, 11, 3), Date.UTC(2026, 11, 21, 20))).toBe(
+            "このバックアップは12月3日のものです。その後もプレイしています（最後のプレイ：12月21日）。"
+        );
     });
 });

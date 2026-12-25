@@ -2,6 +2,7 @@ import { type FederatedPointerEvent, type FederatedWheelEvent, Graphics, Matrix,
 import { BindableNumber } from "@/core/Bindable";
 import { formatMultiplier } from "@/core/format";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import { CROP_ZOOM_MAX, CROP_ZOOM_MIN, type CropRect, cropRect, panCrop } from "@/storage/profile";
 import { Slider } from "@/ui/Slider";
 import { label } from "@/ui/text";
@@ -57,8 +58,9 @@ export class AvatarCropper extends UIComponent {
         super();
         this.texture = Texture.from(image);
         this.centre = { x: image.width / 2, y: image.height / 2 };
-        this.slider = new Slider("Zoom", this.zoom, { format: formatMultiplier });
-        this.hint = label("Drag to move the picture, scroll or use the slider to zoom.", {
+        const text = strings().profile.overlay;
+        this.slider = new Slider(text.zoom, this.zoom, { format: formatMultiplier });
+        this.hint = label(text.cropHint, {
             size: 12,
             weight: "500",
             color: KangaColors.muted,

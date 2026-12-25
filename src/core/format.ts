@@ -7,6 +7,7 @@ import {
     MILLISECONDS_PER_SECOND,
     PERCENT_PER_UNIT,
 } from "@/core/units";
+import { strings } from "@/localisation";
 
 /** Absorbs float error: 0.29 × 10 000 is 2899.9999…, which must still floor to 2900. */
 const FLOAT_TOLERANCE = 1e-6;
@@ -127,27 +128,43 @@ const SECONDS_PER_YEAR = SECONDS_PER_DAY * DAYS_PER_YEAR;
 
 /** Total play time as osu-web's profile shows it: "5d 7h 42m" (whole minutes; days and hours only once reached). */
 export function formatPlayTime(milliseconds: number): string {
+    const units = strings().app.time;
     const played = Math.max(0, milliseconds);
     const days = Math.floor(played / MILLISECONDS_PER_DAY);
     const hours = Math.floor((played % MILLISECONDS_PER_DAY) / MILLISECONDS_PER_HOUR);
     const minutes = Math.floor((played % MILLISECONDS_PER_HOUR) / MILLISECONDS_PER_MINUTE);
-    const parts = [days > 0 ? `${days}d` : "", days > 0 || hours > 0 ? `${hours}h` : "", `${minutes}m`];
+    const parts = [
+        days > 0 ? units.days(days) : "",
+        days > 0 || hours > 0 ? units.hours(hours) : "",
+        units.minutes(minutes),
+    ];
     return parts.filter((part) => part !== "").join(" ");
+}
+
+/** The unit an age is counted in: the coarsest that fits. */
+type AgeUnit = "minutes" | "hours" | "days" | "months" | "years";
+
+/** How long ago, as a count of its coarsest unit, or null under a minute. */
+function ageOf(elapsedMs: number): { readonly unit: AgeUnit; readonly count: number } | null {
+    const seconds = Math.max(0, elapsedMs / MILLISECONDS_PER_SECOND);
+    if (seconds < SECONDS_PER_MINUTE) return null;
+    if (seconds < SECONDS_PER_HOUR) return { unit: "minutes", count: Math.floor(seconds / SECONDS_PER_MINUTE) };
+    if (seconds < SECONDS_PER_DAY) return { unit: "hours", count: Math.floor(seconds / SECONDS_PER_HOUR) };
+    if (seconds < SECONDS_PER_MONTH) return { unit: "days", count: Math.floor(seconds / SECONDS_PER_DAY) };
+    if (seconds < SECONDS_PER_YEAR) return { unit: "months", count: Math.floor(seconds / SECONDS_PER_MONTH) };
+    return { unit: "years", count: Math.floor(seconds / SECONDS_PER_YEAR) };
 }
 
 /** How long ago, compactly: "now", "5m", "3h", "2d", "4mo", "1y". */
 export function formatAge(elapsedMs: number): string {
-    const seconds = Math.max(0, elapsedMs / MILLISECONDS_PER_SECOND);
-    if (seconds < SECONDS_PER_MINUTE) return "now";
-    if (seconds < SECONDS_PER_HOUR) return `${Math.floor(seconds / SECONDS_PER_MINUTE)}m`;
-    if (seconds < SECONDS_PER_DAY) return `${Math.floor(seconds / SECONDS_PER_HOUR)}h`;
-    if (seconds < SECONDS_PER_MONTH) return `${Math.floor(seconds / SECONDS_PER_DAY)}d`;
-    if (seconds < SECONDS_PER_YEAR) return `${Math.floor(seconds / SECONDS_PER_MONTH)}mo`;
-    return `${Math.floor(seconds / SECONDS_PER_YEAR)}y`;
+    const units = strings().app.time;
+    const age = ageOf(elapsedMs);
+    return age ? units[age.unit](age.count) : units.now;
 }
 
 /** How long ago, as a phrase: "just now", "5m ago", "2d ago". */
 export function formatTimeAgo(elapsedMs: number): string {
-    const age = formatAge(elapsedMs);
-    return age === "now" ? "just now" : `${age} ago`;
+    const units = strings().app.time;
+    const age = ageOf(elapsedMs);
+    return age ? units.ago(units[age.unit](age.count)) : units.justNow;
 }

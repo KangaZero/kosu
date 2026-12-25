@@ -1,6 +1,7 @@
 import { formatOffsetMs } from "@/core/format";
 import { clamp } from "@/core/math";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 /**
  * lazer's BeatmapOffsetControl maths: per-beatmap offsets and the
  * "Calibrate using last play" suggestion from a play's hit errors.
@@ -61,9 +62,11 @@ export function canCalibrate(current: number, suggestion: OffsetSuggestion | nul
 
 /** "12.3 ms late" / "4.0 ms early" / "on time". */
 export function describeAverage(average: number): string {
-    const v = Math.abs(average);
-    if (v < ON_TIME_THRESHOLD_MS) return "right on time";
-    return `${v.toFixed(1)} ms ${average > 0 ? "late" : "early"}`;
+    const text = strings().player.offset;
+    const distance = Math.abs(average);
+    if (distance < ON_TIME_THRESHOLD_MS) return text.onTime;
+    const milliseconds = distance.toFixed(1);
+    return average > 0 ? text.late(milliseconds) : text.early(milliseconds);
 }
 
 /** "+3.5 ms" / "0 ms" / "-2.0 ms". */

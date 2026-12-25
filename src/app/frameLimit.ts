@@ -8,6 +8,7 @@
  */
 import { elementAt } from "@/core/typeHelpers";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
+import { strings } from "@/localisation";
 
 export const FRAME_LIMIT_VSYNC = 0;
 export const FRAME_LIMIT_UNLIMITED = -1;
@@ -58,8 +59,13 @@ export function isFrameLimit(v: number): boolean {
 export function limitHz(limit: number, refreshHz: number): number {
     if (limit === FRAME_LIMIT_VSYNC) return refreshHz;
     if (limit === FRAME_LIMIT_UNLIMITED) return Infinity;
-    if (limit < 0) return refreshHz * -limit;
+    if (limit < 0) return refreshHz * refreshFactor(limit);
     return limit;
+}
+
+/** The multiple of the refresh rate a refresh-multiple limit stands for (it is stored as minus its factor). */
+function refreshFactor(limit: number): number {
+    return -limit;
 }
 
 export interface FrameEnvironment {
@@ -136,14 +142,16 @@ export function refreshFromIntervals(intervals: readonly number[]): number {
     return Math.round(MILLISECONDS_PER_SECOND / median);
 }
 
-/** Display names for the limiter's choices, in menu order. */
+/** The refresh-rate multiples, in menu order (each stored as minus its factor). */
+const REFRESH_MULTIPLES = [FRAME_LIMIT_2X, FRAME_LIMIT_4X, FRAME_LIMIT_8X] as const;
+
+/** Display names for the limiter's choices, in menu order, in the page's language. */
 export function frameLimitOptions(): { value: number; label: string }[] {
+    const text = strings().settings.graphics.frameLimiter;
     return [
-        { value: FRAME_LIMIT_VSYNC, label: "VSync" },
-        { value: FRAME_LIMIT_2X, label: "2× refresh rate" },
-        { value: FRAME_LIMIT_4X, label: "4× refresh rate" },
-        { value: FRAME_LIMIT_8X, label: "8× refresh rate" },
-        { value: FRAME_LIMIT_UNLIMITED, label: "Unlimited" },
-        ...FIXED_FRAME_LIMITS.map((v) => ({ value: v, label: `${v} fps` })),
+        { value: FRAME_LIMIT_VSYNC, label: text.vsync },
+        ...REFRESH_MULTIPLES.map((value) => ({ value, label: text.refreshMultiple(refreshFactor(value)) })),
+        { value: FRAME_LIMIT_UNLIMITED, label: text.unlimited },
+        ...FIXED_FRAME_LIMITS.map((fps) => ({ value: fps, label: text.fixed(fps) })),
     ];
 }

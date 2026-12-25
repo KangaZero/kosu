@@ -5,6 +5,7 @@ import type { BeatmapCollection } from "@/beatmap/collections";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { collections } from "@/storage/Collections";
 import { Box } from "@/ui/Box";
 import { IconButton } from "@/ui/Button";
@@ -96,7 +97,7 @@ class CollectionRow extends UIComponent {
     constructor(readonly collection: BeatmapCollection | null) {
         super();
         this.box = new TextBox({
-            placeholder: collection ? "" : "Create a new collection",
+            placeholder: collection ? "" : strings().songSelect.collections.newPlaceholder,
             color: KangaColors.card,
             alpha: 1,
             border: KangaColors.border,
@@ -114,11 +115,11 @@ class CollectionRow extends UIComponent {
     }
 
     refresh(): void {
-        const c = this.collection;
-        this.countText.visible = !!c;
-        if (c) {
-            this.countText.text = `${c.items.length} item${c.items.length === 1 ? "" : "s"}`;
-            if (!this.box.isFocused) this.box.setValue(c.name, false);
+        const collection = this.collection;
+        this.countText.visible = !!collection;
+        if (collection) {
+            this.countText.text = strings().songSelect.collections.items(collection.items.length);
+            if (!this.box.isFocused) this.box.setValue(collection.name, false);
         }
     }
 
@@ -154,11 +155,12 @@ export class ManageCollectionsDialog extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
-        this.title = label("Manage collections", { size: 26, weight: "500", color: KangaColors.foreground });
+        const text = strings().songSelect.collections;
+        this.title = label(text.title, { size: 26, weight: "500", color: KangaColors.foreground });
         this.title.anchor.set(ANCHOR_CENTRE);
         this.closeButton = new IconButton("close", { size: 34, color: KangaColors.foreground });
         this.closeButton.onActivate = () => this.hide();
-        this.emptyText = label("No collections yet. Name one below to create it.", {
+        this.emptyText = label(text.empty, {
             size: 14,
             weight: "500",
             color: KangaColors.muted,
@@ -229,35 +231,36 @@ export class ManageCollectionsDialog extends Overlay {
         return row;
     }
 
-    private async deleteCollection(c: BeatmapCollection): Promise<void> {
-        if (c.items.length > 0) {
-            const ok = await this.game.dialog.confirm({
-                title: "Confirm deletion of",
-                text: `${c.name} (${c.items.length} beatmap${c.items.length === 1 ? "" : "s"})`,
-                confirmText: "Yes, delete it",
-                cancelText: "No, keep it",
+    private async deleteCollection(collection: BeatmapCollection): Promise<void> {
+        if (collection.items.length > 0) {
+            const text = strings().songSelect;
+            const confirmed = await this.game.dialog.confirm({
+                title: text.collections.deleteTitle,
+                text: text.collections.deleteText(collection.name, collection.items.length),
+                confirmText: text.confirm.deleteIt,
+                cancelText: text.confirm.keepIt,
                 danger: true,
                 icon: "trash",
             });
-            if (!ok) return;
+            if (!confirmed) return;
         }
-        collections().remove(c.id);
+        collections().remove(collection.id);
     }
 
     private createFrom(value: string): void {
         const pending = this.pendingAdd;
-        const c = collections().create(value, pending?.keys ?? []);
-        if (!c) return;
+        const created = collections().create(value, pending?.keys ?? []);
+        if (!created) return;
         this.newRow.box.setValue("", false);
         if (pending) {
             this.pendingAdd = null;
-            this.game.notifications.success(`Added ${pending.label} to "${c.name}"`);
+            this.game.notifications.success(strings().songSelect.collections.added(pending.label, created.name));
             this.hide();
             return;
         }
         // Keep typing more names, like lazer's always-present new entry.
         this.newRow.box.focus();
-        const row = this.rows.find((r) => r.collection?.id === c.id);
+        const row = this.rows.find((candidate) => candidate.collection?.id === created.id);
         if (row) this.scroll.scrollIntoView(row.y, row.y + ITEM_H, 10);
     }
 
@@ -278,36 +281,42 @@ export class ManageCollectionsDialog extends Overlay {
             Math.min(Math.max(w * CARD_WIDTH_FRACTION, Math.min(MIN_CARD_WIDTH, w - VIEWPORT_MARGIN)), MAX_CARD_WIDTH)
         );
         this.cardH = Math.round(Math.min(h * CARD_HEIGHT_FRACTION, MAX_CARD_HEIGHT));
-        const cw = this.cardW,
-            ch = this.cardH;
-        this.card.pivot.set(cw / 2, ch / 2);
+        const cardWidth = this.cardW,
+            cardHeight = this.cardH;
+        this.card.pivot.set(cardWidth / 2, cardHeight / 2);
         this.card.position.set(w / 2, h / 2);
-        this.card.hitArea = new Rectangle(0, 0, cw, ch);
+        this.card.hitArea = new Rectangle(0, 0, cardWidth, cardHeight);
         const headerH = 56;
         const borderInset = BORDER_WIDTH / 2;
-        this.cardBg.clear().roundRect(0, 0, cw, ch, CARD_RADIUS).fill(KangaColors.card);
+        this.cardBg.clear().roundRect(0, 0, cardWidth, cardHeight, CARD_RADIUS).fill(KangaColors.card);
         // Body on the background colour, square along its seam with the header, then the outline over both.
         this.inner
             .clear()
-            .roundRect(0, headerH, cw, ch - headerH, CARD_RADIUS)
+            .roundRect(0, headerH, cardWidth, cardHeight - headerH, CARD_RADIUS)
             .fill(KangaColors.background)
-            .rect(0, headerH, cw, CARD_RADIUS)
+            .rect(0, headerH, cardWidth, CARD_RADIUS)
             .fill(KangaColors.background)
-            .rect(0, headerH, cw, BORDER_WIDTH)
+            .rect(0, headerH, cardWidth, BORDER_WIDTH)
             .fill(KangaColors.border)
-            .roundRect(borderInset, borderInset, cw - BORDER_WIDTH, ch - BORDER_WIDTH, CARD_RADIUS - borderInset)
+            .roundRect(
+                borderInset,
+                borderInset,
+                cardWidth - BORDER_WIDTH,
+                cardHeight - BORDER_WIDTH,
+                CARD_RADIUS - borderInset
+            )
             .stroke({ width: BORDER_WIDTH, color: KangaColors.border });
-        this.title.position.set(cw / 2, headerH / 2);
-        fitText(this.title, cw - TITLE_RESERVED_WIDTH, "Manage collections");
-        this.closeButton.position.set(cw - 10 - this.closeButton.w, (headerH - this.closeButton.h) / 2);
+        this.title.position.set(cardWidth / 2, headerH / 2);
+        fitText(this.title, cardWidth - TITLE_RESERVED_WIDTH, strings().songSelect.collections.title);
+        this.closeButton.position.set(cardWidth - 10 - this.closeButton.w, (headerH - this.closeButton.h) / 2);
         const pad = 10;
         const listTop = headerH + pad;
-        const newY = ch - pad - ITEM_H;
+        const newY = cardHeight - pad - ITEM_H;
         this.scroll.position.set(pad, listTop);
-        this.scroll.resize(cw - pad * 2, Math.max(0, newY - pad - listTop));
-        this.emptyText.position.set(cw / 2, listTop + EMPTY_TEXT_TOP_GAP);
+        this.scroll.resize(cardWidth - pad * 2, Math.max(0, newY - pad - listTop));
+        this.emptyText.position.set(cardWidth / 2, listTop + EMPTY_TEXT_TOP_GAP);
         this.newRow.position.set(pad, newY);
-        this.newRow.resize(cw - pad * 2, ITEM_H);
+        this.newRow.resize(cardWidth - pad * 2, ITEM_H);
         this.layoutRows();
     }
 

@@ -12,6 +12,7 @@ import {
     seekFraction,
     seekTimeAt,
 } from "@/gameplay/replay/playbackSpeed";
+import { strings } from "@/localisation";
 import {
     SettingsToolboxGroup,
     stackedHeight,
@@ -248,17 +249,18 @@ export class ReplaySettingsOverlay extends UIComponent {
         this.lengthText = counterText("0:00", { size: 12, color: KangaColors.muted });
         this.lengthText.anchor.set(1, 0);
         this.seekBar.onSeek = (f) => this.onSeek?.(seekTimeAt(f, this.range.start, this.range.end));
-        const secs = Math.round(seekStep / MILLISECONDS_PER_SECOND);
-        this.back.tooltip = `Seek back ${secs}s`;
-        this.forward.tooltip = `Seek forward ${secs}s`;
-        this.playPause.tooltip = "Pause / resume";
+        const text = strings().player.replay;
+        const seconds = Math.round(seekStep / MILLISECONDS_PER_SECOND);
+        this.back.tooltip = text.seekBack(seconds);
+        this.forward.tooltip = text.seekForward(seconds);
+        this.playPause.tooltip = text.pauseResume;
         this.back.onActivate = () => this.onSeekBy?.(-seekStep);
         this.forward.onActivate = () => this.onSeekBy?.(seekStep);
         this.playPause.onActivate = () => this.onTogglePause?.();
         this.transport.addChild(this.back, this.playPause, this.forward, this.timeText, this.lengthText, this.seekBar);
         this.transport.resize(TOOLBOX_CONTENT_WIDTH, TRANSPORT_HEIGHT);
         this.layoutTransport();
-        this.speedSlider = this.slider("Playback speed", this.speed, formatReplaySpeed);
+        this.speedSlider = this.slider(text.playbackSpeed, this.speed, formatReplaySpeed);
         // "Show HUD" maps onto lazer's HUD visibility mode (off = Never).
         const hud = settings.hudVisibility;
         this.disposer.add(hud.bind((v) => (this.hudShown.value = v !== "never"), true));
@@ -267,29 +269,29 @@ export class ReplaySettingsOverlay extends UIComponent {
                 if (on !== (hud.value !== "never")) hud.value = (on ? "always" : "never") satisfies HudVisibility;
             })
         );
-        const playbackGroup = new SettingsToolboxGroup("Playback", [this.transport, this.speedSlider]);
+        const playbackGroup = new SettingsToolboxGroup(text.playback, [this.transport, this.speedSlider]);
         this.groups = [
             playbackGroup,
-            new SettingsToolboxGroup("Visibility", [
-                new Checkbox("Show HUD", this.hudShown),
-                new Checkbox("Show leaderboard", settings.gameplayLeaderboard),
-                new Checkbox("Cursor trail", settings.cursorTrail),
+            new SettingsToolboxGroup(text.visibility, [
+                new Checkbox(text.showHud, this.hudShown),
+                new Checkbox(text.showLeaderboard, settings.gameplayLeaderboard),
+                new Checkbox(text.cursorTrail, settings.cursorTrail),
                 this.slider(
-                    SETTING_SLIDERS.backgroundDim.caption,
+                    SETTING_SLIDERS.backgroundDim.caption(),
                     settings.backgroundDim,
                     SETTING_SLIDERS.backgroundDim.format
                 ),
             ]),
         ];
         this.panel.addChild(...this.groups);
-        this.closeButton.tooltip = `Hide (${toggleHint})`;
+        this.closeButton.tooltip = text.hide(toggleHint);
         this.closeButton.onActivate = () => (this.pinned.value = false);
         // Inside the Playback group, so hovering it keeps the group's background lit.
         playbackGroup.addChild(this.closeButton);
         this.layoutPanel();
 
         // The tab on the right edge opens (pins) the panel.
-        this.tab.tooltip = `Replay settings (${toggleHint})`;
+        this.tab.tooltip = text.open(toggleHint);
         this.tab.onActivate = () => (this.pinned.value = true);
 
         this.addChild(this.tab, this.panel);
@@ -388,7 +390,7 @@ export class ReplaySettingsOverlay extends UIComponent {
         if (s.paused !== this.shownPaused) {
             this.shownPaused = s.paused;
             this.playPause.setIcon(s.paused ? "play" : "pause");
-            this.playPause.tooltip = s.paused ? "Resume" : "Pause";
+            this.playPause.tooltip = s.paused ? strings().player.replay.resume : strings().player.replay.pause;
         }
     }
 

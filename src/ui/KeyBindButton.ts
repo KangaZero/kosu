@@ -3,6 +3,7 @@ import type { Bindable } from "@/core/Bindable";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { codeLabel } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { Box } from "@/ui/Box";
 import { fitText, label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -50,7 +51,7 @@ export class KeyBindButton extends UIComponent {
     }
 
     private refresh(): void {
-        this.keyText.text = this.listening ? "press a key…" : codeLabel(this.bindable.value);
+        this.keyText.text = this.listening ? strings().settings.bindings.pressKey : codeLabel(this.bindable.value);
         fitText(this.keyText, KEY_TEXT_MAX_WIDTH, this.keyText.text);
     }
 

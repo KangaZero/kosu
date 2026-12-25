@@ -9,20 +9,26 @@ import { Colors, KangaColors, KangaStatusColors } from "@/ui/theme";
 
 const REPO = "https://github.com/KangaZero/kosu";
 
-/** The global shortcuts, each naming the keys bound now. */
-const SHORTCUTS: readonly KeyedText[] = [
-    (keys) => `${keys("toggleSettings")} — settings`,
-    (keys) => `${keys("toggleBeatmapListing")} — beatmap listing`,
-    (keys) => `${keys("toggleNotifications")} — notifications`,
-    (keys) => `${keys("toggleNowPlaying")} — now playing`,
-    (keys) => `${keys("toggleMods")} / ${keys("random")} — mods / random (song select)`,
-    (keys) => `Alt + wheel, ${keys("volumeUp")} / ${keys("volumeDown")} — volume`,
-    (keys) => `${keys("toggleFps")} — FPS counter`,
-    (keys) => `${keys("fullscreen")} — fullscreen`,
-    (keys) => `${keys("screenshot")} — screenshot`,
-];
+/** The global shortcuts, each naming the keys bound now, then what they do in the page's language. */
+function shortcuts(): readonly KeyedText[] {
+    const text = strings().settings.general.shortcuts;
+    return [
+        (keys) => `${keys("toggleSettings")} — ${text.settings}`,
+        (keys) => `${keys("toggleBeatmapListing")} — ${text.beatmapListing}`,
+        (keys) => `${keys("toggleNotifications")} — ${text.notifications}`,
+        (keys) => `${keys("toggleNowPlaying")} — ${text.nowPlaying}`,
+        (keys) => `${keys("toggleMods")} / ${keys("random")} — ${text.modsRandom}`,
+        (keys) => `Alt + ${text.wheel}, ${keys("volumeUp")} / ${keys("volumeDown")} — ${text.volume}`,
+        (keys) => `${keys("toggleFps")} — ${text.fps}`,
+        (keys) => `${keys("fullscreen")} — ${text.fullscreen}`,
+        (keys) => `${keys("screenshot")} — ${text.screenshot}`,
+    ];
+}
 
-const shortcutList = (bindings: Bindings): string => SHORTCUTS.map((line) => withKeys(line, bindings)).join("\n");
+const shortcutList = (bindings: Bindings): string =>
+    shortcuts()
+        .map((line) => withKeys(line, bindings))
+        .join("\n");
 
 export function generalSection(game: Game, owner: Disposer): SectionDef {
     const renderer = game.app.rendererKind === "webgpu" ? "WebGPU" : "WebGL";
@@ -44,23 +50,24 @@ export function generalSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.sections.general.about,
                 rows: [
-                    textRow(`kosu · build ${__BUILD_INFO__} · rendering with ${renderer}`, {
+                    textRow(text.general.buildInfo(__BUILD_INFO__, renderer), {
                         color: Colors.white,
                         size: 14,
                         keywords: "version build",
                     }).row,
-                    textRow("An unofficial, open-source osu!std client that runs entirely in your browser.", {
+                    textRow(text.general.about, {
                         keywords: "about",
                     }).row,
                     buttonRow(
-                        "View source on GitHub",
+                        text.general.viewSource,
                         () => game.input.withPointerReleased(() => window.open(REPO, "_blank", "noopener")),
                         { icon: "codeBranch", color: KangaColors.border, keywords: "github source code" }
                     ),
-                    textRow(
-                        "osu! is a trademark of ppy Pty Ltd. Beatmaps come from community mirrors (SayoBot, Mino, NeriNyan). PixiJS (MIT), Exo 2 (OFL), Font Awesome Free (CC BY 4.0 / OFL), Signalsmith Stretch (MIT).",
-                        { color: KangaColors.muted, size: 12, keywords: "credits licences licenses" }
-                    ).row,
+                    textRow(text.general.credits, {
+                        color: KangaColors.muted,
+                        size: 12,
+                        keywords: "credits licences licenses",
+                    }).row,
                 ],
             },
             {

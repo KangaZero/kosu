@@ -47,6 +47,7 @@ const EXPORT_DEFLATE_LEVEL = 6;
 export function kosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner: Disposer): SubsectionDef {
     const s = game.settings;
     const opts = s.kosuSkin;
+    const labels = strings().settings.kosuSkin;
 
     /** A bindable for one option, kept in sync with the setting both ways. */
     function field<K extends keyof KosuSkinOptions>(
@@ -95,162 +96,109 @@ export function kosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
                 new Blob([zipSync(zip) as Uint8Array<ArrayBuffer>], { type: "application/x-osu-skin" }),
                 `kosu (${matchPreset(opts.value) ?? "custom"}).osk`
             );
-            game.notifications.success("Exported the kosu skin. Its images and skin.ini work in osu! too.");
+            game.notifications.success(labels.export.done);
         } catch (e) {
             console.warn("kosu skin export failed", e);
-            game.notifications.error("Couldn't export the kosu skin.");
+            game.notifications.error(labels.export.failed);
         }
     };
 
     const rows: SettingsRow[] = [
-        dropdownRow(
-            "Preset",
-            labelledValues(PRESET_CHOICES, {
-                clean: "Clean (flat circles, no 300s)",
-                classic: "Classic (osu!-style, everything shown)",
-                neon: "Neon (glowing rings, dark sliders)",
-                minimal: "Minimal (outlines, no numbers)",
-                custom: "Custom",
-            }),
-            preset,
-            {
-                ...when,
-                keywords: "kosu skin preset style look theme",
-                description: "Sets every option below at once. Change any of them to make it your own.",
-            }
-        ),
+        dropdownRow(labels.preset.caption, labelledValues(PRESET_CHOICES, labels.preset.options), preset, {
+            ...when,
+            keywords: "kosu skin preset style look theme",
+            description: labels.preset.description,
+        }),
         new SettingsRow(new KosuSkinPreview(game.skins), "kosu skin preview", null, when),
         dropdownRow(
-            "Hit circles",
-            labelledValues(CIRCLE_STYLES, {
-                flat: "Flat (filled, white rim)",
-                ring: "Ring (coloured ring, see-through centre)",
-                outline: "Outline (white rim only)",
-                glossy: "Glossy (classic shading)",
-                neon: "Neon (glowing ring)",
-            }),
+            labels.circles.caption,
+            labelledValues(CIRCLE_STYLES, labels.circles.options),
             field("circleStyle"),
             { ...when, keywords: "kosu skin hitcircle circle style overlay" }
         ),
-        dropdownRow(
-            "Combo colours",
-            labelledValues(PALETTE_IDS, {
-                kosu: "kosu (pink, sky, lavender, yellow)",
-                classic: "osu! classic (orange, green, blue, red)",
-                pastel: "Pastel",
-                neon: "Neon",
-                mono: "Mono (white and grey)",
-                custom: "Custom",
-            }),
-            palette,
-            {
-                ...when,
-                keywords: "kosu skin combo colour color palette",
-                description: "Beatmap colours (below) still win when a map has its own and that option is on.",
-            }
-        ),
-        textBoxRow("Custom combo colours", field("customColours"), {
+        dropdownRow(labels.palette.caption, labelledValues(PALETTE_IDS, labels.palette.options), palette, {
+            ...when,
+            keywords: "kosu skin combo colour color palette",
+            description: labels.palette.description,
+        }),
+        textBoxRow(labels.customColours.caption, field("customColours"), {
             visibleWhen: customVisible,
             placeholder: "#ff66aa, #66ccff, #b388ff",
             maxLength: 80,
             keywords: "kosu skin combo colour color custom hex",
-            description: "Up to eight hex colours, separated by commas.",
+            description: labels.customColours.description,
         }),
-        checkboxRow("Combo numbers", field("comboNumbers"), {
+        checkboxRow(labels.comboNumbers, field("comboNumbers"), {
             ...when,
             keywords: "kosu skin numbers digits default font",
         }),
-        sliderRow("Combo number size", number("numberSize"), formatMultiplier, {
+        sliderRow(labels.numberSize, number("numberSize"), formatMultiplier, {
             ...when,
             keywords: "kosu skin numbers digits size",
         }),
-        sliderRow("Approach circle thickness", number("approachWidth"), (v) => `${v.toFixed(1)}px`, {
+        sliderRow(labels.approachWidth, number("approachWidth"), (width) => `${width.toFixed(1)}px`, {
             ...when,
             keywords: "kosu skin approach circle ring width thin thick",
         }),
         dropdownRow(
-            "Slider body",
-            labelledValues(SLIDER_BODY_STYLES, {
-                combo: "Combo colour",
-                dark: "Dark",
-                gradient: "Gradient (osu! classic)",
-                hollow: "Hollow (see-through)",
-            }),
+            labels.sliderBody.caption,
+            labelledValues(SLIDER_BODY_STYLES, labels.sliderBody.options),
             field("sliderBody"),
             { ...when, keywords: "kosu skin slider body track transparent" }
         ),
         dropdownRow(
-            "Slider border",
-            labelledValues(SLIDER_BORDER_COLOURS, {
-                white: "White",
-                combo: "Combo colour",
-                accent: "Cursor colour",
-            }),
+            labels.sliderBorder.caption,
+            labelledValues(SLIDER_BORDER_COLOURS, labels.sliderBorder.options),
             field("sliderBorder"),
             { ...when, keywords: "kosu skin slider border edge colour color" }
         ),
-        sliderRow("Slider border width", number("sliderBorderWidth"), (v) => `${Math.round(v * PERCENT_PER_UNIT)}%`, {
-            ...when,
-            keywords: "kosu skin slider border width thick",
-        }),
+        sliderRow(
+            labels.sliderBorderWidth,
+            number("sliderBorderWidth"),
+            (fraction) => `${Math.round(fraction * PERCENT_PER_UNIT)}%`,
+            {
+                ...when,
+                keywords: "kosu skin slider border width thick",
+            }
+        ),
         dropdownRow(
-            "Follow points",
-            labelledValues(FOLLOW_POINT_STYLES, {
-                dots: "Dots",
-                arrows: "Arrows",
-                off: "Off",
-            }),
+            labels.followPoints.caption,
+            labelledValues(FOLLOW_POINT_STYLES, labels.followPoints.options),
             field("followPoints"),
             { ...when, keywords: "kosu skin follow points connecting lines" }
         ),
         dropdownRow(
-            "Judgements",
-            labelledValues(JUDGEMENT_STYLES, {
-                numbers: "Numbers (100, 50, ✕)",
-                words: "Words (GREAT, OK, MEH, MISS)",
-                minimal: "Minimal (small dots, ✕ for misses)",
-            }),
+            labels.judgements.caption,
+            labelledValues(JUDGEMENT_STYLES, labels.judgements.options),
             field("judgements"),
             { ...when, keywords: "kosu skin judgements hit100 hit50 miss text" }
         ),
-        checkboxRow("Show 300s", field("show300"), { ...when, keywords: "kosu skin 300 great judgement hide" }),
-        checkboxRow("Hit lighting", field("hitLighting"), { ...when, keywords: "kosu skin lighting glow flash" }),
-        dropdownRow(
-            "Cursor",
-            labelledValues(CURSOR_STYLES, {
-                dot: "Dot",
-                ring: "Ring",
-                classic: "Classic (glowing)",
-            }),
-            field("cursorStyle"),
-            { ...when, keywords: "kosu skin cursor style" }
-        ),
+        checkboxRow(labels.show300, field("show300"), { ...when, keywords: "kosu skin 300 great judgement hide" }),
+        checkboxRow(labels.hitLighting, field("hitLighting"), { ...when, keywords: "kosu skin lighting glow flash" }),
+        dropdownRow(labels.cursor.caption, labelledValues(CURSOR_STYLES, labels.cursor.options), field("cursorStyle"), {
+            ...when,
+            keywords: "kosu skin cursor style",
+        }),
         dropdownRow<number>(
-            "Cursor colour",
-            CURSOR_COLOURS.map((c) => ({ value: c.value, label: c.label })),
+            labels.cursorColour.caption,
+            CURSOR_COLOURS.map((colour) => ({ value: colour.value, label: labels.cursorColour.colours[colour.name] })),
             field("cursorColour"),
             {
                 ...when,
                 keywords: "kosu skin cursor colour color accent health bar",
-                description: "Also the health bar's colour.",
+                description: labels.cursorColour.description,
             }
         ),
-        dropdownRow(
-            "Cursor trail",
-            labelledValues(TRAIL_LENGTHS, {
-                short: "Short",
-                long: "Long",
-                off: "Off",
-            }),
-            field("trail"),
-            { ...when, keywords: "kosu skin cursor trail length" }
-        ),
-        buttonRow("Export kosu skin", exportSkin, {
+        dropdownRow(labels.trail.caption, labelledValues(TRAIL_LENGTHS, labels.trail.options), field("trail"), {
+            ...when,
+            keywords: "kosu skin cursor trail length",
+        }),
+        buttonRow(labels.export.caption, exportSkin, {
             ...when,
             icon: "download",
             color: KangaColors.strokeFrom,
             keywords: "kosu skin export osk download",
-            description: "Download the skin as it looks now as an .osk, to play it in osu! or edit it.",
+            description: labels.export.description,
         }),
     ];
     return { title: strings().settings.sections.skin.kosuSkin, rows };

@@ -71,14 +71,6 @@ export function timingHistogram(
     return { counts, binWidth, range: r };
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-export function formatDate(ms: number): string {
-    const d = new Date(ms);
-    const p = (n: number) => String(n).padStart(2, "0");
-    return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
 export function formatSigned(ms: number, digits = 1): string {
     const v = ms.toFixed(digits);
     return ms >= 0 ? `+${v}` : v;

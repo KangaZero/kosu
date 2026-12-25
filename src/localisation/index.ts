@@ -82,6 +82,15 @@ export function resolveLocale(sources: LocaleSources): Locale {
     return DEFAULT_LOCALE;
 }
 
+/**
+ * Tags to format dates and numbers with: the browser's own tags for the
+ * page's language first (so a British player keeps day-first dates in
+ * English), then the bare language. `Intl` takes the first it supports.
+ */
+export function formattingLocales(browser: readonly string[] = navigator.languages): string[] {
+    return [...browser.filter((tag) => primaryLanguage(tag) === active), active];
+}
+
 /** "ja" for "ja-JP": a BCP 47 tag's language subtag, or null for a malformed tag (Intl.Locale throws). */
 function primaryLanguage(tag: string): string | null {
     try {

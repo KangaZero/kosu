@@ -12,9 +12,10 @@ import { cssRgba } from "@/core/color";
 import { formatCompactNumber, formatTime } from "@/core/format";
 import { tween } from "@/core/Tweener";
 import { MILLISECONDS_PER_SECOND, PERCENT_PER_UNIT } from "@/core/units";
+import { strings } from "@/localisation";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
 import { StarPill, Statistic, StatusPill } from "@/overlays/listing/drawing";
-import type { ListingController } from "@/overlays/listing/ListingController";
+import type { DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
 import { PreviewButton } from "@/overlays/listing/PreviewButton";
 import { drawRoundedRect } from "@/ui/Box";
 import { Button, IconButton } from "@/ui/Button";
@@ -122,6 +123,23 @@ function shadeGradient(): FillGradient {
 
 const fmt = (v: number | undefined): string => (v === undefined ? "-" : String(Math.round(v * 10) / 10));
 
+/** The download button's caption for a set's download phase. */
+function downloadCaption(status: DownloadStatus): string {
+    const actions = strings().listing.actions;
+    switch (status.phase) {
+        case "queued":
+            return actions.queued;
+        case "downloading":
+            return Number.isFinite(status.progress)
+                ? actions.downloadingPercent(Math.floor(status.progress * PERCENT_PER_UNIT))
+                : actions.downloading;
+        case "importing":
+            return actions.importing;
+        default:
+            return actions.download;
+    }
+}
+
 /** One difficulty: star pill, name, length/BPM and CS/AR/OD/HP. Click to play. */
 class DifficultyRow extends UIComponent {
     private readonly bg = new Graphics();
@@ -150,7 +168,7 @@ class DifficultyRow extends UIComponent {
         this.addChild(this.bg, this.star, this.versionText, this.info, this.attrs, this.spinner);
         this.makeInteractive();
         this.cursor = "pointer";
-        this.tooltip = "play this difficulty";
+        this.tooltip = strings().listing.actions.playDifficulty;
     }
 
     set pending(v: boolean) {
@@ -234,7 +252,7 @@ export class DetailsPanel extends UIComponent {
         this.previewButton.onActivate = () => this.set && controller.togglePreview(this.set);
         this.favButton = new IconButton("heart", { size: ACTION_BUTTON_SIZE, iconSize: 17, circle: true });
         this.favButton.onActivate = () => this.set && controller.toggleFavourite(this.set.sid);
-        this.downloadButton = new Button("download", {
+        this.downloadButton = new Button(strings().listing.actions.download, {
             color: KangaColors.strokeFrom,
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
@@ -242,7 +260,7 @@ export class DetailsPanel extends UIComponent {
             driftTexture: game.skin.tex("hexagonOutline"),
         });
         this.downloadButton.onActivate = () => this.set && void controller.download(this.set);
-        this.playButton = new Button("play", {
+        this.playButton = new Button(strings().listing.actions.play, {
             color: "brand",
             width: DOWNLOAD_BUTTON_WIDTH,
             height: 40,
@@ -252,7 +270,7 @@ export class DetailsPanel extends UIComponent {
         });
         this.playButton.onActivate = () => this.set && void controller.open(this.set);
         this.summary = label("", { size: 13, weight: "600", color: KangaColors.muted });
-        this.listCaption = label("DIFFICULTIES", {
+        this.listCaption = label(strings().listing.details.difficulties, {
             size: 12,
             weight: "800",
             color: KangaColors.strokeFrom,
@@ -361,7 +379,7 @@ export class DetailsPanel extends UIComponent {
             .catch(() => {
                 if (this.set !== set || ac.signal.aborted) return;
                 this.listSpinner.visible = false;
-                this.listMessage.text = "couldn't load difficulties (click to retry)";
+                this.listMessage.text = strings().listing.details.loadDifficultiesFailed;
                 this.listMessage.visible = true;
             });
     }
@@ -372,7 +390,8 @@ export class DetailsPanel extends UIComponent {
         this.rows = [];
         this.listSpinner.visible = !diffs;
         this.listMessage.visible = !!diffs && !diffs.length;
-        if (diffs && !diffs.length) this.listMessage.text = "no osu!standard difficulties";
+        const details = strings().listing.details;
+        if (diffs && !diffs.length) this.listMessage.text = details.noStandardDifficulties;
         for (const d of diffs ?? []) {
             const row = new DifficultyRow(d);
             row.onActivate = () => this.set && void this.controller.open(this.set, d);
@@ -384,9 +403,9 @@ export class DetailsPanel extends UIComponent {
         const lengths = (diffs ?? []).map((d) => d.length);
         const bpm = set.bpm ?? diffs?.at(-1)?.bpm;
         const parts: string[] = [];
-        if (lengths.length) parts.push(`length ${formatTime(Math.max(...lengths) * MILLISECONDS_PER_SECOND)}`);
+        if (lengths.length) parts.push(details.length(formatTime(Math.max(...lengths) * MILLISECONDS_PER_SECOND)));
         if (bpm) parts.push(`${Math.round(bpm)} bpm`);
-        if (diffs) parts.push(`${diffs.length} difficult${diffs.length === 1 ? "y" : "ies"}`);
+        if (diffs) parts.push(details.difficultyCount(diffs.length));
         if (set.source) parts.push(set.source);
         this.summaryText = parts.join("  ·  ");
         this.summary.text = this.summaryText;
@@ -396,31 +415,26 @@ export class DetailsPanel extends UIComponent {
     private refreshState(): void {
         const set = this.set;
         if (!set) return;
-        const fav = this.controller.isFavourite(set.sid);
-        this.favButton.active = fav;
-        this.favButton.tooltip = fav ? "unfavourite" : "favourite";
+        const actions = strings().listing.actions;
+        const favourite = this.controller.isFavourite(set.sid);
+        this.favButton.active = favourite;
+        this.favButton.tooltip = favourite ? actions.unfavourite : actions.favourite;
         this.favStat.set(
-            formatCompactNumber((set.favouriteCount ?? 0) + (fav ? 1 : 0)),
+            formatCompactNumber((set.favouriteCount ?? 0) + (favourite ? 1 : 0)),
             "heart",
-            fav ? KangaColors.strokeTo : KangaColors.foreground
+            favourite ? KangaColors.strokeTo : KangaColors.foreground
         );
         this.previewButton.setState(this.controller.previewState(set.sid));
-        const st = this.controller.status(set.sid);
-        const local = st.phase === "local";
+        const status = this.controller.status(set.sid);
+        const local = status.phase === "local";
         this.playButton.visible = local;
         this.downloadButton.visible = !local;
-        let caption = "download";
-        if (st.phase === "queued") caption = "queued…";
-        else if (st.phase === "downloading")
-            caption = Number.isFinite(st.progress)
-                ? `downloading ${Math.floor(st.progress * PERCENT_PER_UNIT)}%`
-                : "downloading…";
-        else if (st.phase === "importing") caption = "importing…";
+        const caption = downloadCaption(status);
         if (caption !== this.lastCaption) {
             this.lastCaption = caption;
             this.downloadButton.caption = caption;
         }
-        this.downloadButton.enabled = st.phase === "none";
+        this.downloadButton.enabled = status.phase === "none";
         const pending = this.controller.pendingOpen;
         for (const r of this.rows) r.pending = !!pending && pending.sid === set.sid && pending.bid === r.diff.bid;
         this.layoutStats();
@@ -440,8 +454,8 @@ export class DetailsPanel extends UIComponent {
         this.backdrop.clear().rect(0, 0, w, h).fill({ color: Colors.black, alpha: 0.6 });
         const set = this.set;
         if (!set) return;
-        const cw = Math.min(MAX_W, w - CARD_HORIZONTAL_MARGIN);
-        this.cardW = cw;
+        const cardWidth = Math.min(MAX_W, w - CARD_HORIZONTAL_MARGIN);
+        this.cardW = cardWidth;
         const listH = Math.max(
             ROW_H * 2,
             Math.min(
@@ -450,16 +464,16 @@ export class DetailsPanel extends UIComponent {
             )
         );
         const ch = HEADER_H + ACTIONS_H + LIST_CAPTION_SPACE + listH + CARD_BOTTOM_PADDING;
-        this.card.pivot.set(cw / 2, ch / 2);
+        this.card.pivot.set(cardWidth / 2, ch / 2);
         this.card.position.set(w / 2, h / 2);
-        this.card.hitArea = new Rectangle(0, 0, cw, ch);
-        this.cardBg.clear().roundRect(0, 0, cw, ch, RADIUS).fill(KangaColors.card);
+        this.card.hitArea = new Rectangle(0, 0, cardWidth, ch);
+        this.cardBg.clear().roundRect(0, 0, cardWidth, ch, RADIUS).fill(KangaColors.card);
         this.cardOutline
             .clear()
             .roundRect(
                 CARD_BORDER_WIDTH / 2,
                 CARD_BORDER_WIDTH / 2,
-                cw - CARD_BORDER_WIDTH,
+                cardWidth - CARD_BORDER_WIDTH,
                 ch - CARD_BORDER_WIDTH,
                 RADIUS - CARD_BORDER_WIDTH / 2
             )
@@ -467,13 +481,18 @@ export class DetailsPanel extends UIComponent {
         this.drawCover();
 
         const pad = 24;
-        this.closeButton.position.set(cw - CLOSE_BUTTON_SIZE - 10, 10);
+        this.closeButton.position.set(cardWidth - CLOSE_BUTTON_SIZE - 10, 10);
         this.statusPill.position.set(pad, HEADER_H - STATUS_PILL_ABOVE_HEADER_BOTTOM);
-        fitText(this.title, cw - pad * 2, set.title || set.titleUnicode || "unknown title");
+        const text = strings().listing.set;
+        fitText(this.title, cardWidth - pad * 2, set.title || set.titleUnicode || text.unknownTitle);
         this.title.position.set(pad, HEADER_H - TITLE_ABOVE_HEADER_BOTTOM);
-        fitText(this.artist, cw - pad * 2, set.artist || set.artistUnicode || "unknown artist");
+        fitText(this.artist, cardWidth - pad * 2, set.artist || set.artistUnicode || text.unknownArtist);
         this.artist.position.set(pad, HEADER_H - ARTIST_ABOVE_HEADER_BOTTOM);
-        fitText(this.mappedBy, cw * MAPPED_BY_MAX_WIDTH_FRACTION, `mapped by ${set.creator || "unknown"}`);
+        fitText(
+            this.mappedBy,
+            cardWidth * MAPPED_BY_MAX_WIDTH_FRACTION,
+            text.mappedByName(set.creator || text.unknownMapper)
+        );
         this.mappedBy.position.set(pad, HEADER_H - MAPPED_BY_ABOVE_HEADER_BOTTOM);
         this.layoutStats();
 
@@ -483,21 +502,21 @@ export class DetailsPanel extends UIComponent {
         this.downloadButton.position.set(pad + DOWNLOAD_BUTTON_OFFSET, ay + 1);
         this.playButton.position.set(pad + DOWNLOAD_BUTTON_OFFSET, ay + 1);
         const summaryX = pad + DOWNLOAD_BUTTON_OFFSET + DOWNLOAD_BUTTON_WIDTH + SUMMARY_GAP;
-        fitText(this.summary, cw - summaryX - pad, this.summaryText);
+        fitText(this.summary, cardWidth - summaryX - pad, this.summaryText);
         this.summary.position.set(summaryX, HEADER_H + (ACTIONS_H - this.summary.height) / 2);
 
         const ly = HEADER_H + ACTIONS_H;
         this.listCaption.position.set(pad, ly + CAPTION_TOP);
         this.list.position.set(pad - LIST_BLEED, ly + LIST_TOP);
-        this.list.resize(cw - pad * 2 + LIST_BLEED * 2, listH);
+        this.list.resize(cardWidth - pad * 2 + LIST_BLEED * 2, listH);
         let y = 0;
         for (const r of this.rows) {
-            r.resize(cw - pad * 2 + 10, ROW_H);
+            r.resize(cardWidth - pad * 2 + 10, ROW_H);
             r.position.set(0, y);
             y += ROW_H;
         }
         this.list.contentHeight = y;
-        this.listSpinner.position.set(cw / 2 - LIST_SPINNER_RADIUS, ly + LIST_TOP + LIST_SPINNER_TOP);
+        this.listSpinner.position.set(cardWidth / 2 - LIST_SPINNER_RADIUS, ly + LIST_TOP + LIST_SPINNER_TOP);
         this.listMessage.position.set(pad, ly + LIST_MESSAGE_TOP);
     }
 

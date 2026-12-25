@@ -3,6 +3,7 @@ import type { Game } from "@/app/Game";
 import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { NotificationItem } from "@/overlays/notifications/NotificationItem";
 import type { Notification } from "@/overlays/notifications/Notifications";
 import { icon } from "@/ui/icons";
@@ -108,8 +109,8 @@ export class NotificationOverlay extends Overlay {
     private readonly bg = new Graphics();
     private readonly edge: Sprite;
     private readonly scroll = new ScrollContainer();
-    private readonly runningHeader = new SectionHeader("running tasks", "cancel all");
-    private readonly doneHeader = new SectionHeader("notifications", "clear all");
+    private readonly runningHeader: SectionHeader;
+    private readonly doneHeader: SectionHeader;
     private readonly empty = new Container();
     private readonly items = new Map<Notification, NotificationItem>();
     private layoutQueued = true;
@@ -117,6 +118,9 @@ export class NotificationOverlay extends Overlay {
 
     constructor(game: Game) {
         super(game);
+        const text = strings().app.notifications;
+        this.runningHeader = new SectionHeader(text.runningTasks, text.cancelAll);
+        this.doneHeader = new SectionHeader(text.title, text.clearAll);
         this.edge = new Sprite(game.skin.tex("fadeRight"));
         this.edge.tint = Colors.black;
         this.edge.alpha = SHADOW_ALPHA;
@@ -125,7 +129,7 @@ export class NotificationOverlay extends Overlay {
         this.addChild(this.panel);
 
         const bell = icon("bell", EMPTY_ICON_SIZE, KangaColors.muted);
-        const caption = label("no notifications", { size: 14, weight: "600", color: KangaColors.muted });
+        const caption = label(text.empty, { size: 14, weight: "600", color: KangaColors.muted });
         bell.position.set(WIDTH / 2, 0);
         caption.anchor.set(ANCHOR_CENTRE, 0);
         caption.position.set(WIDTH / 2, EMPTY_CAPTION_TOP);
