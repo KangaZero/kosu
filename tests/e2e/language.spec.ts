@@ -4,6 +4,7 @@
  * Reload button (it applies on reload). Driven through the real dropdown.
  */
 import { expect, test as it, type Page } from "@playwright/test";
+import { japanese } from "@/localisation/ja";
 
 async function openSettings(page: Page, path: string): Promise<void> {
     await page.goto(path);
@@ -41,8 +42,17 @@ async function clickText(page: Page, wanted: string): Promise<void> {
 it("opens in the language a ?lang= link names", async ({ page }) => {
     await openSettings(page, "/?lang=ja");
     expect(await page.evaluate(() => document.documentElement.lang)).toBe("ja");
-    await expect.poll(() => shownTextCentre(page, "設定")).not.toBeNull();
-    expect(await shownTextCentre(page, "言語")).not.toBeNull();
+    await expect.poll(() => shownTextCentre(page, japanese.settings.header.title)).not.toBeNull();
+    // Rows across the panel: a section's caption, a shared slider, a key binding action and its section.
+    for (const wanted of [
+        japanese.settings.language.title,
+        japanese.settings.gameplay.snakingIn,
+        japanese.sliders.backgroundDim,
+        japanese.actions.back,
+        japanese.settings.bindings.sectionTitle(japanese.settings.bindings.sections.global),
+    ]) {
+        expect(await shownTextCentre(page, wanted), wanted).not.toBeNull();
+    }
 });
 
 it("picking a language names it in the address bar and offers Reload, which opens in it", async ({ page }) => {

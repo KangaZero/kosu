@@ -9,6 +9,7 @@ export function audioSection(game: Game): SectionDef {
     const s = game.settings;
     const { audioOffset } = SETTING_SLIDERS;
     const text = strings().settings.sections.audio;
+    const labels = strings().settings.audio;
     return {
         id: "audio",
         title: text.title,
@@ -17,17 +18,16 @@ export function audioSection(game: Game): SectionDef {
             {
                 title: text.volume,
                 rows: [
-                    sliderRow("Master", s.masterVolume, formatPercent, { keywords: "volume" }),
-                    sliderRow("Music", s.musicVolume, formatPercent, { keywords: "volume song" }),
-                    sliderRow("Effects", s.effectsVolume, formatPercent, { keywords: "volume hitsounds sfx" }),
+                    sliderRow(labels.master, s.masterVolume, formatPercent, { keywords: "volume" }),
+                    sliderRow(labels.music, s.musicVolume, formatPercent, { keywords: "volume song" }),
+                    sliderRow(labels.effects, s.effectsVolume, formatPercent, { keywords: "volume hitsounds sfx" }),
                 ],
             },
             {
                 title: text.offset,
                 rows: [
-                    sliderRow(audioOffset.caption, s.audioOffset, audioOffset.format, {
-                        description:
-                            "Positive values delay hit timing (hit objects appear later). 0 ms suits most setups; if every map feels early, increase it; if late, decrease it. The music's own sounds (slider ticks and ends) stay on the music.",
+                    sliderRow(audioOffset.caption(), s.audioOffset, audioOffset.format, {
+                        description: labels.offsetDescription,
                         keywords: "latency sync delay",
                     }),
                 ],
@@ -35,9 +35,9 @@ export function audioSection(game: Game): SectionDef {
             {
                 title: text.sounds,
                 rows: [
-                    checkboxRow("Interface sounds", s.uiSounds, { keywords: "ui click hover" }),
-                    checkboxRow("Menu music", s.menuMusic, { keywords: "background song" }),
-                    checkboxRow("Beatmap hitsounds", s.beatmapHitsounds, { keywords: "whistle clap finish" }),
+                    checkboxRow(labels.uiSounds, s.uiSounds, { keywords: "ui click hover" }),
+                    checkboxRow(labels.menuMusic, s.menuMusic, { keywords: "background song" }),
+                    checkboxRow(labels.beatmapHitsounds, s.beatmapHitsounds, { keywords: "whistle clap finish" }),
                 ],
             },
         ],

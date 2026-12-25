@@ -7,13 +7,14 @@ import type { SectionDef } from "@/overlays/settings/types";
 import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
 export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
+    const labels = strings().settings.maintenance;
     const stats = textRow("", { color: KangaColors.muted, size: 12, keywords: "library storage" });
     let scoreCount = 0;
     const refresh = () => {
         const sets = game.library.sets;
         const bytes = sets.reduce((a, s) => a + (s.sizeBytes || 0), 0);
         const diffs = sets.reduce((a, s) => a + s.difficulties.length, 0);
-        stats.block.content = `${sets.length} beatmap sets (${diffs} difficulties, ${formatBytes(bytes)}) and ${scoreCount} local scores.`;
+        stats.block.content = labels.stats(sets.length, diffs, formatBytes(bytes), scoreCount);
         // The line can wrap differently now: re-measure the row.
         stats.row.onLayoutChange?.();
     };
@@ -34,13 +35,13 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
     const deleteAll = async () => {
         const n = game.library.sets.length;
         if (!n) {
-            game.notifications.info("Your library is already empty.");
+            game.notifications.info(labels.alreadyEmpty);
             return;
         }
         const ok = await game.dialog.confirm({
-            title: "Delete all beatmaps?",
-            text: `This removes all ${n} beatmap sets stored in this browser. Scores are kept.`,
-            confirmText: "Delete everything",
+            title: labels.deleteAllDialog.title,
+            text: labels.deleteAllDialog.text(n),
+            confirmText: labels.deleteAllDialog.confirm,
             danger: true,
         });
         if (!ok) return;
@@ -48,7 +49,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
         // second request already emptied it): delete what is there now.
         const sets = [...game.library.sets];
         if (!sets.length) return;
-        const note = game.notifications.progress(`Deleting ${sets.length} beatmap sets…`);
+        const note = game.notifications.progress(labels.deleting(sets.length));
         let done = 0,
             deleted = 0;
         for (const set of sets) {
@@ -60,15 +61,15 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
             }
             note.progress.value = ++done / sets.length;
         }
-        if (deleted === sets.length) note.complete(`Deleted ${deleted} beatmap sets.`);
-        else note.fail(`Deleted ${deleted} of ${sets.length} beatmap sets; the rest could not be removed.`);
+        if (deleted === sets.length) note.complete(labels.deleted(deleted));
+        else note.fail(labels.deletedSome(deleted, sets.length));
     };
 
     const clearScores = async () => {
         const ok = await game.dialog.confirm({
-            title: "Clear all scores?",
-            text: "Every local score and play history entry will be permanently removed.",
-            confirmText: "Clear scores",
+            title: labels.clearDialog.title,
+            text: labels.clearDialog.text,
+            confirmText: labels.clearDialog.confirm,
             danger: true,
         });
         if (!ok) return;
@@ -76,24 +77,24 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
             await game.scores.clear();
         } catch (e) {
             console.warn("clearing scores failed", e);
-            game.notifications.error("Could not clear scores.");
+            game.notifications.error(labels.clearFailed);
             return;
         }
         scoreCount = 0;
         refresh();
-        game.notifications.success("All scores cleared.");
+        game.notifications.success(labels.cleared);
     };
 
     const resetSettings = async () => {
         const ok = await game.dialog.confirm({
-            title: "Reset all settings?",
-            text: "Every setting returns to its default value. Your beatmaps and scores are not affected.",
-            confirmText: "Reset settings",
+            title: labels.resetDialog.title,
+            text: labels.resetDialog.text,
+            confirmText: labels.resetDialog.confirm,
             danger: true,
         });
         if (!ok) return;
         game.settings.resetAll();
-        game.notifications.success("Settings reset to defaults.");
+        game.notifications.success(labels.resetDone);
     };
 
     const text = strings().settings.sections.maintenance;
@@ -106,12 +107,12 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                 title: text.beatmaps,
                 rows: [
                     stats.row,
-                    buttonRow("Import beatmaps (.osz)", () => game.pickFiles(), {
+                    buttonRow(labels.importBeatmaps, () => game.pickFiles(), {
                         icon: "fileImport",
                         color: "brand",
                         keywords: "add file drop",
                     }),
-                    buttonRow("Delete all beatmaps", () => void deleteAll(), {
+                    buttonRow(labels.deleteAll, () => void deleteAll(), {
                         icon: "trash",
                         color: KangaStatusColors.danger,
                         keywords: "remove library clear",
@@ -121,7 +122,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.scores,
                 rows: [
-                    buttonRow("Clear all scores", () => void clearScores(), {
+                    buttonRow(labels.clearScores, () => void clearScores(), {
                         icon: "eraser",
                         color: KangaStatusColors.danger,
                         keywords: "history delete",
@@ -131,7 +132,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.settings,
                 rows: [
-                    buttonRow("Reset all settings", () => void resetSettings(), {
+                    buttonRow(labels.resetSettings, () => void resetSettings(), {
                         icon: "refresh",
                         color: KangaColors.border,
                         keywords: "defaults restore",

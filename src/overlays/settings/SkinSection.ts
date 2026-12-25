@@ -3,7 +3,7 @@ import { Bindable } from "@/core/Bindable";
 import { formatMultiplier } from "@/core/format";
 import type { Labelled } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
-import { strings } from "@/localisation";
+import { formattingLocales, strings } from "@/localisation";
 import { kosuSkinSubsection } from "@/overlays/settings/KosuSkinSection";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
@@ -12,18 +12,18 @@ import { KangaColors, KangaStatusColors } from "@/ui/theme";
 
 /** Dropdown entry that picks a random skin (lazer's "<Random skin>"). */
 const RANDOM = "\u0000random";
-const DEFAULT_LABEL = "kosu (default)";
 
 function skinItems(game: Game): Labelled<string>[] {
     const imported = game.skins.imported;
+    const text = strings().settings.skin;
     // Same-named skins by different authors stay tellable apart.
     const named = new Map<string, number>();
     for (const s of imported) named.set(s.name.toLowerCase(), (named.get(s.name.toLowerCase()) ?? 0) + 1);
     const labelFor = (s: { name: string; author: string }) =>
         (named.get(s.name.toLowerCase()) ?? 0) > 1 ? `${s.name} (${s.author})` : s.name;
     return [
-        ...(imported.length ? [{ value: RANDOM, label: "<Random skin>" }] : []),
-        { value: "", label: DEFAULT_LABEL },
+        ...(imported.length ? [{ value: RANDOM, label: text.randomSkin }] : []),
+        { value: "", label: text.defaultSkin },
         ...imported.map((s) => ({ value: s.id, label: labelFor(s) })),
     ];
 }
@@ -39,6 +39,7 @@ function dropdownIn(row: SettingsRow): Dropdown<string> | null {
 export function skinSection(game: Game, owner: Disposer): SectionDef {
     const s = game.settings;
     const skins = game.skins;
+    const labels = strings().settings.skin;
 
     // The dropdown edits a proxy so "<Random skin>" never lands in settings.
     const choice = new Bindable<string>("");
@@ -51,9 +52,9 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             s.skin.value = v;
         }
     });
-    const current = dropdownRow("Current skin", skinItems(game), choice, {
+    const current = dropdownRow(labels.current.caption, skinItems(game), choice, {
         keywords: "skin osk select theme",
-        description: "Menus and the cursor switch at once; a play in progress keeps its skin until it ends.",
+        description: labels.current.description,
     });
     const dropdown = dropdownIn(current);
 
@@ -62,50 +63,50 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
         const info = skins.currentInfo.value;
         const id = s.skin.value;
         const pending = id ? skins.store.get(id) : undefined;
-        if (skins.loading.value && pending) about.block.content = `Loading ${pending.name}…`;
+        if (skins.loading.value && pending) about.block.content = labels.loading(pending.name);
         else if (info)
-            about.block.content = `${info.name} by ${info.author}, imported ${new Date(info.addedAt).toLocaleDateString()}.`;
-        else
-            about.block.content =
-                "kosu's built-in skin. Drop an .osk file anywhere, or import one below, to add a skin.";
+            about.block.content = labels.imported(
+                info.name,
+                info.author,
+                new Date(info.addedAt).toLocaleDateString(formattingLocales())
+            );
+        else about.block.content = labels.builtIn;
         about.row.onLayoutChange?.();
     };
 
     // lazer's "Skin layout editor" button.
-    const layoutEditor = buttonRow("Skin layout editor", () => game.openSkinEditor(), {
+    const layoutEditor = buttonRow(labels.layoutEditor, () => game.openSkinEditor(), {
         icon: "brush",
         keywords: "hud layout editor position move drag components",
     });
-    const importSkin = buttonRow("Import skin", () => game.pickFiles(".osk,.zip"), {
+    const importSkin = buttonRow(labels.importSkin, () => game.pickFiles(".osk,.zip"), {
         icon: "fileImport",
         color: "brand",
         keywords: "skin osk add file drop",
     });
     const exportSkin = buttonRow(
-        "Export skin",
+        labels.exportSkin,
         () => {
             const info = skins.currentInfo.value;
             if (!info) return;
             skins.exportSkin(info.id).then(
-                () => game.notifications.success(`Exported ${info.name}.`),
+                () => game.notifications.success(labels.exported(info.name)),
                 (e) =>
-                    game.notifications.error(
-                        `Couldn't export ${info.name}: ${e instanceof Error ? e.message : String(e)}`
-                    )
+                    game.notifications.error(labels.exportFailed(info.name, e instanceof Error ? e.message : String(e)))
             );
         },
         { icon: "download", color: KangaColors.strokeFrom, keywords: "skin osk save download" }
     );
     const deleteSkin = buttonRow(
-        "Delete skin",
+        labels.deleteSkin,
         () => {
             const info = skins.currentInfo.value;
             if (!info) return;
             void game.dialog
                 .confirm({
-                    title: "Delete skin?",
-                    text: `Are you sure you want to delete "${info.name}"? It is removed from this browser.`,
-                    confirmText: "Yes. Totally. Delete it.",
+                    title: labels.deleteDialog.title,
+                    text: labels.deleteDialog.text(info.name),
+                    confirmText: labels.deleteDialog.confirm,
                     danger: true,
                     icon: "trash",
                 })
@@ -113,10 +114,10 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                     if (!ok) return;
                     try {
                         await skins.deleteSkin(info.id);
-                        game.notifications.success(`Deleted ${info.name}.`);
+                        game.notifications.success(labels.deleted(info.name));
                     } catch (e) {
                         console.warn("skin delete failed", e);
-                        game.notifications.error(`Couldn't delete ${info.name}.`);
+                        game.notifications.error(labels.deleteFailed(info.name));
                     }
                 });
         },
@@ -159,9 +160,8 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.results,
                 rows: [
-                    checkboxRow("Use the skin's results screen", s.skinResultsScreen, {
-                        description:
-                            "Show osu!stable's ranking screen with the skin's panel, numbers and grades when the skin has one (ranking-panel). Otherwise the results look like osu!lazer's.",
+                    checkboxRow(labels.resultsScreen.caption, s.skinResultsScreen, {
+                        description: labels.resultsScreen.description,
                         keywords: "skin ranking results score screen panel stable grade",
                     }),
                 ],
@@ -169,9 +169,8 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.menus,
                 rows: [
-                    checkboxRow("Use skin in menus", s.skinInMenus, {
-                        description:
-                            "Like osu!stable: the skin's cursor, interface sounds, menu background, menu glow colour and mod icons also apply outside gameplay.",
+                    checkboxRow(labels.skinInMenus.caption, s.skinInMenus, {
+                        description: labels.skinInMenus.description,
                         keywords: "skin menu cursor sounds background mod icons stable glow",
                     }),
                 ],
@@ -179,14 +178,12 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.beatmap,
                 rows: [
-                    checkboxRow("Beatmap skins", s.beatmapSkin, {
-                        description:
-                            "Use the hit circles, numbers, slider and judgement images that a beatmap ships with. Its own hitsounds are under Audio → Beatmap hitsounds. Applies from the next play.",
+                    checkboxRow(labels.beatmapSkins.caption, s.beatmapSkin, {
+                        description: labels.beatmapSkins.description,
                         keywords: "skin custom elements images",
                     }),
-                    checkboxRow("Beatmap colours", s.beatmapColours, {
-                        description:
-                            "Use the combo and slider colours that a beatmap defines instead of the skin's. Applies from the next play.",
+                    checkboxRow(labels.beatmapColours.caption, s.beatmapColours, {
+                        description: labels.beatmapColours.description,
                         keywords: "skin custom colours colors combo",
                     }),
                 ],
@@ -194,24 +191,22 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
             {
                 title: text.cursor,
                 rows: [
-                    sliderRow("Menu cursor size", s.menuCursorSize, formatMultiplier, { keywords: "cursor scale" }),
-                    sliderRow("Gameplay cursor size", s.cursorSize, formatMultiplier, { keywords: "cursor scale" }),
-                    checkboxRow("Adjust gameplay cursor size based on current beatmap", s.autoCursorSize, {
+                    sliderRow(labels.menuCursorSize, s.menuCursorSize, formatMultiplier, { keywords: "cursor scale" }),
+                    sliderRow(labels.cursorSize, s.cursorSize, formatMultiplier, { keywords: "cursor scale" }),
+                    checkboxRow(labels.autoCursorSize, s.autoCursorSize, {
                         keywords: "cursor circle size auto",
                     }),
-                    checkboxRow("Show cursor trail", s.cursorTrail, { keywords: "cursor trail" }),
-                    checkboxRow("Show cursor ripples", s.cursorRipples, { keywords: "cursor ripple click press" }),
-                    checkboxRow("Expand cursor when pressed", s.cursorExpand, { keywords: "cursor pulse click" }),
-                    checkboxRow("Rotate cursor when dragging", s.cursorRotation, { keywords: "cursor rotation drag" }),
-                    checkboxRow("Show gameplay cursor during touch input", s.gameplayCursorDuringTouch, {
+                    checkboxRow(labels.cursorTrail, s.cursorTrail, { keywords: "cursor trail" }),
+                    checkboxRow(labels.cursorRipples, s.cursorRipples, { keywords: "cursor ripple click press" }),
+                    checkboxRow(labels.cursorExpand, s.cursorExpand, { keywords: "cursor pulse click" }),
+                    checkboxRow(labels.cursorRotation, s.cursorRotation, { keywords: "cursor rotation drag" }),
+                    checkboxRow(labels.touchCursor, s.gameplayCursorDuringTouch, {
                         keywords: "cursor touchscreen mobile",
                     }),
-                    checkboxRow("Use system cursor in menus", s.hardwareCursor, {
+                    checkboxRow(labels.systemCursor.caption, s.hardwareCursor, {
                         keywords: "cursor system hardware os mouse pointer latency lag",
-                        description:
-                            "Menus show your operating system's cursor instead of the game's drawn one. Gameplay always draws the skin's cursor. With High precision mouse or confine \"Always\", menus then stay unlocked.",
-                        tooltip:
-                            'The system ("hardware") cursor is drawn by the OS, so it never lags a frame behind the mouse, but it ignores the skin, Menu cursor size and Cursor sensitivity.',
+                        description: labels.systemCursor.description,
+                        tooltip: labels.systemCursor.tooltip,
                     }),
                 ],
             },

@@ -9,6 +9,7 @@ export function onlineSection(game: Game): SectionDef {
     const s = game.settings;
     const items = (list: { id: ProviderId; name: string }[]) => list.map((p) => ({ value: p.id, label: p.name }));
     const text = strings().settings.sections.online;
+    const labels = strings().settings.online;
     return {
         id: "online",
         title: text.title,
@@ -17,13 +18,13 @@ export function onlineSection(game: Game): SectionDef {
             {
                 title: text.beatmapMirrors,
                 rows: [
-                    dropdownRow("Browse beatmaps with", items(browseProviders()), s.browseProvider, {
+                    dropdownRow(labels.browseWith, items(browseProviders()), s.browseProvider, {
                         keywords: "provider sayobot mino search listing",
                     }),
-                    dropdownRow("Download beatmaps with", items(downloadProviders()), s.downloadProvider, {
+                    dropdownRow(labels.downloadWith, items(downloadProviders()), s.downloadProvider, {
                         keywords: "provider mino nerinyan mirror",
                     }),
-                    textRow("Covers and audio previews always come from SayoBot.", {
+                    textRow(labels.coversNote, {
                         color: KangaColors.muted,
                         size: 12,
                     }).row,
@@ -32,7 +33,7 @@ export function onlineSection(game: Game): SectionDef {
             {
                 title: text.profile,
                 rows: [
-                    buttonRow("Edit profile", () => game.openProfile("edit"), {
+                    buttonRow(labels.editProfile, () => game.openProfile("edit"), {
                         icon: "user",
                         color: "brand",
                         keywords: "player name username nickname avatar picture banner cover",

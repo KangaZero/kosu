@@ -5,7 +5,7 @@ import { tween } from "@/core/Tweener";
 import { looseWords, matchesQuery, type Searchable, searchable, searchWords } from "@/core/textMatch";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
-import { strings } from "@/localisation";
+import { activeLocale, strings } from "@/localisation";
 import { audioSection } from "@/overlays/settings/AudioSection";
 import { gameplaySection } from "@/overlays/settings/GameplaySection";
 import { generalSection } from "@/overlays/settings/GeneralSection";
@@ -232,7 +232,7 @@ export class SettingsOverlay extends Overlay {
         this.scroll.content.addChild(header);
         const subheaders: Text[] = [];
         for (const subsection of def.subsections) {
-            const subheader = label(subsection.title.toUpperCase(), {
+            const subheader = label(subsection.title.toLocaleUpperCase(activeLocale()), {
                 size: 12,
                 weight: "800",
                 color: KangaColors.strokeFrom,

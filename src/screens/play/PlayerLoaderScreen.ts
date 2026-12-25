@@ -16,6 +16,7 @@ import { trackOffset } from "@/gameplay/offsetCalibration";
 import type { ReplayInfo } from "@/gameplay/replay/Replay";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { BeatmapOffsetControl } from "@/screens/play/BeatmapOffsetControl";
 import { PlayerScreen } from "@/screens/play/PlayerScreen";
@@ -631,7 +632,7 @@ class SettingsPanel extends UIComponent {
         super();
         const s = loader.game.settings;
         const slider = ({ caption, format }: SliderDisplay, bindable: BindableNumber) => {
-            const created = new Slider(caption, bindable, { format });
+            const created = new Slider(caption(), bindable, { format });
             this.sliders.push(created);
             return created;
         };
@@ -639,21 +640,23 @@ class SettingsPanel extends UIComponent {
         this.disableMouse.value = !s.mouseButtons.value;
         this.disposer.add(this.disableMouse.bind((v) => (s.mouseButtons.value = !v)));
         this.disposer.add(s.mouseButtons.bind((v) => (this.disableMouse.value = !v)));
+        const text = strings().player;
+        const settingsText = strings().settings;
         this.groups = [
-            new SettingsToolboxGroup("Visual settings", [
+            new SettingsToolboxGroup(text.visualSettings, [
                 slider(SETTING_SLIDERS.backgroundDim, s.backgroundDim),
                 slider(SETTING_SLIDERS.backgroundBlur, s.backgroundBlur),
-                new Checkbox("Storyboard", s.storyboard),
-                new Checkbox("Beatmap skins", s.beatmapSkin),
-                new Checkbox("Background video", s.backgroundVideo),
-                new Checkbox("Kiai flashes on hit objects", s.kiaiFlash),
+                new Checkbox(text.storyboard, s.storyboard),
+                new Checkbox(settingsText.skin.beatmapSkins.caption, s.beatmapSkin),
+                new Checkbox(text.backgroundVideo, s.backgroundVideo),
+                new Checkbox(settingsText.gameplay.kiaiFlash.caption, s.kiaiFlash),
             ]),
-            new SettingsToolboxGroup("Audio settings", [
-                new Checkbox("Beatmap hitsounds", s.beatmapHitsounds),
+            new SettingsToolboxGroup(text.audioSettings, [
+                new Checkbox(settingsText.audio.beatmapHitsounds, s.beatmapHitsounds),
                 slider(SETTING_SLIDERS.audioOffset, s.audioOffset),
                 ...(loader.replay ? [] : [this.offsetControl(loader)]),
             ]),
-            new SettingsToolboxGroup("Input settings", [new Checkbox("Disable mouse buttons", this.disableMouse)]),
+            new SettingsToolboxGroup(text.inputSettings, [new Checkbox(text.disableMouseButtons, this.disableMouse)]),
         ];
         this.addChild(...this.groups);
         this.eventMode = "static";
