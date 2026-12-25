@@ -25,7 +25,7 @@ like osu!lazer; the README's Project Layout is the map.
       (`CHANNEL_MAX`, `lerpColor`, `cssRgba`)
     - anchors → `@/graphics/anchor` (`ANCHOR_CENTRE`)
     - UI text → `@/localisation` (`strings()`, one dictionary per language:
-      `en.ts`, `ja.ts`; see rule 8)
+      `en/<area>.ts`, `ja/<area>.ts`; see rule 8)
     - "latest wins" async work → `@/core/LatestRequest` (aborts the superseded
       request's signal; check `signal.aborted` after every `await`)
 
@@ -80,14 +80,17 @@ like osu!lazer; the README's Project Layout is the map.
 
 8. **Text only through the dictionaries.** No hard-coded text the UI shows
    (captions, descriptions, buttons, dialogs, notifications, tooltips,
-   dropdown options): it goes in `@/localisation`, in English (`en.ts`) and
-   Japanese (`ja.ts`) in the same change, and is read with `strings()`.
-    - `en.ts` is the shape; `ja.ts` `satisfies Strings`, so a key missing
+   dropdown options): it goes in `@/localisation`, in English (`en/<area>.ts`) and
+   Japanese (`ja/<area>.ts`) in the same change, and is read with `strings()`.
+    - One file per area in each language, composed in `en/index.ts` and
+      `ja/index.ts`. English is the shape; each Japanese area file
+      `satisfies Strings["<area>"]`, so a key missing
       from either fails the build.
     - Text built from values is a function in the dictionary, so each
       language orders its own words. English plurals go through
-      `Intl.PluralRules`, lists through `Intl.ListFormat`, numbers and dates
-      through the active locale (`activeLocale()`); never glue fragments.
+      `Intl.PluralRules`, lists through `Intl.ListFormat`, dates through
+      `formattingLocales()` (the browser's regional tags for the page's
+      language); never glue fragments.
     - Read `strings()` when the label is built, never at module load (a
       top-level constant would freeze English before boot sets the language).
     - Stay in code: product and proper names (osu!lazer, WebGL, kosu),
@@ -155,7 +158,7 @@ Run it in this order; stop at the first red.
    before and after, run back to back.
 
 8. **Translator review** for any change that adds or changes UI text: a
-   translator agent (read-only) checks `ja.ts` against `en.ts` every time,
+   translator agent (read-only) checks `ja/` against `en/` every time,
    for meaning, natural register (です/ます sentences, noun-phrase captions),
    the sentences that functions build, typography (full-width （）「」、 and
    one half-width space between Latin and kana) and caption length. Where
