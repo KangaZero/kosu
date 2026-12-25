@@ -22,10 +22,10 @@ it saves stays in your browser.
 
 [![CI](https://github.com/KangaZero/kosu/actions/workflows/ci.yml/badge.svg)](https://github.com/KangaZero/kosu/actions/workflows/ci.yml)
 ![Last commit](https://img.shields.io/github/last-commit/KangaZero/kosu?style=flat-square&color=58839b)
-![PixiJS](https://img.shields.io/badge/PixiJS-8.23-e72264?style=flat-square)
+![PixiJS](https://img.shields.io/badge/PixiJS-8.24-e72264?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178c6?style=flat-square&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?style=flat-square&logo=vite&logoColor=white)
-![Biome](https://img.shields.io/badge/Biome-2.6.11-60a5fb?style=flat-square&logo=biome&logoColor=white)
+![Biome](https://img.shields.io/badge/Biome-2.6.12-60a5fb?style=flat-square&logo=biome&logoColor=white)
 ![Nix](https://img.shields.io/badge/Nix-flake-5277c3?style=flat-square&logo=nixos&logoColor=white)
 
 <br/>
@@ -78,7 +78,7 @@ it saves stays in your browser.
 - **[PixiJS](https://pixijs.com) 8** (WebGPU, falling back to WebGL), with a custom GPU slider renderer
 - **TypeScript 7** (the Go-native `tsc`), strict, with no `any`
 - **[Vite](https://vite.dev) 8** for dev and the production build, plus three small plugins in `tools/`
-- **[Biome](https://biomejs.dev/) 2.6.11** for lint and format, with custom GritQL rules in `biome-plugins/`
+- **[Biome](https://biomejs.dev/) 2.6.12** for lint and format, with custom GritQL rules in `biome-plugins/`
 - **Vitest** for unit tests, **Playwright** for browser tests, **[Bombadil](https://github.com/antithesishq/bombadil)** for fuzzing
 - **Nix flake** + **just** for a reproducible toolchain and git hooks
 
