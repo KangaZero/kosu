@@ -1,9 +1,11 @@
 import type { Game } from "@/app/Game";
+import { Bindable } from "@/core/Bindable";
 import type { Disposer } from "@/core/Signal";
 import { type Bindings, type KeyedText, resolveBindings, withKeys } from "@/input/bindings";
-import { buttonRow, textRow } from "@/overlays/settings/rows";
-import type { SectionDef } from "@/overlays/settings/types";
-import { Colors, KangaColors } from "@/ui/theme";
+import { activeLocale, LOCALE_NAMES, LOCALES, type Locale, strings } from "@/localisation";
+import { buttonRow, dropdownRow, noticeRow, textRow } from "@/overlays/settings/rows";
+import type { SectionDef, SubsectionDef } from "@/overlays/settings/types";
+import { Colors, KangaColors, KangaStatusColors } from "@/ui/theme";
 
 const REPO = "https://github.com/KangaZero/kosu";
 
@@ -32,13 +34,15 @@ export function generalSection(game: Game, owner: Disposer): SectionDef {
             shortcuts.row.onLayoutChange?.();
         })
     );
+    const text = strings().settings;
     return {
         id: "general",
-        title: "General",
+        title: text.sections.general.title,
         icon: "gear",
         subsections: [
+            languageSubsection(game, owner),
             {
-                title: "About",
+                title: text.sections.general.about,
                 rows: [
                     textRow(`kosu · build ${__BUILD_INFO__} · rendering with ${renderer}`, {
                         color: Colors.white,
@@ -60,9 +64,42 @@ export function generalSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Shortcuts",
+                title: text.sections.general.shortcuts,
                 rows: [shortcuts.row],
             },
+        ],
+    };
+}
+
+/**
+ * lazer's General → Language: a dropdown of the languages kosu has, each in
+ * its own name. The pick is saved at once but applies on reload, so a Reload
+ * button shows while it differs from the language this page runs in.
+ */
+function languageSubsection(game: Game, owner: Disposer): SubsectionDef {
+    const text = strings().settings.language;
+    const picked = new Bindable<Locale>(activeLocale());
+    const reloadPending = new Bindable(false);
+    owner.add(
+        picked.changed.add((locale) => {
+            game.settings.language.value = locale;
+            reloadPending.value = locale !== activeLocale();
+        })
+    );
+    return {
+        title: text.title,
+        rows: [
+            dropdownRow(
+                text.caption,
+                LOCALES.map((locale) => ({ value: locale, label: LOCALE_NAMES[locale] })),
+                picked,
+                { keywords: "language locale translation english japanese 言語 日本語" }
+            ),
+            noticeRow(text.reloadNotice, KangaStatusColors.warning, "globe", {
+                visibleWhen: reloadPending,
+                action: { text: text.reload, onClick: () => game.restart() },
+                keywords: "reload restart language",
+            }),
         ],
     };
 }

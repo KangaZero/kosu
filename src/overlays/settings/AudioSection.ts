@@ -1,5 +1,6 @@
 import type { Game } from "@/app/Game";
 import { formatPercent } from "@/core/format";
+import { strings } from "@/localisation";
 import { checkboxRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { SETTING_SLIDERS } from "@/settings/settingSliders";
@@ -7,13 +8,14 @@ import { SETTING_SLIDERS } from "@/settings/settingSliders";
 export function audioSection(game: Game): SectionDef {
     const s = game.settings;
     const { audioOffset } = SETTING_SLIDERS;
+    const text = strings().settings.sections.audio;
     return {
         id: "audio",
-        title: "Audio",
+        title: text.title,
         icon: "volumeHigh",
         subsections: [
             {
-                title: "Volume",
+                title: text.volume,
                 rows: [
                     sliderRow("Master", s.masterVolume, formatPercent, { keywords: "volume" }),
                     sliderRow("Music", s.musicVolume, formatPercent, { keywords: "volume song" }),
@@ -21,7 +23,7 @@ export function audioSection(game: Game): SectionDef {
                 ],
             },
             {
-                title: "Offset",
+                title: text.offset,
                 rows: [
                     sliderRow(audioOffset.caption, s.audioOffset, audioOffset.format, {
                         description:
@@ -31,7 +33,7 @@ export function audioSection(game: Game): SectionDef {
                 ],
             },
             {
-                title: "Sounds",
+                title: text.sounds,
                 rows: [
                     checkboxRow("Interface sounds", s.uiSounds, { keywords: "ui click hover" }),
                     checkboxRow("Menu music", s.menuMusic, { keywords: "background song" }),

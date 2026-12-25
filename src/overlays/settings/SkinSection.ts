@@ -3,6 +3,7 @@ import { Bindable } from "@/core/Bindable";
 import { formatMultiplier } from "@/core/format";
 import type { Labelled } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
+import { strings } from "@/localisation";
 import { kosuSkinSubsection } from "@/overlays/settings/KosuSkinSection";
 import { buttonRow, checkboxRow, dropdownRow, type SettingsRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
@@ -142,20 +143,21 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
     const defaultSelected = new Bindable(s.skin.value === "");
     owner.add(s.skin.bind((v) => (defaultSelected.value = v === "")));
 
+    const text = strings().settings.sections.skin;
     return {
         id: "skin",
-        title: "Skin",
+        title: text.title,
         icon: "brush",
         subsections: [
             {
-                title: "Current skin",
+                title: text.currentSkin,
                 rows: [current, about.row, layoutEditor, importSkin, exportSkin, deleteSkin],
             },
             // Only while kosu's own skin is selected. (Other skins still get its images for parts they
             // leave out, but never its colours.)
             kosuSkinSubsection(game, defaultSelected, owner),
             {
-                title: "Results",
+                title: text.results,
                 rows: [
                     checkboxRow("Use the skin's results screen", s.skinResultsScreen, {
                         description:
@@ -165,7 +167,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Menus",
+                title: text.menus,
                 rows: [
                     checkboxRow("Use skin in menus", s.skinInMenus, {
                         description:
@@ -175,7 +177,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Beatmap",
+                title: text.beatmap,
                 rows: [
                     checkboxRow("Beatmap skins", s.beatmapSkin, {
                         description:
@@ -190,7 +192,7 @@ export function skinSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Cursor",
+                title: text.cursor,
                 rows: [
                     sliderRow("Menu cursor size", s.menuCursorSize, formatMultiplier, { keywords: "cursor scale" }),
                     sliderRow("Gameplay cursor size", s.cursorSize, formatMultiplier, { keywords: "cursor scale" }),
