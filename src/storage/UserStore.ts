@@ -9,6 +9,7 @@
  * taken name, so two tabs racing to create the same name can't both win.
  */
 import { isRecord } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import {
     type AppDatabase,
     type AppStores,
@@ -334,7 +335,10 @@ export class UserStore {
             const row: unknown = write.user;
             if (!isUserRecord(row)) {
                 const check = validatePlayerName(write.user.name);
-                return { code: "invalid-name", message: check.ok ? "That user record is damaged." : check.error };
+                return {
+                    code: "invalid-name",
+                    message: check.ok ? strings().profile.nameProblems.damagedRecord : check.error,
+                };
             }
             const recordsValid =
                 write.scores.every((score) => isScoreRecord(score) && score.userId === id) &&

@@ -18,6 +18,7 @@ import { MILLISECONDS_PER_DAY } from "@/core/units";
 import { isModAcronym, type ModAcronym } from "@/gameplay/mods";
 import { GAMEPLAY_MECHANICS } from "@/gameplay/scoring/mechanics";
 import { type CountedGrade, type MonthlyPlays, type MostPlayed, userStatisticsOf } from "@/gameplay/userStatistics";
+import { type Strings, strings } from "@/localisation";
 import { isPlayEntry, PLAY_OUTCOMES, type PlayEntry } from "@/storage/PlayLog";
 import { validatePlayerName } from "@/storage/profile";
 import { GRADES, isScoreRecord, type ScoreRecord, storedModSettings } from "@/storage/ScoreStore";
@@ -189,6 +190,7 @@ export interface ParsedUserExport {
 export interface ExportFileError {
     /** Empty when the problem is the file as a whole (not JSON, say). */
     readonly path: string;
+    /** What is wrong, in the page's language (read when the file was checked). */
     readonly message: string;
 }
 
@@ -197,7 +199,12 @@ export type UserExportParse =
 
 /** The refusal as one sentence: "scores[12].accuracy must be a number from 0 to 1." */
 export function exportFileErrorMessage(error: ExportFileError): string {
-    return error.path ? `${error.path} ${error.message}.` : `${error.message}.`;
+    return strings().profile.exportFile.sentence(error.path, error.message);
+}
+
+/** The refusal reasons in the page's language, read when a file is checked (never at module load). */
+function problems(): Strings["profile"]["exportFile"]["problems"] {
+    return strings().profile.exportFile.problems;
 }
 
 /** Thrown inside the reader and turned into an {@link ExportFileError} at its edge: nothing escapes {@link parseUserExport}. */
@@ -228,56 +235,55 @@ class FieldReader {
 
     text(field: string): string {
         const value = this.row[field];
-        if (typeof value !== "string") this.fail(field, "must be text");
+        if (typeof value !== "string") this.fail(field, problems().text);
         return value;
     }
 
     filledText(field: string): string {
         const value = this.text(field);
-        if (value === "") this.fail(field, "must not be empty");
+        if (value === "") this.fail(field, problems().notEmpty);
         return value;
     }
 
     flag(field: string): boolean {
         const value = this.row[field];
-        if (typeof value !== "boolean") this.fail(field, "must be true or false");
+        if (typeof value !== "boolean") this.fail(field, problems().flag);
         return value;
     }
 
     /** A finite number ≥ 0 (scores, pp, play time). */
     amount(field: string): number {
         const value = this.row[field];
-        if (typeof value !== "number" || !Number.isFinite(value) || value < 0)
-            this.fail(field, "must be a number of at least 0");
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) this.fail(field, problems().amount);
         return value;
     }
 
     /** A whole number ≥ 0 (hit counts, combos, ids). */
     count(field: string): number {
         const value = this.amount(field);
-        if (!Number.isInteger(value)) this.fail(field, "must be a whole number");
+        if (!Number.isInteger(value)) this.fail(field, problems().whole);
         return value;
     }
 
     unit(field: string): number {
         const value = this.row[field];
         if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
-            this.fail(field, "must be a number from 0 to 1");
+            this.fail(field, problems().unit);
         return value;
     }
 
-    oneOf<const Member>(field: string, members: readonly Member[]): Member {
+    oneOf<const Member extends string>(field: string, members: readonly Member[]): Member {
         const value = this.row[field];
-        if (!isOneOf(members, value)) this.fail(field, `must be one of ${members.join(", ")}`);
+        if (!isOneOf(members, value)) this.fail(field, problems().oneOf(members));
         return value;
     }
 
     mods(field: string): ModAcronym[] {
         const value = this.row[field];
-        if (!Array.isArray(value)) this.fail(field, "must be a list of mods");
+        if (!Array.isArray(value)) this.fail(field, problems().mods);
         const mods: ModAcronym[] = [];
         for (const [index, mod] of value.entries()) {
-            if (!isModAcronym(mod)) throw new InvalidField(`${this.path}.${field}[${index}]`, "is not a known mod");
+            if (!isModAcronym(mod)) throw new InvalidField(`${this.path}.${field}[${index}]`, problems().unknownMod);
             mods.push(mod);
         }
         return mods;
@@ -287,8 +293,8 @@ class FieldReader {
     date(field: string): number {
         const value = this.row[field];
         const epochMs = typeof value === "string" && ISO_UTC_PATTERN.test(value) ? Date.parse(value) : Number.NaN;
-        if (!Number.isFinite(epochMs)) this.fail(field, "must be a UTC date like 2026-12-22T05:10:00.000Z");
-        if (epochMs > this.now + CLOCK_SKEW_TOLERANCE_MS) this.fail(field, "is in the future");
+        if (!Number.isFinite(epochMs)) this.fail(field, problems().date);
+        if (epochMs > this.now + CLOCK_SKEW_TOLERANCE_MS) this.fail(field, problems().future);
         return epochMs;
     }
 
@@ -296,14 +302,13 @@ class FieldReader {
     picture(field: string): string | null {
         const value = this.row[field];
         if (value === null || value === undefined) return null;
-        if (typeof value !== "string" || !PICTURE_DATA_URL_PATTERN.test(value))
-            this.fail(field, "must be an image data: URL or null");
+        if (typeof value !== "string" || !PICTURE_DATA_URL_PATTERN.test(value)) this.fail(field, problems().picture);
         return value;
     }
 
     record(field: string): Record<string, unknown> {
         const value = this.row[field];
-        if (!isRecord(value)) this.fail(field, "must be an object");
+        if (!isRecord(value)) this.fail(field, problems().object);
         return value;
     }
 
@@ -316,9 +321,9 @@ class FieldReader {
 /** The array at `field` of the top-level object, each element an object. */
 function objectList(file: Record<string, unknown>, field: string): Record<string, unknown>[] {
     const value = file[field];
-    if (!Array.isArray(value)) throw new InvalidField(field, "must be a list");
+    if (!Array.isArray(value)) throw new InvalidField(field, problems().list);
     return value.map((element, index) => {
-        if (!isRecord(element)) throw new InvalidField(`${field}[${index}]`, "must be an object");
+        if (!isRecord(element)) throw new InvalidField(`${field}[${index}]`, problems().object);
         return element;
     });
 }
@@ -328,10 +333,10 @@ function readUser(row: Record<string, unknown>, path: string, now: number): Impo
     const id = fields.text("id");
     const rawName = fields.text("name");
     const check = validatePlayerName(rawName);
-    if (!check.ok) throw new InvalidField(`${path}.name`, `is not a usable name (${check.error})`);
+    if (!check.ok) throw new InvalidField(`${path}.name`, problems().unusableName(check.error));
     const createdAt = fields.date("createdAt");
     const candidate: UserRecord = { id, name: check.name, nameKey: nameKeyOf(check.name), createdAt };
-    if (!isUserRecord(candidate)) throw new InvalidField(`${path}.id`, "must be a version 4 UUID");
+    if (!isUserRecord(candidate)) throw new InvalidField(`${path}.id`, problems().uuid);
     return {
         id,
         name: check.name,
@@ -383,7 +388,7 @@ function readScore(row: Record<string, unknown>, path: string, now: number): Sco
     };
     const settings = modSettings ? storedModSettings({ mods, modSettings }) : null;
     if (settings) score.modSettings = settings;
-    if (!isScoreRecord(score)) throw new InvalidField(path, "is not a complete score");
+    if (!isScoreRecord(score)) throw new InvalidField(path, problems().incompleteScore);
     return score;
 }
 
@@ -415,32 +420,32 @@ function readPlay(row: Record<string, unknown>, path: string, now: number): Play
         ...(pp !== undefined && { pp }),
         ...(seeded !== undefined && { seeded }),
     };
-    if (!isPlayEntry(play)) throw new InvalidField(path, "is not a complete play");
+    if (!isPlayEntry(play)) throw new InvalidField(path, problems().incompletePlay);
     return play;
 }
 
 function readFile(input: unknown, now: number): ParsedUserExport {
-    if (!isRecord(input) || input.format !== USER_EXPORT_FORMAT)
-        throw new InvalidField("", "This isn't a kosu user data export");
+    if (!isRecord(input) || input.format !== USER_EXPORT_FORMAT) throw new InvalidField("", problems().notExport);
     if (typeof input.version !== "number" || input.version > USER_EXPORT_VERSION)
-        throw new InvalidField("version", "is from a newer kosu: update this page and try again");
-    if (input.version !== USER_EXPORT_VERSION) throw new InvalidField("version", `must be ${USER_EXPORT_VERSION}`);
+        throw new InvalidField("version", problems().newerVersion);
+    if (input.version !== USER_EXPORT_VERSION)
+        throw new InvalidField("version", problems().version(USER_EXPORT_VERSION));
     const exportedAt = new FieldReader(input, "", now).date("exportedAt");
 
     const users = objectList(input, "users").map((row, index) => readUser(row, `users[${index}]`, now));
-    if (users.length === 0) throw new InvalidField("users", "must hold at least one user");
+    if (users.length === 0) throw new InvalidField("users", problems().noUsers);
     const byId = new Map<UserId, { user: ImportedUser; scores: ScoreRecord[]; plays: PlayEntry[] }>();
     const names = new Set<string>();
     for (const [index, user] of users.entries()) {
-        if (byId.has(user.id)) throw new InvalidField(`users[${index}].id`, "appears twice in this file");
+        if (byId.has(user.id)) throw new InvalidField(`users[${index}].id`, problems().duplicate);
         const key = nameKeyOf(user.name);
-        if (names.has(key)) throw new InvalidField(`users[${index}].name`, "appears twice in this file");
+        if (names.has(key)) throw new InvalidField(`users[${index}].name`, problems().duplicate);
         names.add(key);
         byId.set(user.id, { user, scores: [], plays: [] });
     }
     const ownerOf = (userId: UserId, path: string) => {
         const owner = byId.get(userId);
-        if (!owner) throw new InvalidField(`${path}.userId`, "names no user in this file");
+        if (!owner) throw new InvalidField(`${path}.userId`, problems().noOwner);
         return owner;
     };
     for (const [index, row] of objectList(input, "scores").entries()) {
@@ -453,7 +458,7 @@ function readFile(input: unknown, now: number): ParsedUserExport {
     }
     const settings = input.settings;
     if (settings !== undefined && settings !== null && !isRecord(settings))
-        throw new InvalidField("settings", "must be an object");
+        throw new InvalidField("settings", problems().object);
     return {
         exportedAt,
         users: [...byId.values()].map(({ user, scores, plays }) => ({ ...user, scores, plays })),
@@ -481,7 +486,7 @@ export function parseUserExportText(text: string, now: number): UserExportParse 
     try {
         input = JSON.parse(text);
     } catch {
-        return { ok: false, error: { path: "", message: "This file isn't JSON, so it isn't a kosu user data export" } };
+        return { ok: false, error: { path: "", message: problems().notJson } };
     }
     return parseUserExport(input, now);
 }

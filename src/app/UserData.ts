@@ -10,6 +10,7 @@ import type { ProfileManager } from "@/app/Profile";
 import { blobToDataUrl, dataUrlToBlob } from "@/core/base64";
 import { downloadBlob, safeFilename } from "@/core/download";
 import { ImportedPerformance, type ScoreBeatmapSource } from "@/gameplay/importedPerformance";
+import { strings } from "@/localisation";
 import { type GameSettings, transferableSettings } from "@/settings/Settings";
 import type { AppDatabase } from "@/storage/idb";
 import { type ImportMatch, matchImportedUser, missingRecords } from "@/storage/importPlan";
@@ -183,7 +184,7 @@ export class UserData {
     /** Read and check a picked file; nothing is written. */
     async readFile(file: Blob): Promise<UserExportParse> {
         if (file.size > MAX_IMPORT_BYTES)
-            return { ok: false, error: { path: "", message: "This file is too large to be a kosu user data export" } };
+            return { ok: false, error: { path: "", message: strings().profile.exportFile.problems.tooLarge } };
         return parseUserExportText(await file.text(), this.now());
     }
 

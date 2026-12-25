@@ -6,6 +6,7 @@
 import { formatAccuracy, formatNumber, formatPerformance, formatTimeAgo } from "@/core/format";
 import { MILLISECONDS_PER_DAY, PERCENT_PER_UNIT } from "@/core/units";
 import type { MonthlyPlays, MostPlayed, UserStatisticsSnapshot, WeightedScore } from "@/gameplay/userStatistics";
+import { strings } from "@/localisation";
 import type { PlayEntry } from "@/storage/PlayLog";
 import type { Grade } from "@/storage/ScoreStore";
 
@@ -25,14 +26,15 @@ export function formatProfileAccuracy(percent: number): string {
 
 /** osu-web's profile stats list, in its order. */
 export function statRowsOf(statistics: UserStatisticsSnapshot): StatRow[] {
+    const labels = strings().profile.view.stats;
     return [
-        { label: "Ranked score", value: formatNumber(statistics.rankedScore) },
-        { label: "Accuracy", value: formatProfileAccuracy(statistics.performance.accuracy) },
-        { label: "Play count", value: formatNumber(statistics.playCount) },
-        { label: "Total score", value: formatNumber(statistics.totalScore) },
-        { label: "Total hits", value: formatNumber(statistics.totalHits) },
-        { label: "Hits per play", value: formatNumber(statistics.hitsPerPlay) },
-        { label: "Maximum combo", value: formatNumber(statistics.maximumCombo) },
+        { label: labels.rankedScore, value: formatNumber(statistics.rankedScore) },
+        { label: labels.accuracy, value: formatProfileAccuracy(statistics.performance.accuracy) },
+        { label: labels.playCount, value: formatNumber(statistics.playCount) },
+        { label: labels.totalScore, value: formatNumber(statistics.totalScore) },
+        { label: labels.totalHits, value: formatNumber(statistics.totalHits) },
+        { label: labels.hitsPerPlay, value: formatNumber(statistics.hitsPerPlay) },
+        { label: labels.maximumCombo, value: formatNumber(statistics.maximumCombo) },
     ];
 }
 
@@ -80,6 +82,7 @@ function beatmapTitle(title: string, version: string): string {
 
 /** Best performance: each map's best score by pp, with its weight (osu-web: "weighted 95%"). */
 export function bestPerformanceRows(best: readonly WeightedScore[]): ProfileListRow[] {
+    const text = strings().profile.view;
     return best.map(({ score, weight }) => ({
         grade: score.grade,
         title: beatmapTitle(score.title, score.version),
@@ -88,17 +91,18 @@ export function bestPerformanceRows(best: readonly WeightedScore[]): ProfileList
             formatAccuracy(score.accuracy),
             ...(score.mods.length ? [score.mods.join("")] : []),
         ].join(" · "),
-        value: `${formatPerformance(score.pp)}  ·  weighted ${Math.round(weight * PERCENT_PER_UNIT)}%`,
+        value: text.weighted(formatPerformance(score.pp), Math.round(weight * PERCENT_PER_UNIT)),
     }));
 }
 
 /** Most played beatmaps, with their counted plays. */
 export function mostPlayedRows(maps: readonly MostPlayed[]): ProfileListRow[] {
+    const text = strings().profile.view;
     return maps.map((map) => ({
         grade: null,
         title: beatmapTitle(map.title, map.version),
         subtitle: map.artist,
-        value: `${formatNumber(map.count)} ${map.count === 1 ? "play" : "plays"}`,
+        value: text.playCount(map.count),
     }));
 }
 
@@ -111,13 +115,14 @@ export const RECENT_WINDOW_MS = MILLISECONDS_PER_DAY;
  * or how it ended, and how long ago.
  */
 export function recentPlayRows(plays: readonly PlayEntry[], now: number): ProfileListRow[] {
+    const outcomes = strings().profile.view.outcomes;
     return plays
         .filter((play) => now - play.date < RECENT_WINDOW_MS)
         .map((play) => {
             const result =
                 play.outcome === "passed"
                     ? [formatAccuracy(play.accuracy), ...(play.pp !== undefined ? [formatPerformance(play.pp)] : [])]
-                    : [play.outcome];
+                    : [outcomes[play.outcome]];
             return {
                 grade: play.grade ?? (play.outcome === "passed" ? null : "F"),
                 title: beatmapTitle(play.title, play.version),

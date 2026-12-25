@@ -3,6 +3,7 @@
  * or add one (asked for by name, then switched to).
  */
 import type { Game } from "@/app/Game";
+import { strings } from "@/localisation";
 import { PLAYER_NAME_MAX, validatePlayerName } from "@/storage/profile";
 import { findUserByName, type UserRecord, userErrorMessage } from "@/storage/users";
 
@@ -16,20 +17,21 @@ export const NAME_FIELD_MAX_LENGTH = PLAYER_NAME_MAX * 2;
 export async function switchUser(game: Game, user: UserRecord): Promise<void> {
     if (user.id === game.profile.current.value?.id) return;
     const result = await game.profile.switchTo(user.id);
-    if (result.ok) game.notifications.success(`Playing as ${result.value.name}.`);
+    if (result.ok) game.notifications.success(strings().profile.actions.playingAs(result.value.name));
     else game.notifications.error(userErrorMessage(result.error));
 }
 
 /** Ask for a name, then create that user and switch to them. */
 export async function addUser(game: Game): Promise<void> {
     const { profile } = game;
+    const text = strings().profile.actions;
     await game.dialog.prompt({
-        title: "Add a user",
-        text: "Everyone on this browser shares its beatmaps, skins and settings. Each user has their own scores, plays and picture.",
-        confirmText: "Add and switch",
+        title: text.addTitle,
+        text: text.addText,
+        confirmText: text.addConfirm,
         icon: "user",
         initial: "",
-        placeholder: "Name",
+        placeholder: text.namePlaceholder,
         maxLength: NAME_FIELD_MAX_LENGTH,
         validate: (raw) => {
             const check = validatePlayerName(raw);
@@ -42,7 +44,7 @@ export async function addUser(game: Game): Promise<void> {
             if (!created.ok) return userErrorMessage(created.error);
             const switched = await profile.switchTo(created.value.id);
             if (!switched.ok) return userErrorMessage(switched.error);
-            game.notifications.success(`Added ${created.value.name}. You're playing as them now.`);
+            game.notifications.success(text.added(created.value.name));
             return null;
         },
     });

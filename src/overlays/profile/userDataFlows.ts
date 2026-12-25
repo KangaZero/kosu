@@ -9,23 +9,15 @@ import type { ImportChoice, ImportOutcome } from "@/app/UserData";
 import { formatNumber, formatPerformance, formatPlayTime } from "@/core/format";
 import { userStatisticsOf } from "@/gameplay/userStatistics";
 import { pickOneFile } from "@/input/PointerLock";
+import { strings } from "@/localisation";
 import type { DialogContent } from "@/overlays/DialogOverlay";
 import { NAME_FIELD_MAX_LENGTH, switchUser } from "@/overlays/profile/userActions";
 import {
-    continueCaption,
     countAfter,
-    countOf,
-    exportCaption,
-    formatLongDate,
-    formatShortDate,
     importDoneText,
     importResultText,
     mayAddUser,
-    nothingNewText,
     olderBackupLine,
-    ppLoweredText,
-    settingsImportedText,
-    settingsOptionText,
     userLimitProblem,
 } from "@/overlays/profile/userDataText";
 import { freeNameFor, type ImportMatch, latestPlaySince } from "@/storage/importPlan";
@@ -100,10 +92,6 @@ function shortId(id: UserId): string {
     return `${id.slice(0, SHORT_ID_CHARACTERS)}${ELLIPSIS}${id.slice(-SHORT_ID_CHARACTERS)}`;
 }
 
-function setOrNone(present: boolean): string {
-    return present ? "set" : "none";
-}
-
 /** A comparison table as a card's content. */
 function tableContent(headings: readonly [string, string] | null, rows: readonly ComparisonRow[]) {
     return (width: number): DialogContent => comparisonTable({ headings, rows, width });
@@ -113,14 +101,15 @@ function tableContent(headings: readonly [string, string] | null, rows: readonly
 
 /** Save `ids` as a JSON download and say so; true when the file was offered. */
 async function downloadExport(game: Game, ids: readonly UserId[]): Promise<boolean> {
+    const text = strings().profile.userData;
     try {
         const file = await game.userData.exportFile(ids);
         game.userData.download(file);
-        game.notifications.success(`Saved ${game.userData.fileNameOf(file)}.`);
+        game.notifications.success(text.saved(game.userData.fileNameOf(file)));
         return true;
     } catch (error) {
         console.error("[user data] export failed", error);
-        game.notifications.error("The export could not be saved.");
+        game.notifications.error(text.exportFailed);
         return false;
     }
 }
@@ -130,20 +119,21 @@ export async function exportUsers(game: Game): Promise<void> {
     const users = game.profile.users.value;
     const currentId = game.profile.current.value?.id ?? null;
     const totals = await Promise.all(users.map((user) => localTotals(game, user.id)));
+    const text = strings().profile.userData;
     let tickedRows: readonly number[] = [];
     const result = await game.dialog.choose<"export">({
-        title: "Export user data",
-        text: "Everything stays on this device. The file holds the users' scores, plays, pictures and this browser's settings (not replays); load it into kosu in another browser.",
+        title: text.exportDialog.title,
+        text: text.exportDialog.text,
         icon: "download",
         wide: true,
         content: (width, controls) => {
             const built = new CheckboxTable({
-                nameTitle: "User",
+                nameTitle: text.columns.user,
                 columns: [
-                    { title: "Scores", width: EXPORT_COLUMN_WIDTHS.scores },
-                    { title: "Plays", width: EXPORT_COLUMN_WIDTHS.plays },
+                    { title: text.columns.scores, width: EXPORT_COLUMN_WIDTHS.scores },
+                    { title: text.columns.plays, width: EXPORT_COLUMN_WIDTHS.plays },
                     { title: "pp", width: EXPORT_COLUMN_WIDTHS.pp },
-                    { title: "Last played", width: EXPORT_COLUMN_WIDTHS.lastPlayed },
+                    { title: text.columns.lastPlayed, width: EXPORT_COLUMN_WIDTHS.lastPlayed },
                 ],
                 rows: users.map((user, index) => {
                     const total = totals[index];
@@ -154,7 +144,7 @@ export async function exportUsers(game: Game): Promise<void> {
                                   formatNumber(total.scores),
                                   formatNumber(total.plays),
                                   formatPerformance(total.pp),
-                                  total.lastPlayed === null ? "–" : formatShortDate(total.lastPlayed),
+                                  total.lastPlayed === null ? "–" : text.shortDate(total.lastPlayed),
                               ]
                             : [],
                     };
@@ -164,7 +154,7 @@ export async function exportUsers(game: Game): Promise<void> {
             });
             const update = (): void => {
                 tickedRows = built.selection.tickedIndices();
-                controls.setCaption("export", exportCaption(built.selection.count));
+                controls.setCaption("export", text.exportCaption(built.selection.count));
                 controls.setEnabled("export", built.selection.count > 0);
             };
             built.selection.changed.add(update);
@@ -172,8 +162,8 @@ export async function exportUsers(game: Game): Promise<void> {
             return { view: built, height: built.fixedHeight };
         },
         buttons: [
-            { kind: "primary", id: "export", text: exportCaption(1) },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "export", text: text.exportCaption(1) },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     if (result.choice !== "export") return;
@@ -212,11 +202,12 @@ export async function importUserData(game: Game): Promise<void> {
     const file = await pickOneFile(EXPORT_FILE_ACCEPT);
     if (!file) return;
     const read = await game.userData.readFile(file);
+    const text = strings().profile.userData;
     if (!read.ok) {
         await game.dialog.choose<never>({
-            title: "This file can't be imported",
-            text: `It isn't a kosu data export, or it's damaged: ${exportFileErrorMessage(read.error)} Nothing was changed.`,
-            buttons: [{ kind: "cancel", text: "OK" }],
+            title: text.unreadableFile.title,
+            text: text.unreadableFile.text(exportFileErrorMessage(read.error)),
+            buttons: [{ kind: "cancel", text: text.unreadableFile.ok }],
         });
         return;
     }
@@ -232,7 +223,7 @@ export async function importUserData(game: Game): Promise<void> {
         if (!user || !match) continue;
         const choice = await decideRow(game, parsed, user, match, planned);
         if (choice === null) {
-            game.notifications.info("Import cancelled. Nothing was changed.");
+            game.notifications.info(text.importCancelled);
             return;
         }
         choices[index] = choice;
@@ -240,16 +231,16 @@ export async function importUserData(game: Game): Promise<void> {
     if (await nothingNew(game, parsed, choices)) {
         // The tick box only shows when the file's settings differ, so ticked means there is something to import.
         if (ticked.importSettings) {
-            game.notifications.success(settingsImportedText(game.userData.importSettings(parsed)));
+            game.notifications.success(text.settingsImported(game.userData.importSettings(parsed)));
             return;
         }
         const scores = parsed.users.reduce((sum, user) => sum + user.scores.length, 0);
         const plays = parsed.users.reduce((sum, user) => sum + user.plays.length, 0);
-        game.notifications.info(nothingNewText(scores, plays));
+        game.notifications.info(text.nothingNew(scores, plays));
         return;
     }
     // Checking pp runs a difficulty pass per map, so a large import takes a while.
-    const checking = game.notifications.post({ kind: "progress", text: "Checking pp\u2026", icon: "fileImport" });
+    const checking = game.notifications.post({ kind: "progress", text: text.checkingPp, icon: "fileImport" });
     let applied: UserResult<ImportOutcome>;
     try {
         applied = await game.userData.apply(parsed, choices, ticked.importSettings);
@@ -275,15 +266,12 @@ export async function importUserData(game: Game): Promise<void> {
     const [onlyAdded] = added;
     if (added.length === 1 && onlyAdded && onlyAdded.user.id !== game.profile.current.value?.id) {
         const user = onlyAdded.user;
-        game.notifications.success(`${summary} Click to switch to ${user.name}.`, () => void switchUser(game, user));
+        game.notifications.success(text.switchHint(summary, user.name), () => void switchUser(game, user));
     } else {
         game.notifications.success(summary);
     }
-    if (outcome.ppLowered > 0) game.notifications.warning(ppLoweredText(outcome.ppLowered));
-    if (outcome.picturesSkipped > 0)
-        game.notifications.warning(
-            `${countOf(outcome.picturesSkipped, "picture", "pictures")} in the file couldn't be read; the current ones stay.`
-        );
+    if (outcome.ppLowered > 0) game.notifications.warning(text.ppLowered(outcome.ppLowered));
+    if (outcome.picturesSkipped > 0) game.notifications.warning(text.picturesSkipped(outcome.picturesSkipped));
 }
 
 /** The import table: which of the file's users to bring in, and whether to take its settings. */
@@ -302,19 +290,20 @@ async function pickImportRows(
     const localCount = game.profile.users.value.length;
     // Settings identical to this browser's: the tick box would do nothing, so it isn't offered.
     const differingSettings = game.userData.settingsChangesFrom(parsed).length;
+    const text = strings().profile.userData;
     let tickedRows: readonly number[] = [];
     const result = await game.dialog.choose<"continue">({
-        title: "Import user data",
-        text: `This file was exported on ${formatLongDate(parsed.exportedAt)}. Pick who to bring in; anyone who needs a decision gets their own card next.`,
+        title: text.importDialog.title,
+        text: text.importDialog.text(text.longDate(parsed.exportedAt)),
         icon: "fileImport",
         wide: true,
         content: (width, controls) => {
             const built = new CheckboxTable({
-                nameTitle: "User in file",
+                nameTitle: text.columns.userInFile,
                 columns: [
-                    { title: "Scores", width: IMPORT_COLUMN_WIDTHS.scores },
-                    { title: "Plays", width: IMPORT_COLUMN_WIDTHS.plays },
-                    { title: "Result", width: IMPORT_COLUMN_WIDTHS.result },
+                    { title: text.columns.scores, width: IMPORT_COLUMN_WIDTHS.scores },
+                    { title: text.columns.plays, width: IMPORT_COLUMN_WIDTHS.plays },
+                    { title: text.columns.result, width: IMPORT_COLUMN_WIDTHS.result },
                 ],
                 rows: parsed.users.map((user, index) => {
                     const match = matches[index];
@@ -342,17 +331,17 @@ async function pickImportRows(
                 }).length;
                 const problem = userLimitProblem(localCount, adding);
                 limit.text = problem ?? "";
-                controls.setCaption("continue", continueCaption(rows.length));
+                controls.setCaption("continue", text.continueCaption(rows.length));
                 controls.setEnabled("continue", rows.length > 0 && problem === null);
             };
             built.selection.changed.add(update);
             update();
             return { view: built, height: built.fixedHeight + LIMIT_LINE_GAP + LIMIT_LINE_SIZE };
         },
-        ...(differingSettings > 0 ? { option: { label: settingsOptionText(differingSettings), initial: true } } : {}),
+        ...(differingSettings > 0 ? { option: { label: text.settingsOption(differingSettings), initial: true } } : {}),
         buttons: [
-            { kind: "primary", id: "continue", text: continueCaption(parsed.users.length) },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "continue", text: text.continueCaption(parsed.users.length) },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     if (result.choice !== "continue") return null;
@@ -388,6 +377,23 @@ async function decideRow(
     }
 }
 
+/** Cards A and B: the local user's score and play counts beside what a merge adds. */
+function mergeRows(local: UserTotals, incoming: { readonly scores: number; readonly plays: number }): ComparisonRow[] {
+    const text = strings().profile.userData;
+    return [
+        {
+            label: text.rows.scores,
+            labelTone: "normal",
+            cells: [cell(formatNumber(local.scores)), cell(text.newCount(incoming.scores), "gain")],
+        },
+        {
+            label: text.rows.plays,
+            labelTone: "normal",
+            cells: [cell(formatNumber(local.plays)), cell(text.newCount(incoming.plays), "gain")],
+        },
+    ];
+}
+
 /** Card A: the same user, same name. Merge, or hold to replace (through card F when that loses data). */
 async function updateCard(
     game: Game,
@@ -399,50 +405,36 @@ async function updateCard(
     const incoming = await game.userData.newRecordsFor(user, target.id);
     const pictures = await game.userData.picturesOf(target.id);
     const older = olderBackupLine(parsed.exportedAt, latestPlaySince(parsed.exportedAt, game.plays.forUser(target.id)));
+    const text = strings().profile.userData;
     const result = await game.dialog.choose<"merge" | "replace">({
-        title: "Update your profile?",
-        text: `This file is from ${user.name}, the same user as this profile. Merging adds what you don't have. Your picture and banner will be overwritten by the file's.${older ? `\n\n${older}` : ""}`,
+        title: text.updateCard.title,
+        text: text.updateCard.text(user.name, older),
         icon: "refresh",
         wide: true,
         content: tableContent(
-            ["This browser", "File"],
+            [text.headings.thisBrowser, text.headings.file],
             [
-                { label: "Name", labelTone: "normal", cells: [cell(target.name), cell(user.name)] },
+                { label: text.rows.name, labelTone: "normal", cells: [cell(target.name), cell(user.name)] },
                 {
-                    label: "Picture / banner",
+                    label: text.rows.pictures,
                     labelTone: "normal",
                     cells: [
-                        cell(`${setOrNone(pictures.avatar)} / ${setOrNone(pictures.cover)}`),
-                        cell(`${setOrNone(user.avatar !== null)} / ${setOrNone(user.cover !== null)}`),
+                        cell(text.pictureState(pictures.avatar, pictures.cover)),
+                        cell(text.pictureState(user.avatar !== null, user.cover !== null)),
                     ],
                 },
+                ...mergeRows(local, { scores: incoming.scores.length, plays: incoming.plays.length }),
                 {
-                    label: "Scores",
+                    label: text.rows.exported,
                     labelTone: "normal",
-                    cells: [
-                        cell(formatNumber(local.scores)),
-                        cell(`+${formatNumber(incoming.scores.length)} new`, "gain"),
-                    ],
-                },
-                {
-                    label: "Plays",
-                    labelTone: "normal",
-                    cells: [
-                        cell(formatNumber(local.plays)),
-                        cell(`+${formatNumber(incoming.plays.length)} new`, "gain"),
-                    ],
-                },
-                {
-                    label: "Exported",
-                    labelTone: "normal",
-                    cells: [cell("–", "muted"), cell(formatLongDate(parsed.exportedAt))],
+                    cells: [cell("–", "muted"), cell(text.longDate(parsed.exportedAt))],
                 },
             ]
         ),
         buttons: [
-            { kind: "primary", id: "merge", text: "Merge into my profile" },
-            { kind: "hold", id: "replace", text: "Hold to replace everything" },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "merge", text: text.updateCard.merge },
+            { kind: "hold", id: "replace", text: text.updateCard.replace },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     if (result.choice === "merge") return { action: "merge", target: target.id, name: user.name };
@@ -463,25 +455,28 @@ async function replaceCard(
     const incoming = await game.userData.newRecordsFor(user, target.id);
     const after = fileTotals(user);
     const latest = latestPlaySince(parsed.exportedAt, game.plays.forUser(target.id));
-    const lossCaption =
-        lost.scores.length > 0
-            ? countOf(lost.scores.length, "score", "scores")
-            : countOf(lost.plays.length, "play", "plays");
+    const text = strings().profile.userData;
+    const card = text.replaceCard;
+    const holdCaption =
+        lost.scores.length > 0 ? card.loseScores(lost.scores.length) : card.losePlays(lost.plays.length);
+    const backupFrom = card.backupFrom(
+        text.longDate(parsed.exportedAt),
+        latest === null ? null : text.shortDate(latest)
+    );
     // "Export first" saves a backup, then asks again.
     for (;;) {
         const now = await localTotals(game, target.id);
         const smaller = after.scores < now.scores || after.plays < now.plays;
-        const backupFrom = `${formatLongDate(parsed.exportedAt)}${latest === null ? "" : ` · you've played since then (last play ${formatShortDate(latest)})`}`;
         const result = await game.dialog.choose<"export" | "merge" | "replace">({
-            title: smaller ? "Replace with a smaller backup?" : "Replace and lose data?",
-            text: `Replacing deletes what ${target.name} has that this file doesn't, for good. Merge keeps everything and only adds what's missing${incoming.scores.length + incoming.plays.length === 0 ? " (nothing, in this case)" : ""}.`,
+            title: smaller ? card.titleSmaller : card.titleLoss,
+            text: card.text(target.name, incoming.scores.length + incoming.plays.length === 0),
             danger: true,
             wide: true,
             content: tableContent(
-                ["Now", "After replace"],
+                [text.headings.now, text.headings.afterReplace],
                 [
                     {
-                        label: "Scores",
+                        label: text.rows.scores,
                         labelTone: "normal",
                         cells: [
                             cell(formatNumber(now.scores)),
@@ -489,7 +484,7 @@ async function replaceCard(
                         ],
                     },
                     {
-                        label: "Plays",
+                        label: text.rows.plays,
                         labelTone: "normal",
                         cells: [
                             cell(formatNumber(now.plays)),
@@ -505,7 +500,7 @@ async function replaceCard(
                         ],
                     },
                     {
-                        label: "Play time",
+                        label: text.rows.playTime,
                         labelTone: "normal",
                         cells: [
                             cell(formatPlayTime(now.playTimeMs)),
@@ -516,17 +511,17 @@ async function replaceCard(
                         ],
                     },
                     {
-                        label: "Backup from",
+                        label: text.rows.backupFrom,
                         labelTone: "normal",
                         cells: [cell(backupFrom, latest === null ? "normal" : "loss")],
                     },
                 ]
             ),
             buttons: [
-                { kind: "primary", id: "export", text: "Export my current data first" },
-                { kind: "normal", id: "merge", text: "Merge instead (keeps everything)" },
-                { kind: "hold", id: "replace", text: `Hold to replace and lose ${lossCaption}` },
-                { kind: "cancel", text: "Cancel" },
+                { kind: "primary", id: "export", text: card.exportFirst },
+                { kind: "normal", id: "merge", text: card.mergeInstead },
+                { kind: "hold", id: "replace", text: holdCaption },
+                { kind: "cancel", text: strings().profile.common.cancel },
             ],
         });
         if (result.choice === "export") {
@@ -543,38 +538,28 @@ async function replaceCard(
 async function renamedCard(game: Game, user: ImportedUser, target: UserRecord): Promise<ImportChoice | null> {
     const local = await localTotals(game, target.id);
     const incoming = await game.userData.newRecordsFor(user, target.id);
+    const text = strings().profile.userData;
     const result = await game.dialog.choose<"rename" | "keep">({
-        title: `${target.name} was renamed to ${user.name}`,
-        text: "This file belongs to the same user (matching id) under a new name. Merging adds what you don't have and overwrites this user's picture and banner.",
+        title: text.renamedCard.title(target.name, user.name),
+        text: text.renamedCard.text,
         icon: "feather",
         wide: true,
         content: tableContent(
-            ["This browser", "File"],
+            [text.headings.thisBrowser, text.headings.file],
             [
-                { label: "User id", labelTone: "normal", cells: [cell(shortId(target.id)), cell(shortId(user.id))] },
-                { label: "Name", labelTone: "normal", cells: [cell(target.name), cell(user.name)] },
                 {
-                    label: "Scores",
+                    label: text.rows.userId,
                     labelTone: "normal",
-                    cells: [
-                        cell(formatNumber(local.scores)),
-                        cell(`+${formatNumber(incoming.scores.length)} new`, "gain"),
-                    ],
+                    cells: [cell(shortId(target.id)), cell(shortId(user.id))],
                 },
-                {
-                    label: "Plays",
-                    labelTone: "normal",
-                    cells: [
-                        cell(formatNumber(local.plays)),
-                        cell(`+${formatNumber(incoming.plays.length)} new`, "gain"),
-                    ],
-                },
+                { label: text.rows.name, labelTone: "normal", cells: [cell(target.name), cell(user.name)] },
+                ...mergeRows(local, { scores: incoming.scores.length, plays: incoming.plays.length }),
             ]
         ),
         buttons: [
-            { kind: "primary", id: "rename", text: `Merge and rename to ${user.name}` },
-            { kind: "normal", id: "keep", text: `Merge, keep ${target.name}` },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "rename", text: text.renamedCard.rename(user.name) },
+            { kind: "normal", id: "keep", text: text.mergeKeep(target.name) },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     if (result.choice === "rename") return { action: "merge", target: target.id, name: user.name };
@@ -584,13 +569,14 @@ async function renamedCard(game: Game, user: ImportedUser, target: UserRecord): 
 
 /** Card E, same id: the file's user was renamed to a name another local user has. Merge and keep the current name. */
 async function takenByAnotherCard(game: Game, user: ImportedUser, target: UserRecord): Promise<ImportChoice | null> {
+    const text = strings().profile.userData;
     const result = await game.dialog.choose<"merge">({
-        title: `"${user.name}" is already taken`,
-        text: `This file is ${target.name} (the same id) under the name ${user.name}, which another user on this browser has. Merge the data into ${target.name} and keep that name, or cancel.`,
+        title: text.nameTakenTitle(user.name),
+        text: text.takenByAnotherText(target.name, user.name),
         danger: true,
         buttons: [
-            { kind: "primary", id: "merge", text: `Merge, keep ${target.name}` },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "merge", text: text.mergeKeep(target.name) },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     return result.choice === "merge" ? { action: "merge", target: target.id, name: target.name } : null;
@@ -605,27 +591,33 @@ async function nameTakenCard(
 ): Promise<ImportChoice | null> {
     const local = await localTotals(game, holder.id);
     const incoming = fileTotals(user);
+    const text = strings().profile.userData;
+    const card = text.nameTakenCard;
     const result = await game.dialog.choose<"new" | "replace">({
-        title: `"${holder.name}" is already taken`,
-        text: `This file is a different user (different id) with the same name as one of this browser's users. Names must be unique here, so import it under a new name, or replace the local ${holder.name} entirely.`,
+        title: text.nameTakenTitle(holder.name),
+        text: card.text(holder.name),
         danger: true,
         wide: true,
         content: tableContent(
-            [`Local ${holder.name}`, "File"],
+            [text.headings.local(holder.name), text.headings.file],
             [
-                { label: "User id", labelTone: "normal", cells: [cell(shortId(holder.id)), cell(shortId(user.id))] },
                 {
-                    label: "Scores",
+                    label: text.rows.userId,
+                    labelTone: "normal",
+                    cells: [cell(shortId(holder.id)), cell(shortId(user.id))],
+                },
+                {
+                    label: text.rows.scores,
                     labelTone: "normal",
                     cells: [cell(formatNumber(local.scores)), cell(formatNumber(incoming.scores))],
                 },
                 {
-                    label: "Plays",
+                    label: text.rows.plays,
                     labelTone: "normal",
                     cells: [cell(formatNumber(local.plays)), cell(formatNumber(incoming.plays))],
                 },
                 {
-                    label: "Play time",
+                    label: text.rows.playTime,
                     labelTone: "normal",
                     cells: [cell(formatPlayTime(local.playTimeMs)), cell(formatPlayTime(incoming.playTimeMs))],
                 },
@@ -633,19 +625,19 @@ async function nameTakenCard(
         ),
         field: {
             initial: freeNameFor(user.name, planned.all),
-            placeholder: "Import as",
+            placeholder: card.placeholder,
             maxLength: NAME_FIELD_MAX_LENGTH,
             validate: (raw) => {
                 const check = validatePlayerName(raw);
                 if (!check.ok) return check.error;
                 const taken = findUserByName(check.name, planned.all, null);
-                return taken ? `Another user is already called ${taken.name}.` : null;
+                return taken ? card.taken(taken.name) : null;
             },
         },
         buttons: [
-            { kind: "primary", id: "new", text: "Import as new user" },
-            { kind: "hold", id: "replace", text: `Hold to replace local ${holder.name}` },
-            { kind: "cancel", text: "Cancel" },
+            { kind: "primary", id: "new", text: card.importNew },
+            { kind: "hold", id: "replace", text: card.replace(holder.name) },
+            { kind: "cancel", text: strings().profile.common.cancel },
         ],
     });
     if (result.choice === "new") {
@@ -680,38 +672,34 @@ async function nothingNew(game: Game, parsed: ParsedUserExport, choices: readonl
 
 /** Card C: what a delete removes and keeps; export first, or hold to delete. */
 export async function deleteUser(game: Game, user: UserRecord): Promise<void> {
+    const text = strings().profile.userData;
+    const card = text.deleteCard;
     for (;;) {
         const totals = await localTotals(game, user.id);
         const others = game.profile.users.value.filter((other) => other.id !== user.id);
         const isCurrent = user.id === game.profile.current.value?.id;
         const named = others.slice(0, KEPT_NAMES_SHOWN).map((other) => other.name);
-        const more = others.length - named.length;
-        const otherList = more > 0 ? `${named.join(", ")} and ${more} more` : named.join(", ");
         const [next] = others;
-        let kept = next ? `Other users (${otherList}), beatmaps, skins, settings.` : "Beatmaps, skins, settings.";
-        if (isCurrent)
-            kept += next ? ` You switch to ${next.name} afterwards.` : ' A fresh "Guest" is made afterwards.';
+        const kept = card.kept(named, others.length - named.length, next?.name ?? null, isCurrent);
         const result = await game.dialog.choose<"export" | "delete">({
-            title: `Delete ${user.name}?`,
-            text: "This permanently removes this user and everything below from this browser. It can't be undone, so export a backup first if you might want it back.",
+            title: card.title(user.name),
+            text: card.text,
             icon: "trash",
             danger: true,
             content: tableContent(null, [
                 {
-                    label: "Deleted",
+                    label: text.rows.deleted,
                     labelTone: "loss",
                     cells: [
-                        cell(
-                            `The user ${user.name} · ${countOf(totals.scores, "score", "scores")} and their replays · ${countOf(totals.plays, "play", "plays")} (${formatPlayTime(totals.playTimeMs)}) · picture and banner`
-                        ),
+                        cell(card.deleted(user.name, totals.scores, totals.plays, formatPlayTime(totals.playTimeMs))),
                     ],
                 },
-                { label: "Kept", labelTone: "gain", cells: [cell(kept)] },
+                { label: text.rows.kept, labelTone: "gain", cells: [cell(kept)] },
             ]),
             buttons: [
-                { kind: "primary", id: "export", text: "Export a backup first" },
-                { kind: "hold", id: "delete", text: "Hold to delete" },
-                { kind: "cancel", text: "Cancel" },
+                { kind: "primary", id: "export", text: card.exportFirst },
+                { kind: "hold", id: "delete", text: card.hold },
+                { kind: "cancel", text: strings().profile.common.cancel },
             ],
         });
         if (result.choice === "export") {
@@ -720,7 +708,7 @@ export async function deleteUser(game: Game, user: UserRecord): Promise<void> {
         }
         if (result.choice !== "delete") return;
         const removed = await game.profile.remove(user.id);
-        if (removed.ok) game.notifications.success(`Deleted ${user.name}.`);
+        if (removed.ok) game.notifications.success(card.done(user.name));
         else game.notifications.error(userErrorMessage(removed.error));
         return;
     }

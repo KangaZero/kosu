@@ -1,6 +1,7 @@
 import { Container, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { Box } from "@/ui/Box";
 import { Button } from "@/ui/Button";
 import { ScrollContainer } from "@/ui/ScrollContainer";
@@ -131,8 +132,9 @@ export class CheckboxTable extends Container {
         super();
         const { rows, columns, width } = options;
         this.selection = new Selection(rows.map((_row, index) => options.ticked[index] === true));
-        const all = this.toolButton("All", () => this.selection.setAll(true));
-        const none = this.toolButton("None", () => this.selection.setAll(false));
+        const text = strings().profile.checkboxTable;
+        const all = this.toolButton(text.all, () => this.selection.setAll(true));
+        const none = this.toolButton(text.none, () => this.selection.setAll(false));
         const toolY = (TOOLS_HEIGHT - TOOL_BUTTON_HEIGHT) / 2;
         all.position.set(0, toolY);
         none.position.set(TOOL_BUTTON_WIDTH + TOOL_GAP, toolY);
@@ -188,7 +190,7 @@ export class CheckboxTable extends Container {
 
     private refresh(): void {
         this.heading.box.state = this.selection.state;
-        this.count.text = `${this.selection.count} of ${this.selection.size} selected`;
+        this.count.text = strings().profile.checkboxTable.selected(this.selection.count, this.selection.size);
         this.lines.forEach((line, index) => {
             line.box.state = this.selection.isTicked(index) ? "all" : "none";
         });

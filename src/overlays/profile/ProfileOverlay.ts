@@ -5,6 +5,7 @@ import { decodeImageFile, pickImageFile } from "@/app/Profile";
 import { cssRgba, lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { AvatarCropper } from "@/overlays/profile/AvatarCropper";
 import { ProfileView } from "@/overlays/profile/ProfileView";
 import { deleteUser } from "@/overlays/profile/userDataFlows";
@@ -207,7 +208,9 @@ export class ProfileOverlay extends Overlay {
         this.subtitle = label("", { size: 14, weight: "600", color: KangaColors.muted, shadow: true });
         this.subtitle.anchor.set(0, 1);
         this.closeButton.onActivate = () => this.hide();
-        this.modeButton = new Button("Edit profile", {
+        const common = strings().profile.common;
+        const text = strings().profile.overlay;
+        this.modeButton = new Button(common.editProfile, {
             color: KangaColors.border,
             width: MODE_BUTTON_WIDTH,
             height: MODE_BUTTON_HEIGHT,
@@ -220,38 +223,38 @@ export class ProfileOverlay extends Overlay {
         this.viewScroll.position.set(PAD, COVER_H + CONTENT_TOP_GAP);
 
         this.nameBox = new TextBox({
-            placeholder: "Your name",
+            placeholder: text.namePlaceholder,
             maxLength: PLAYER_NAME_MAX * 2,
         });
-        this.saveName = new Button("Save", {
+        this.saveName = new Button(text.save, {
             color: KangaColors.strokeFrom,
             width: SAVE_BUTTON_WIDTH,
             height: NAME_ROW_HEIGHT,
         });
         this.saveName.onActivate = () => void this.commitName();
         this.nameBox.committed.add(() => void this.commitName());
-        this.nameBox.changed.add((v) => this.updateNameHint(v));
+        this.nameBox.changed.add((value) => this.updateNameHint(value));
         this.nameHint = label("", { size: 13, weight: "600" });
-        const btn = (text: string, icon: "upload" | "trash" | "image", color: number) =>
-            new Button(text, { color, icon, width: 200, height: IMAGE_BUTTON_HEIGHT, fontSize: 14 });
-        this.uploadAvatar = btn("Upload picture", "upload", KangaColors.strokeFrom);
-        this.removeAvatar = btn("Use default", "trash", KangaColors.border);
-        this.uploadCover = btn("Upload banner", "image", KangaColors.strokeFrom);
-        this.removeCover = btn("Use default", "trash", KangaColors.border);
+        const imageButton = (caption: string, icon: "upload" | "trash" | "image", color: number) =>
+            new Button(caption, { color, icon, width: 200, height: IMAGE_BUTTON_HEIGHT, fontSize: 14 });
+        this.uploadAvatar = imageButton(text.uploadPicture, "upload", KangaColors.strokeFrom);
+        this.removeAvatar = imageButton(text.useDefault, "trash", KangaColors.border);
+        this.uploadCover = imageButton(text.uploadBanner, "image", KangaColors.strokeFrom);
+        this.removeCover = imageButton(text.useDefault, "trash", KangaColors.border);
         this.uploadAvatar.onActivate = () => void this.chooseAvatar();
         this.removeAvatar.onActivate = () => void this.run(() => p.removeAvatar());
         this.uploadCover.onActivate = () => void this.chooseCover();
         this.removeCover.onActivate = () => void this.run(() => p.removeCover());
-        const heading = (t: string) => label(t, { size: 16, weight: "700", color: KangaColors.foreground });
-        const nameHead = heading("Display name");
-        const avatarHead = heading("Profile picture");
-        const coverHead = heading("Banner");
-        const avatarNote = label("Cropped square, saved on this device.", {
+        const heading = (caption: string) => label(caption, { size: 16, weight: "700", color: KangaColors.foreground });
+        const nameHead = heading(text.displayName);
+        const avatarHead = heading(text.profilePicture);
+        const coverHead = heading(text.banner);
+        const avatarNote = label(text.pictureNote, {
             size: 12,
             weight: "500",
             color: KangaColors.muted,
         });
-        const coverNote = label("Centre-cropped to a wide strip.", {
+        const coverNote = label(text.bannerNote, {
             size: 12,
             weight: "500",
             color: KangaColors.muted,
@@ -288,7 +291,7 @@ export class ProfileOverlay extends Overlay {
         fitText(coverNote, half);
         y += NOTE_SPACING + DELETE_TOP_GAP;
         // Plan PR 3: deleting lives at the bottom of Edit mode, behind card C's hold.
-        const deleteData = new Button("Delete profile data…", {
+        const deleteData = new Button(text.deleteData, {
             color: KangaStatusColors.danger,
             icon: "trash",
             width: DELETE_BUTTON_WIDTH,
@@ -319,13 +322,13 @@ export class ProfileOverlay extends Overlay {
             deleteData
         );
 
-        this.cropTitle = label("Crop your picture", { size: 18, weight: "700", color: KangaColors.foreground });
-        this.cropSave = new Button("Save picture", {
+        this.cropTitle = label(text.cropTitle, { size: 18, weight: "700", color: KangaColors.foreground });
+        this.cropSave = new Button(text.savePicture, {
             color: "brand",
             width: CROP_SAVE_WIDTH,
             height: CROP_BUTTON_HEIGHT,
         });
-        this.cropCancel = new Button("Cancel", {
+        this.cropCancel = new Button(common.cancel, {
             color: KangaColors.border,
             width: CROP_CANCEL_WIDTH,
             height: CROP_BUTTON_HEIGHT,
@@ -383,7 +386,8 @@ export class ProfileOverlay extends Overlay {
         const viewing = this.mode === "view";
         this.viewScroll.visible = viewing;
         this.editor.visible = !viewing && !this.cropper;
-        this.modeButton.caption = viewing ? "Edit profile" : "View profile";
+        const common = strings().profile.common;
+        this.modeButton.caption = viewing ? common.editProfile : common.viewProfile;
         if (viewing) this.updateView();
         else this.setCardHeight(this.cropper ? this.cardH : this.editorH);
     }
@@ -409,13 +413,13 @@ export class ProfileOverlay extends Overlay {
     private onOpen(): void {
         this.nameBox.setValue(this.game.profile.name.value, false);
         this.updateNameHint(this.nameBox.value);
+        const text = strings().profile;
         void this.game.scores
             .all()
             .then((list) => {
-                const n = list.length;
-                this.subtitle.text = `Local player · ${n} score${n === 1 ? "" : "s"} set on this device`;
+                this.subtitle.text = text.overlay.subtitle(list.length);
             })
-            .catch(() => (this.subtitle.text = "Local player"));
+            .catch(() => (this.subtitle.text = text.common.localPlayer));
     }
 
     private drawHeader(): void {
@@ -463,13 +467,14 @@ export class ProfileOverlay extends Overlay {
             .stroke({ width: CARD_BORDER_WIDTH, color: KangaColors.border });
     }
 
-    private updateNameHint(v: string): void {
-        const check = validatePlayerName(v);
+    private updateNameHint(value: string): void {
+        const text = strings().profile.overlay;
+        const check = validatePlayerName(value);
         const same = check.ok && check.name === this.game.profile.name.value;
         this.nameHint.text = check.ok
             ? same
-                ? `Shown on your scores and leaderboards (up to ${PLAYER_NAME_MAX} characters).`
-                : "Press Enter or Save to use this name."
+                ? text.nameHintCurrent(PLAYER_NAME_MAX)
+                : text.nameHintChanged
             : check.error;
         this.nameHint.tint = check.ok ? KangaColors.muted : KangaStatusColors.danger;
         this.saveName.enabled = check.ok && !same;
@@ -489,7 +494,7 @@ export class ProfileOverlay extends Overlay {
         this.nameBox.setValue(name, false);
         this.nameBox.blur();
         this.updateNameHint(name);
-        this.game.notifications.success(`Your name is now ${name}.`);
+        this.game.notifications.success(strings().profile.overlay.renamed(name));
     }
 
     private updateButtons(): void {
@@ -498,15 +503,15 @@ export class ProfileOverlay extends Overlay {
         this.uploadAvatar.enabled = this.uploadCover.enabled = !this.busy;
     }
 
-    private async run(fn: () => Promise<void>): Promise<void> {
+    private async run(update: () => Promise<void>): Promise<void> {
         if (this.busy) return;
         this.busy = true;
         this.updateButtons();
         try {
-            await fn();
-        } catch (e) {
-            console.warn("[profile] update failed", e);
-            this.game.notifications.error("Your profile could not be saved.");
+            await update();
+        } catch (error) {
+            console.warn("[profile] update failed", error);
+            this.game.notifications.error(strings().profile.overlay.saveFailed);
         } finally {
             this.busy = false;
             this.updateButtons();

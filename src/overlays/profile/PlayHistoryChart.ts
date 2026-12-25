@@ -1,6 +1,6 @@
 import { Graphics, type Text } from "pixi.js";
-import { formatNumber } from "@/core/format";
 import type { MonthlyPlays } from "@/gameplay/userStatistics";
+import { strings } from "@/localisation";
 import { label } from "@/ui/text";
 import { KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
@@ -37,7 +37,7 @@ export class PlayHistoryChart extends UIComponent {
         this.lastMonth = label("", muted);
         this.lastMonth.anchor.set(1, 0);
         this.peak = label("", muted);
-        this.emptyText = label("No plays yet.", muted);
+        this.emptyText = label(strings().profile.view.noPlays, muted);
         this.addChild(this.plot, this.firstMonth, this.lastMonth, this.peak, this.emptyText);
         this.eventMode = "none";
         this.resize(width, height);
@@ -81,7 +81,7 @@ export class PlayHistoryChart extends UIComponent {
         this.firstMonth.position.set(0, plotHeight + 2);
         this.lastMonth.position.set(width, plotHeight + 2);
         this.lastMonth.visible = months.length > 1;
-        this.peak.text = `${formatNumber(highest)} ${highest === 1 ? "play" : "plays"} at most`;
+        this.peak.text = strings().profile.view.playsAtMost(highest);
         this.peak.position.set(0, 0);
     }
 }

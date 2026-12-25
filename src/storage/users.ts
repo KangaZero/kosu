@@ -10,6 +10,7 @@
  * (`nameKey`, enforced by a unique index on the `users` store).
  */
 import { elementAt, isRecord } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
 import { validatePlayerName } from "@/storage/profile";
 
 /** A UUID (RFC 9562 version 4). */
@@ -56,25 +57,26 @@ export type UserResult<Value> =
 
 /** What to tell the player about a refused or failed user operation. */
 export function userErrorMessage(error: UserError): string {
+    const messages = strings().profile.userErrors;
     switch (error.code) {
         case "invalid-name":
             return error.message;
         case "name-taken":
-            return `Another user on this browser is already called ${error.name}.`;
+            return messages.nameTaken(error.name);
         case "id-taken":
-            return "That user is already on this browser.";
+            return messages.idTaken;
         case "not-found":
-            return "That user is no longer on this browser.";
+            return messages.notFound;
         case "too-many-users":
-            return `This browser can hold at most ${error.limit} users.`;
+            return messages.tooManyUsers(error.limit);
         case "busy":
-            return error.reason === "gameplay" ? "Finish or quit the current play first." : "Close the editor first.";
+            return error.reason === "gameplay" ? messages.busyGameplay : messages.busyEditor;
         case "invalid-record":
-            return "A score or play in that file is damaged, so nothing was imported.";
+            return messages.invalidRecord;
         case "corrupt-record":
-            return "A saved user is damaged and was skipped.";
+            return messages.corruptRecord;
         case "storage-failed":
-            return "Your users could not be saved.";
+            return messages.storageFailed;
     }
 }
 
