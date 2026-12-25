@@ -38,7 +38,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_12;
     fetcherVersion = 5;
-    hash = "sha256-IIkfzH+THIX1LOXQIfOvM8nuxDRuEv6xUzjPi9T8BRk=";
+    hash = "sha256-2jpMV1Dk/UyY9pJ+nOB+J+Ru/OFa34CALXCxJ+m/z7I=";
   };
 
   nativeBuildInputs = [

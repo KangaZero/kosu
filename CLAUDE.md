@@ -232,7 +232,7 @@ Run it in this order; stop at the first red.
 - **Vite 8** with `--configLoader native`; `base: "./"` so the build works
   from any path. `public/404.html` redirects deep links and keeps query and
   hash.
-- **Vitest 5**, **Playwright 1.64** (`tests/e2e`), **Bombadil 0.9** fuzzing
+- **Vitest 5**, **Playwright 1.65** (`tests/e2e`), **Bombadil 0.9** fuzzing
   (properties in `tests/fuzz/specification.ts`, traces in `.cache/fuzz/`).
 
 | Recipe                    | Does                                             |
