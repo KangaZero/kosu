@@ -1,6 +1,7 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { brandGradient } from "@/ui/brandGradient";
 import { reducedMotion } from "@/ui/motion";
 import { label } from "@/ui/text";
@@ -67,7 +68,7 @@ export class CoverPlaceholder extends Container {
         const dot = new Graphics().circle(0, 0, CENTRE_DOT_RADIUS).fill(KangaColors.foreground);
         this.spinner.addChild(track, this.arc, dot);
         this.spinner.position.set(width / 2, height / 2);
-        this.missingLabel = label("NO COVER", {
+        this.missingLabel = label(strings().listing.set.noCover, {
             size: MISSING_LABEL_SIZE,
             weight: "700",
             letterSpacing: MISSING_LABEL_LETTER_SPACING,

@@ -1,5 +1,6 @@
 import { Container, type Text } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { Button } from "@/ui/Button";
 import { type IconName, Icons, icon } from "@/ui/icons";
 import { LoadingSpinner } from "@/ui/LoadingSpinner";
@@ -54,7 +55,12 @@ export class ListingFooter extends UIComponent {
         this.message.anchor.set(ANCHOR_CENTRE, 0);
         this.detail = label("", { size: 13, weight: "500", color: KangaColors.muted, align: "center" });
         this.detail.anchor.set(ANCHOR_CENTRE, 0);
-        this.retry = new Button("Retry", { color: KangaColors.strokeFrom, width: 120, height: 36, fontSize: 14 });
+        this.retry = new Button(strings().listing.footer.retry, {
+            color: KangaColors.strokeFrom,
+            width: 120,
+            height: 36,
+            fontSize: 14,
+        });
         this.retry.onActivate = () => this.onRetry?.();
         this.notice.addChild(this.glyph, this.message, this.detail, this.retry);
         this.addChild(this.spinner, this.notice);
@@ -62,20 +68,21 @@ export class ListingFooter extends UIComponent {
         this.setState({ kind: "none" });
     }
 
-    setState(s: FooterState): void {
-        this.state = s;
-        this.spinner.visible = s.kind === "loading";
-        this.notice.visible = s.kind === "error" || s.kind === "empty";
-        if (s.kind === "error") {
+    setState(state: FooterState): void {
+        this.state = state;
+        this.spinner.visible = state.kind === "loading";
+        this.notice.visible = state.kind === "error" || state.kind === "empty";
+        if (state.kind === "error") {
+            const footer = strings().listing.footer;
             this.glyph.text = Icons.warning;
-            this.message.text = "couldn't load beatmaps";
-            this.detail.text = `${s.message} — the mirror may be down; try again or switch mirrors in settings.`;
-        } else if (s.kind === "empty") {
-            this.glyph.text = Icons[s.icon];
-            this.message.text = s.message;
-            this.detail.text = s.detail ?? "";
+            this.message.text = footer.loadFailed;
+            this.detail.text = footer.loadFailedDetail(state.message);
+        } else if (state.kind === "empty") {
+            this.glyph.text = Icons[state.icon];
+            this.message.text = state.message;
+            this.detail.text = state.detail ?? "";
         }
-        this.retry.visible = s.kind === "error";
+        this.retry.visible = state.kind === "error";
         this.relayout();
     }
 

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { elementAt } from "@/core/typeHelpers";
+import { DEFAULT_LOCALE, setActiveLocale, strings } from "@/localisation";
 import { isAbortError } from "@/online/BeatmapApi";
 import { DownloadManager, type DownloadTask } from "@/online/Downloader";
 import { resolveProviders } from "@/online/providers";
@@ -48,6 +49,8 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 const providers = () => resolveProviders("sayobot", "mino");
 
 describe("DownloadManager", () => {
+    afterEach(() => setActiveLocale(DEFAULT_LOCALE));
+
     it("streams with progress when Content-Length is known", async () => {
         let ctl!: StreamControl;
         const fetchFn = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -108,6 +111,20 @@ describe("DownloadManager", () => {
 
         const missing = new DownloadManager(providers, 2, async () => staticResponse("", {}, 404));
         await expect(missing.download(3, { title: "T", artist: "A" }, {}).result).rejects.toThrow(/not found/);
+    });
+
+    it("words its own failures in the active language and keeps the English error for logs", async () => {
+        setActiveLocale("ja");
+        const missing = new DownloadManager(providers, 2, async () => staticResponse("", {}, 404));
+        const task = missing.download(4, { title: "T", artist: "A" }, {});
+        await expect(task.result).rejects.toThrow(/not found/);
+        expect(task.error).toBe(strings().listing.errors.notFound);
+        expect(task.error).not.toMatch(/not found/);
+
+        const status = new DownloadManager(providers, 2, async () => staticResponse("", {}, 403));
+        const forbidden = status.download(5, { title: "T", artist: "A" }, {});
+        await expect(forbidden.result).rejects.toThrow("HTTP 403");
+        expect(forbidden.error).toBe("HTTP 403");
     });
 
     it("dedupes active downloads by set id but allows retry after failure", async () => {

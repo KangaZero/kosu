@@ -6,7 +6,8 @@
 
 import { type Labelled, labelledValues } from "@/core/labelled";
 import { Signal } from "@/core/Signal";
-import { isAbortError, type ListOptions, type ListResult } from "@/online/BeatmapApi";
+import { type Strings, strings } from "@/localisation";
+import { InvalidMirrorJsonError, isAbortError, type ListOptions, type ListResult } from "@/online/BeatmapApi";
 import {
     isStandardSet,
     type ListKind,
@@ -33,22 +34,15 @@ export interface ListingQuery {
     status: StatusChoice;
 }
 
-export const TABS = labelledValues(LISTING_TABS, {
-    latest: "latest",
-    popular: "popular",
-    random: "random",
-    favourites: "favourites",
-    search: "search results",
-});
+/** The category tabs, captioned in the active language. */
+export function listingTabs(): Labelled<ListingTab>[] {
+    return labelledValues(LISTING_TABS, strings().listing.tabs);
+}
 
-export const STATUSES = labelledValues(STATUS_CHOICES, {
-    any: "Any",
-    ranked: "Ranked",
-    loved: "Loved",
-    qualified: "Qualified",
-    pending: "Pending",
-    graveyard: "Graveyard",
-});
+/** The status filter's choices, captioned in the active language. */
+export function statusChoices(): Labelled<StatusChoice>[] {
+    return labelledValues(STATUS_CHOICES, strings().listing.statuses);
+}
 
 /** `approved` codes per status choice (ranked includes approved, pending includes WIP). */
 const STATUS_CODES: Record<StatusChoice, number[]> = {
@@ -60,40 +54,63 @@ const STATUS_CODES: Record<StatusChoice, number[]> = {
     graveyard: [RankStatus.Graveyard],
 };
 
+type GenreName = keyof Strings["listing"]["genres"];
+type LanguageName = keyof Strings["listing"]["languages"];
+
+/** A filter mask with the dictionary key that names it. */
+interface FilterMask<Name> {
+    readonly value: number;
+    readonly name: Name;
+}
+
 // Masks from the old genres page (SayoBot's bit values).
-const GENRES: Labelled<number>[] = [
-    { value: 1, label: "Any" },
-    { value: 4, label: "Video Game" },
-    { value: 8, label: "Anime" },
-    { value: 16, label: "Rock" },
-    { value: 32, label: "Pop" },
-    { value: 128, label: "Novelty" },
-    { value: 1024, label: "Electronic" },
-    { value: 2 | 64 | 256, label: "Other" },
+const GENRES: readonly FilterMask<GenreName>[] = [
+    { value: 1, name: "any" },
+    { value: 4, name: "videoGame" },
+    { value: 8, name: "anime" },
+    { value: 16, name: "rock" },
+    { value: 32, name: "pop" },
+    { value: 128, name: "novelty" },
+    { value: 1024, name: "electronic" },
+    { value: 2 | 64 | 256, name: "other" },
 ];
 
-const LANGUAGES: Labelled<number>[] = [
-    { value: 1, label: "Any" },
-    { value: 4, label: "English" },
-    { value: 8, label: "Japanese" },
-    { value: 16, label: "Chinese" },
-    { value: 64, label: "Korean" },
-    { value: 128, label: "French" },
-    { value: 256, label: "German" },
-    { value: 32, label: "Instrumental" },
-    { value: 2 | 1024, label: "Other" },
+const LANGUAGES: readonly FilterMask<LanguageName>[] = [
+    { value: 1, name: "any" },
+    { value: 4, name: "english" },
+    { value: 8, name: "japanese" },
+    { value: 16, name: "chinese" },
+    { value: 64, name: "korean" },
+    { value: 128, name: "french" },
+    { value: 256, name: "german" },
+    { value: 32, name: "instrumental" },
+    { value: 2 | 1024, name: "other" },
 ];
+
+/** `masks` captioned from `labels` (read when the filter row is built). */
+function labelledMasks<Name extends string>(
+    masks: readonly FilterMask<Name>[],
+    labels: Readonly<Record<Name, string>>
+): Labelled<number>[] {
+    return masks.map((mask) => ({ value: mask.value, label: labels[mask.name] }));
+}
 
 /**
  * Genre choices the browse mirror can filter by. SayoBot filters
  * server-side; Mino only maps some genres to osu! ids (filtered per page).
  */
 export function genreChoices(provider: ProviderId): Labelled<number>[] {
-    return GENRES.filter((g) => provider === "sayobot" || g.value === 1 || minoGenreIds(g.value) !== null);
+    const genres = GENRES.filter(
+        (genre) => provider === "sayobot" || genre.value === 1 || minoGenreIds(genre.value) !== null
+    );
+    return labelledMasks(genres, strings().listing.genres);
 }
 
 export function languageChoices(provider: ProviderId): Labelled<number>[] {
-    return LANGUAGES.filter((l) => provider === "sayobot" || l.value === 1 || minoLangIds(l.value) !== null);
+    const languages = LANGUAGES.filter(
+        (language) => provider === "sayobot" || language.value === 1 || minoLangIds(language.value) !== null
+    );
+    return labelledMasks(languages, strings().listing.languages);
 }
 
 /** Genre/language rows apply to the browsing tabs only. */
@@ -128,6 +145,12 @@ const PAGE_SIZE = 30;
 const FAVOURITES_PAGE = 12;
 /** Pages in a row that added nothing (filters too narrow) before giving up. */
 const MAX_EMPTY_PAGES = 6;
+
+/** What the footer shows for a failed page: kosu's own errors in the active language, the browser's as they are. */
+function mirrorErrorMessage(error: unknown): string {
+    if (error instanceof InvalidMirrorJsonError) return strings().listing.errors.invalidJson;
+    return error instanceof Error ? error.message : String(error);
+}
 
 /** Streams pages for one query; create a new pager when the query changes. */
 export class ListingPager {
@@ -177,7 +200,7 @@ export class ListingPager {
             this.setState(page.end || this.emptyPages >= MAX_EMPTY_PAGES ? "end" : "idle");
         } catch (e) {
             if (this.disposed || isAbortError(e)) return;
-            this.error = e instanceof Error ? e.message : String(e);
+            this.error = mirrorErrorMessage(e);
             this.setState("error");
         }
     }

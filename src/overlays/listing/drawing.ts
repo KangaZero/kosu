@@ -2,7 +2,9 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { formatStars } from "@/core/format";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import type { OnlineDifficulty } from "@/online/providers";
+import { rankStatusName } from "@/online/rankStatus";
 import { Icons, icon } from "@/ui/icons";
 import { drawRulesetIcon } from "@/ui/RulesetIcon";
 import { label } from "@/ui/text";
@@ -40,7 +42,7 @@ export class StatusPill extends Container {
         if (approved === this.status) return;
         this.status = approved;
         const info = statusInfo(approved);
-        this.text.text = info.label;
+        this.text.text = strings().listing.statusPill[rankStatusName(approved)];
         this.text.tint = info.text;
         const h = this.pillHeight;
         this.pillWidth = Math.ceil(this.text.width) + h;

@@ -4,6 +4,7 @@ import { Overlay } from "@/app/Overlay";
 import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { type OnlineSet, type ProviderId, resolveProviders } from "@/online/providers";
 import { RankStatus } from "@/online/rankStatus";
 import { CardGrid } from "@/overlays/listing/CardGrid";
@@ -251,40 +252,40 @@ export class BeatmapListingOverlay extends Overlay {
     }
 
     private footerState(): FooterState {
-        const p = this.pager;
-        if (!p) return { kind: "none" };
-        switch (p.state) {
+        const pager = this.pager;
+        if (!pager) return { kind: "none" };
+        switch (pager.state) {
             case "loading":
-                return { kind: "loading", initial: p.sets.length === 0 };
+                return { kind: "loading", initial: pager.sets.length === 0 };
             case "error":
-                return { kind: "error", message: p.error };
+                return { kind: "error", message: pager.error };
             case "end":
-                if (p.sets.length) return { kind: "none" };
-                if (this.query.tab === "search" && !this.query.keyword) {
-                    return {
-                        kind: "empty",
-                        icon: "search",
-                        message: "search for beatmaps",
-                        detail: "type a title, artist, mapper or a beatmap set id",
-                    };
-                }
-                if (this.query.tab === "favourites" && this.query.status === "any") {
-                    return {
-                        kind: "empty",
-                        icon: "heart",
-                        message: "no favourites yet",
-                        detail: "tap the heart on any beatmap to keep it here",
-                    };
-                }
-                return {
-                    kind: "empty",
-                    icon: "search",
-                    message: "... nope, nothing found.",
-                    detail: "try other keywords or filters",
-                };
+                return pager.sets.length ? { kind: "none" } : this.emptyState();
             default:
                 return { kind: "none" };
         }
+    }
+
+    /** The footer once a query ends with no results. */
+    private emptyState(): FooterState {
+        const empty = strings().listing.empty;
+        if (this.query.tab === "search" && !this.query.keyword) {
+            return {
+                kind: "empty",
+                icon: "search",
+                message: empty.searchPrompt,
+                detail: empty.searchPromptDetail,
+            };
+        }
+        if (this.query.tab === "favourites" && this.query.status === "any") {
+            return {
+                kind: "empty",
+                icon: "heart",
+                message: empty.noFavourites,
+                detail: empty.noFavouritesDetail,
+            };
+        }
+        return { kind: "empty", icon: "search", message: empty.nothingFound, detail: empty.nothingFoundDetail };
     }
 
     private updateCover(): void {
@@ -298,15 +299,16 @@ export class BeatmapListingOverlay extends Overlay {
     }
 
     private fallbackSet(sid: number): OnlineSet {
-        const lib = this.controller.librarySet(sid);
+        const librarySet = this.controller.librarySet(sid);
+        const text = strings().listing.set;
         return {
             sid,
-            title: lib?.title ?? `beatmap set #${sid}`,
-            artist: lib?.artist ?? "unknown artist",
-            creator: lib?.creator ?? "",
+            title: librarySet?.title ?? text.placeholderTitle(sid),
+            artist: librarySet?.artist ?? text.unknownArtist,
+            creator: librarySet?.creator ?? "",
             approved: RankStatus.Unknown,
             modes: 1,
-            video: lib?.hasVideo ?? false,
+            video: librarySet?.hasVideo ?? false,
             playCount: 0,
         };
     }

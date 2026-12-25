@@ -312,7 +312,7 @@ describe("helpers", () => {
         expect(statusFilter("x")).toBeNull();
         expect(isStandardSet({ modes: 5 } as never)).toBe(true);
         expect(isStandardSet({ modes: 4 } as never)).toBe(false);
-        expect(statusInfo(RankStatus.Graveyard).label).toBe("GRAVEYARD");
-        expect(statusInfo(RankStatus.Unknown).label).toBe("UNKNOWN");
+        expect(statusInfo(RankStatus.Graveyard)).toEqual({ color: 0x000000, text: 0x888888 });
+        expect(statusInfo(RankStatus.Unknown)).toEqual({ color: 0x444444, text: 0xcccccc });
     });
 });

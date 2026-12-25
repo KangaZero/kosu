@@ -8,6 +8,8 @@
  */
 import { Signal } from "@/core/Signal";
 import { elementAt } from "@/core/typeHelpers";
+import { strings } from "@/localisation";
+import { english } from "@/localisation/en";
 import { abortError, type FetchFn, isAbortError, type ProviderSource } from "@/online/BeatmapApi";
 
 export type DownloadState = "queued" | "downloading" | "done" | "failed" | "cancelled";
@@ -34,8 +36,35 @@ const ZIP_MAGIC_SECOND_BYTE = 0x4b;
 
 class HttpError extends Error {
     constructor(readonly status: number) {
-        super(status === HTTP_NOT_FOUND ? "Beatmap not found on this mirror" : `HTTP ${status}`);
+        super(status === HTTP_NOT_FOUND ? english.listing.errors.notFound : `HTTP ${status}`);
     }
+}
+
+/** The mirror answered with an error document (JSON or HTML) instead of the archive. */
+class ErrorDocumentError extends Error {
+    constructor() {
+        super(english.listing.errors.errorDocument);
+    }
+}
+
+/** The body isn't a zip (no "PK" header, or too short to be one). */
+class NotArchiveError extends Error {
+    constructor() {
+        super(english.listing.errors.notArchive);
+    }
+}
+
+/**
+ * The reason a failed download shows in its notification: kosu's own
+ * errors in the active language, an HTTP status and the browser's network
+ * errors as they are. The rejected Error keeps its English message for logs.
+ */
+function failureMessage(error: unknown): string {
+    const errors = strings().listing.errors;
+    if (error instanceof HttpError && error.status === HTTP_NOT_FOUND) return errors.notFound;
+    if (error instanceof ErrorDocumentError) return errors.errorDocument;
+    if (error instanceof NotArchiveError) return errors.notArchive;
+    return error instanceof Error ? error.message : String(error);
 }
 
 export class DownloadTask {
@@ -100,14 +129,13 @@ export class DownloadTask {
         this.resolveFn(blob);
     }
 
-    /** @internal */ fail(e: unknown): void {
-        if (isAbortError(e)) {
+    /** @internal */ fail(error: unknown): void {
+        if (isAbortError(error)) {
             this.finishCancelled();
             return;
         }
-        const message = e instanceof Error ? e.message : String(e);
-        this.update({ state: "failed", error: message });
-        this.rejectFn(e instanceof Error ? e : new Error(message));
+        this.update({ state: "failed", error: failureMessage(error) });
+        this.rejectFn(error instanceof Error ? error : new Error(String(error)));
     }
 
     private finishCancelled(): void {
@@ -198,7 +226,7 @@ export class DownloadManager {
         const type = (res.headers.get("content-type") ?? "").toLowerCase();
         if (type.includes("json") || type.includes("text/html")) {
             // Mirrors answer missing/blocked maps with an error document.
-            throw new Error("Mirror returned an error instead of the beatmap");
+            throw new ErrorDocumentError();
         }
         const lengthHeader = Number(res.headers.get("content-length"));
         const total = Number.isFinite(lengthHeader) && lengthHeader > 0 ? lengthHeader : null;
@@ -231,7 +259,7 @@ export class DownloadManager {
         const head = chunks.find((c) => c.byteLength >= 2) ?? new Uint8Array(0);
         if (loaded < MIN_ZIP_SIZE || head[0] !== ZIP_MAGIC_FIRST_BYTE || head[1] !== ZIP_MAGIC_SECOND_BYTE) {
             // Every zip starts with "PK"; anything else is an error page.
-            throw new Error("Download is not a valid .osz archive");
+            throw new NotArchiveError();
         }
         return new Blob(chunks as BlobPart[], { type: "application/x-osu-beatmap-archive" });
     }

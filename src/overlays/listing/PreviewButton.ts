@@ -1,6 +1,7 @@
 import { Graphics, type Text } from "pixi.js";
 import { clamp01 } from "@/core/math";
 import { tween } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import { Icons, icon } from "@/ui/icons";
 import { Colors, KangaColors } from "@/ui/theme";
 import { UIComponent } from "@/ui/UIComponent";
@@ -62,30 +63,31 @@ export class PreviewButton extends UIComponent {
         this.makeInteractive();
         this.on("pointertap", (e) => e.stopPropagation());
         this.resize(radius * 2, radius * 2);
-        this.tooltip = "preview";
+        this.tooltip = strings().listing.actions.preview;
     }
 
     get previewState(): PreviewState {
         return this.state;
     }
 
-    setState(s: PreviewState): void {
-        if (s === this.state) return;
-        const prev = this.state;
-        this.state = s;
-        this.glyph.text = Icons[s === "idle" ? "play" : "stop"];
+    setState(next: PreviewState): void {
+        if (next === this.state) return;
+        const previous = this.state;
+        this.state = next;
+        this.glyph.text = Icons[next === "idle" ? "play" : "stop"];
         this.layoutGlyph();
-        this.tooltip = s === "idle" ? "preview" : "stop preview";
+        const actions = strings().listing.actions;
+        this.tooltip = next === "idle" ? actions.preview : actions.stopPreview;
         // lazer swaps the glyph for a spinner while the clip loads.
-        const loading = s === "loading";
+        const loading = next === "loading";
         tween(this.glyph, { alpha: loading ? 0 : 1 }, { duration: 200, ease: "OutQuint" });
         tween(this.spinner, { alpha: loading ? 1 : 0 }, { duration: 200, ease: "OutQuint" });
-        if (s === "playing") {
+        if (next === "playing") {
             this.shown = 0;
             this.lastDrawn = -1;
             this.ring.alpha = 1;
             this.ring.clear();
-        } else if (prev === "playing") {
+        } else if (previous === "playing") {
             // Stopped or finished: fade the ring rather than snapping it away.
             tween(
                 this.ring,

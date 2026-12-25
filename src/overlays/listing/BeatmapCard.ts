@@ -11,10 +11,11 @@ import type { Game } from "@/app/Game";
 import { cssRgba } from "@/core/color";
 import { formatCompactNumber } from "@/core/format";
 import { tween, tweener } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import type { OnlineDifficulty, OnlineSet } from "@/online/providers";
 import { CoverPlaceholder } from "@/overlays/listing/CoverPlaceholder";
 import { drawDifficultySpectrum, Statistic, StatusPill } from "@/overlays/listing/drawing";
-import type { DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
+import type { DownloadPhase, DownloadStatus, ListingController } from "@/overlays/listing/ListingController";
 import { PreviewButton } from "@/overlays/listing/PreviewButton";
 import { IconButton } from "@/ui/Button";
 import { fillCover } from "@/ui/coverFill";
@@ -97,6 +98,13 @@ export interface CardContext {
     onOpen(set: OnlineSet): void;
 }
 
+/** The download button's tooltip: go to a local set, wait on a busy one, else download. */
+function downloadTooltip(phase: DownloadPhase, busy: boolean): string {
+    const actions = strings().listing.actions;
+    if (phase === "local") return actions.goToBeatmap;
+    return busy ? actions.downloading : actions.download;
+}
+
 const fades = new Map<number, FillGradient>();
 const COVER_FADE_START_ALPHA = 0.35;
 const COVER_FADE_END_ALPHA = 0.92;
@@ -176,7 +184,7 @@ export class BeatmapCard extends UIComponent {
         this.previewButton.onActivate = () => this.set && ctx.controller.togglePreview(this.set);
         this.title = label("", { size: 19, weight: "700", color: KangaColors.foreground });
         this.artist = label("", { size: 15, weight: "600", color: KangaColors.foreground });
-        this.mappedBy = label("mapped by", { size: 13, weight: "500", color: KangaColors.muted });
+        this.mappedBy = label(strings().listing.set.mappedBy, { size: 13, weight: "500", color: KangaColors.muted });
         this.mapper = label("", { size: 13, weight: "700", color: KangaColors.foreground });
         this.spectrumCount = label("", { size: 12, weight: "700", color: KangaColors.foreground });
         this.spectrumBox.addChild(this.spectrum, this.spectrumCount);
@@ -330,27 +338,32 @@ export class BeatmapCard extends UIComponent {
     refreshState(): void {
         const set = this.set;
         if (!set) return;
-        const ctl = this.ctx.controller;
-        const fav = ctl.isFavourite(set.sid);
-        this.favButton.active = fav;
-        this.favButton.tooltip = fav ? "unfavourite" : "favourite";
-        const favCount = (set.favouriteCount ?? 0) + (fav ? 1 : 0);
-        this.favStat.set(formatCompactNumber(favCount), "heart", fav ? KangaColors.strokeTo : KangaColors.foreground);
+        const controller = this.ctx.controller;
+        const actions = strings().listing.actions;
+        const favourite = controller.isFavourite(set.sid);
+        this.favButton.active = favourite;
+        this.favButton.tooltip = favourite ? actions.unfavourite : actions.favourite;
+        const favCount = (set.favouriteCount ?? 0) + (favourite ? 1 : 0);
+        this.favStat.set(
+            formatCompactNumber(favCount),
+            "heart",
+            favourite ? KangaColors.strokeTo : KangaColors.foreground
+        );
 
-        const preview = ctl.previewState(set.sid);
+        const preview = controller.previewState(set.sid);
         this.previewButton.setState(preview);
         this.previewing = preview !== "idle";
         this.syncPreviewVisibility();
 
-        const dl = ctl.status(set.sid);
-        const changedPhase = dl.phase !== this.dl.phase;
-        this.dl = dl;
+        const status = controller.status(set.sid);
+        const changedPhase = status.phase !== this.dl.phase;
+        this.dl = status;
         if (changedPhase) {
-            const busy = dl.phase === "queued" || dl.phase === "downloading" || dl.phase === "importing";
+            const busy = status.phase === "queued" || status.phase === "downloading" || status.phase === "importing";
             this.dlButton.glyph.visible = !busy;
             this.dlSpinner.visible = busy;
-            this.dlButton.setIcon(dl.phase === "local" ? "anglesRight" : "download");
-            this.dlButton.tooltip = dl.phase === "local" ? "go to beatmap" : busy ? "downloading…" : "download";
+            this.dlButton.setIcon(status.phase === "local" ? "anglesRight" : "download");
+            this.dlButton.tooltip = downloadTooltip(status.phase, busy);
         }
         const sw = this.statsWidth();
         if (sw !== this.lastStatsWidth) {
@@ -444,16 +457,17 @@ export class BeatmapCard extends UIComponent {
 
     private layoutText(set: OnlineSet): void {
         const textW = this._w - TEXT_X - PAD - BUTTONS_W;
+        const text = strings().listing.set;
         fitText(
             this.title,
             textW - this.statsWidth() - TITLE_STATS_GAP,
-            set.title || set.titleUnicode || "unknown title"
+            set.title || set.titleUnicode || text.unknownTitle
         );
-        fitText(this.artist, textW, `by ${set.artist || set.artistUnicode || "unknown artist"}`);
+        fitText(this.artist, textW, text.byArtist(set.artist || set.artistUnicode || text.unknownArtist));
         this.title.position.set(TEXT_X, TITLE_Y);
         this.artist.position.set(TEXT_X, ARTIST_Y);
         this.mappedBy.position.set(TEXT_X, MAPPER_Y);
-        fitText(this.mapper, textW - this.mappedBy.width - MAPPED_BY_GAP, set.creator || "unknown");
+        fitText(this.mapper, textW - this.mappedBy.width - MAPPED_BY_GAP, set.creator || text.unknownMapper);
         this.mapper.position.set(TEXT_X + this.mappedBy.width + MAPPED_BY_GAP, MAPPER_Y);
         let x = TEXT_X;
         const bottomRowCentreY = CARD_H - BOTTOM_ROW_INSET;

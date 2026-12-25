@@ -1,7 +1,7 @@
 import { lerpColor } from "@/core/color";
 import { elementAt } from "@/core/typeHelpers";
 import type { ModCategory } from "@/gameplay/mods";
-import { RankStatus } from "@/online/rankStatus";
+import { type RankStatusName, rankStatusName } from "@/online/rankStatus";
 import type { Grade } from "@/storage/ScoreStore";
 
 /**
@@ -280,26 +280,21 @@ export function starTextColor(stars: number | null): number {
     return Colors.black;
 }
 
-/** Ranked-status pill colours (osu! web). */
-export function statusInfo(approved: number): { label: string; color: number; text: number } {
-    switch (approved) {
-        case RankStatus.Loved:
-            return { label: "LOVED", color: 0xff66ab, text: 0x000000 };
-        case RankStatus.Qualified:
-            return { label: "QUALIFIED", color: 0x66ccff, text: 0x000000 };
-        case RankStatus.Approved:
-            return { label: "APPROVED", color: 0xb3ff66, text: 0x000000 };
-        case RankStatus.Ranked:
-            return { label: "RANKED", color: 0xb3ff66, text: 0x000000 };
-        case RankStatus.Pending:
-            return { label: "PENDING", color: 0xffd966, text: 0x000000 };
-        case RankStatus.Wip:
-            return { label: "WIP", color: 0xff9966, text: 0x000000 };
-        case RankStatus.Graveyard:
-            return { label: "GRAVEYARD", color: 0x000000, text: 0x888888 };
-        default:
-            return { label: "UNKNOWN", color: 0x444444, text: 0xcccccc };
-    }
+/** Ranked-status pill colours (osu! web); the pill's words live in the dictionary (`listing.statusPill`). */
+const STATUS_PILL_COLORS: Record<RankStatusName, { color: number; text: number }> = {
+    loved: { color: 0xff66ab, text: 0x000000 },
+    qualified: { color: 0x66ccff, text: 0x000000 },
+    approved: { color: 0xb3ff66, text: 0x000000 },
+    ranked: { color: 0xb3ff66, text: 0x000000 },
+    pending: { color: 0xffd966, text: 0x000000 },
+    wip: { color: 0xff9966, text: 0x000000 },
+    graveyard: { color: 0x000000, text: 0x888888 },
+    unknown: { color: 0x444444, text: 0xcccccc },
+};
+
+/** A ranked status's pill colours. */
+export function statusInfo(approved: number): { color: number; text: number } {
+    return STATUS_PILL_COLORS[rankStatusName(approved)];
 }
 
 /** Grade colours (lazer): XH/SH silver, X/S gold, then A, B, C, D and failed (F). */
