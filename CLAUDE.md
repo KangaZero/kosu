@@ -24,6 +24,8 @@ like osu!lazer; the README's Project Layout is the map.
       `KangaStatusColors`, `KangaMetrics`); colour maths → `@/core/color`
       (`CHANNEL_MAX`, `lerpColor`, `cssRgba`)
     - anchors → `@/graphics/anchor` (`ANCHOR_CENTRE`)
+    - UI text → `@/localisation` (`strings()`, one dictionary per language:
+      `en.ts`, `ja.ts`; see rule 8)
     - "latest wins" async work → `@/core/LatestRequest` (aborts the superseded
       request's signal; check `signal.aborted` after every `await`)
 
@@ -76,13 +78,31 @@ like osu!lazer; the README's Project Layout is the map.
    `core/color.ts` and `skin/` (skin-format defaults are data). Name the colour
    by role in `theme.ts`.
 
-8. **Imports** go through the `@/` alias, extensionless, in `src/` and
+8. **Text only through the dictionaries.** No hard-coded text the UI shows
+   (captions, descriptions, buttons, dialogs, notifications, tooltips,
+   dropdown options): it goes in `@/localisation`, in English (`en.ts`) and
+   Japanese (`ja.ts`) in the same change, and is read with `strings()`.
+    - `en.ts` is the shape; `ja.ts` `satisfies Strings`, so a key missing
+      from either fails the build.
+    - Text built from values is a function in the dictionary, so each
+      language orders its own words. English plurals go through
+      `Intl.PluralRules`, lists through `Intl.ListFormat`, numbers and dates
+      through the active locale (`activeLocale()`); never glue fragments.
+    - Read `strings()` when the label is built, never at module load (a
+      top-level constant would freeze English before boot sets the language).
+    - Stay in code: product and proper names (osu!lazer, WebGL, kosu),
+      search `keywords` (English, so English search keeps working), log and
+      console text, and file-format strings.
+    - Every change that adds or changes text gets a translator review
+      (Verification step 8) before its diff page.
+
+9. **Imports** go through the `@/` alias, extensionless, in `src/` and
    `tests/` (`noRestrictedImports` errors on relative paths). `import type`
    for types (`useImportType`).
 
-9. **Web-verify everything external.** Never trust memory for versions, API
-   shapes or syntax: check the release page or official docs first. Latest
-   stable, never deprecated.
+10. **Web-verify everything external.** Never trust memory for versions, API
+    shapes or syntax: check the release page or official docs first. Latest
+    stable, never deprecated.
     - **PixiJS:** v8 only, no v7 names (`beginFill`, `drawRect`, `lineStyle`).
       Run the `pixijs` skill before writing or fixing Pixi code: list the
       router topics the change touches, read them, then check the code against
@@ -91,11 +111,11 @@ like osu!lazer; the README's Project Layout is the map.
       _Widely available_ needs no fallback; _Newly available_ needs one or a
       feature-detected degradation.
 
-10. **Always test, then verify.** Every change goes through the
+11. **Always test, then verify.** Every change goes through the
     [Verification](#verification) ladder below before a diff page, a commit
     or a PR.
 
-11. **Dependencies earn their place.** Runtime deps are `pixi.js`, `fflate`
+12. **Dependencies earn their place.** Runtime deps are `pixi.js`, `fflate`
     and Font Awesome. Propose a new one only when a well-known library,
     released within the last year, beats hand-rolling, with the trade-off;
     never add one unasked.
@@ -133,6 +153,16 @@ Run it in this order; stop at the first red.
    `window.game`. Traces: `pnpm exec bombadil browser inspect <trace>`.
 7. **Measure what you claim.** Perf or latency work ships with numbers from
    before and after, run back to back.
+
+8. **Translator review** for any change that adds or changes UI text: a
+   translator agent (read-only) checks `ja.ts` against `en.ts` every time,
+   for meaning, natural register (です/ます sentences, noun-phrase captions),
+   the sentences that functions build, typography (full-width （）「」、 and
+   one half-width space between Latin and kana) and caption length. Where
+   lazer has the same string, it uses lazer's Japanese: `ppy/osu-resources`,
+   `osu.Game.Resources/Localisation/<Name>.ja.resx` (no `Strings` suffix,
+   e.g. `GameplaySettings.ja.resx`), except lazer's own mistranslations.
+   Apply its fixes, then list what changed on the diff page.
 
 **Probe rules** (throwaway browser measurements):
 
