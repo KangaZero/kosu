@@ -1,6 +1,7 @@
 import type { Game } from "@/app/Game";
 import { labelledValues } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
+import { strings } from "@/localisation";
 import { actionBindingSubsections } from "@/overlays/settings/ActionBindings";
 import { checkboxRow, dropdownRow, keyBindRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
@@ -35,13 +36,14 @@ export function inputSection(game: Game, owner: Disposer): SectionDef {
             raw.alpha = on ? 1 : DISABLED_ROW_ALPHA;
         }, true)
     );
+    const text = strings().settings.sections.input;
     return {
         id: "input",
-        title: "Input",
+        title: text.title,
         icon: "keyboard",
         subsections: [
             {
-                title: "Keyboard",
+                title: text.keyboard,
                 rows: [
                     keyBindRow("Left button", s.keyLeft, { keywords: "k1 z" }),
                     keyBindRow("Right button", s.keyRight, { keywords: "k2 x" }),
@@ -49,7 +51,7 @@ export function inputSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Mouse",
+                title: text.mouse,
                 rows: [
                     checkboxRow("High precision mouse", s.highPrecisionMouse, {
                         keywords: "raw input relative cursor sensitivity speed velocity pointer lock",

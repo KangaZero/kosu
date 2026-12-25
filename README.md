@@ -180,9 +180,11 @@ src/
   online/          # beatmap mirror APIs and downloads
   storage/         # IndexedDB and localStorage stores, import of old WebOsu data
   settings/        # the typed, persisted settings
+  localisation/    # UI strings per language (English, Japanese), typed against the English dictionary
   input/           # key bindings, pointer lock, relative pointer input
   ui/              # the in-house UI kit: buttons, text boxes, sliders, dropdowns, scroll containers, tooltips
   core/            # shared building blocks: signals, bindables, tweens, easing, colour, formatting
+  debug/           # dev-only diagnostics (long-frame stutter watch)
 public/
   assets/          # fonts, UI samples, cursor textures, default background, default-skin hitsounds
   vendor/          # Signalsmith Stretch (time-stretching, so rate mods keep the pitch)

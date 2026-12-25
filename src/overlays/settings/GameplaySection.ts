@@ -3,6 +3,7 @@ import { formatMultiplier } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
 import { GAMEPLAY_MECHANICS } from "@/gameplay/scoring/mechanics";
 import { actionLabel } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { buttonRow, checkboxRow, dropdownRow, sliderRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { HUD_VISIBILITIES, KEY_OVERLAY_STYLES } from "@/settings/Settings";
@@ -11,20 +12,21 @@ import { SETTING_SLIDERS } from "@/settings/settingSliders";
 export function gameplaySection(game: Game): SectionDef {
     const s = game.settings;
     const { backgroundDim, backgroundBlur } = SETTING_SLIDERS;
+    const text = strings().settings.sections.gameplay;
     return {
         id: "gameplay",
-        title: "Gameplay",
+        title: text.title,
         icon: "circlePlay",
         subsections: [
             {
-                title: "Background",
+                title: text.background,
                 rows: [
                     sliderRow(backgroundDim.caption, s.backgroundDim, backgroundDim.format, { keywords: "dark" }),
                     sliderRow(backgroundBlur.caption, s.backgroundBlur, backgroundBlur.format),
                 ],
             },
             {
-                title: "Hit objects",
+                title: text.hitObjects,
                 rows: [
                     checkboxRow("Snaking sliders in", s.snakingIn, { keywords: "slider snake" }),
                     checkboxRow("Snaking sliders out", s.snakingOut, { keywords: "slider snake" }),
@@ -54,7 +56,7 @@ export function gameplaySection(game: Game): SectionDef {
                 ],
             },
             {
-                title: "HUD",
+                title: text.hud,
                 rows: [
                     dropdownRow(
                         "HUD visibility mode",
@@ -107,7 +109,7 @@ export function gameplaySection(game: Game): SectionDef {
                 ],
             },
             {
-                title: "General",
+                title: text.general,
                 rows: [
                     dropdownRow(
                         "Gameplay mechanics",

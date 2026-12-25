@@ -1,6 +1,7 @@
 import type { Game } from "@/app/Game";
 import { formatBytes } from "@/core/format";
 import type { Disposer } from "@/core/Signal";
+import { strings } from "@/localisation";
 import { buttonRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { KangaColors, KangaStatusColors } from "@/ui/theme";
@@ -95,13 +96,14 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
         game.notifications.success("Settings reset to defaults.");
     };
 
+    const text = strings().settings.sections.maintenance;
     return {
         id: "maintenance",
-        title: "Maintenance",
+        title: text.title,
         icon: "wrench",
         subsections: [
             {
-                title: "Beatmaps",
+                title: text.beatmaps,
                 rows: [
                     stats.row,
                     buttonRow("Import beatmaps (.osz)", () => game.pickFiles(), {
@@ -117,7 +119,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Scores",
+                title: text.scores,
                 rows: [
                     buttonRow("Clear all scores", () => void clearScores(), {
                         icon: "eraser",
@@ -127,7 +129,7 @@ export function maintenanceSection(game: Game, owner: Disposer): SectionDef {
                 ],
             },
             {
-                title: "Settings",
+                title: text.settings,
                 rows: [
                     buttonRow("Reset all settings", () => void resetSettings(), {
                         icon: "refresh",

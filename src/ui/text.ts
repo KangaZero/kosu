@@ -2,6 +2,13 @@ import { BitmapText, Text, TextStyle, type TextStyleAlign, type TextStyleFontWei
 import { partitionPoint } from "@/core/search";
 import { Colors, Fonts } from "@/ui/theme";
 
+/**
+ * After Exo 2, which has no kana or kanji: the system's sans-serif draws
+ * Japanese (C1 of the language plan). Without a generic family, Chrome on
+ * Windows can fall back to a serif Mincho for those glyphs.
+ */
+const UI_FALLBACK_FAMILY = "sans-serif";
+
 /** Text size when `size` isn't given, px. */
 const DEFAULT_FONT_SIZE = 16;
 
@@ -42,7 +49,7 @@ export function textStyle(o: TextOptions): TextStyle {
     let s = styleCache.get(key);
     if (!s) {
         s = new TextStyle({
-            fontFamily: o.font ?? Fonts.ui,
+            fontFamily: o.font ?? [Fonts.ui, UI_FALLBACK_FAMILY],
             fontSize: o.size ?? DEFAULT_FONT_SIZE,
             fontWeight: o.weight ?? "500",
             fontStyle: o.italic ? "italic" : "normal",

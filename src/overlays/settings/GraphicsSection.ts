@@ -2,6 +2,7 @@ import { frameLimitOptions } from "@/app/frameLimit";
 import type { Game } from "@/app/Game";
 import { formatMultiplier, formatPercent } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
+import { strings } from "@/localisation";
 import { checkboxRow, dropdownRow, noticeRow, sliderRow, textRow } from "@/overlays/settings/rows";
 import type { SectionDef } from "@/overlays/settings/types";
 import { REDUCE_MOTION_MODES, RENDERER_PREFERENCES } from "@/settings/Settings";
@@ -16,13 +17,14 @@ export function graphicsSection(game: Game): SectionDef {
         : game.app.lowLatencyUnsupported
           ? "; this browser can't do low latency mode"
           : "";
+    const text = strings().settings.sections.graphics;
     return {
         id: "graphics",
-        title: "Graphics",
+        title: text.title,
         icon: "desktop",
         subsections: [
             {
-                title: "Renderer",
+                title: text.renderer,
                 rows: [
                     dropdownRow(
                         "Renderer",
@@ -76,7 +78,7 @@ export function graphicsSection(game: Game): SectionDef {
                 ],
             },
             {
-                title: "Layout",
+                title: text.layout,
                 rows: [
                     sliderRow("Render resolution", s.resolutionScale, formatPercent, {
                         description: "Lower values improve performance on slow devices.",

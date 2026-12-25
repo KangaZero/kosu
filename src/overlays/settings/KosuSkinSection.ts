@@ -6,6 +6,7 @@ import { formatMultiplier } from "@/core/format";
 import { labelledValues } from "@/core/labelled";
 import type { Disposer } from "@/core/Signal";
 import { PERCENT_PER_UNIT } from "@/core/units";
+import { strings } from "@/localisation";
 import { KosuSkinPreview } from "@/overlays/settings/KosuSkinPreview";
 import { buttonRow, checkboxRow, dropdownRow, SettingsRow, sliderRow, textBoxRow } from "@/overlays/settings/rows";
 import type { SubsectionDef } from "@/overlays/settings/types";
@@ -252,5 +253,5 @@ export function kosuSkinSubsection(game: Game, visible: Bindable<boolean>, owner
             description: "Download the skin as it looks now as an .osk, to play it in osu! or edit it.",
         }),
     ];
-    return { title: "kosu skin", rows };
+    return { title: strings().settings.sections.skin.kosuSkin, rows };
 }

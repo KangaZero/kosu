@@ -1,11 +1,12 @@
 import { Bindable, BindableNumber } from "@/core/Bindable";
 import { jsonEqual } from "@/core/jsonEqual";
 import { clamp01 } from "@/core/math";
-import { isRecord } from "@/core/typeHelpers";
+import { isOneOf, isRecord } from "@/core/typeHelpers";
 import { PERCENT_PER_UNIT } from "@/core/units";
 import { isModAcronym, type ModAcronym, sanitizeMods, sortedMods } from "@/gameplay/mods";
 import { DEFAULT_MECHANICS, GAMEPLAY_MECHANICS, type GameplayMechanics } from "@/gameplay/scoring/mechanics";
 import { SENSITIVITY_MAX, SENSITIVITY_MIN } from "@/input/RelativePointer";
+import { LOCALES, type Locale } from "@/localisation";
 import { DEFAULT_BROWSE, DEFAULT_DOWNLOAD, PROVIDER_IDS, type ProviderId } from "@/online/providers";
 import { DEFAULT_KOSU_SKIN, type KosuSkinOptions, sanitizeKosuSkin } from "@/skin/kosu/options";
 import { readLegacySettings } from "@/storage/legacy";
@@ -52,6 +53,7 @@ const ENUM_VALUES = {
     reduceMotion: REDUCE_MOTION_MODES,
     browseProvider: PROVIDER_IDS,
     downloadProvider: PROVIDER_IDS,
+    language: LOCALES,
 } as const satisfies Partial<Record<keyof GameSettings, readonly string[]>>;
 
 /** Saved JSON that must be an object; anything else (null, a number, an array) is corrupt. */
@@ -92,7 +94,7 @@ const REJECTED: unique symbol = Symbol("rejected setting value");
 /** The value `candidate` becomes for setting `key` (whose default is `defaultValue`), or REJECTED. */
 function sanitizedValue(key: string, defaultValue: unknown, candidate: unknown): unknown {
     const allowed = enumValues(key);
-    if (allowed && (typeof candidate !== "string" || !allowed.includes(candidate))) return REJECTED;
+    if (allowed) return isOneOf(allowed, candidate) ? candidate : REJECTED;
     const hasValidShape = structuredShape(key);
     if (key === "kosuSkin") return sanitizeKosuSkin(candidate);
     if (key === "selectedMods")
@@ -187,6 +189,10 @@ export class GameSettings {
     /** The tab icon pulses on the song's bar downbeats while music plays (app/TabIcon). */
     readonly animatedTabIcon = new Bindable(true);
     readonly reduceMotion = new Bindable<ReduceMotionMode>("auto");
+
+    // Language
+    /** The UI language the player picked, or null when they never picked one (see resolveLocale); applies on reload. */
+    readonly language = new Bindable<Locale | null>(null);
 
     // Gameplay
     readonly backgroundDim = new BindableNumber(DEFAULT_BACKGROUND_DIM, 0, 1, PERCENT_STEP);

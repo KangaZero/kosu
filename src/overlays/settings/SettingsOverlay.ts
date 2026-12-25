@@ -5,6 +5,7 @@ import { tween } from "@/core/Tweener";
 import { looseWords, matchesQuery, type Searchable, searchable, searchWords } from "@/core/textMatch";
 import { elementAt } from "@/core/typeHelpers";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { audioSection } from "@/overlays/settings/AudioSection";
 import { gameplaySection } from "@/overlays/settings/GameplaySection";
 import { generalSection } from "@/overlays/settings/GeneralSection";
@@ -167,16 +168,17 @@ export class SettingsOverlay extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
-        this.title = label("settings", { size: 30, weight: "700" });
-        this.subtitle = label("change the way kosu behaves", { size: 14, weight: "500", color: KangaColors.muted });
+        const header = strings().settings.header;
+        this.title = label(header.title, { size: 30, weight: "700" });
+        this.subtitle = label(header.subtitle, { size: 14, weight: "500", color: KangaColors.muted });
         this.search = new TextBox({
-            placeholder: "type to search",
+            placeholder: header.searchPlaceholder,
             icon: "search",
             color: KangaColors.background,
             alpha: 1,
             keepFocusOnCommit: true,
         });
-        this.empty = label("no matching settings", { size: 15, weight: "600", color: KangaColors.muted });
+        this.empty = label(header.noMatches, { size: 15, weight: "600", color: KangaColors.muted });
         this.empty.visible = false;
         this.scroll.padBottom = SCROLL_BOTTOM_PADDING;
 

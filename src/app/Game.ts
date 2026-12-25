@@ -38,6 +38,7 @@ import { InputManager, KeyPriority } from "@/input/InputManager";
 import { openFileDialog } from "@/input/PointerLock";
 import { pointerLockWanted } from "@/input/pointerLockPolicy";
 import { TextInputProxy } from "@/input/TextInputProxy";
+import { LANGUAGE_PARAM, languageUrl, resolveLocale, setActiveLocale } from "@/localisation";
 import { BeatmapApi } from "@/online/BeatmapApi";
 import { ALWAYS_BUNDLED, bundledSelection } from "@/online/bundled";
 import { DownloadManager, type DownloadTask } from "@/online/Downloader";
@@ -180,6 +181,14 @@ export class Game {
     static async boot(host: HTMLElement): Promise<Game> {
         const settings = new GameSettings();
         settings.load();
+        // Before any UI is built: every label reads its strings once (a language change applies on reload).
+        const locale = resolveLocale({
+            param: new URLSearchParams(window.location.search).get(LANGUAGE_PARAM),
+            saved: settings.language.value,
+            browser: navigator.languages,
+        });
+        setActiveLocale(locale);
+        document.documentElement.lang = locale;
         const assets = Promise.all([loadFonts(), Cursor.loadTextures()]);
         assets.catch(() => {
             /* awaited below */
@@ -616,6 +625,10 @@ export class Game {
 
     private bindSettings(): void {
         const s = this.settings;
+        // The address bar names the picked language, so a reload (or a shared link) opens in it.
+        s.language.changed.add((locale) => {
+            if (locale !== null) history.replaceState(history.state, "", languageUrl(window.location.href, locale));
+        });
         const volumes = () =>
             this.audio.setVolumes({
                 master: s.masterVolume.value,
