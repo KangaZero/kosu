@@ -4,6 +4,7 @@ import { frame, frameStats, scene } from "@/core/frame";
 import { clamp } from "@/core/math";
 import { Signal } from "@/core/Signal";
 import { tweener } from "@/core/Tweener";
+import { strings } from "@/localisation";
 import type { RendererPreference } from "@/settings/Settings";
 import { Colors } from "@/ui/theme";
 
@@ -141,7 +142,7 @@ export class App {
 
         const canvas = this.pixi.canvas;
         canvas.tabIndex = 0;
-        canvas.setAttribute("aria-label", "kosu game");
+        canvas.setAttribute("aria-label", strings().app.canvasLabel);
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
         opts.host.appendChild(canvas);
 

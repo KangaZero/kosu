@@ -6,6 +6,7 @@ import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { shortcutTooltip } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { UserCard } from "@/overlays/profile/UserCard";
 import { StatisticsUpdateDisplay } from "@/overlays/toolbar/StatisticsUpdateDisplay";
 import { Avatar } from "@/ui/Avatar";
@@ -147,7 +148,7 @@ class NotificationButton extends ToolbarButton {
     constructor(game: Game) {
         super(
             "bell",
-            shortcutTooltip(game.input, "notifications", "toggleNotifications"),
+            shortcutTooltip(game.input, strings().app.toolbar.notifications, "toggleNotifications"),
             null,
             game.notificationOverlay.state
         );
@@ -244,7 +245,7 @@ class ToolbarClock extends UIComponent {
         const d = new Date();
         const p = (n: number) => String(n).padStart(2, "0");
         this.timeText.text = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-        this.runningText.text = `running ${formatTime(Date.now() - this.startedAt)}`;
+        this.runningText.text = strings().app.toolbar.running(formatTime(Date.now() - this.startedAt));
     }
 }
 
@@ -256,7 +257,7 @@ class UserButton extends ToolbarButton {
     private readonly avatar: Avatar;
 
     constructor(game: Game) {
-        super("user", "your profile and users", game.profile.name.value, game.profileOverlay.state);
+        super("user", strings().app.toolbar.user, game.profile.name.value, game.profileOverlay.state);
         this.label = USER_CHIP_LABEL;
         this.glyph.visible = false;
         this.avatar = new Avatar(AVATAR_SIZE, game.profile.avatar, { radius: 6 });
@@ -304,28 +305,29 @@ export class Toolbar extends UIComponent {
         this.addChild(this.shadow, this.bg, this.left, this.right);
         this.eventMode = "passive";
 
+        const tooltips = strings().app.toolbar;
         const settings = new ToolbarButton(
             "gear",
-            shortcutTooltip(game.input, "settings", "toggleSettings"),
+            shortcutTooltip(game.input, tooltips.settings, "toggleSettings"),
             null,
             game.settingsOverlay.state
         );
         settings.onActivate = () => game.settingsOverlay.toggle();
-        const home = new ToolbarButton("home", "home");
+        const home = new ToolbarButton("home", tooltips.home);
         home.onActivate = () => game.goHome();
         const mode = new RulesetButton();
         this.leftButtons.push(settings, home, mode);
 
         const listing = new ToolbarButton(
             "download",
-            shortcutTooltip(game.input, "beatmap listing", "toggleBeatmapListing"),
+            shortcutTooltip(game.input, tooltips.beatmapListing, "toggleBeatmapListing"),
             null,
             game.listing.state
         );
         listing.onActivate = () => game.listing.toggle();
         const music = new ToolbarButton(
             "music",
-            shortcutTooltip(game.input, "now playing", "toggleNowPlaying"),
+            shortcutTooltip(game.input, tooltips.nowPlaying, "toggleNowPlaying"),
             null,
             game.nowPlaying.state
         );

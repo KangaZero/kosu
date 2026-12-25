@@ -19,6 +19,7 @@ import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { IconButton } from "@/ui/Button";
 import { brandGradient } from "@/ui/brandGradient";
 import { fillCover } from "@/ui/coverFill";
@@ -208,8 +209,9 @@ export class NowPlayingOverlay extends Overlay {
         this.prev = new IconButton("prev", { size: 36, iconSize: 16, circle: true });
         this.play = new IconButton("play", { size: 46, iconSize: 22, circle: true });
         this.next = new IconButton("next", { size: 36, iconSize: 16, circle: true });
-        this.prev.tooltip = "previous track";
-        this.next.tooltip = "next track";
+        const text = strings().app.nowPlaying;
+        this.prev.tooltip = text.previous;
+        this.next.tooltip = text.next;
         this.elapsed = counterText("0:00", { size: 11, color: KangaColors.muted });
         this.total = counterText("0:00", { size: 11, color: KangaColors.muted });
         this.total.anchor.set(1, 0);
@@ -258,11 +260,12 @@ export class NowPlayingOverlay extends Overlay {
         });
     }
 
-    private onTrack(n: NowPlaying | null): void {
-        fitText(this.title, WIDTH - TEXT_HORIZONTAL_MARGIN, n ? n.title : "nothing to play");
-        fitText(this.artist, WIDTH - TEXT_HORIZONTAL_MARGIN, n ? n.artist : "import or download some beatmaps");
+    private onTrack(nowPlaying: NowPlaying | null): void {
+        const text = strings().app.nowPlaying;
+        fitText(this.title, WIDTH - TEXT_HORIZONTAL_MARGIN, nowPlaying ? nowPlaying.title : text.nothingToPlay);
+        fitText(this.artist, WIDTH - TEXT_HORIZONTAL_MARGIN, nowPlaying ? nowPlaying.artist : text.nothingToPlayHint);
         this.lastTotal = this.lastElapsed = -1;
-        if (this.isOpen) this.loadBackground(n);
+        if (this.isOpen) this.loadBackground(nowPlaying);
     }
 
     private loadBackground(nowPlaying: NowPlaying | null): void {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
     floorToDecimals,
     formatAccuracy,
@@ -14,6 +14,7 @@ import {
     formatTime,
     formatTimeAgo,
 } from "@/core/format";
+import { DEFAULT_LOCALE, setActiveLocale } from "@/localisation";
 
 describe("floorToDecimals", () => {
     it("floors, never rounds up", () => {
@@ -110,6 +111,20 @@ describe("relative time", () => {
         expect(formatAge(-minute)).toBe("now");
         expect(formatTimeAgo(30_000)).toBe("just now");
         expect(formatTimeAgo(5 * minute)).toBe("5m ago");
+    });
+
+    describe("in Japanese", () => {
+        afterEach(() => setActiveLocale(DEFAULT_LOCALE));
+
+        it("counts with Japanese units and puts 前 after the age", () => {
+            setActiveLocale("ja");
+            expect(formatAge(30_000)).toBe("今");
+            expect(formatAge(3 * 60 * minute)).toBe("3 時間");
+            expect(formatAge(45 * 24 * 60 * minute)).toBe("1 か月");
+            expect(formatTimeAgo(30_000)).toBe("たった今");
+            expect(formatTimeAgo(5 * minute)).toBe("5 分前");
+            expect(formatPlayTime(((5 * 24 + 7) * 60 + 42) * 60_000)).toBe("5 日 7 時間 42 分");
+        });
     });
 });
 
