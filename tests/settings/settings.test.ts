@@ -90,3 +90,19 @@ describe("GameSettings.changesFrom", () => {
         expect(settings.changesFrom({ showHud: false })).toEqual(["hudVisibility"]);
     });
 });
+
+describe("GameSettings.language", () => {
+    it("starts unpicked, and takes only a language kosu has", () => {
+        const settings = new GameSettings();
+        expect(settings.language.value).toBeNull();
+        settings.apply({ language: "de" });
+        expect(settings.language.value).toBeNull();
+        settings.apply({ language: "ja" });
+        expect(settings.language.value).toBe("ja");
+        // An unpicked language in a file (null) leaves the pick alone.
+        settings.apply({ language: null });
+        expect(settings.language.value).toBe("ja");
+        expect(settings.changesFrom({ language: "jp" })).toEqual([]);
+        expect(settings.changesFrom({ language: "en" })).toEqual(["language"]);
+    });
+});
