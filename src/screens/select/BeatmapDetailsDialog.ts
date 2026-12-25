@@ -8,6 +8,7 @@ import { formatBytes, formatStars, formatTimeAgo } from "@/core/format";
 import { LatestRequest } from "@/core/LatestRequest";
 import { tween } from "@/core/Tweener";
 import type { Action } from "@/input/bindings";
+import { formattingLocales, strings } from "@/localisation";
 import { coverFill, formatBpm, formatLength, shadeGradient } from "@/screens/select/visuals";
 import { IconButton } from "@/ui/Button";
 import { fitText, label } from "@/ui/text";
@@ -124,35 +125,39 @@ export class BeatmapDetailsDialog extends Overlay {
             c.addChild(keyText, valueText);
             y += ROW_H;
         };
-        row("Mapped by", set.creator);
-        row("Source", set.source);
-        if (set.tags) row("Tags", set.tags);
-        row("Added", new Date(set.addedAt).toLocaleDateString());
+        const text = strings().songSelect.details;
+        row(text.mappedBy, set.creator);
+        row(text.source, set.source);
+        if (set.tags) row(text.tags, set.tags);
+        row(text.added, new Date(set.addedAt).toLocaleDateString(formattingLocales()));
         if (set.lastPlayedAt) {
-            row("Last played", formatTimeAgo(Date.now() - set.lastPlayedAt));
+            row(text.lastPlayed, formatTimeAgo(Date.now() - set.lastPlayedAt));
         }
-        row("Size", formatBytes(set.sizeBytes));
-        if (set.hidden?.length)
-            row(
-                "Deleted",
-                `${set.hidden.length} difficult${set.hidden.length === 1 ? "y" : "ies"} (restorable)`,
-                KangaColors.muted
-            );
+        row(text.size, formatBytes(set.sizeBytes));
+        if (set.hidden?.length) row(text.deleted, text.deletedCount(set.hidden.length), KangaColors.muted);
         y += SEPARATOR_GAP_ABOVE;
         const sep = new Graphics().rect(pad, y, inner, CARD_BORDER_WIDTH).fill(KangaColors.border);
         c.addChild(sep);
         y += SEPARATOR_GAP_BELOW;
         const diffs = diff ? [diff] : set.difficulties;
-        for (const d of diffs) {
-            const color = starColor(d.stars);
+        for (const difficulty of diffs) {
+            const color = starColor(difficulty.stars);
             const dot = new Graphics()
                 .circle(pad + DIFFICULTY_DOT_RADIUS, y + DIFFICULTY_DOT_CENTRE_Y, DIFFICULTY_DOT_RADIUS)
                 .fill(color);
             const name = label("", { size: 14, weight: "700", color: KangaColors.foreground });
-            fitText(name, inner - 24, `${d.version}  ★ ${formatStars(d.stars)}`);
+            fitText(name, inner - 24, `${difficulty.version}  ★ ${formatStars(difficulty.stars)}`);
             name.position.set(pad + DIFFICULTY_TEXT_INDENT, y);
             const stats = label(
-                `${formatLength(d.length)} · ${formatBpm(d.bpmMin, d.bpmMax, d.bpm)} BPM · CS ${d.cs} AR ${d.ar} OD ${d.od} HP ${d.hp} · ${d.circles + d.sliders + d.spinners} objects`,
+                text.stats({
+                    length: formatLength(difficulty.length),
+                    bpm: formatBpm(difficulty.bpmMin, difficulty.bpmMax, difficulty.bpm),
+                    cs: difficulty.cs,
+                    ar: difficulty.ar,
+                    od: difficulty.od,
+                    hp: difficulty.hp,
+                    objects: difficulty.circles + difficulty.sliders + difficulty.spinners,
+                }),
                 { size: 12, weight: "500", color: KangaColors.muted }
             );
             fitText(stats, inner - DIFFICULTY_TEXT_INDENT, stats.text);

@@ -1,4 +1,4 @@
-import { assert, describe, expect, it } from "vitest";
+import { afterEach, assert, describe, expect, it } from "vitest";
 import { parseOsu } from "@/beatmap/parser";
 import { buildPlayableBeatmap } from "@/beatmap/processing";
 import { elementAt } from "@/core/typeHelpers";
@@ -12,10 +12,12 @@ import {
     formatSetting,
     hasSettings,
     hiddenSettings,
+    modDescription,
     modInfo,
     modSetting,
     modSettingDefs,
     modSettingsOf,
+    modSettingText,
     modsKey,
     NO_MODS,
     playbackRate,
@@ -31,6 +33,7 @@ import {
     withModSetting,
     withSettings,
 } from "@/gameplay/mods";
+import { DEFAULT_LOCALE, setActiveLocale } from "@/localisation";
 import { ratingMods } from "@/screens/select/modStars";
 import { makeMap } from "../beatmap/helpers";
 
@@ -124,6 +127,23 @@ describe("mod settings model", () => {
         expect(extendedModInfo("DT", dt(1.3).settings)).toBe("1.30x");
         expect(extendedModInfo("DT", dt().settings)).toBe("");
         expect(extendedModInfo("HD", dt(1.3).settings)).toBe("");
+    });
+});
+
+describe("mod text follows the language picked after the catalogue loads", () => {
+    afterEach(() => setActiveLocale(DEFAULT_LOCALE));
+
+    it("reads descriptions, setting captions and toggle values when asked", () => {
+        const [, pitch] = modSettingDefs("DT");
+        assert.isDefined(pitch, "DT has a pitch setting");
+        expect(modDescription("NF")).toBe("You can't fail, no matter what.");
+        expect(modSettingText(pitch).caption).toBe("Adjust pitch");
+        setActiveLocale("ja");
+        expect(modDescription("NF")).toBe("何があっても失敗しません。");
+        expect(modSettingText(pitch).caption).toBe("ピッチの調整");
+        expect(formatSetting(pitch, true)).toBe("オン");
+        // lazer keeps mod names in English in every language.
+        expect(modInfo("NF").name).toBe("No Fail");
     });
 });
 

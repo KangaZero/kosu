@@ -14,9 +14,11 @@ import {
     modInfo,
     modSetting,
     modSettingDefs,
+    modSettingText,
     settingRange,
 } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { Box } from "@/ui/Box";
 import { Checkbox } from "@/ui/Checkbox";
@@ -282,8 +284,9 @@ export class ModCustomisationPanel extends UIComponent {
         if (def.kind === "toggle") {
             const b = new Bindable<boolean>(def.default);
             b.value = modSetting(mods, a, def.key) === true;
-            const row = new Checkbox(def.label, b);
-            row.tooltip = def.description;
+            const text = modSettingText(def);
+            const row = new Checkbox(text.caption, b);
+            row.tooltip = text.description;
             b.bind((v) => this.onSettingChanged?.(a, def.key, v));
             control = { def, bindable: b, row };
         } else if (def.kind === "difficulty") {
@@ -291,11 +294,12 @@ export class ModCustomisationPanel extends UIComponent {
             const r = settingRange(def, extendedLimitsOn(mods, a));
             const b = new BindableNumber(r.min, r.min, r.max, def.precision);
             b.value = this.difficultyValue(def, modSetting(mods, a, def.key));
-            const row = new Slider(def.label, b, {
-                format: (v) => formatSetting(def, v),
+            const text = modSettingText(def);
+            const row = new Slider(text.caption, b, {
+                format: (value) => formatSetting(def, value),
                 keyStep: def.precision,
             });
-            row.tooltip = def.description;
+            row.tooltip = text.description;
             b.bind((v) => {
                 if (!this.syncing) this.onSettingChanged?.(a, def.key, v);
             });
@@ -303,8 +307,8 @@ export class ModCustomisationPanel extends UIComponent {
         } else {
             const b = new BindableNumber(def.default, def.min, def.max, def.precision);
             b.value = Number(modSetting(mods, a, def.key));
-            const row = new Slider(def.label, b, {
-                format: (v) => formatSetting(def, v),
+            const row = new Slider(modSettingText(def).caption, b, {
+                format: (value) => formatSetting(def, value),
                 keyStep: def.precision,
             });
             b.bind((v) => this.onSettingChanged?.(a, def.key, v));
@@ -431,7 +435,11 @@ class CustomisationHeader extends UIComponent {
 
     constructor() {
         super();
-        this.title = label("Customise", { size: 20, weight: "600", color: KangaColors.foreground });
+        this.title = label(strings().mods.customisation.title, {
+            size: 20,
+            weight: "600",
+            color: KangaColors.foreground,
+        });
         this.title.anchor.set(0, ANCHOR_CENTRE);
         this.chevron = icon("chevronDown", CHEVRON_SIZE, KangaColors.foreground);
         this.chevron.anchor.set(ANCHOR_CENTRE);
@@ -465,7 +473,7 @@ class CustomisationHeader extends UIComponent {
     }
 
     setEnabledLook(enabled: boolean): void {
-        this.tooltip = enabled ? null : "No mod selected which can be customised.";
+        this.tooltip = enabled ? null : strings().mods.customisation.disabled;
         if (enabled && !this.enabledLook) {
             // lazer's backgroundFlash: in over 150 ms, out over 350 ms.
             tweener.kill(this.flash);

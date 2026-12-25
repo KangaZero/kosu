@@ -1,10 +1,10 @@
 import { Graphics, Rectangle, type Text } from "pixi.js";
 import type { Game } from "@/app/Game";
 import { Bindable } from "@/core/Bindable";
-import { formatNumber } from "@/core/format";
 import { type Labelled, labelledValues } from "@/core/labelled";
 import { clamp } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { EDGE_HIDE } from "@/screens/select/visuals";
 import { SONG_SORTS, type SongSort } from "@/settings/Settings";
 import { collections } from "@/storage/Collections";
@@ -48,17 +48,6 @@ const BORDER_WIDTH = 1;
 /** lazer's ManageCollectionsFilterMenuItem: never selected, opens the dialog. */
 const MANAGE_ITEM = "\u0000manage";
 
-const SORT_ITEMS = labelledValues(SONG_SORTS, {
-    title: "Title",
-    artist: "Artist",
-    creator: "Author",
-    difficulty: "Difficulty",
-    length: "Length",
-    bpm: "BPM",
-    dateAdded: "Date Added",
-    lastPlayed: "Last Played",
-});
-
 /**
  * Song select's search box. Plain ←/→ change beatmap sets (like lazer,
  * the carousel keeps them) instead of moving the caret; modified arrows
@@ -101,8 +90,9 @@ export class FilterControl extends UIComponent {
 
     constructor(game: Game) {
         super();
+        const text = strings().songSelect.filter;
         this.search = new SearchTextBox({
-            placeholder: "type to search",
+            placeholder: text.searchPlaceholder,
             icon: "search",
             color: KangaColors.background,
             alpha: 1,
@@ -111,7 +101,7 @@ export class FilterControl extends UIComponent {
             maxLength: 200,
             fontSize: 17,
         });
-        this.sort = new Dropdown(SORT_ITEMS, game.settings.songSort);
+        this.sort = new Dropdown(labelledValues(SONG_SORTS, text.sorts), game.settings.songSort);
         const store = collections();
         this.collection = new Dropdown(this.collectionItems(), this.collectionValue);
         this.disposer.add(store.filter.bind((v) => (this.collectionValue.value = v), true));
@@ -127,7 +117,7 @@ export class FilterControl extends UIComponent {
             })
         );
         this.disposer.add(store.changed.add(() => this.collection.setItems(this.collectionItems())));
-        this.sortCaption = label("sort by", { size: 13, weight: "700", color: KangaColors.muted });
+        this.sortCaption = label(text.sortBy, { size: 13, weight: "700", color: KangaColors.muted });
         this.sortCaption.anchor.set(0, ANCHOR_CENTRE);
         this.count = label("", { size: 13, weight: "600", color: KangaColors.muted });
         this.count.anchor.set(1, ANCHOR_CENTRE);
@@ -145,10 +135,11 @@ export class FilterControl extends UIComponent {
     }
 
     private collectionItems(): Labelled<string>[] {
+        const text = strings().songSelect.filter;
         return [
-            { value: "", label: "All beatmaps" },
-            ...collections().all.map((c) => ({ value: c.id, label: c.name })),
-            { value: MANAGE_ITEM, label: "Manage collections…" },
+            { value: "", label: text.allBeatmaps },
+            ...collections().all.map((collection) => ({ value: collection.id, label: collection.name })),
+            { value: MANAGE_ITEM, label: text.manageCollections },
         ];
     }
 
@@ -160,7 +151,8 @@ export class FilterControl extends UIComponent {
 
     /** `shown`: difficulties currently listed; `filtered`: a query is active. */
     setCount(shown: number, filtered: boolean): void {
-        this.count.text = `${formatNumber(shown)} ${filtered ? (shown === 1 ? "match" : "matches") : shown === 1 ? "beatmap" : "beatmaps"}`;
+        const text = strings().songSelect.filter;
+        this.count.text = filtered ? text.matches(shown) : text.beatmaps(shown);
     }
 
     /**

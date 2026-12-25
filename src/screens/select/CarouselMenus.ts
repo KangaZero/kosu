@@ -1,6 +1,7 @@
 import { collectionItemKey } from "@/beatmap/collections";
 import type { LibrarySet } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
+import { strings } from "@/localisation";
 import { collections } from "@/storage/Collections";
 import { MENU_SPACER, type MenuAction, type MenuEntry } from "@/ui/ContextMenu";
 
@@ -35,64 +36,71 @@ export function onlineUrl(set: LibrarySet, diff: DifficultySummary | null): stri
  * "Manage…".
  */
 function collectionsMenu(host: CarouselMenuHost, keys: string[], what: string): MenuAction {
+    const text = strings().songSelect.menu;
     const store = collections();
-    const items: MenuEntry[] = store.all.map((c) => {
-        const m = store.membership(c.id, keys);
+    const items: MenuEntry[] = store.all.map((collection) => {
+        const membership = store.membership(collection.id, keys);
         return {
-            text: c.name,
-            state: m === "all" ? true : m === "some" ? "indeterminate" : false,
+            text: collection.name,
+            state: membership === "all" ? true : membership === "some" ? "indeterminate" : false,
             onToggle: (next: boolean) => {
-                if (next) store.add(c.id, keys);
-                else store.removeItems(c.id, keys);
+                if (next) store.add(collection.id, keys);
+                else store.removeItems(collection.id, keys);
             },
         };
     });
     if (items.length) items.push(MENU_SPACER);
-    items.push({ text: "New collection…", action: () => host.manageCollections({ keys, label: what }) });
-    items.push({ text: "Manage…", action: () => host.manageCollections() });
-    return { text: "Collections", items };
+    items.push({ text: text.newCollection, action: () => host.manageCollections({ keys, label: what }) });
+    items.push({ text: text.manage, action: () => host.manageCollections() });
+    return { text: text.collections, items };
 }
 
 /** lazer's PanelBeatmapSet.ContextMenuItems. */
 export function setMenu(host: CarouselMenuHost, set: LibrarySet): MenuEntry[] {
+    const text = strings().songSelect.menu;
     const items: MenuEntry[] = [];
     if (host.isExpanded(set)) {
         // lazer offers Edit here; we have no editor, so play the selected difficulty.
-        items.push({ text: "Play", type: "highlighted", action: () => host.play(set, null) });
+        items.push({ text: text.play, type: "highlighted", action: () => host.play(set, null) });
     } else {
-        items.push({ text: "Expand", type: "highlighted", action: () => host.expand(set) });
+        items.push({ text: text.expand, type: "highlighted", action: () => host.expand(set) });
     }
     items.push(MENU_SPACER);
-    items.push({ text: "Details", action: () => host.details(set, null) });
+    items.push({ text: text.details, action: () => host.details(set, null) });
     const url = onlineUrl(set, null);
-    if (url) items.push({ text: "Copy link", action: () => host.copyLink(url) });
+    if (url) items.push({ text: text.copyLink, action: () => host.copyLink(url) });
     items.push(MENU_SPACER);
     items.push(
         collectionsMenu(
             host,
-            set.difficulties.map((d) => collectionItemKey(set, d)),
+            set.difficulties.map((difficulty) => collectionItemKey(set, difficulty)),
             `${set.artist} - ${set.title}`
         )
     );
-    if (set.hidden?.length) items.push({ text: "Restore all hidden", action: () => host.restoreDifficulties(set) });
-    items.push({ text: "Delete…", type: "destructive", action: () => host.deleteSet(set) });
+    if (set.hidden?.length) items.push({ text: text.restoreAllHidden, action: () => host.restoreDifficulties(set) });
+    items.push({ text: text.deleteSet, type: "destructive", action: () => host.deleteSet(set) });
     return items;
 }
 
 /** lazer's SoloSongSelect.GetForwardActions (the difficulty panel's menu). */
 export function diffMenu(host: CarouselMenuHost, set: LibrarySet, diff: DifficultySummary): MenuEntry[] {
+    const text = strings().songSelect.menu;
     const items: MenuEntry[] = [
-        { text: "Play", type: "highlighted", action: () => host.play(set, diff) },
+        { text: text.play, type: "highlighted", action: () => host.play(set, diff) },
         MENU_SPACER,
-        { text: "Details", action: () => host.details(set, diff) },
+        { text: text.details, action: () => host.details(set, diff) },
     ];
     const url = onlineUrl(set, diff);
-    if (url) items.push({ text: "Copy link", action: () => host.copyLink(url) });
+    if (url) items.push({ text: text.copyLink, action: () => host.copyLink(url) });
     items.push(MENU_SPACER);
     items.push(collectionsMenu(host, [collectionItemKey(set, diff)], `[${diff.version}]`));
-    items.push({ text: "Clear all local scores", type: "destructive", action: () => host.clearScores(set, diff) });
+    items.push({ text: text.clearAllLocalScores, type: "destructive", action: () => host.clearScores(set, diff) });
     // lazer's "Hide": the difficulty leaves the library but stays restorable.
     if (host.canDeleteDifficulty(set))
-        items.push({ text: "Delete difficulty…", type: "destructive", action: () => host.deleteDifficulty(set, diff) });
+        items.push({
+            text: text.deleteDifficulty,
+            type: "destructive",
+            action: () => host.deleteDifficulty(set, diff),
+        });
     return items;
 }

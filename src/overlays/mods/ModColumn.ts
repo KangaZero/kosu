@@ -1,6 +1,7 @@
 import { Rectangle, type Text } from "pixi.js";
 import type { ModCategory, ModInfo } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { MOD_PANEL_HEIGHT, ModPanel } from "@/overlays/mods/ModPanel";
 import { AccentCard } from "@/ui/AccentCard";
@@ -16,13 +17,6 @@ const SPACING = 7;
 const RADIUS = 10;
 /** Indent (px) of the header title from the column's left edge. */
 const TITLE_INDENT = 16;
-
-const TITLES: Record<ModCategory, string> = {
-    reduction: "Difficulty Reduction",
-    increase: "Difficulty Increase",
-    conversion: "Conversion",
-    automation: "Automation",
-};
 
 /**
  * One mod-type column (lazer's ModColumn), as a kosu card: the category
@@ -41,7 +35,11 @@ export class ModColumn extends UIComponent {
         super();
         this.card = new AccentCard(modCategoryColor(category), RADIUS);
         this.card.cardColor = KangaColors.background;
-        this.title = label(TITLES[category], { size: 16, weight: "700", color: KangaColors.foreground });
+        this.title = label(strings().mods.categories[category], {
+            size: 16,
+            weight: "700",
+            color: KangaColors.foreground,
+        });
         this.title.anchor.set(0, ANCHOR_CENTRE);
         this.addChild(this.card, this.title);
         this.panels = mods.map((mod) => new ModPanel(mod));

@@ -2,6 +2,7 @@ import { Graphics, type Text } from "pixi.js";
 import { formatMultiplier } from "@/core/format";
 import { type ModSet, scoreMultiplier, sortedMods } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { ModIconRow, modCategoryColor } from "@/overlays/mods/ModIcon";
 import { menuSkin } from "@/skin/MenuSkin";
 import { AccentCard } from "@/ui/AccentCard";
@@ -106,7 +107,7 @@ export class FooterModsButton extends FooterButton {
     onWidthChange: (() => void) | null = null;
 
     constructor() {
-        super("mods", "brand");
+        super(strings().songSelect.footer.mods, "brand");
         // Drawn white and tinted by the multiplier's direction.
         this.multiplier = label("", { size: 14, weight: "700", color: Colors.white });
         this.multiplier.anchor.set(0, ANCHOR_CENTRE);
@@ -177,8 +178,8 @@ export class FooterModsButton extends FooterButton {
 export class SongSelectFooter extends UIComponent {
     readonly back = new BackButton();
     readonly mods = new FooterModsButton();
-    readonly random = new FooterButton("random", KangaColors.border);
-    readonly options = new FooterButton("options", KangaColors.border);
+    readonly random = new FooterButton(strings().songSelect.footer.random, KangaColors.border);
+    readonly options = new FooterButton(strings().songSelect.footer.options, KangaColors.border);
     private readonly band = new Graphics();
     private readonly buttons: FooterButton[] = [this.mods, this.random, this.options];
 

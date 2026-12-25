@@ -1,8 +1,9 @@
 import { Container, type FederatedPointerEvent, Graphics, Sprite, type Text, Texture } from "pixi.js";
 import { lerpColor } from "@/core/color";
 import { tween } from "@/core/Tweener";
-import { hasSettings, type ModInfo } from "@/gameplay/mods";
+import { hasSettings, type ModInfo, modDescription } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { modCategoryColor } from "@/overlays/mods/ModIcon";
 import { menuModIcon, menuSkin } from "@/skin/MenuSkin";
 import { Box, drawRoundedRect } from "@/ui/Box";
@@ -135,7 +136,7 @@ export class ModPanel extends UIComponent {
             this.body.addChild(gear);
         }
         this.addChild(this.body);
-        this.tooltip = mod.description;
+        this.tooltip = modDescription(mod.acronym);
         // Sounds are the toggle sounds, played by the overlay.
         this.makeInteractive({ sounds: false });
         this.applyColors(0);
@@ -161,15 +162,15 @@ export class ModPanel extends UIComponent {
         this.drawMain();
     }
 
-    /** Reflect selection + incompatibility with the current selection. */
-    setState(active: boolean, incompatible: boolean, incompatibleWith: string): void {
+    /** Reflect selection + incompatibility with the current selection (`incompatibleWith`: the clashing mods' names). */
+    setState(active: boolean, incompatibleWith: readonly string[]): void {
+        const incompatible = incompatibleWith.length > 0;
         if (incompatible !== this.incompatible) {
             this.incompatible = incompatible;
             tween(this, { alpha: incompatible ? INCOMPATIBLE_ALPHA : 1 }, { duration: 200 });
         }
-        this.tooltip = incompatible
-            ? `${this.mod.description}\nIncompatible with ${incompatibleWith}`
-            : this.mod.description;
+        const description = modDescription(this.mod.acronym);
+        this.tooltip = incompatible ? strings().mods.select.incompatible(description, incompatibleWith) : description;
         if (active === this.active) return;
         this.active = active;
         if (this.gear) {
@@ -202,7 +203,7 @@ export class ModPanel extends UIComponent {
         fitText(
             this.description,
             width - this.textX(SWITCH_EXPANDED) - DESCRIPTION_RIGHT_PADDING - (this.gear ? GEAR_SPACE : 0),
-            this.mod.description
+            modDescription(this.mod.acronym)
         );
         this.drawMain();
     }

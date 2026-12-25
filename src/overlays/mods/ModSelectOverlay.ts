@@ -17,6 +17,7 @@ import {
 } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { MOD_COLUMN_SPAN, ModColumn } from "@/overlays/mods/ModColumn";
 import { CUSTOMISATION_PANEL_WIDTH, ModCustomisationPanel } from "@/overlays/mods/ModCustomisationPanel";
 import { ModPanel } from "@/overlays/mods/ModPanel";
@@ -107,11 +108,9 @@ export class ModSelectOverlay extends Overlay {
     constructor(game: Game) {
         super(game);
         this.backdropAlpha = BACKDROP_ALPHA;
-        this.title = label("Mod Select", { size: 26, weight: "700", color: KangaColors.foreground });
-        this.description = label(
-            "Mods provide different ways to enjoy gameplay. Some have an effect on the score you can achieve. Others are just for fun.",
-            { size: 13, weight: "500", color: KangaColors.muted }
-        );
+        const text = strings().mods.select;
+        this.title = label(text.title, { size: 26, weight: "700", color: KangaColors.foreground });
+        this.description = label(text.description, { size: 13, weight: "500", color: KangaColors.muted });
         this.headerLayer.addChild(this.headerBg, this.title, this.description, this.multiplier);
         this.headerLayer.eventMode = "static";
 
@@ -137,7 +136,7 @@ export class ModSelectOverlay extends Overlay {
         this.back.onActivate = () => {
             this.hide();
         };
-        this.deselect = new Button("Deselect All", {
+        this.deselect = new Button(text.deselectAll, {
             color: KangaColors.strokeFrom,
             height: 38,
             width: 190,
@@ -189,7 +188,10 @@ export class ModSelectOverlay extends Overlay {
             const clashes = active
                 ? []
                 : [...mods].filter((m) => p.mod.incompatible.includes(m) || modInfo(m).incompatible.includes(a));
-            p.setState(active, clashes.length > 0, clashes.map((m) => modInfo(m).name).join(", "));
+            p.setState(
+                active,
+                clashes.map((clash) => modInfo(clash).name)
+            );
             p.setExtended(active ? extendedModInfo(a, mods.settings) : "");
         }
         this.customisation.sync(mods);
@@ -362,7 +364,11 @@ class MultiplierDisplay extends Container {
     constructor() {
         super();
         this.card.resize(this.w, this.h);
-        this.caption = label("Score Multiplier", { size: 14, weight: "700", color: KangaColors.muted });
+        this.caption = label(strings().mods.select.scoreMultiplier, {
+            size: 14,
+            weight: "700",
+            color: KangaColors.muted,
+        });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
         this.caption.position.set(MULTIPLIER_SIDE_PADDING, this.h / 2);
         this.value = label("1.00x", { size: 16, weight: "800", color: KangaColors.foreground });

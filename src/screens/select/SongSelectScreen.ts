@@ -3,7 +3,7 @@ import type { Selection } from "@/app/Game";
 import { type NowPlaying, previewPointMs } from "@/app/MusicController";
 import { Screen } from "@/app/Screen";
 import { NORMAL_MUSIC_RATE } from "@/audio/musicRate";
-import { type LibrarySet, scoreKeyOf } from "@/beatmap/Library";
+import { beatmapFileErrorText, type LibrarySet, scoreKeyOf } from "@/beatmap/Library";
 import type { DifficultySummary } from "@/beatmap/types";
 import { downloadBlob, safeFilename } from "@/core/download";
 import { formatAccuracy } from "@/core/format";
@@ -15,6 +15,7 @@ import { encodeOsr } from "@/gameplay/replay/osr";
 import { decodeReplay } from "@/gameplay/replay/Replay";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { ModSelectOverlay } from "@/overlays/mods/ModSelectOverlay";
 import { OsuLogo } from "@/screens/menu/OsuLogo";
 import { BeatmapDetailsDialog } from "@/screens/select/BeatmapDetailsDialog";
@@ -37,8 +38,6 @@ import { uiSounds } from "@/ui/UIContext";
 
 /** Music/background/leaderboard follow the selection after this pause (lazer debounces too). */
 const SELECTION_DEBOUNCE = 150;
-const NO_MATCH_SEARCH = "Try a different search, or press Esc to clear it.";
-const NO_MATCH_COLLECTION = "Nothing in this collection matches. Add beatmaps from their right-click menu.";
 
 /** Below this logical width the wedge stacks above the carousel. */
 const NARROW = 900;
@@ -173,41 +172,37 @@ export class SongSelectScreen extends Screen {
         this.logoSlot.eventMode = "passive";
 
         this.modSelect = new ModSelectOverlay(g);
+        const optionText = strings().songSelect.options;
         this.options = new BeatmapOptionsOverlay(g, [
             {
                 icon: "trash",
-                first: "Delete",
-                second: "this beatmap set",
+                ...optionText.deleteSet,
                 color: KangaStatusColors.danger,
                 action: () => void this.confirmDelete(),
                 enabled: () => !!this.current,
             },
             {
                 icon: "eraser",
-                first: "Clear",
-                second: "local scores",
+                ...optionText.clearScores,
                 color: KangaStatusColors.danger,
                 action: () => void this.confirmClearScores(this.current?.set, this.current?.diff),
                 enabled: () => this.leaderboard.scores.length > 0,
             },
             {
                 icon: "fileImport",
-                first: "Import",
-                second: ".osz files",
+                ...optionText.importFiles,
                 color: KangaColors.border,
                 action: () => g.pickFiles(),
             },
             {
                 icon: "download",
-                first: "Browse",
-                second: "beatmap listing",
+                ...optionText.browseListing,
                 color: KangaColors.strokeFrom,
                 action: () => g.listing.show(),
             },
             {
                 icon: "brush",
-                first: "Skin layout",
-                second: "edit the HUD",
+                ...optionText.skinLayout,
                 color: KangaColors.border,
                 action: () => g.openSkinEditor(),
             },
@@ -232,8 +227,9 @@ export class SongSelectScreen extends Screen {
     }
 
     private buildNoMatches(): void {
-        const title = label("No matching beatmaps", { size: 22, weight: "700" });
-        const body = label(NO_MATCH_SEARCH, { size: 14, weight: "500", color: KangaColors.muted });
+        const text = strings().songSelect.noMatches;
+        const title = label(text.title, { size: 22, weight: "700" });
+        const body = label(text.search, { size: 14, weight: "500", color: KangaColors.muted });
         this.noMatchesBody = body;
         title.anchor.set(ANCHOR_CENTRE, 0);
         body.anchor.set(ANCHOR_CENTRE, 0);
@@ -349,7 +345,10 @@ export class SongSelectScreen extends Screen {
         this.filter.setCount(diffs, this.query.trim().length > 0 || !!criteria.collection);
         this.noMatches.visible = sets.length > 0 && entries.length === 0;
         if (this.noMatches.visible && this.noMatchesBody)
-            this.noMatchesBody.text = criteria.collection && !this.query.trim() ? NO_MATCH_COLLECTION : NO_MATCH_SEARCH;
+            this.noMatchesBody.text =
+                criteria.collection && !this.query.trim()
+                    ? strings().songSelect.noMatches.collection
+                    : strings().songSelect.noMatches.search;
         this.setLibraryEmpty(sets.length === 0);
     }
 
@@ -524,9 +523,13 @@ export class SongSelectScreen extends Screen {
         const selection = this.current;
         if (!selection || score.id === undefined || scoreKeyOf(selection.set, selection.diff) !== score.beatmapKey)
             return;
+        const text = strings().songSelect.exportReplay;
         try {
             const data = await this.game.scores.replay(score.id);
-            if (!data) throw new Error("this score has no replay");
+            if (!data) {
+                this.game.notifications.error(text.failed(text.noReplay));
+                return;
+            }
             const archive = await this.game.library.openArchive(selection.set.key);
             // osu! finds the beatmap by the .osu file's MD5.
             const osu = await archive.readBytes(selection.diff.file);
@@ -554,24 +557,28 @@ export class SongSelectScreen extends Screen {
             downloadBlob(new Blob([osr], { type: "application/octet-stream" }), `${safeFilename(stem, "replay")}.osr`);
         } catch (error) {
             console.warn("replay export failed", error);
-            this.game.notifications.error(
-                `Couldn't export the replay: ${error instanceof Error ? error.message : String(error)}`
-            );
+            this.game.notifications.error(text.failed(beatmapFileErrorText(error)));
         }
     }
 
     /** lazer's LocalScoreDeleteDialog. */
     private async confirmDeleteScore(score: ScoreRecord): Promise<void> {
         if (score.id === undefined) return;
-        const ok = await this.game.dialog.confirm({
-            title: "Delete this score?",
-            text: `${this.game.profile.playerNameOf(score)}'s ${formatAccuracy(score.accuracy)} play on ${score.title} [${score.version}] will be deleted, along with its replay.`,
-            confirmText: "Yes, delete it",
-            cancelText: "No, keep it",
+        const text = strings().songSelect;
+        const confirmed = await this.game.dialog.confirm({
+            title: text.deleteScore.title,
+            text: text.deleteScore.text(
+                this.game.profile.playerNameOf(score),
+                formatAccuracy(score.accuracy),
+                score.title,
+                score.version
+            ),
+            confirmText: text.confirm.deleteIt,
+            cancelText: text.confirm.keepIt,
             danger: true,
             icon: "trash",
         });
-        if (ok) await this.game.scores.delete(score.id);
+        if (confirmed) await this.game.scores.delete(score.id);
     }
 
     // ------------------------------------------------------------------
@@ -580,22 +587,22 @@ export class SongSelectScreen extends Screen {
 
     private async confirmDelete(set: LibrarySet | undefined = this.current?.set): Promise<void> {
         if (!set) return;
-        const sel = { set };
-        const ok = await this.game.dialog.confirm({
-            title: "Delete this beatmap set?",
-            text: `${sel.set.artist} - ${sel.set.title} and all of its difficulties will be removed from your library.`,
-            confirmText: "Yes, delete it",
-            cancelText: "No, keep it",
+        const text = strings().songSelect;
+        const confirmed = await this.game.dialog.confirm({
+            title: text.deleteSet.title,
+            text: text.deleteSet.text(set),
+            confirmText: text.confirm.deleteIt,
+            cancelText: text.confirm.keepIt,
             danger: true,
             icon: "trash",
         });
-        if (!ok) return;
+        if (!confirmed) return;
         try {
-            await this.game.library.delete(sel.set.key);
-            this.game.notifications.success(`Deleted ${sel.set.artist} - ${sel.set.title}`);
-        } catch (e) {
-            console.warn("delete failed", e);
-            this.game.notifications.error("Could not delete the beatmap set.");
+            await this.game.library.delete(set.key);
+            this.game.notifications.success(text.deleteSet.deleted(set));
+        } catch (error) {
+            console.warn("delete failed", error);
+            this.game.notifications.error(text.deleteSet.failed);
         }
     }
 
@@ -603,44 +610,45 @@ export class SongSelectScreen extends Screen {
     private async confirmClearScores(set: LibrarySet | undefined, diff: DifficultySummary | undefined): Promise<void> {
         if (!set || !diff) return;
         const scores = await this.game.scores.forBeatmap(scoreKeyOf(set, diff));
+        const text = strings().songSelect;
         if (!scores.length) {
-            this.game.notifications.info(`There are no local scores on ${diff.version}.`);
+            this.game.notifications.info(text.clearScores.none(diff.version));
             return;
         }
-        const ok = await this.game.dialog.confirm({
-            title: "Clear all local scores?",
-            text: `All ${scores.length} local score${scores.length === 1 ? "" : "s"} on ${set.artist} - ${set.title} [${diff.version}] will be deleted.`,
-            confirmText: "Yes, clear them",
-            cancelText: "No, keep them",
+        const confirmed = await this.game.dialog.confirm({
+            title: text.clearScores.title,
+            text: text.clearScores.text(scores.length, { artist: set.artist, title: set.title, version: diff.version }),
+            confirmText: text.confirm.clearThem,
+            cancelText: text.confirm.keepThem,
             danger: true,
             icon: "eraser",
         });
-        if (!ok) return;
-        for (const s of scores) if (s.id !== undefined) await this.game.scores.delete(s.id);
+        if (!confirmed) return;
+        for (const score of scores) if (score.id !== undefined) await this.game.scores.delete(score.id);
         this.leaderboard.refresh();
-        this.game.notifications.success(
-            `Cleared ${scores.length} local score${scores.length === 1 ? "" : "s"} on ${diff.version}`
-        );
+        this.game.notifications.success(text.clearScores.cleared(scores.length, diff.version));
     }
 
     /** lazer's "Hide": the difficulty leaves the library (restorable from the set's menu). */
     private async confirmDeleteDifficulty(set: LibrarySet, diff: DifficultySummary): Promise<void> {
         if (!this.game.library.canDeleteDifficulty(set.key)) return;
-        const ok = await this.game.dialog.confirm({
-            title: "Delete this difficulty?",
-            text: `${set.artist} - ${set.title} [${diff.version}] will be removed from your library. "Restore all hidden" in the set's menu brings it back.`,
-            confirmText: "Yes, delete it",
-            cancelText: "No, keep it",
+        const text = strings().songSelect;
+        const beatmap = { artist: set.artist, title: set.title, version: diff.version };
+        const confirmed = await this.game.dialog.confirm({
+            title: text.deleteDifficulty.title,
+            text: text.deleteDifficulty.text(beatmap),
+            confirmText: text.confirm.deleteIt,
+            cancelText: text.confirm.keepIt,
             danger: true,
             icon: "trash",
         });
-        if (!ok) return;
+        if (!confirmed) return;
         try {
             if (await this.game.library.deleteDifficulty(set.key, diff.file))
-                this.game.notifications.success(`Deleted ${diff.version} from ${set.artist} - ${set.title}`);
-        } catch (e) {
-            console.warn("delete difficulty failed", e);
-            this.game.notifications.error("Could not delete the difficulty.");
+                this.game.notifications.success(text.deleteDifficulty.deleted(beatmap));
+        } catch (error) {
+            console.warn("delete difficulty failed", error);
+            this.game.notifications.error(text.deleteDifficulty.failed);
         }
     }
 
@@ -677,11 +685,9 @@ export class SongSelectScreen extends Screen {
         deleteSet: (set) => void this.confirmDelete(set),
         deleteDifficulty: (set, diff) => void this.confirmDeleteDifficulty(set, diff),
         restoreDifficulties: (set) =>
-            void this.game.library.restoreDifficulties(set.key).then((n) => {
-                if (n)
-                    this.game.notifications.success(
-                        `Restored ${n} difficult${n === 1 ? "y" : "ies"} of ${set.artist} - ${set.title}`
-                    );
+            void this.game.library.restoreDifficulties(set.key).then((restored) => {
+                if (restored)
+                    this.game.notifications.success(strings().songSelect.deleteDifficulty.restored(restored, set));
             }),
         canDeleteDifficulty: (set) => this.game.library.canDeleteDifficulty(set.key),
     };
@@ -700,9 +706,9 @@ export class SongSelectScreen extends Screen {
     private async copyLink(url: string): Promise<void> {
         try {
             await navigator.clipboard.writeText(url);
-            this.game.notifications.info("Link copied to clipboard.");
+            this.game.notifications.info(strings().songSelect.copyLink.copied);
         } catch {
-            this.game.notifications.error("Could not copy the link.");
+            this.game.notifications.error(strings().songSelect.copyLink.failed);
         }
     }
 
@@ -900,7 +906,8 @@ export class SongSelectScreen extends Screen {
     override update(): void {
         if (this.filterDirty) this.refilter();
         // lazer's random button turns into "rewind" while Shift is held.
-        this.footer.random.caption = this.shiftHeld ? "rewind" : "random";
+        const footerText = strings().songSelect.footer;
+        this.footer.random.caption = this.shiftHeld ? footerText.rewind : footerText.random;
     }
 
     /**

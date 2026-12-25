@@ -9,6 +9,7 @@ import { clamp } from "@/core/math";
 import { tween } from "@/core/Tweener";
 import { sanitizeMods } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { ModIconRow } from "@/overlays/mods/ModIcon";
 import { smallGradeTexture } from "@/screens/select/carousel/RankBadge";
 import type { LegacySkin } from "@/skin/LegacySkin";
@@ -99,7 +100,7 @@ const STATS_SEPARATOR = "  ·  ";
 /** A score row's stats line: accuracy, max combo, then pp (when it was saved) or "failed". */
 export function scoreStatsLine(record: ScoreRecord): string {
     const facts = [formatAccuracy(record.accuracy), `${formatNumber(record.maxCombo)}x`];
-    if (!record.passed) facts.push("failed");
+    if (!record.passed) facts.push(strings().songSelect.leaderboard.failed);
     else if (record.pp !== undefined) facts.push(formatPerformance(record.pp));
     return facts.join(STATS_SEPARATOR);
 }
@@ -283,18 +284,19 @@ export class LocalLeaderboard extends UIComponent {
 
     constructor(private readonly game: Game) {
         super();
-        this.tab = label("Local Ranking", { size: 15, weight: "700", color: KangaColors.foreground, shadow: true });
+        const text = strings().songSelect.leaderboard;
+        this.tab = label(text.tab, { size: 15, weight: "700", color: KangaColors.foreground, shadow: true });
         this.countText = label("", { size: 13, weight: "600", color: KangaColors.muted, shadow: true });
         this.countText.anchor.set(1, 0);
         const glyph = icon("trophy", TROPHY_ICON_SIZE, KangaColors.foreground);
         glyph.alpha = TROPHY_ICON_ALPHA;
-        this.emptyTitle = label("No scores yet", {
+        this.emptyTitle = label(text.emptyTitle, {
             size: 18,
             weight: "700",
             color: KangaColors.foreground,
             shadow: true,
         });
-        this.emptyBody = label("Play this difficulty to set the first score!", {
+        this.emptyBody = label(text.emptyBody, {
             size: 13,
             weight: "600",
             color: KangaColors.muted,
@@ -383,7 +385,7 @@ export class LocalLeaderboard extends UIComponent {
             row.visible = score !== undefined;
             if (score) row.assign(score, index + 1);
         });
-        this.countText.text = list.length ? `${list.length} score${list.length === 1 ? "" : "s"}` : "";
+        this.countText.text = list.length ? strings().songSelect.leaderboard.count(list.length) : "";
         this.empty.visible = !!this.key && list.length === 0;
         this.scroll.scrollTo(0, false);
         this.layoutRows();
@@ -408,19 +410,20 @@ export class LocalLeaderboard extends UIComponent {
     }
 
     /** lazer's LeaderboardScore.ContextMenuItems. */
-    private menuFor(r: ScoreRecord): MenuEntry[] {
+    private menuFor(record: ScoreRecord): MenuEntry[] {
+        const text = strings().songSelect.leaderboard;
         const entries: MenuEntry[] = [];
-        if (r.hasReplay)
-            entries.push({ text: "Watch replay", type: "highlighted", action: () => this.onWatchReplay?.(r) });
-        if (r.mods.length)
+        if (record.hasReplay)
+            entries.push({ text: text.watchReplay, type: "highlighted", action: () => this.onWatchReplay?.(record) });
+        if (record.mods.length)
             entries.push({
-                text: "Use these mods",
-                action: () => (this.game.mods.value = sanitizeMods(r.mods, r.modSettings)),
+                text: text.useTheseMods,
+                action: () => (this.game.mods.value = sanitizeMods(record.mods, record.modSettings)),
             });
-        if (r.hasReplay) entries.push({ text: "Export replay (.osr)", action: () => this.onExport?.(r) });
-        if (r.id !== undefined) {
+        if (record.hasReplay) entries.push({ text: text.exportReplay, action: () => this.onExport?.(record) });
+        if (record.id !== undefined) {
             if (entries.length) entries.push(MENU_SPACER);
-            entries.push({ text: "Delete", type: "destructive", action: () => this.onDelete?.(r) });
+            entries.push({ text: text.delete, type: "destructive", action: () => this.onDelete?.(record) });
         }
         return entries;
     }

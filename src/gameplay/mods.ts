@@ -1,6 +1,7 @@
 import type { MusicRate } from "@/audio/musicRate";
 import { formatMultiplier } from "@/core/format";
 import { elementAt, isOneOf } from "@/core/typeHelpers";
+import { type Strings, strings } from "@/localisation";
 /**
  * osu!standard mod catalogue, combination rules and per-mod settings.
  *
@@ -19,8 +20,8 @@ export type ModCategory = "reduction" | "increase" | "conversion" | "automation"
 
 export interface ModInfo {
     acronym: ModAcronym;
+    /** lazer's Mod.Name: kept in English in every language, as lazer does. */
     name: string;
-    description: string;
     category: ModCategory;
     /** ScoreV1 multiplier at the mod's default configuration (see `scoreMultiplier`). */
     scoreMultiplier: number;
@@ -46,7 +47,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "EZ",
         name: "Easy",
-        description: "Larger circles, more forgiving HP drain, less accuracy required, and extra lives!",
         category: "reduction",
         scoreMultiplier: 0.5,
         incompatible: ["HR", "DA"],
@@ -54,7 +54,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "NF",
         name: "No Fail",
-        description: "You can't fail, no matter what.",
         category: "reduction",
         scoreMultiplier: 0.5,
         incompatible: ["SD", "PF", "RX", "AP", "AT"],
@@ -62,7 +61,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "HT",
         name: "Half Time",
-        description: "Less zoom...",
         category: "reduction",
         scoreMultiplier: 0.3,
         incompatible: ["DC", "DT", "NC"],
@@ -71,7 +69,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "DC",
         name: "Daycore",
-        description: "Whoaaaaa...",
         category: "reduction",
         scoreMultiplier: 0.3,
         incompatible: ["HT", "DT", "NC"],
@@ -80,7 +77,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "HR",
         name: "Hard Rock",
-        description: "Everything just got a bit harder...",
         category: "increase",
         scoreMultiplier: 1.06,
         incompatible: ["EZ", "DA"],
@@ -88,7 +84,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "SD",
         name: "Sudden Death",
-        description: "Miss and fail.",
         category: "increase",
         scoreMultiplier: 1,
         incompatible: ["NF", "PF", "RX", "AP", "AT"],
@@ -96,7 +91,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "PF",
         name: "Perfect",
-        description: "SS or quit.",
         category: "increase",
         scoreMultiplier: 1,
         incompatible: ["NF", "SD", "RX", "AP", "AT"],
@@ -104,7 +98,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "DT",
         name: "Double Time",
-        description: "Zoooooooooom...",
         category: "increase",
         scoreMultiplier: 1.1,
         incompatible: ["HT", "DC", "NC"],
@@ -113,7 +106,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "NC",
         name: "Nightcore",
-        description: "Uguuuuuuuu...",
         category: "increase",
         scoreMultiplier: 1.1,
         incompatible: ["HT", "DC", "DT"],
@@ -122,7 +114,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "HD",
         name: "Hidden",
-        description: "Play with no approach circles and fading circles/sliders.",
         category: "increase",
         scoreMultiplier: 1.06,
         incompatible: [],
@@ -130,7 +121,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "FL",
         name: "Flashlight",
-        description: "Restricted view area.",
         category: "increase",
         scoreMultiplier: 1.12,
         incompatible: [],
@@ -138,7 +128,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "DA",
         name: "Difficulty Adjust",
-        description: "Override a beatmap's difficulty settings.",
         category: "conversion",
         scoreMultiplier: 0.5,
         incompatible: ["EZ", "HR"],
@@ -148,7 +137,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "RX",
         name: "Relax",
-        description: "You don't need to click. Give your clicking/tapping fingers a break from the heat of things.",
         category: "automation",
         scoreMultiplier: 0.1,
         incompatible: ["NF", "SD", "PF", "AP", "AT"],
@@ -157,7 +145,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "AP",
         name: "Autopilot",
-        description: "Automatic cursor movement - just follow the rhythm.",
         category: "automation",
         scoreMultiplier: 0.1,
         incompatible: ["NF", "SD", "PF", "RX", "AT", "SO"],
@@ -166,7 +153,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "SO",
         name: "Spun Out",
-        description: "Spinners will be automatically completed.",
         category: "automation",
         scoreMultiplier: 0.9,
         incompatible: ["AP", "AT"],
@@ -174,7 +160,6 @@ export const MODS: readonly ModInfo[] = [
     {
         acronym: "AT",
         name: "Autoplay",
-        description: "Watch a perfect automated play through the song.",
         category: "automation",
         scoreMultiplier: 1,
         incompatible: ["NF", "SD", "PF", "RX", "AP", "SO"],
@@ -190,6 +175,11 @@ export function modInfo(acronym: ModAcronym): ModInfo {
     return m;
 }
 
+/** lazer's Mod.Description, in the active language. */
+export function modDescription(acronym: ModAcronym): string {
+    return strings().mods.descriptions[acronym];
+}
+
 export function isModAcronym(s: unknown): s is ModAcronym {
     return typeof s === "string" && BY_ACRONYM.has(s as ModAcronym);
 }
@@ -203,10 +193,13 @@ export type ModSettingValue = number | boolean;
 /** A beatmap difficulty value a setting can override. */
 export type DifficultyStat = "cs" | "ar" | "od" | "hp";
 
+/** Which dictionary entry words a setting (`strings().mods.settings`). */
+export type ModSettingTextId = keyof Strings["mods"]["settings"];
+
 interface SettingBase {
     key: string;
-    label: string;
-    description: string;
+    /** Its caption and description, looked up when shown ({@link modSettingText}). */
+    text: ModSettingTextId;
 }
 
 export interface NumberSettingDef extends SettingBase {
@@ -251,8 +244,7 @@ export type ModSettingsMap = Readonly<Partial<Record<ModAcronym, ModSettingValue
 const speedIncrease: NumberSettingDef = {
     kind: "number",
     key: "speedChange",
-    label: "Speed increase",
-    description: "The actual increase to apply",
+    text: "speedIncrease",
     default: 1.5,
     min: 1.01,
     max: 2,
@@ -262,8 +254,7 @@ const speedIncrease: NumberSettingDef = {
 const speedDecrease: NumberSettingDef = {
     kind: "number",
     key: "speedChange",
-    label: "Speed decrease",
-    description: "The actual decrease to apply",
+    text: "speedDecrease",
     default: 0.75,
     min: 0.5,
     max: 0.99,
@@ -273,27 +264,19 @@ const speedDecrease: NumberSettingDef = {
 const adjustPitch: ToggleSettingDef = {
     kind: "toggle",
     key: "adjustPitch",
-    label: "Adjust pitch",
-    description: "Should pitch be adjusted with speed",
+    text: "adjustPitch",
     default: false,
 };
-const restart = (def: boolean): ToggleSettingDef => ({
+const restart = (defaultValue: boolean): ToggleSettingDef => ({
     kind: "toggle",
     key: "restart",
-    label: "Restart on fail",
-    description: "Automatically restarts when failed.",
-    default: def,
+    text: "restart",
+    default: defaultValue,
 });
-const difficulty = (
-    stat: DifficultyStat,
-    label: string,
-    description: string,
-    extendedMin = 0
-): DifficultySettingDef => ({
+const difficulty = (stat: DifficultyStat, extendedMin = 0): DifficultySettingDef => ({
     kind: "difficulty",
     key: stat,
-    label,
-    description,
+    text: stat,
     default: null,
     stat,
     min: 0,
@@ -316,8 +299,7 @@ const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
         {
             kind: "number",
             key: "retries",
-            label: "Extra Lives",
-            description: "Number of extra lives",
+            text: "retries",
             default: 2,
             min: 0,
             max: 10,
@@ -335,21 +317,19 @@ const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
         {
             kind: "toggle",
             key: "onlyFadeApproachCircles",
-            label: "Only fade approach circles",
-            description: "The main object body will not fade when enabled.",
+            text: "onlyFadeApproachCircles",
             default: false,
         },
     ],
     DA: [
-        difficulty("cs", "Circle Size", "Override a beatmap's set CS."),
-        difficulty("hp", "HP Drain", "Override a beatmap's set HP."),
-        difficulty("od", "Accuracy", "Override a beatmap's set OD."),
-        difficulty("ar", "Approach Rate", "Override a beatmap's set AR.", -10),
+        difficulty("cs"),
+        difficulty("hp"),
+        difficulty("od"),
+        difficulty("ar", -10),
         {
             kind: "toggle",
             key: "extendedLimits",
-            label: "Extended Limits",
-            description: "Adjust difficulty beyond sane limits.",
+            text: "extendedLimits",
             default: false,
         },
     ],
@@ -357,8 +337,7 @@ const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
         {
             kind: "number",
             key: "sizeMultiplier",
-            label: "Flashlight size",
-            description: "Multiplier applied to the default flashlight size.",
+            text: "sizeMultiplier",
             default: 1,
             min: 0.5,
             max: 2,
@@ -368,15 +347,13 @@ const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
         {
             kind: "toggle",
             key: "comboBasedSize",
-            label: "Change size based on combo",
-            description: "Decrease the flashlight size as combo increases.",
+            text: "comboBasedSize",
             default: true,
         },
         {
             kind: "number",
             key: "followDelay",
-            label: "Follow delay",
-            description: "Milliseconds until the flashlight reaches the cursor",
+            text: "followDelay",
             default: 120,
             min: 120,
             max: 1200,
@@ -388,6 +365,11 @@ const SETTINGS: Partial<Record<ModAcronym, readonly ModSettingDef[]>> = {
 
 export function modSettingDefs(acronym: ModAcronym): readonly ModSettingDef[] {
     return SETTINGS[acronym] ?? [];
+}
+
+/** A setting's caption and description, in the active language. */
+export function modSettingText(setting: ModSettingDef): { readonly caption: string; readonly description: string } {
+    return strings().mods.settings[setting.text];
 }
 
 export function hasSettings(acronym: ModAcronym): boolean {
@@ -426,17 +408,17 @@ function coerceSetting(def: ModSettingDef, v: unknown, extended: boolean): ModSe
 /** Multiplier settings with a step finer than this show two decimals, others one. */
 const ONE_DECIMAL_PRECISION = 0.1;
 
-export function formatSetting(def: ModSettingDef, v: ModSettingValue): string {
-    if (def.kind === "toggle") return v ? "On" : "Off";
-    const n = Number(v);
-    if (def.kind === "difficulty") return n.toFixed(1);
-    switch (def.unit) {
+export function formatSetting(setting: ModSettingDef, value: ModSettingValue): string {
+    if (setting.kind === "toggle") return value ? strings().mods.toggle.on : strings().mods.toggle.off;
+    const number = Number(value);
+    if (setting.kind === "difficulty") return number.toFixed(1);
+    switch (setting.unit) {
         case "multiplier":
-            return formatMultiplier(n, def.precision < ONE_DECIMAL_PRECISION ? 2 : 1);
+            return formatMultiplier(number, setting.precision < ONE_DECIMAL_PRECISION ? 2 : 1);
         case "ms":
-            return `${Math.round(n)} ms`;
+            return `${Math.round(number)} ms`;
         default:
-            return String(n);
+            return String(number);
     }
 }
 

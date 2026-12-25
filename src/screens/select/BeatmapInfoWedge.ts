@@ -10,6 +10,7 @@ import { tween } from "@/core/Tweener";
 import { elementAt } from "@/core/typeHelpers";
 import { adjustDifficulty, type ModSet, modsKey, playbackRate } from "@/gameplay/mods";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { effectiveAr, effectiveOd } from "@/screens/select/filter";
 import { modAdjustedStars, ratingMods } from "@/screens/select/modStars";
 import { coverFill, EDGE_HIDE, formatBpm, formatLength, wedgeCardGradient } from "@/screens/select/visuals";
@@ -224,18 +225,18 @@ export class BeatmapInfoWedge extends UIComponent {
 
     private refresh(): void {
         const set = this.set,
-            d = this.diff;
-        if (set && d) this.updateStars(set, d);
+            difficulty = this.diff;
+        if (set && difficulty) this.updateStars(set, difficulty);
         this.drawShape();
-        this.content.visible = !!(set && d);
-        if (!set || !d) return;
+        this.content.visible = !!(set && difficulty);
+        if (!set || !difficulty) return;
         const w = this._w,
             h = this._h;
-        const textW = Math.max(MIN_TEXT_WIDTH, w * TEXT_COLUMN_FRACTION - TEXT_BARS_GAP);
-        fitText(this.version, textW, d.version);
-        fitText(this.title, textW, set.title);
-        fitText(this.artist, textW, set.artist);
-        fitText(this.mapper, textW, `mapped by ${set.creator}`);
+        const textWidth = Math.max(MIN_TEXT_WIDTH, w * TEXT_COLUMN_FRACTION - TEXT_BARS_GAP);
+        fitText(this.version, textWidth, difficulty.version);
+        fitText(this.title, textWidth, set.title);
+        fitText(this.artist, textWidth, set.artist);
+        fitText(this.mapper, textWidth, strings().songSelect.mappedBy(set.creator));
         this.version.position.set(TEXT_LEFT, VERSION_TOP);
         this.title.position.set(LARGE_TEXT_LEFT, TITLE_TOP);
         this.artist.position.set(LARGE_TEXT_LEFT, ARTIST_TOP);
@@ -243,10 +244,10 @@ export class BeatmapInfoWedge extends UIComponent {
 
         const rate = playbackRate(this.mods);
         const values = [
-            formatLength(d.length / rate),
-            formatBpm(d.bpmMin, d.bpmMax, d.bpm, rate),
-            String(d.circles),
-            String(d.sliders),
+            formatLength(difficulty.length / rate),
+            formatBpm(difficulty.bpmMin, difficulty.bpmMax, difficulty.bpm, rate),
+            String(difficulty.circles),
+            String(difficulty.sliders),
         ];
         let x = TEXT_LEFT;
         const y = h - STATS_BOTTOM_OFFSET;
@@ -268,7 +269,7 @@ export class BeatmapInfoWedge extends UIComponent {
             .roundRect(px, STAR_PILL_TOP, pillW, STAR_PILL_HEIGHT, STAR_PILL_HEIGHT / 2)
             .fill(starColor(stars));
         this.starText.position.set(px + pillW / 2, STAR_PILL_TOP + STAR_PILL_HEIGHT / 2);
-        this.drawBars(d, rate);
+        this.drawBars(difficulty, rate);
     }
 
     private drawBars(d: DifficultySummary, rate: number): void {
