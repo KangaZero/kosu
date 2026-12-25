@@ -1,6 +1,7 @@
 import { Graphics, type Text } from "pixi.js";
 import { damp } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { icon } from "@/ui/icons";
 import { label } from "@/ui/text";
 import { Colors, KangaColors } from "@/ui/theme";
@@ -48,7 +49,7 @@ export class HoldForMenuButton extends UIComponent {
 
     constructor() {
         super();
-        this.caption = label("hold for menu", { size: 13, weight: "600", color: KangaColors.muted });
+        this.caption = label(strings().player.holdForMenu, { size: 13, weight: "600", color: KangaColors.muted });
         this.caption.anchor.set(1, ANCHOR_CENTRE);
         this.glyph = icon("pause", GLYPH_SIZE, KangaColors.foreground);
         this.addChild(this.caption, this.ring, this.glyph);

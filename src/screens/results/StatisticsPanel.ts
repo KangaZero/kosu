@@ -8,6 +8,7 @@ import { hitErrorColour } from "@/gameplay/hud/hitErrorColour";
 import type { ScoreResult } from "@/gameplay/ScoreResult";
 import { TIMED_HIT_RESULTS } from "@/gameplay/scoring/ScoreProcessor";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { HALF_HEALTH } from "@/screens/results/rankingLayout";
 import { easeOutQuint, errorStats, formatSigned, hitWindowsFor, timingHistogram } from "@/screens/results/resultsMath";
 import { PANEL_H } from "@/screens/results/ScorePanel";
@@ -125,11 +126,12 @@ export class StatisticsPanel extends UIComponent {
         this.addChild(this.background);
 
         // --- timing distribution -------------------------------------------
-        this.addChild(this.heading("Hit timing distribution", TIMING_HEADING_Y));
+        const text = strings().results.statistics;
+        this.addChild(this.heading(text.hitTiming, TIMING_HEADING_Y));
         const stats = errorStats(r.hitErrors);
-        const mean = r.hitErrors.length ? `${formatSigned(stats.mean)}ms average` : "no timed hits";
-        const tendency = Math.abs(stats.mean) < 1 ? "on time" : stats.mean < 0 ? "early" : "late";
-        const sub = label(r.hitErrors.length ? `${mean} (${tendency})` : mean, {
+        const tendency = Math.abs(stats.mean) < 1 ? text.onTime : stats.mean < 0 ? text.early : text.late;
+        const summary = r.hitErrors.length ? text.averageError(formatSigned(stats.mean), tendency) : text.noTimedHits;
+        const sub = label(summary, {
             size: 13,
             weight: "600",
             color: KangaColors.muted,
@@ -151,9 +153,9 @@ export class StatisticsPanel extends UIComponent {
             HIST_H + 10
         ).fill(KangaColors.border);
         this.addChild(axis, this.bars);
-        const early = label("early", { size: 12, weight: "700", color: KangaColors.muted });
+        const early = label(text.early, { size: 12, weight: "700", color: KangaColors.muted });
         early.position.set(PAD, baseY + AXIS_LABEL_GAP);
-        const late = label("late", { size: 12, weight: "700", color: KangaColors.muted });
+        const late = label(text.late, { size: 12, weight: "700", color: KangaColors.muted });
         late.anchor.set(1, 0);
         late.position.set(STATS_W - PAD, baseY + AXIS_LABEL_GAP);
         const zero = label("0", { size: 11, weight: "700", color: KangaColors.muted });
@@ -165,7 +167,7 @@ export class StatisticsPanel extends UIComponent {
         plus.anchor.set(1, 0);
         plus.position.set(STATS_W - PAD - RANGE_LABEL_RIGHT_INSET, baseY + RANGE_LABEL_GAP);
         this.addChild(early, late, zero, minus, plus);
-        const counts = label(`${stats.early} early · ${stats.late} late`, {
+        const counts = label(text.earlyLateCounts(stats.early, stats.late), {
             size: 12,
             weight: "600",
             color: KangaColors.muted,
@@ -175,7 +177,7 @@ export class StatisticsPanel extends UIComponent {
         this.addChild(counts);
 
         // --- health graph -----------------------------------------------------
-        this.addChild(this.heading("Health", GRAPH_TOP - HEALTH_HEADING_OFFSET));
+        this.addChild(this.heading(text.health, GRAPH_TOP - HEALTH_HEADING_OFFSET));
         const graphBg = new Graphics()
             .roundRect(PAD, GRAPH_TOP, this.histW, GRAPH_H, GRAPH_CORNER_RADIUS)
             .fill(KangaColors.background)
@@ -187,9 +189,9 @@ export class StatisticsPanel extends UIComponent {
 
         // --- footer facts -------------------------------------------------------
         const facts: [string, string][] = [
-            ["LENGTH", formatTime(r.length)],
-            ["MAP COMBO", `${formatNumber(r.maxCombo)}/${formatNumber(r.mapMaxCombo)}x`],
-            ["HITS", formatNumber(r.count300 + r.count100 + r.count50 + r.countMiss)],
+            [text.length, formatTime(r.length)],
+            [text.mapCombo, `${formatNumber(r.maxCombo)}/${formatNumber(r.mapMaxCombo)}x`],
+            [text.hits, formatNumber(r.count300 + r.count100 + r.count50 + r.countMiss)],
         ];
         const colW = this.histW / facts.length;
         facts.forEach(([k, v], i) => {

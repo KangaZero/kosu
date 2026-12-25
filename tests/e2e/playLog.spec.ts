@@ -8,8 +8,8 @@ import { FIXTURE_BEATMAP_FOLDER, packBeatmapFolder } from "../support/beatmapArc
 
 /** GAMEPLAY_MENU_LABEL (src/screens/play/GameplayMenu.ts); importing it would load Pixi into Node. */
 const GAMEPLAY_MENU_LABEL = "gameplay menu";
-/** The pause menu's Quit button, labelled with its caption. */
-const QUIT_LABEL = "Quit";
+/** The pause menu's Quit button, labelled with its role (MenuElement "back"), not its caption. */
+const QUIT_LABEL = "back";
 /** Same-origin path the test serves the fixture archive at. */
 const FIXTURE_PATH = "/__fixture.osz";
 /** How long the test mashes the key, and how often (ms). */

@@ -1,5 +1,6 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { icon } from "@/ui/icons";
 import { fitText, label } from "@/ui/text";
 import { KangaColors } from "@/ui/theme";
@@ -30,7 +31,12 @@ export class ReplayIndicator extends Container {
         super();
         this.glyph = icon("play", 10, KangaColors.strokeFrom);
         this.glyph.anchor.set(0, ANCHOR_CENTRE);
-        this.tag = label("REPLAY", { size: 12, weight: "800", color: KangaColors.strokeFrom, letterSpacing: 1 });
+        this.tag = label(strings().player.replay.tag, {
+            size: 12,
+            weight: "800",
+            color: KangaColors.strokeFrom,
+            letterSpacing: 1,
+        });
         this.tag.anchor.set(0, ANCHOR_CENTRE);
         this.line = label(text, { size: 15, weight: "600", color: KangaColors.foreground, shadow: true });
         this.line.anchor.set(ANCHOR_CENTRE, 0);

@@ -6,6 +6,7 @@ import { snapToStep } from "@/core/math";
 import { MILLISECONDS_PER_SECOND } from "@/core/units";
 import { MIN_BREAK } from "@/gameplay/legacyPlayEvents";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import type { Grade } from "@/storage/ScoreStore";
 import { label } from "@/ui/text";
 import { Fonts, gradeColor, gradeLabel, KangaColors } from "@/ui/theme";
@@ -53,8 +54,9 @@ export class BreakOverlay extends Container {
         this.eventMode = "none";
         this.counter = new BitmapText({ text: "", style: { fontFamily: Fonts.venera, fontSize: 48 } });
         this.counter.anchor.set(ANCHOR_CENTRE);
-        this.accCaption = label("accuracy", { size: 14, weight: "600", color: KangaColors.muted });
-        this.gradeCaption = label("rank", { size: 14, weight: "600", color: KangaColors.muted });
+        const captions = strings().player.breakInfo;
+        this.accCaption = label(captions.accuracy, { size: 14, weight: "600", color: KangaColors.muted });
+        this.gradeCaption = label(captions.rank, { size: 14, weight: "600", color: KangaColors.muted });
         this.accText = label("", { size: 22, weight: "700", color: KangaColors.foreground });
         this.gradeText = label("", { size: 22, weight: "800" });
         for (const t of [this.accCaption, this.gradeCaption, this.accText, this.gradeText])

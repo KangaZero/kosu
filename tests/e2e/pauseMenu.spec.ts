@@ -8,8 +8,8 @@ import { FIXTURE_BEATMAP_FOLDER, packBeatmapFolder } from "../support/beatmapArc
 
 /** GAMEPLAY_MENU_LABEL (src/screens/play/GameplayMenu.ts); importing it would load Pixi into Node. */
 const GAMEPLAY_MENU_LABEL = "gameplay menu";
-/** The pause menu's first button, labelled with its caption. */
-const CONTINUE_LABEL = "Continue";
+/** The pause menu's first button, labelled with its role (MenuElement "continue"), not its caption. */
+const CONTINUE_LABEL = "continue";
 /** Same-origin path the test serves the fixture archive at. */
 const FIXTURE_PATH = "/__fixture.osz";
 

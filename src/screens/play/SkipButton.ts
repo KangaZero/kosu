@@ -3,6 +3,7 @@ import { clamp01, damp, snapToStep } from "@/core/math";
 import { scaleToReferenceHeight } from "@/core/referenceScreen";
 import { elementAt } from "@/core/typeHelpers";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import type { SkinTexture } from "@/skin/LegacySkin";
 import { opaqueBounds, type PixelRect } from "@/skin/opaqueBounds";
 import { AccentCard } from "@/ui/AccentCard";
@@ -105,7 +106,7 @@ export class SkipButton extends UIComponent {
 
     constructor(skin: SkinSkip | null) {
         super();
-        this.caption = label("Skip", { size: 22, weight: "700", color: KangaColors.foreground });
+        this.caption = label(strings().player.skip, { size: 22, weight: "700", color: KangaColors.foreground });
         this.caption.anchor.set(0, ANCHOR_CENTRE);
         if (skin?.frames.length) {
             const first = elementAt(skin.frames, 0);

@@ -6,6 +6,7 @@ import { Screen } from "@/app/Screen";
 import { MusicTrack } from "@/audio/MusicTrack";
 import { migrateAudioOffsetSetting } from "@/audio/offsetMigration";
 import type { OszArchive } from "@/beatmap/archive";
+import { beatmapFileErrorText } from "@/beatmap/Library";
 import { parseStoryboard, type Storyboard } from "@/beatmap/storyboard";
 import type { BeatmapData } from "@/beatmap/types";
 import { Bindable, type BindableNumber } from "@/core/Bindable";
@@ -238,13 +239,14 @@ export class PlayerLoaderScreen extends Screen {
 
     /** lazer's MetadataLineLabel / MetadataLineInfo grid: grey right-aligned label, value on the right. */
     private buildLines(source: string, mapper: string): void {
+        const text = strings().player.loader;
         const rows: [string, string][] = [];
-        if (source) rows.push(["Source", source]);
-        rows.push(["Mapper", mapper]);
-        const cells = rows.map(([k, v]) => {
-            const key = label(k, { size: 16, weight: "500", color: KangaColors.muted, shadow: true });
-            const value = label(v, { size: 16, weight: "700", color: KangaColors.foreground, shadow: true });
-            fitText(value, METADATA_VALUE_MAX_WIDTH, v);
+        if (source) rows.push([text.source, source]);
+        rows.push([text.mapper, mapper]);
+        const cells = rows.map(([caption, content]) => {
+            const key = label(caption, { size: 16, weight: "500", color: KangaColors.muted, shadow: true });
+            const value = label(content, { size: 16, weight: "700", color: KangaColors.foreground, shadow: true });
+            fitText(value, METADATA_VALUE_MAX_WIDTH, content);
             key.anchor.set(1, 0);
             return { key, value };
         });
@@ -295,7 +297,10 @@ export class PlayerLoaderScreen extends Screen {
             const migrated = migrateAudioOffsetSetting(g.settings, g.audio.outputLatencyMs);
             if (migrated) {
                 g.notifications.info(
-                    `Audio sync was fixed: 0 ms offset now suits most setups. Your audio offset moved from ${formatOffsetMs(migrated.from)} to ${formatOffsetMs(migrated.to)} so your timing feels the same; set it to 0 ms if you only changed it because hits felt off.`
+                    strings().player.loader.audioSyncMigrated(
+                        formatOffsetMs(migrated.from),
+                        formatOffsetMs(migrated.to)
+                    )
                 );
             }
             // The global audio offset plus this difficulty's (lazer's user + beatmap offset clocks).
@@ -326,11 +331,11 @@ export class PlayerLoaderScreen extends Screen {
             if (this.cancelled) return this.handBackTrack();
             this.data = data;
             g.library.markPlayed(set.key);
-        } catch (e) {
-            console.error("player load failed", e);
+        } catch (error) {
+            console.error("player load failed", error);
             if (this.cancelled) return;
             g.notifications.error(
-                `Couldn't load ${set.title} [${diff.version}]: ${e instanceof Error ? e.message : String(e)}`
+                strings().player.loader.loadFailed(`${set.title} [${diff.version}]`, beatmapFileErrorText(error))
             );
             this.cancel();
         }
@@ -508,11 +513,11 @@ export class PlayerLoaderScreen extends Screen {
         try {
             player.prepare(this.game, this._w, this._h);
             this.player = player;
-        } catch (e) {
-            console.error("player build failed", e);
+        } catch (error) {
+            console.error("player build failed", error);
             if (!player.destroyed) player.destroy();
             this.game.notifications.error(
-                `Couldn't start ${this.selection.set.title}: ${e instanceof Error ? e.message : String(e)}`
+                strings().player.loader.startFailed(this.selection.set.title, beatmapFileErrorText(error))
             );
             this.cancel();
         }

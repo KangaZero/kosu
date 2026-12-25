@@ -1,6 +1,7 @@
 import { Container, Graphics, type Text } from "pixi.js";
 import { snapToStep } from "@/core/math";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
+import { strings } from "@/localisation";
 import { brandGradient } from "@/ui/brandGradient";
 import { label } from "@/ui/text";
 import { KangaColors } from "@/ui/theme";
@@ -44,7 +45,7 @@ export class ResumeOverlay extends Container {
     constructor() {
         super();
         this.eventMode = "none";
-        this.text = label("Click the ringed cursor to resume", {
+        this.text = label(strings().player.resumePrompt, {
             size: 22,
             weight: "600",
             color: KangaColors.foreground,

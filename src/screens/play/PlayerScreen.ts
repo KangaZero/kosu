@@ -58,6 +58,7 @@ import { difficultyMultiplier, ScoreProcessor } from "@/gameplay/scoring/ScorePr
 import { lookaheadMs, TimedSounds } from "@/gameplay/TimedSounds";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { type Action, actionLabel } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { wheelSteps } from "@/overlays/VolumeOverlay";
 import { FAIL_DURATION, FailAnimation } from "@/screens/play/FailAnimation";
 import { GameplayMenu } from "@/screens/play/GameplayMenu";
@@ -565,7 +566,10 @@ export class PlayerScreen extends Screen {
                 },
                 {
                     settings: g.settings,
-                    title: `Watching ${o.replay.player || DEFAULT_PLAYER_NAME} play ${set.artist} - ${set.title} [${diff.version}]`,
+                    title: strings().player.replay.watching(
+                        o.replay.player || DEFAULT_PLAYER_NAME,
+                        `${set.artist} - ${set.title} [${diff.version}]`
+                    ),
                     settingsKeyLabel: actionLabel(g.input.bindings, "toggleReplaySettings"),
                     restart: o.replayRestart,
                 }
@@ -1245,9 +1249,7 @@ export class PlayerScreen extends Screen {
         const store = beatmapOffsets();
         const key = offsetKeyFor(this.options.selection.set, this.options.selection.diff);
         if (quiet) store.set(key, store.get(key) + step);
-        this.showOffsetToast(
-            quiet ? null : "Offset can only be adjusted before the first object, in breaks or while paused"
-        );
+        this.showOffsetToast(quiet ? null : strings().player.offset.adjustRefused);
     }
 
     private offsetToast: Text | null = null;
@@ -1260,7 +1262,7 @@ export class PlayerScreen extends Screen {
         }
         const t = this.offsetToast;
         const v = beatmapOffsets().get(offsetKeyFor(this.options.selection.set, this.options.selection.diff));
-        t.text = warning ?? `Beatmap offset: ${formatBeatmapOffset(v)}`;
+        t.text = warning ?? strings().player.offset.adjusted(formatBeatmapOffset(v));
         t.tint = warning ? Colors.yellow : Colors.white;
         t.position.set(this._w / 2, OFFSET_TOAST_TOP);
         tweener.kill(t, ["alpha"]);
@@ -1324,18 +1326,19 @@ export class PlayerScreen extends Screen {
         this.play.resume.hide();
         this.pausedCursor = { x: this.play.input.x, y: this.play.input.y };
         this.allowOverlays = true;
+        const text = strings().player.menu;
         this.play.menu.show({
-            title: "paused",
-            description: "you're not going to do what i think you're going to do, are ya?",
+            title: text.pausedTitle,
+            description: text.pausedDescription,
             entries: [
                 {
-                    caption: "Continue",
+                    caption: text.continue,
                     color: KangaColors.strokeFrom,
                     action: () => this.continuePlay(),
                     element: "continue",
                 },
-                { caption: "Retry", color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
-                { caption: "Quit", color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
+                { caption: text.retry, color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
+                { caption: text.quit, color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
             ],
             back: "first",
             ...this.menuInfo(),
@@ -1496,12 +1499,13 @@ export class PlayerScreen extends Screen {
         this.play.playfield.failDrop(progress);
         this.play.hud.alpha = 1 - progress;
         if (progress >= 1 && !this.play.menu.shown) {
+            const text = strings().player.menu;
             this.play.menu.show({
-                title: "failed",
-                description: "you're dead, try again?",
+                title: text.failedTitle,
+                description: text.failedDescription,
                 entries: [
-                    { caption: "Retry", color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
-                    { caption: "Quit", color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
+                    { caption: text.retry, color: KangaColors.strokeMid, action: () => this.retry(), element: "retry" },
+                    { caption: text.quit, color: KangaColors.strokeTo, action: () => this.quit(), element: "back" },
                 ],
                 // lazer's fail overlay: Back presses its last button (Quit).
                 back: "last",
@@ -1620,7 +1624,7 @@ export class PlayerScreen extends Screen {
             await submitScore(this.game.scores, result, replay, this.userId);
         } catch (error) {
             console.warn("saving score failed", error);
-            this.game.notifications.error("Your score could not be saved.");
+            this.game.notifications.error(strings().player.scoreSaveFailed);
         }
     }
 
@@ -1709,15 +1713,15 @@ export class PlayerScreen extends Screen {
         if (is("toggleInGameInterface")) {
             // lazer's ToggleInGameInterface: cycles the (persisted) HUD visibility mode.
             const mode = this.play.hud.cycleVisibilityMode();
-            const names = { always: "Always", hideDuringGameplay: "Hide during gameplay", never: "Never" } as const;
-            this.game.notifications.info(`HUD visibility: ${names[mode]}`);
+            const modeNames = strings().settings.gameplay.hudVisibility.options;
+            this.game.notifications.info(strings().player.hudVisibility(modeNames[mode]));
             return true;
         }
         if (is("toggleInGameLeaderboard")) {
             // lazer's ToggleInGameLeaderboard (persisted, like the setting).
             if (!e.repeat) {
-                const on = this.play.hud.toggleLeaderboard();
-                this.game.notifications.info(`Gameplay leaderboard: ${on ? "enabled" : "disabled"}`);
+                const shown = this.play.hud.toggleLeaderboard();
+                this.game.notifications.info(strings().player.gameplayLeaderboard(shown));
             }
             return true;
         }

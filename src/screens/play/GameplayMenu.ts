@@ -5,6 +5,7 @@ import { tween } from "@/core/Tweener";
 import { ANCHOR_CENTRE } from "@/graphics/anchor";
 import { canvasTexture } from "@/graphics/canvasTexture";
 import type { Action } from "@/input/bindings";
+import { strings } from "@/localisation";
 import { type IconName, icon } from "@/ui/icons";
 import { Triangles } from "@/ui/Triangles";
 import { label, textStyle } from "@/ui/text";
@@ -102,7 +103,7 @@ export class GameplayMenu extends UIComponent {
         for (const b of this.buttons) b.destroy();
         this.entries = c.entries;
         this.buttons = c.entries.map((e, i) => {
-            const b = new DialogButton(e.caption, e.color, ELEMENT_ICONS[e.element], this.hexagons);
+            const b = new DialogButton(e.caption, e.element, e.color, this.hexagons);
             b.onActivate = () => this.choose(i);
             b.onPointerSelect = (sel) => (sel ? this.select(i, false) : this.deselect(i));
             this.buttonFlow.addChild(b);
@@ -131,9 +132,10 @@ export class GameplayMenu extends UIComponent {
     /** "Retry count: N", "Song progress: N%", "Accuracy: N%" with bold values (lazer's play info text). */
     private buildInfo(c: GameplayMenuContent): void {
         for (const child of this.info.removeChildren()) child.destroy();
-        const lines: [string, string][] = [["Retry count: ", String(c.retries)]];
-        if (c.progress !== null) lines.push(["Song progress: ", `${Math.round(c.progress)}%`]);
-        if (c.accuracy !== null) lines.push(["Accuracy: ", formatAccuracy(c.accuracy)]);
+        const text = strings().player.menu;
+        const lines: [string, string][] = [[text.retryCount, String(c.retries)]];
+        if (c.progress !== null) lines.push([text.songProgress, `${Math.round(c.progress)}%`]);
+        if (c.accuracy !== null) lines.push([text.accuracy, formatAccuracy(c.accuracy)]);
         lines.forEach(([caption, value], i) => {
             const a = label(caption, { size: 18, weight: "400" });
             const b = label(value, { size: 18, weight: "700" });
@@ -285,14 +287,14 @@ class DialogButton extends UIComponent {
 
     constructor(
         text: string,
+        element: MenuElement,
         /** The accent: top edge, icon, hover glow and click flash (the hexagons stay the brand gradient's two ends). */
         private readonly color: number,
-        iconName: IconName,
         hexagons: Texture
     ) {
         super();
-        // Its caption: tools and the browser tests find a button by what it says.
-        this.label = text;
+        // Its role, not its caption: tools and the browser tests find a button the same way in every language.
+        this.label = element;
         const ramp = rampTexture();
         this.glowL = new Sprite(ramp);
         this.glowM = new Sprite(Texture.WHITE);
@@ -327,7 +329,7 @@ class DialogButton extends UIComponent {
         this.caption = label(text);
         this.caption.style = style;
         this.caption.anchor.set(ANCHOR_CENTRE);
-        this.glyph = icon(iconName, BUTTON_ICON_SIZE, color);
+        this.glyph = icon(ELEMENT_ICONS[element], BUTTON_ICON_SIZE, color);
         this.addChild(
             this.glow,
             this.bar,
